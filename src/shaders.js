@@ -160,19 +160,19 @@ void main() {
   vec3 nrm = normalize(vec3((a.x + b.x - 1.0) * 0.35, 1.0, (a.y + b.y - 1.0) * 0.35));
   vec3 v = normalize(cameraPosition - vPos);
   float fres = pow(1.0 - max(dot(nrm, v), 0.0), 3.0);
-  vec3 col = mix(shallow, deep, smoothstep(0.1, 1.3, vDepth));
+  vec3 col = mix(shallow, deep, smoothstep(0.05, 0.9, vDepth));
   col = mix(col, skyColor, 0.03 + fres * 0.35);
   // painted ripple lines where the two layers of waves meet
   float line = smoothstep(0.045, 0.0, abs(a.a - b.a));
-  col += line * vec3(0.55, 0.7, 0.75) * 0.13;
+  col += line * vec3(0.55, 0.7, 0.75) * 0.08;
   vec3 r = reflect(-sunDir, nrm);
   float rv = max(dot(r, v), 0.0);
   col += sunColor * (pow(rv, 12.0) * 0.12 + pow(rv, 160.0) * 1.4);
   // foam where the water meets the shore
-  float foam = smoothstep(0.32, 0.0, vDepth + (a.a + b.a - 1.0) * 0.25);
-  float lace = smoothstep(0.6, 0.1, vDepth) * smoothstep(0.03, 0.0, abs(a.a - 0.5 - vDepth * 0.2)) * 0.3;
+  float foam = smoothstep(0.2, 0.0, vDepth + (a.a + b.a - 1.0) * 0.18);
+  float lace = smoothstep(0.35, 0.1, vDepth) * smoothstep(0.03, 0.0, abs(a.a - 0.5 - vDepth * 0.2)) * 0.3;
   col = mix(col, vec3(0.9, 0.95, 0.93), clamp(foam + lace, 0.0, 1.0) * 0.85);
-  float alpha = mix(0.55, 0.9, smoothstep(0.0, 1.4, vDepth));
+  float alpha = mix(0.68, 0.93, smoothstep(0.0, 0.9, vDepth));
   alpha = max(alpha, foam * 0.9) * smoothstep(-0.02, 0.06, vDepth);
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
