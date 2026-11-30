@@ -305,6 +305,15 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     grid.push(row);
   }
   const hide = H.roof === 'hide';
+  // the roof's thick lower edge
+  const rimTile = H.roof === 'hide' || H.roof === 'scales' ? 'hide0' : H.roof;
+  const rimTint = lin(H.roof === 'thatch' || H.roof === 'shingles' ? H.roofTint : H.hide, 0.8);
+  for (let i = 0; i < nu; i++) {
+    const a = grid[i][0];
+    const c = grid[i + 1][0];
+    const drop = H.roof === 'thatch' ? 0.45 : 0.3;
+    quadT(m, [a[0], a[1] - drop, a[2]], [c[0], c[1] - drop, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
+  }
   for (let i = 0; i < nu; i++) {
     for (let k = 0; k < nv; k++) {
       const tile = hide ? `hide${(r() * 8) | 0}` : H.roof;
@@ -324,8 +333,8 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
       past[1] -= 0.1;
       const mid = col[nv >> 1];
       const head = col[nv];
-      rod(m, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
-      rod(m, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
+      rod(H.d, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
+      rod(H.d, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
     }
   }
   return grid;
@@ -416,7 +425,7 @@ function roof(m, b, q, R, H, r) {
   // the ridge: a thick log
   const lift = 0.3;
   pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile);
-  crest(m, R, R0, R1, H, r);
+  crest(H.d, R, R0, R1, H, r);
   // crossed horns of poles past both ends of the ridge
   if (H.horns) {
     for (const [ru, side, Rz] of [[R.r0, -1, R0[1]], [R.r1, 1, R1[1]]]) {
@@ -532,7 +541,7 @@ function styleOf(b, r) {
     deco: pick(['cross', 'curved', 'mann', 'cross', 'plain'], r),
     win: pick(['winRed', 'winWood', 'winCross', 'winRed', 'winShut'], r),
     door: r() < 0.7 ? 'door' : 'doorHide',
-    winEvery: r() < 0.6 ? 1 : 2,
+    winEvery: r() < 0.35 ? 1 : 2,
     plaster: lin(pick(PLASTER, r)),
     stone: lin(pick(STONE, r)),
     planks: lin(pick(PLANKS, r)),
@@ -546,9 +555,10 @@ function styleOf(b, r) {
     horns: true,
     tusks: false,
     jetty: 0,
-    post: 'woodDark',
+    post: r() < 0.5 ? 'woodDark' : 'postIron',
     bayW: 1.7,
     fancy: r(),
+    flowers: r() < 0.3,
   };
   switch (b.k) {
     case 'h': {
@@ -558,7 +568,7 @@ function styleOf(b, r) {
         H.jetty = 0.2;
       } else if (f < 0.85) {
         H.ground = H.upper = H.gable = 'adobe';
-        H.post = 'log';
+        H.post = 'logRope';
       } else {
         H.ground = H.upper = 'logs';
         H.gable = r() < 0.5 ? 'planks' : 'logs';
@@ -836,31 +846,61 @@ function walls(L, b, q, R, H, F, front, r) {
           continue;
         }
         piece(out.w, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
+        if (role === 'win' && !row.gable) {
+          sill(H, A, dir, nrm, off, cols[j], cols[j + 1], row.z0 + F.sh * (fam === 'fach' ? 0.33 : 0.42), fam === 'fach' ? 0.42 : 0.38);
+        }
       }
       if (row.gable || H.ground === 'none') {
         continue;
       }
       // the beam along the top of the storey, standing proud of the wall
-      const t = 0.26;
+      const t = 0.32;
       const zb = z1 - 0.05;
       if (zb < lineAt(lines, len / 2) + 0.1) {
         const e0 = -off * reach[i] - 0.1;
         const e1 = len + off * reach[(i + 1) % n] + 0.1;
         const p0 = [A[0] + dir[0] * e0 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e0 + nrm[1] * (off + 0.08)];
         const p1 = [A[0] + dir[0] * e1 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e1 + nrm[1] * (off + 0.08)];
-        beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post);
+        beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post);
       }
       // joist ends under a jetty
       if (H.jetty && row.k < F.n - 1) {
         for (let s = 0.5; s < len - 0.3; s += 0.9) {
           const x = A[0] + dir[0] * s;
           const y = A[1] + dir[1] * s;
-          beam(out.t, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, H.post);
+          beam(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 'woodDark');
         }
       }
     }
   }
   corners(L, q, R, H, F, reach);
+}
+
+/**
+ * Adds a sill under a painted window, and on some houses a box of flowers.
+ * @param {!Object} H
+ * @param {!Array<number>} A
+ * @param {!Array<number>} dir
+ * @param {!Array<number>} nrm
+ * @param {number} off
+ * @param {number} c0
+ * @param {number} c1
+ * @param {number} z
+ * @param {number} wf Width of the window as part of the bay.
+ */
+function sill(H, A, dir, nrm, off, c0, c1, z, wf) {
+  const sm = (c0 + c1) / 2;
+  const hw = ((c1 - c0) * wf) / 2 + 0.08;
+  const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
+  beam(H.d, p(sm - hw, 0.06, z), p(sm + hw, 0.06, z), 0.12, 'woodLight');
+  if (!H.flowers) {
+    return;
+  }
+  const ex = [dir[0] * hw, 0, dir[1] * hw];
+  const ez = [nrm[0] * 0.13, 0, nrm[1] * 0.13];
+  box(H.d, p(sm, 0.2, z + 0.12), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
+  // flowers spilling over the edge
+  quadT(H.d, p(sm - hw, 0.34, z + 0.12), p(sm + hw, 0.34, z + 0.12), p(sm + hw, 0.36, z + 0.36), p(sm - hw, 0.36, z + 0.36), 'flowers');
 }
 
 /**
@@ -943,7 +983,8 @@ function corners(L, q, R, H, F, reach) {
       const z0 = s === 0 ? F.base - 0.3 : F.base + s * F.sh;
       const z1 = Math.min(F.base + (s + 1) * F.sh, roofZ(R, x, y) - 0.05);
       const m = s === 0 ? L.low.t : L.up.t;
-      rod(m, [x, z0, y], [x, z1, y], H.post === 'woodDark' ? 0.34 : 0.4, H.post === 'woodDark' ? 0.34 : 0.34, H.post === 'woodDark' ? 4 : 6, H.post, WHITE, 1, twist);
+      const sq = H.post === 'woodDark' || H.post === 'postIron';
+      rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist);
     }
   }
 }
@@ -1363,6 +1404,7 @@ function building(L, b, r) {
     hi = Math.max(hi, g);
   }
   const H = styleOf(b, r);
+  H.d = b.enter ? L.up.t : L.low.d;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
   const top = Math.max(base + 2.4, hi + b.h);
   const n = b.k === 't' ? Math.round((top - base) / 3.5) : clamp(Math.round((top - base) / 3), 1, 4);
@@ -1406,7 +1448,7 @@ function building(L, b, r) {
     landmark(L, b, q, R, H, F, r);
   }
   if (b.k !== 'o' && !b.enter) {
-    clutter(L.low.t, b, q, r);
+    clutter(H.d, b, q, r);
   }
   if (b.enter) {
     b.walls = wallSegments(q, b.door);
@@ -1501,7 +1543,10 @@ function buildingAt(x, y) {
  * Lists for both atlases and the flames.
  * @return {!Object}
  */
-const lists = () => ({w: list(), t: list(), g: list()});
+const lists = () => ({w: list(), t: list(), g: list(), d: list()});
+
+/** Meshes of small things, shown only near the hero: [mesh, x, y]. */
+const DETAIL = [];
 
 let MATS = null;
 
@@ -1511,10 +1556,14 @@ let MATS = null;
  * @param {!THREE.Group} group
  */
 function addMeshes(l, group) {
-  for (const [m, mat, shadows] of [[l.w, MATS.walls, true], [l.t, MATS.things, true], [l.g, MATS.glow, false]]) {
+  for (const [m, mat, shadows] of [[l.w, MATS.walls, true], [l.t, MATS.things, true], [l.g, MATS.glow, false], [l.d, MATS.things, true]]) {
     const mesh = meshOf(m, mat, shadows);
     if (mesh) {
       group.add(mesh);
+    }
+    if (mesh && m === l.d) {
+      const c = mesh.geometry.boundingSphere.center;
+      DETAIL.push([mesh, c.x, c.z]);
     }
   }
 }
@@ -1558,7 +1607,7 @@ export function build(scene) {
       L = {low: lists(), up: lists()};
       b.lists = L;
     } else {
-      const k = Math.floor((b.x0 + b.x1) / 2 / 160) * 1000 + Math.floor((b.y0 + b.y1) / 2 / 160);
+      const k = Math.floor((b.x0 + b.x1) / 2 / 120) * 1000 + Math.floor((b.y0 + b.y1) / 2 / 120);
       if (!chunks.has(k)) {
         chunks.set(k, lists());
       }
@@ -1587,6 +1636,8 @@ export function build(scene) {
   scene.add(smoke);
   light = new THREE.PointLight('#ffa040', 0, 14, 1.5);
   scene.add(light);
+  // learn where the camera is, to lift the roof when it slips into a house
+  smoke.onBeforeRender = (renderer, scene, camera) => eye.copy(camera.position);
   let tris = 0;
   group.traverse(o => o.isMesh && (tris += o.geometry.attributes.position.count / 3));
   console.log(`houses: ${tris} triangles in ${group.children.length} groups`);
@@ -1627,6 +1678,7 @@ function smokePuffs() {
   return points;
 }
 
+const eye = new THREE.Vector3(0, -999, 0);
 let clock = 0;
 let last = performance.now();
 
@@ -1643,7 +1695,8 @@ export function update(x, y) {
   let inside = null;
   for (const o of OPEN) {
     const b = o.b;
-    const hit = x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p);
+    const hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
+      (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < b.top && pip(eye.x, eye.z, b.p));
     o.up.visible = !hit;
     if (hit) {
       inside = b;
@@ -1654,6 +1707,9 @@ export function update(x, y) {
     if (inside) {
       light.position.set(inside.hearth[0], inside.hearth[1] + 1.5, inside.hearth[2]);
     }
+  }
+  for (const [mesh, mx, my] of DETAIL) {
+    mesh.visible = Math.abs(mx - x) < 260 && Math.abs(my - y) < 260;
   }
   if (MATS) {
     MATS.glow.color.setScalar(0.85 + Math.random() * 0.2);

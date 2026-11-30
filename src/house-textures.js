@@ -59,7 +59,7 @@ function surface(seed) {
   const mk = make();
   mk.fillStyle = '#000';
   mk.fillRect(0, 0, S, S);
-  return {g, mk, r: rng(seed), x: 0, y: 0, row: 0, tiles: {}};
+  return {g, mk, r: rng(seed), sky: new Array(S / 64).fill(0), tiles: {}};
 }
 
 /**
@@ -72,17 +72,22 @@ function surface(seed) {
  * @return {!Array<number>} x, y, w, h in pixels.
  */
 function place(s, name, w, h) {
-  if (s.x + w > S) {
-    s.x = 0;
-    s.y += s.row;
-    s.row = 0;
+  // skyline packing in columns of 64 px: the lowest place the tile fits
+  const cols = w / 64;
+  let best = -1;
+  let top = Infinity;
+  for (let c = 0; c + cols <= s.sky.length; c++) {
+    const y = Math.max(...s.sky.slice(c, c + cols));
+    if (y < top) {
+      top = y;
+      best = c;
+    }
   }
-  const rect = [s.x, s.y, w, h];
-  if (s.y + h > S) {
+  if (top + h > S) {
     throw new Error(`atlas full at ${name}`);
   }
-  s.x += w;
-  s.row = Math.max(s.row, h);
+  s.sky.fill(top + h, best, best + cols);
+  const rect = [best * 64, top, w, h];
   const k = 3;
   s.tiles[name] = [(rect[0] + k) / S, (rect[1] + k) / S, (rect[0] + w - k) / S, (rect[1] + h - k) / S];
   return rect;
@@ -398,7 +403,7 @@ function plaster(s, box, grime = 1) {
     crack(s, x + r() * w, y + r() * h, 20 + r() * 50, r() * TAU, 'rgba(110,88,60,0.55)');
   }
   // now and then a patch where the plaster fell off and bricks show
-  if (r() < 0.22 * grime) {
+  if (grime > 1 && r() < 0.3) {
     const px = x + 30 + r() * (w - 90);
     const py = y + 40 + r() * (h - 110);
     const pw = 34 + r() * 30;
@@ -742,7 +747,7 @@ function logWall(s, box) {
 
 const BAY_W = 256;
 const BAY_H = 512;
-const BEAM = 34;
+const BEAM = 42;
 
 /**
  * Paints one bay of wall, one storey high: the timber frame of its kind
@@ -1132,8 +1137,8 @@ function scales(s, box) {
   g.fillRect(x, y, w, h);
   const sw = 128;
   const sh = 128;
-  // rows from the top down so each row lies over the one above
-  for (let row = -1; row <= h / sh; row++) {
+  // rows from the eave up, so each row's rounded foot lies over the row below
+  for (let row = Math.ceil(h / sh); row >= -1; row--) {
     const top = y + row * sh;
     const shift = row % 2 ? sw / 2 : 0;
     for (let col = -1; col <= w / sw; col++) {
@@ -1162,7 +1167,13 @@ function scales(s, box) {
         crack(s, cx - 10 + r() * 20, top + sh * 0.6, 20, Math.PI / 2 + (r() - 0.5), 'rgba(60,30,30,0.6)');
       }
       g.restore();
-      // dark crevice under the rim, bright rim on top of it
+      // the gap to the next scale, dark crevice under the rim, bright rim
+      g.lineWidth = 4;
+      g.strokeStyle = 'rgba(40,16,16,0.6)';
+      g.beginPath();
+      g.moveTo(cx + sw / 2, top);
+      g.lineTo(cx + sw / 2, top + sh * 0.6);
+      g.stroke();
       g.lineWidth = 8;
       g.strokeStyle = 'rgba(40,16,16,0.85)';
       g.beginPath();
@@ -1430,7 +1441,7 @@ function woodTile(s, name, base, kind = 'beam') {
   g.rotate(-Math.PI / 2);
   grain(s, h, w, base, kind === 'log' ? 0.4 : 0.3);
   g.restore();
-  if (kind === 'log') {
+  if (kind === 'log' || kind === 'rope') {
     // bark in strips with pale wood where it peeled
     strokes(s, [x, y, w, h], 260, 40, 6, Math.PI / 2, [shade(base, 0.6), shade(base, 0.8), shade(base, 0.5)], 0.6);
     dabs(s, [x, y, w, h], 18, 6, 16, [shade('#c8a070', 1)], 0.6);
@@ -1441,6 +1452,32 @@ function woodTile(s, name, base, kind = 'beam') {
   }
   for (let i = 0; i < 4; i++) {
     crack(s, x + r() * w, y + r() * h, 40, Math.PI / 2, shade(base, 0.4, 0.7));
+  }
+  for (const by of kind === 'rope' ? [y + 70, y + 400] : []) {
+    // rope wound round the log
+    g.fillStyle = 'rgba(20,10,4,0.5)';
+    g.fillRect(x, by - 4, w, 52);
+    for (let k = -2; k < 12; k++) {
+      g.lineCap = 'round';
+      g.strokeStyle = '#3a2a16';
+      g.lineWidth = 11;
+      g.beginPath();
+      g.moveTo(x + k * 12, by + 40);
+      g.lineTo(x + k * 12 + 18, by);
+      g.stroke();
+      g.strokeStyle = '#c8a868';
+      g.lineWidth = 7;
+      g.stroke();
+      g.strokeStyle = 'rgba(255,240,200,0.5)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(x + k * 12 + 3, by + 34);
+      g.lineTo(x + k * 12 + 16, by + 5);
+      g.stroke();
+    }
+  }
+  for (const by of kind === 'banded' ? [y + 60, y + 440] : []) {
+    strap(s, x, by, x + w, by, 34);
   }
   done(s);
 }
@@ -1495,6 +1532,8 @@ function paintThings() {
   woodTile(s, 'log', '#6a4a30', 'log');
   woodTile(s, 'bleached', '#a89a86');
   woodTile(s, 'logDark', '#4a3420', 'log');
+  woodTile(s, 'logRope', '#6a4a30', 'rope');
+  woodTile(s, 'postIron', '#3e2412', 'banded');
   // iron plate with rivets
   rect = place(s, 'iron', 256, 256);
   clip(s, rect);
@@ -1621,6 +1660,13 @@ function paintThings() {
   banner(s, 'bannerClaws', 'claws');
   shield(s, 'shield0', 0);
   shield(s, 'shield1', 1);
+  rect = place(s, 'flowers', 128, 64);
+  clip(s, rect);
+  s.g.fillStyle = '#3a5a20';
+  s.g.fillRect(...rect);
+  dabs(s, rect, 40, 3, 7, ['#2a4a18', '#5a8a30', '#4a7028'], 0.9);
+  dabs(s, rect, 26, 3, 5, ['#e02818', '#f04030', '#ffd040', '#f0f0e0', '#c02060'], 1);
+  done(s);
   sign(s, 'signMug', 'mug');
   sign(s, 'signMeat', 'meat');
   sign(s, 'signBread', 'bread');

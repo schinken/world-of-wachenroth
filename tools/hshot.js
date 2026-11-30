@@ -31,6 +31,7 @@ for (const arg of process.argv.slice(2)) {
   const [view, out] = arg.split('=');
   const v = view.split(',').map(Number);
   await tab.evaluate(v => window.look(v[0], v[1], v[2], v[3], v[4], v.length > 5 ? [v[5], v[6]] : undefined), v);
+  console.log('drawn', await tab.evaluate(() => JSON.stringify(window.renderer.info.render)));
   await tab.screenshot({path: path.resolve(out)});
   console.log('saved', out);
 }
