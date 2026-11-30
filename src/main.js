@@ -22,25 +22,30 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.0;
 document.getElementById('game').append(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HAZE = new THREE.Color('#bcd4d8');
-scene.fog = new THREE.Fog(HAZE, 180, 820);
+// a blue-violet haze, so far mountains fade like in a painting
+const HAZE = new THREE.Color('#aab6cc');
+// far enough to see the mountains all round the valley, blue in the haze
+scene.fog = new THREE.Fog(HAZE, 200, 1500);
 scene.background = HAZE;
-const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 950);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2100);
 const sky = world.sky(HAZE);
 scene.add(sky);
-scene.add(new THREE.HemisphereLight('#d6ecff', '#6b5536', 1.4));
-const sun = new THREE.DirectionalLight('#ffe0b0', 2.6);
+scene.add(new THREE.HemisphereLight('#cfdcff', '#7a5a3a', 1.25));
+const sun = new THREE.DirectionalLight('#ffd8a0', 3.0);
 // late afternoon, from the south-west
-const SUN = new THREE.Vector3(-0.55, 0.72, 0.42).normalize().multiplyScalar(220);
+const SUN = world.SUN.clone().multiplyScalar(220);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, {left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 500});
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
+// soft painted shadows, never black
+sun.shadow.intensity = 0.7;
+sun.shadow.radius = 4;
 scene.add(sun, sun.target);
 world.build(scene);
 houses.build(scene);
@@ -1123,6 +1128,7 @@ function frame(now) {
       save();
     }
   }
+  world.update(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }

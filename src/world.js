@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {lumpy} from './mesh.js';
+import * as paint from './paint.js';
+import {GROUND_MAIN, GROUND_PARS, SKY_FRAGMENT, SKY_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shaders.js';
 
 export const W = MAP.w;
 export const H = MAP.h;
@@ -17,7 +19,7 @@ const TAU = Math.PI * 2;
 // The hills look this many times as steep as they are.
 const STEEP = 2;
 // One ground vertex every STEP metres; PAD metres of mountains ring the map.
-const STEP = 10;
+const STEP = 2.5;
 const PAD = 520;
 const X0 = -PAD;
 const Y0 = -PAD;
@@ -89,19 +91,57 @@ function surveyed(x, y) {
   return ((north + (south - north) * (v % 1)) / 10) * STEEP;
 }
 
-// Every ground vertex: the survey, a little roughness, and mountains that
-// rise the further they lie outside the map.
+/**
+ * Rounded peaks, one in every cell of 64 m, the highest wins: the lumpy
+ * hills of the steppe.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function peaks(x, y) {
+  const C = 64;
+  const ci = Math.floor(x / C);
+  const cj = Math.floor(y / C);
+  let top = 0;
+  for (let j = cj - 1; j <= cj + 1; j++) {
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      const px = (i + 0.2 + hash(i, j + 501) * 0.6) * C;
+      const py = (j + 0.2 + hash(i + 502, j) * 0.6) * C;
+      const r = 32 + hash(i + 503, j) ** 2 * 70;
+      const t = Math.hypot(x - px, y - py) / r;
+      if (t < 1) {
+        // a dome with a softly pointed top
+        top = Math.max(top, (0.3 + hash(i, j + 504) ** 2 * 1.2) * r * 0.8 * (1 - t * t) ** 1.6);
+      }
+    }
+  }
+  return top;
+}
+
+/**
+ * The mountains outside the map: slopes that rise the further out they lie,
+ * crowded with rounded peaks.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} out Metres outside the map.
+ * @return {number}
+ */
+function mountain(x, y, out) {
+  if (out <= 0) {
+    return 0;
+  }
+  const base = out * (0.15 + 0.3 * noise(x / 170, y / 170)) + out * 0.1 * noise(x / 40, y / 40);
+  return base + peaks(x, y) * clamp((out - 10) / 90, 0, 1) + noise(x / 9, y / 9) * clamp(out / 40, 0, 1) * 1.5;
+}
+
+// Every ground vertex: the survey, gentle bumps, and the mountains.
 const HEIGHTS = new Float32Array((NX + 1) * (NY + 1));
 for (let j = 0; j <= NY; j++) {
   for (let i = 0; i <= NX; i++) {
     const x = X0 + i * STEP;
     const y = Y0 + j * STEP;
     const out = Math.hypot(Math.max(0, -x, x - W), Math.max(0, -y, y - H));
-    HEIGHTS[j * (NX + 1) + i] =
-      surveyed(x, y) +
-      out * (0.2 + 0.4 * noise(x / 170, y / 170)) +
-      out * 0.18 * noise(x / 40, y / 40) +
-      (hash(i, j) - 0.5) * 0.8;
+    HEIGHTS[j * (NX + 1) + i] = surveyed(x, y) + (noise(x / 23, y / 23) - 0.5) * 0.9 + mountain(x, y, out);
   }
 }
 
@@ -388,6 +428,160 @@ export function freeSpot(x, y, r = 1.2) {
   return [x, y];
 }
 
+// ------------------------------------------------------------ rivers, ponds
+
+/**
+ * A river's course every 3 m, with its water level falling downstream.
+ * @param {!Object} road
+ * @return {!Object} {pts, level, w, flow}: flat x, y list, level per point,
+ *     width, and +1 or -1 for which way along pts the water runs.
+ */
+function course(road) {
+  const p = road.p;
+  const pts = [];
+  for (let i = 0; i + 2 < p.length; i += 2) {
+    const n = Math.max(1, Math.ceil(Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / 3));
+    for (let k = 0; k < n; k++) {
+      pts.push(p[i] + ((p[i + 2] - p[i]) * k) / n, p[i + 1] + ((p[i + 3] - p[i + 1]) * k) / n);
+    }
+  }
+  pts.push(p[p.length - 2], p[p.length - 1]);
+  const m = pts.length / 2;
+  const raw = [];
+  for (let k = 0; k < m; k++) {
+    raw.push(groundAt(pts[2 * k], pts[2 * k + 1]));
+  }
+  const level = raw.map((_, k) => {
+    let sum = 0;
+    for (let o = -10; o <= 10; o++) {
+      sum += raw[clamp(k + o, 0, m - 1)];
+    }
+    return sum / 21 - 0.7;
+  });
+  // water never runs uphill
+  const flow = level[0] >= level[m - 1] ? 1 : -1;
+  for (let k = 1; k < m; k++) {
+    const a = flow > 0 ? k : m - 1 - k;
+    level[a] = Math.min(level[a], level[a - flow]);
+  }
+  return {pts, level, w: road.w, flow};
+}
+
+/**
+ * Distance from a point to the outline of a polygon, negative inside.
+ * @param {number} x
+ * @param {number} y
+ * @param {!Array<number>} p
+ * @return {number}
+ */
+function signedDistance(x, y, p) {
+  let best = Infinity;
+  for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
+    const dx = p[i] - p[j];
+    const dy = p[i + 1] - p[j + 1];
+    const t = clamp(((x - p[j]) * dx + (y - p[j + 1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+    best = Math.min(best, Math.hypot(x - p[j] - dx * t, y - p[j + 1] - dy * t));
+  }
+  return pip(x, y, p) ? -best : best;
+}
+
+/**
+ * Calls fn for every ground vertex within a box of the map.
+ * @param {number} x0
+ * @param {number} y0
+ * @param {number} x1
+ * @param {number} y1
+ * @param {function(number, number, number)} fn Gets x, y and the index.
+ */
+function eachVertex(x0, y0, x1, y1, fn) {
+  const i0 = Math.max(0, Math.ceil((x0 - X0) / STEP));
+  const i1 = Math.min(NX, Math.floor((x1 - X0) / STEP));
+  const j0 = Math.max(0, Math.ceil((y0 - Y0) / STEP));
+  const j1 = Math.min(NY, Math.floor((y1 - Y0) / STEP));
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      fn(X0 + i * STEP, Y0 + j * STEP, j * (NX + 1) + i);
+    }
+  }
+}
+
+/**
+ * A segment's nearest point to x, y as [distance, t along the segment].
+ * @param {number} x
+ * @param {number} y
+ * @param {!Array<number>} p Flat list holding the segment at index i.
+ * @param {number} i
+ * @return {!Array<number>}
+ */
+function toSegment(x, y, p, i) {
+  const dx = p[i + 2] - p[i];
+  const dy = p[i + 3] - p[i + 1];
+  const t = clamp(((x - p[i]) * dx + (y - p[i + 1]) * dy) / (dx * dx + dy * dy || 1), 0, 1);
+  return [Math.hypot(x - p[i] - dx * t, y - p[i + 1] - dy * t), t];
+}
+
+const RIVERS = MAP.roads.filter(r => r.t === 'river' || r.t === 'stream').map(course);
+// The ponds: their water stands at the lowest point of their shore.
+const PONDS = WATER.map(a => {
+  let level = Infinity;
+  for (let i = 0; i < a.p.length; i += 2) {
+    level = Math.min(level, groundAt(a.p[i], a.p[i + 1]));
+  }
+  return {p: a.p, level: level - 0.25};
+});
+// A small island in the village pond, for a palm and a few rocks.
+export const ISLAND = [POI.pond[0] + 3, POI.pond[1], 6.5];
+
+/** Digs the beds of the ponds and rivers into the ground. */
+function carve() {
+  const h0 = HEIGHTS.slice();
+  for (const pond of PONDS) {
+    const xs = pond.p.filter((_, i) => i % 2 === 0);
+    const ys = pond.p.filter((_, i) => i % 2 === 1);
+    eachVertex(Math.min(...xs) - 12, Math.min(...ys) - 12, Math.max(...xs) + 12, Math.max(...ys) + 12, (x, y, k) => {
+      const sd = signedDistance(x, y, pond.p);
+      if (sd > 12) {
+        return;
+      }
+      // a low dam keeps the water inside its shore, the bed falls away inside
+      const dam = pond.level + 0.25;
+      const u = clamp((sd - 4) / 8, 0, 1);
+      let h = sd > 0 ? Math.max(h0[k], dam + (h0[k] - dam) * u * u) : h0[k];
+      const t = clamp((sd + 2.4) / 3, 0, 1);
+      const bed = pond.level - 1 - Math.min(1.6, Math.max(0, -sd) * 0.15);
+      h = Math.min(h, bed + (h - bed) * t * t);
+      const d = Math.hypot(x - ISLAND[0], y - ISLAND[1]) / ISLAND[2];
+      if (pip(POI.pond[0], POI.pond[1], pond.p) && d < 1.3) {
+        h = Math.max(h, pond.level + 1.5 - 2.2 * d * d + (noise(x / 3, y / 3) - 0.5) * 0.6);
+      }
+      HEIGHTS[k] = h;
+    });
+  }
+  const dug = HEIGHTS.slice();
+  for (const r of RIVERS) {
+    const half = r.w / 2;
+    const big = r.w > 4;
+    const deep = big ? 1.6 : 0.9;
+    // the banks rise this many metres per metre from the bed
+    const slope = big ? 0.6 : 0.4;
+    const reach = half + (deep + 5) / slope;
+    for (let s = 0; s + 3 < r.pts.length; s += 2) {
+      const lv0 = r.level[s / 2];
+      const lv1 = r.level[s / 2 + 1];
+      const [ax, ay, bx, by] = [r.pts[s], r.pts[s + 1], r.pts[s + 2], r.pts[s + 3]];
+      eachVertex(Math.min(ax, bx) - reach, Math.min(ay, by) - reach, Math.max(ax, bx) + reach, Math.max(ay, by) + reach, (x, y, k) => {
+        const [d, t] = toSegment(x, y, r.pts, s);
+        if (d >= reach) {
+          return;
+        }
+        const bed = lv0 + (lv1 - lv0) * t - deep + Math.max(0, d - half) * slope;
+        HEIGHTS[k] = Math.min(HEIGHTS[k], dug[k], bed);
+      });
+    }
+  }
+}
+carve();
+
 // ------------------------------------------------------------------ ground
 
 const TEX_W = 3072;
@@ -441,7 +635,7 @@ function dabs(g, r, box, n, r0, r1, colors, alpha) {
 }
 
 /**
- * Paints one area of land use: woods, meadows, fields, water.
+ * Paints one area of land use on the map picture.
  * @param {!CanvasRenderingContext2D} g
  * @param {function(): number} r
  * @param {!Object} a
@@ -479,7 +673,6 @@ function paintArea(g, r, a, index) {
       g.fillStyle = '#6c9c38';
       g.fill(path);
       dabs(g, r, box, n, 2, 8, ['#5e8e30', '#7cab42', '#86a844', '#5a8a3a'], 0.35);
-      dabs(g, r, box, n / 2, 0.3, 0.7, ['#f4e27a', '#ffffff', '#d98ad0', '#f0a040'], 0.85);
       break;
     case 'farm': {
       const crops = ['#c4a24c', '#a9ae46', '#8fa63e', '#a8784a', '#c9b45a'];
@@ -493,8 +686,6 @@ function paintArea(g, r, a, index) {
       for (let s = -span; s < span; s += 5) {
         g.fillRect(-span, s, span * 2, 2.2);
       }
-      g.setTransform(PX, 0, 0, PX, -X0 * PX, -Y0 * PX);
-      dabs(g, r, box, n / 2, 2, 9, [base, '#8a7040', '#b6a050'], 0.25);
       break;
     }
     case 'pitch':
@@ -508,12 +699,10 @@ function paintArea(g, r, a, index) {
     case 'park':
       g.fillStyle = '#8d7a58';
       g.fill(path);
-      dabs(g, r, box, n, 1, 5, ['#7a6848', '#9c8862', '#6e5e40'], 0.4);
       break;
     default:
       g.fillStyle = '#6a963a';
       g.fill(path);
-      dabs(g, r, box, n, 1.5, 6, ['#5d8a33', '#7aa444', '#6e8c3a', '#8a8a4a'], 0.35);
   }
   g.restore();
 }
@@ -522,8 +711,8 @@ const SMALL_WAYS = ['track', 'path', 'footway', 'steps', 'cycleway'];
 const WATERWAYS = ['river', 'stream', 'drain', 'ditch'];
 
 /**
- * Paints the ground picture: grass, land use, trodden earth round the houses,
- * dirt roads, rivers and the red rock of the mountains.
+ * Paints the map picture for the minimap: grass, land use, trodden earth
+ * round the houses, dirt roads, rivers and the red rock of the mountains.
  */
 function paintGround() {
   const g = ground.getContext('2d');
@@ -532,9 +721,8 @@ function paintGround() {
   const all = [X0, Y0, NX * STEP, NY * STEP];
   g.fillStyle = '#5b8a33';
   g.fillRect(...all);
-  dabs(g, r, all, 30000, 3, 14, ['#4f7d2a', '#6a9a3a', '#5d8a30', '#7a9a40', '#4a7032'], 0.22);
+  dabs(g, r, all, 12000, 3, 14, ['#4f7d2a', '#6a9a3a', '#5d8a30', '#7a9a40', '#4a7032'], 0.22);
   MAP.areas.forEach((a, i) => paintArea(g, r, a, i));
-  // houses stand on trodden earth
   g.lineJoin = 'round';
   g.lineWidth = 3;
   g.strokeStyle = 'rgba(92,72,46,0.6)';
@@ -545,7 +733,6 @@ function paintGround() {
     g.fill(p);
   }
   g.lineCap = 'round';
-  g.filter = 'blur(1px)';
   for (const road of MAP.roads) {
     if (WATERWAYS.includes(road.t)) {
       stroke(g, road.p, '#24597a', road.w + 1.5);
@@ -559,8 +746,6 @@ function paintGround() {
       stroke(g, road.p, '#a8865a', road.w);
     }
   }
-  g.filter = 'none';
-  // the mountains: red rock
   g.save();
   const rim = new Path2D();
   rim.rect(...all);
@@ -568,12 +753,8 @@ function paintGround() {
   g.clip(rim, 'evenodd');
   g.fillStyle = '#a4683f';
   g.fillRect(...all);
-  dabs(g, r, all, 14000, 4, 22, ['#8e5534', '#b9784a', '#7a4a30', '#c48a58', '#94603a'], 0.4);
+  dabs(g, r, all, 5000, 4, 22, ['#8e5534', '#b9784a', '#7a4a30', '#c48a58', '#94603a'], 0.4);
   g.restore();
-  dabs(g, r, [-40, -40, W + 80, 80], 500, 3, 12, ['#9a6038', '#7a5a34'], 0.35);
-  dabs(g, r, [-40, H - 40, W + 80, 80], 500, 3, 12, ['#9a6038', '#7a5a34'], 0.35);
-  dabs(g, r, [-40, -40, 80, H + 80], 400, 3, 12, ['#9a6038', '#7a5a34'], 0.35);
-  dabs(g, r, [W - 40, -40, 80, H + 80], 400, 3, 12, ['#9a6038', '#7a5a34'], 0.35);
 }
 
 /**
@@ -593,195 +774,526 @@ function stroke(g, p, color, width) {
   g.stroke();
 }
 
+// ---------------------------------------------------------------- splatting
+
+// The splat maps cover the map, about 1.2 m to the pixel.
+const SW = 2048;
+const SH = Math.round((SW * H) / W);
+
 /**
- * The hills as one faceted mesh, painted with the ground picture and tinted
- * rock-brown where they are steep.
+ * Loads a picture.
+ * @param {string} src
+ * @return {!Promise<!HTMLImageElement>}
+ */
+function picture(src) {
+  const img = new Image();
+  img.src = src;
+  return img.decode().then(() => img);
+}
+
+// What grows on the fields, five kinds read off an aerial photo, 2 m to the
+// pixel; and the paved or bare yards of the village, 1 m to the pixel.
+const FIELDS = await Promise.all(MAP.fields.map(picture));
+const YARDS = await picture(MAP.yards);
+
+/**
+ * A mask: white where a see-through picture is opaque.
+ * @param {!HTMLImageElement} img
+ * @param {string=} color
+ * @return {!HTMLCanvasElement}
+ */
+function solid(img, color = '#fff') {
+  const c = document.createElement('canvas');
+  c.width = img.width;
+  c.height = img.height;
+  const g = c.getContext('2d');
+  g.drawImage(img, 0, 0);
+  g.globalCompositeOperation = 'source-in';
+  g.fillStyle = color;
+  g.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+/**
+ * Draws one layer of the splat map in white on black and reads it back.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {function(!CanvasRenderingContext2D)} draw Draws in map metres.
+ * @return {!Uint8Array} One byte per pixel.
+ */
+function layer(g, draw) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = 1;
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, SW, SH);
+  g.setTransform(SW / W, 0, 0, SH / H, 0, 0);
+  g.fillStyle = g.strokeStyle = '#fff';
+  g.lineCap = g.lineJoin = 'round';
+  draw(g);
+  const d = g.getImageData(0, 0, SW, SH).data;
+  const out = new Uint8Array(SW * SH);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = d[i * 4];
+  }
+  return out;
+}
+
+/**
+ * Blurs a layer with a box of 2r + 1 pixels, across and down. (Canvas
+ * filters crash the GPU of the headless test browser.)
+ * @param {!Uint8Array} px
+ * @param {number} r
+ * @return {!Uint8Array}
+ */
+function soften(px, r) {
+  const n = 2 * r + 1;
+  const tmp = new Float32Array(px.length);
+  const pass = (len, lines, at, read, write) => {
+    for (let l = 0; l < lines; l++) {
+      let sum = 0;
+      for (let k = -r; k <= r; k++) {
+        sum += read(at(l, clamp(k, 0, len - 1)));
+      }
+      for (let k = 0; k < len; k++) {
+        write(at(l, k), sum / n);
+        sum += read(at(l, Math.min(len - 1, k + r + 1))) - read(at(l, Math.max(0, k - r)));
+      }
+    }
+  };
+  pass(SW, SH, (y, x) => y * SW + x, i => px[i], (i, v) => (tmp[i] = v));
+  pass(SH, SW, (x, y) => y * SW + x, i => tmp[i], (i, v) => (px[i] = v));
+  return px;
+}
+
+/**
+ * Strokes every road of some types.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {function(!Object): boolean} which
+ * @param {function(!Object): number} width
+ */
+function roads(g, which, width) {
+  for (const road of MAP.roads.filter(which)) {
+    stroke(g, road.p, g.strokeStyle, width(road));
+  }
+}
+
+/**
+ * Paints the splat maps from the land use: how much dirt, crops, forest
+ * floor, yard and river bank lies where, which way the furrows run, and the
+ * colour of the grass and the crops.
+ * @return {!Array<!THREE.Texture>} [splat A, splat B, tint]
+ */
+function splatMaps() {
+  const c = document.createElement('canvas');
+  c.width = SW;
+  c.height = SH;
+  const g = c.getContext('2d', {willReadFrequently: true});
+  const isWay = r => !WATERWAYS.includes(r.t);
+  const dirt = soften(layer(g, g => {
+    roads(g, r => isWay(r) && r.t !== 'rail', r => (SMALL_WAYS.includes(r.t) ? r.w * 0.9 + 0.4 : r.w + 1.2));
+    roads(g, r => r.t === 'rail', () => 3.5);
+  }), 1);
+  // how far from the middle of a road a point lies: 255 in the middle
+  const middle = soften(layer(g, g => {
+    for (let k = 1; k <= 10; k++) {
+      g.strokeStyle = `rgb(${k * 25},0,0)`;
+      roads(g, r => isWay(r) && r.t !== 'rail' && !SMALL_WAYS.includes(r.t), r => (r.w + 1.2) * (1 - (k - 1) / 10));
+    }
+  }), 1);
+  const yard = soften(layer(g, g => {
+    g.drawImage(solid(YARDS), 0, 0, YARDS.width, YARDS.height);
+    g.lineWidth = 5;
+    for (const b of MAP.buildings) {
+      const p = outline(b.p);
+      g.stroke(p);
+      g.fill(p);
+    }
+    for (const a of MAP.areas.filter(a => ['dump', 'yard'].includes(a.k))) {
+      g.fill(outline(a.p));
+    }
+  }), 2);
+  const crop = layer(g, g => {
+    for (const img of FIELDS) {
+      g.drawImage(solid(img), 0, 0, img.width * 2, img.height * 2);
+    }
+  });
+  const kind = layer(g, g => {
+    FIELDS.forEach((img, k) => g.drawImage(solid(img, `rgb(${(k + 1) * 40},0,0)`), 0, 0, img.width * 2, img.height * 2));
+  });
+  const farm = layer(g, g => {
+    MAP.areas.forEach((a, i) => {
+      g.fillStyle = `rgb(${i + 1},0,0)`;
+      g.fill(outline(a.p));
+    });
+  });
+  const forest = layer(g, g => {
+    for (const a of MAP.areas.filter(a => a.k === 'forest')) {
+      g.fill(outline(a.p));
+    }
+  });
+  const bank = soften(layer(g, g => {
+    roads(g, r => r.t === 'river' || r.t === 'stream', r => (r.w > 4 ? r.w + 11 : r.w + 7));
+    roads(g, r => r.t === 'ditch' || r.t === 'drain', r => r.w + 1.6);
+    g.lineWidth = 7;
+    for (const a of WATER) {
+      g.stroke(outline(a.p));
+      g.fill(outline(a.p));
+    }
+  }), 2);
+  // a field is one crop on one parcel; a strip of grass runs between fields
+  const field = i => farm[i] * 8 + Math.round(kind[i] / 40);
+  const edge = i => {
+    const c = field(i);
+    return c !== field(Math.max(0, i - 1)) || c !== field(Math.min(SW * SH - 1, i + 1)) ||
+      c !== field(Math.max(0, i - SW)) || c !== field(Math.min(SW * SH - 1, i + SW));
+  };
+  const a = new Uint8Array(SW * SH * 4);
+  const b = new Uint8Array(SW * SH * 4);
+  for (let i = 0; i < SW * SH; i++) {
+    const k = bank[i] / 255;
+    const d = (dirt[i] / 255) * (1 - k);
+    const y = (yard[i] / 255) * (1 - k) * (1 - d);
+    const f = crop[i] && !edge(i) ? (crop[i] / 255) * (1 - k) * (1 - d) * (1 - y) : 0;
+    const w = (forest[i] / 255) * (1 - k) * (1 - d) * (1 - y) * (1 - f);
+    a[i * 4] = d * 255;
+    a[i * 4 + 1] = f * 255;
+    a[i * 4 + 2] = w * 255;
+    a[i * 4 + 3] = y * 255;
+    b[i * 4] = bank[i];
+    b[i * 4 + 2] = middle[i];
+    // furrows run one way per field
+    b[i * 4 + 1] = hash(farm[i], Math.round(kind[i] / 40)) * 255;
+  }
+  const tint = tintMap(g);
+  return [data(a), data(b), tint];
+}
+
+/**
+ * The colour of the grass and the crops: greens of the meadows, golden
+ * stubble and the five kinds of field.
+ * @param {!CanvasRenderingContext2D} g
+ * @return {!THREE.Texture}
+ */
+function tintMap(g) {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.fillStyle = 'rgb(128,128,128)';
+  g.fillRect(0, 0, SW, SH);
+  g.setTransform(SW / W, 0, 0, SH / H, 0, 0);
+  const lush = {meadow: '126,136,112', orchard: '120,134,108', pitch: '112,140,104', park: '120,136,112', cem: '118,130,110'};
+  for (const a of MAP.areas) {
+    if (lush[a.k]) {
+      g.fillStyle = `rgb(${lush[a.k]})`;
+      g.fill(outline(a.p));
+    }
+  }
+  // stubble, olive, fresh, middle and dark green
+  const kinds = ['#cf9a3e', '#7a6c1c', '#4e7a1c', '#3c621a', '#2a4818'];
+  FIELDS.forEach((img, k) => g.drawImage(solid(img, kinds[k]), 0, 0, img.width * 2, img.height * 2));
+  return data(new Uint8Array(g.getImageData(0, 0, SW, SH).data.buffer));
+}
+
+/**
+ * A texture of splat data covering the map.
+ * @param {!Uint8Array} px
+ * @return {!THREE.DataTexture}
+ */
+function data(px) {
+  const t = new THREE.DataTexture(px, SW, SH);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+// ------------------------------------------------------------------ terrain
+
+/**
+ * How far each ground vertex lies below or above the land around it, in
+ * metres: hollows and gullies get painted darker, ridges lighter.
+ * @return {!Float32Array}
+ */
+function hollows() {
+  const w = NX + 1;
+  const h = NY + 1;
+  const r = Math.round(20 / STEP);
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      let sum = 0;
+      for (let o = -r; o <= r; o++) {
+        sum += HEIGHTS[j * w + clamp(i + o, 0, w - 1)];
+      }
+      tmp[j * w + i] = sum / (2 * r + 1);
+    }
+  }
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      let sum = 0;
+      for (let o = -r; o <= r; o++) {
+        sum += tmp[clamp(j + o, 0, h - 1) * w + i];
+      }
+      out[j * w + i] = HEIGHTS[j * w + i] - sum / (2 * r + 1);
+    }
+  }
+  return out;
+}
+
+/**
+ * The hills as one smooth mesh, splatted with painted tiles.
  * @return {!THREE.Mesh}
  */
 function terrain() {
-  const cells = NX * NY;
-  const pos = new Float32Array(cells * 18);
-  const uv = new Float32Array(cells * 12);
-  const col = new Float32Array(cells * 18);
-  const sx = NX * STEP;
-  const sy = NY * STEP;
-  let p = 0;
+  const n = (NX + 1) * (NY + 1);
+  const pos = new Float32Array(n * 3);
+  const nrm = new Float32Array(n * 3);
+  for (let j = 0; j <= NY; j++) {
+    for (let i = 0; i <= NX; i++) {
+      const k = j * (NX + 1) + i;
+      const at = (a, b) => HEIGHTS[clamp(b, 0, NY) * (NX + 1) + clamp(a, 0, NX)];
+      const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * STEP);
+      const dy = (at(i, j + 1) - at(i, j - 1)) / (2 * STEP);
+      const len = Math.hypot(dx, 1, dy);
+      pos.set([X0 + i * STEP, HEIGHTS[k], Y0 + j * STEP], k * 3);
+      nrm.set([-dx / len, 1 / len, -dy / len], k * 3);
+    }
+  }
+  const index = new Uint32Array(NX * NY * 6);
   let q = 0;
-  const corner = (i, j) => {
-    const x = X0 + i * STEP;
-    const y = Y0 + j * STEP;
-    pos[p++] = x;
-    pos[p++] = HEIGHTS[j * (NX + 1) + i];
-    pos[p++] = y;
-    uv[q++] = (x - X0) / sx;
-    uv[q++] = 1 - (y - Y0) / sy;
-  };
   for (let j = 0; j < NY; j++) {
     for (let i = 0; i < NX; i++) {
-      for (let half = 0; half < 2; half++) {
-        const s = p;
-        if (half) {
-          corner(i + 1, j);
-          corner(i, j + 1);
-          corner(i + 1, j + 1);
-        } else {
-          corner(i, j);
-          corner(i, j + 1);
-          corner(i + 1, j);
-        }
-        // steepness from the face normal
-        const ux = pos[s + 3] - pos[s];
-        const uy = pos[s + 4] - pos[s + 1];
-        const uz = pos[s + 5] - pos[s + 2];
-        const vx = pos[s + 6] - pos[s];
-        const vy = pos[s + 7] - pos[s + 1];
-        const vz = pos[s + 8] - pos[s + 2];
-        const nx = uy * vz - uz * vy;
-        const ny = uz * vx - ux * vz;
-        const nz = ux * vy - uy * vx;
-        const up = Math.abs(ny) / Math.hypot(nx, ny, nz);
-        const rock = clamp((0.93 - up) / 0.25, 0, 1);
-        const f = 0.92 + hash(i * 2 + half, j) * 0.14;
-        for (let v = 0; v < 3; v++) {
-          col[s + v * 3] = f * (1 - 0.05 * rock);
-          col[s + v * 3 + 1] = f * (1 - 0.3 * rock);
-          col[s + v * 3 + 2] = f * (1 - 0.45 * rock);
-        }
-      }
+      const k = j * (NX + 1) + i;
+      // the same diagonal as groundAt
+      index.set([k, k + NX + 1, k + 1, k + 1, k + NX + 1, k + NX + 2], q);
+      q += 6;
     }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.computeVertexNormals();
-  const tex = new THREE.CanvasTexture(ground);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 16;
-  const mat = new THREE.MeshLambertMaterial({map: tex, vertexColors: true, flatShading: true});
-  const detail = new THREE.CanvasTexture(brushwork());
-  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
-  detail.anisotropy = 16;
-  // the ground picture is blurry up close: lay tiled brush strokes over it
+  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.setAttribute('hollow', new THREE.BufferAttribute(hollows(), 1));
+  const [splatA, splatB, tint] = splatMaps();
+  const uniforms = {
+    tGrass: {value: paint.grass()},
+    tDirt: {value: paint.dirt()},
+    tRockTop: {value: paint.rockTop()},
+    tRockSide: {value: paint.rockSide()},
+    tCrop: {value: paint.crops()},
+    tForest: {value: paint.forest()},
+    tRed: {value: paint.redEarth()},
+    tNoise: {value: NOISE},
+    tSplatA: {value: splatA},
+    tSplatB: {value: splatB},
+    tTint: {value: tint},
+    mapSize: {value: new THREE.Vector2(W, H)},
+  };
+  const mat = new THREE.MeshLambertMaterial();
   mat.onBeforeCompile = shader => {
-    shader.uniforms.detail = {value: detail};
+    Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec2 vSpot;\nvoid main() {\nvSpot = position.xz / 7.0;');
+      .replace('void main() {', 'attribute float hollow;\nvarying vec3 vWorld;\nvarying vec3 vUp;\nvarying float vHollow;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position;\nvUp = normal;\nvHollow = hollow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'uniform sampler2D detail;\nvarying vec2 vSpot;\nvoid main() {')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(detail, vSpot).rgb * texture2D(detail, vSpot * 0.23 + 0.5).rgb * 4.0;');
+      .replace('void main() {', `${GROUND_PARS}\nvoid main() {`)
+      .replace('#include <map_fragment>', GROUND_MAIN);
   };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }
 
+// -------------------------------------------------------------------- water
+
+// The light of the sun, coming from the south-west in the late afternoon.
+export const SUN = new THREE.Vector3(-0.62, 0.55, 0.56).normalize();
+const NOISE = paint.noiseTexture();
+const WATER_MAT = new THREE.ShaderMaterial({
+  uniforms: THREE.UniformsUtils.merge([
+    THREE.UniformsLib.fog,
+    {
+      time: {value: 0},
+      ripples: {value: null},
+      sunDir: {value: null},
+      sunColor: {value: new THREE.Color('#fff0d0')},
+      skyColor: {value: new THREE.Color('#a8c4dc')},
+      deep: {value: new THREE.Color('#163f5e')},
+      shallow: {value: new THREE.Color('#2f7482')},
+    },
+  ]),
+  vertexShader: WATER_VERTEX,
+  fragmentShader: WATER_FRAGMENT,
+  transparent: true,
+  fog: true,
+});
+WATER_MAT.uniforms.ripples.value = paint.rippleTexture();
+WATER_MAT.uniforms.sunDir.value = SUN;
+
+// The water grid: one vertex every WS metres.
+const WS = 2;
+
 /**
- * A seamless tile of light and dark brush strokes around mid grey, to
- * multiply the ground with.
- * @return {!HTMLCanvasElement}
+ * The water of the ponds and rivers as one mesh. Every vertex knows how
+ * deep the water is there, for the foam and the colour.
+ * @return {!THREE.Mesh}
  */
-function brushwork() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 256;
-  const g = c.getContext('2d');
-  const r = rng(21);
-  g.fillStyle = '#808080';
-  g.fillRect(0, 0, 256, 256);
-  g.lineCap = 'round';
-  for (let i = 0; i < 1400; i++) {
-    const x = r() * 256;
-    const y = r() * 256;
-    const a = -Math.PI / 2 + (r() - 0.5) * 1.2;
-    const len = 4 + r() * 12;
-    const v = r() < 0.5 ? 60 + r() * 40 : 150 + r() * 50;
-    g.strokeStyle = `rgba(${v},${v},${v},0.35)`;
-    g.lineWidth = 1 + r() * 2.5;
-    for (const ox of [-256, 0, 256]) {
-      for (const oy of [-256, 0, 256]) {
-        g.beginPath();
-        g.moveTo(x + ox, y + oy);
-        g.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
-        g.stroke();
+function water() {
+  // key -> [level, flow x, flow y, distance to the water's middle]
+  const wet = new Map();
+  const key = (i, j) => (j + 1000) * 4096 + i + 1000;
+  const mark = (x, y, v) => {
+    const k = key(Math.round(x / WS), Math.round(y / WS));
+    const old = wet.get(k);
+    if (!old || v[3] < old[3]) {
+      wet.set(k, v);
+    }
+  };
+  for (const r of RIVERS) {
+    const reach = r.w / 2 + (r.w > 4 ? 6 : 5);
+    const speed = r.w > 4 ? 0.9 : 0.6;
+    for (let s = 0; s + 3 < r.pts.length; s += 2) {
+      const [ax, ay, bx, by] = [r.pts[s], r.pts[s + 1], r.pts[s + 2], r.pts[s + 3]];
+      const len = Math.hypot(bx - ax, by - ay) || 1;
+      const fx = ((bx - ax) / len) * r.flow * speed;
+      const fy = ((by - ay) / len) * r.flow * speed;
+      for (let y = Math.floor((Math.min(ay, by) - reach) / WS); y <= Math.ceil((Math.max(ay, by) + reach) / WS); y++) {
+        for (let x = Math.floor((Math.min(ax, bx) - reach) / WS); x <= Math.ceil((Math.max(ax, bx) + reach) / WS); x++) {
+          const [d, t] = toSegment(x * WS, y * WS, r.pts, s);
+          if (d < reach) {
+            mark(x * WS, y * WS, [r.level[s / 2] + (r.level[s / 2 + 1] - r.level[s / 2]) * t, fx, fy, d]);
+          }
+        }
       }
     }
   }
-  return c;
+  for (const pond of PONDS) {
+    const xs = pond.p.filter((_, i) => i % 2 === 0);
+    const ys = pond.p.filter((_, i) => i % 2 === 1);
+    for (let y = Math.floor((Math.min(...ys) - 6) / WS); y <= Math.ceil((Math.max(...ys) + 6) / WS); y++) {
+      for (let x = Math.floor((Math.min(...xs) - 6) / WS); x <= Math.ceil((Math.max(...xs) + 6) / WS); x++) {
+        if (signedDistance(x * WS, y * WS, pond.p) < 5) {
+          mark(x * WS, y * WS, [pond.level, 0, 0, -1]);
+        }
+      }
+    }
+  }
+  const pos = [];
+  const depth = [];
+  const flow = [];
+  const at = new Map();
+  const vertex = k => {
+    if (!at.has(k)) {
+      const v = wet.get(k);
+      const x = ((k % 4096) - 1000) * WS;
+      const y = (Math.floor(k / 4096) - 1000) * WS;
+      at.set(k, pos.length / 3);
+      pos.push(x, v[0], y);
+      depth.push(v[0] - groundAt(x, y));
+      flow.push(v[1], v[2]);
+    }
+    return at.get(k);
+  };
+  const index = [];
+  for (const k of wet.keys()) {
+    const quad = [k, k + 1, k + 4096, k + 4097];
+    if (!quad.every(q => wet.has(q))) {
+      continue;
+    }
+    const v = quad.map(vertex);
+    if (v.every(i => depth[i] < -0.05)) {
+      continue;
+    }
+    index.push(v[0], v[2], v[1], v[1], v[2], v[3]);
+  }
+  ditches(pos, depth, flow, index);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('depth', new THREE.Float32BufferAttribute(depth, 1));
+  geo.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2));
+  geo.setIndex(index);
+  const mesh = new THREE.Mesh(geo, WATER_MAT);
+  mesh.renderOrder = 1;
+  return mesh;
 }
 
-function ponds(group) {
-  const mat = new THREE.MeshPhongMaterial({
-    color: '#3f8fbf',
-    specular: '#cfe8ff',
-    shininess: 90,
-    transparent: true,
-    opacity: 0.85,
-    flatShading: true,
-  });
-  for (const a of WATER) {
-    const shape = new THREE.Shape();
-    let lo = Infinity;
-    for (let i = 0; i < a.p.length; i += 2) {
-      shape[i ? 'lineTo' : 'moveTo'](a.p[i], -a.p[i + 1]);
-      lo = Math.min(lo, groundAt(a.p[i], a.p[i + 1]));
+/**
+ * Adds the ditches and drains: thin strips of water lying on the ground.
+ * @param {!Array<number>} pos
+ * @param {!Array<number>} depth
+ * @param {!Array<number>} flow
+ * @param {!Array<number>} index
+ */
+function ditches(pos, depth, flow, index) {
+  for (const road of MAP.roads.filter(r => r.t === 'ditch' || r.t === 'drain')) {
+    const c = course(road);
+    const half = road.w / 2 + 0.4;
+    for (let s = 0; s < c.pts.length; s += 2) {
+      const a = Math.max(0, s - 2);
+      const b = Math.min(c.pts.length - 2, s + 2);
+      const len = Math.hypot(c.pts[b] - c.pts[a], c.pts[b + 1] - c.pts[a + 1]) || 1;
+      const tx = (c.pts[b] - c.pts[a]) / len;
+      const ty = (c.pts[b + 1] - c.pts[a + 1]) / len;
+      const base = pos.length / 3;
+      for (const side of [-1, 0, 1]) {
+        const x = c.pts[s] - ty * half * side;
+        const y = c.pts[s + 1] + tx * half * side;
+        pos.push(x, groundAt(x, y) + 0.12, y);
+        depth.push(side ? 0 : 0.45);
+        flow.push(tx * c.flow * 0.4, ty * c.flow * 0.4);
+      }
+      if (s) {
+        for (const o of [0, 1]) {
+          index.push(base - 3 + o, base + o, base - 2 + o, base - 2 + o, base + o, base + 1 + o);
+        }
+      }
     }
-    const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), mat);
-    mesh.position.y = lo + 0.35;
-    mesh.receiveShadow = true;
-    group.add(mesh);
   }
 }
 
-// --------------------------------------------------------------------- sky
+// ---------------------------------------------------------------------- sky
+
+const SKY_UNIFORMS = {
+  top: {value: new THREE.Color('#2a63b8')},
+  horizon: {value: new THREE.Color('#bcd4dc')},
+  glow: {value: new THREE.Color('#f0cf96')},
+  sunDir: {value: SUN},
+  sunColor: {value: new THREE.Color('#fff0c8')},
+  time: {value: 0},
+  tNoise: {value: NOISE},
+  tClouds: {value: paint.clouds()},
+};
 
 /**
- * A dome of sky, deep blue above and hazy at the horizon.
- * @param {!THREE.Color} haze
+ * A painted dome of sky: deep blue above, a warm haze at the horizon, the
+ * glow of the sun and drifting clouds.
+ * @param {!THREE.Color} haze The colour of the fog, for the horizon.
  * @return {!THREE.Mesh}
  */
 export function sky(haze) {
+  SKY_UNIFORMS.horizon.value = haze;
   return new THREE.Mesh(
-    new THREE.SphereGeometry(900, 24, 12),
+    new THREE.SphereGeometry(2000, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
-      uniforms: {top: {value: new THREE.Color('#2f6fc0')}, haze: {value: haze}},
-      vertexShader: `varying float up;
-        void main() {
-          up = normalize(position).y;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: `uniform vec3 top; uniform vec3 haze; varying float up;
-        void main() {
-          gl_FragColor = vec4(mix(haze, top, pow(clamp(up, 0.0, 1.0), 0.55)), 1.0);
-          #include <colorspace_fragment>
-        }`,
+      toneMapped: false,
+      uniforms: SKY_UNIFORMS,
+      vertexShader: SKY_VERTEX,
+      fragmentShader: SKY_FRAGMENT,
     })
   );
 }
 
 /**
- * Fat low-poly clouds.
- * @return {!THREE.Group}
+ * Moves the water and the clouds on.
+ * @param {number} dt Seconds since the last frame.
  */
-function clouds() {
-  const group = new THREE.Group();
-  const r = rng(9);
-  const mat = new THREE.MeshLambertMaterial({color: '#ffffff', emissive: '#8090a0', flatShading: true, fog: false});
-  for (let c = 0; c < 26; c++) {
-    const cloud = new THREE.Group();
-    for (let k = 0; k < 6; k++) {
-      const puff = new THREE.Mesh(lumpy(new THREE.IcosahedronGeometry(1, 0), 0.15, c * 10 + k), mat);
-      const s = 18 + r() * 22;
-      puff.scale.set(s * 1.4, s * 0.6, s);
-      puff.position.set((k - 3) * 22 + r() * 10, r() * 10, r() * 30 - 15);
-      cloud.add(puff);
-    }
-    cloud.position.set(-400 + r() * (W + 800), 260 + r() * 90, -400 + r() * (H + 800));
-    group.add(cloud);
-  }
-  return group;
+export function update(dt) {
+  WATER_MAT.uniforms.time.value += dt;
+  SKY_UNIFORMS.time.value += dt;
 }
 
 /**
@@ -821,7 +1333,6 @@ export function banner(x, y) {
 export function build(scene) {
   paintGround();
   const group = new THREE.Group();
-  group.add(terrain(), clouds());
-  ponds(group);
+  group.add(terrain(), water());
   scene.add(group);
 }
