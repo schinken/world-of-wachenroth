@@ -2,6 +2,24 @@
  * @fileoverview GLSL for the ground, the water and the sky.
  */
 
+// The height of the ground at a grid point, on the same triangles as
+// groundAt. Needs the uniforms tHeight, grid and gridSize.
+const HEIGHT_AT = /* glsl */ `
+float heightAt(vec2 g) {
+  g = clamp(g, vec2(0.0), gridSize);
+  vec2 i = min(floor(g), gridSize - 1.0);
+  vec2 f = g - i;
+  ivec2 c = ivec2(i);
+  float h00 = texelFetch(tHeight, c, 0).r;
+  float h10 = texelFetch(tHeight, c + ivec2(1, 0), 0).r;
+  float h01 = texelFetch(tHeight, c + ivec2(0, 1), 0).r;
+  float h11 = texelFetch(tHeight, c + ivec2(1, 1), 0).r;
+  return f.x + f.y < 1.0
+    ? h00 + (h10 - h00) * f.x + (h01 - h00) * f.y
+    : h11 + (h01 - h11) * (1.0 - f.x) + (h10 - h11) * (1.0 - f.y);
+}
+`;
+
 // Ground, vertex side: one patch of 16 x 16 cells drawn once per node of the
 // quadtree (CDLOD). Heights come from a texture of the 2.5 m grid; far nodes
 // use every 2nd, 4th... grid point and morph smoothly into the next coarser
@@ -17,21 +35,7 @@ uniform vec2 lodRange;
 attribute vec4 node;
 varying vec3 vWorld;
 
-// The height at a grid point, on the same triangles as groundAt.
-float heightAt(vec2 g) {
-  g = clamp(g, vec2(0.0), gridSize);
-  vec2 i = min(floor(g), gridSize - 1.0);
-  vec2 f = g - i;
-  ivec2 c = ivec2(i);
-  float h00 = texelFetch(tHeight, c, 0).r;
-  float h10 = texelFetch(tHeight, c + ivec2(1, 0), 0).r;
-  float h01 = texelFetch(tHeight, c + ivec2(0, 1), 0).r;
-  float h11 = texelFetch(tHeight, c + ivec2(1, 1), 0).r;
-  return f.x + f.y < 1.0
-    ? h00 + (h10 - h00) * f.x + (h01 - h00) * f.y
-    : h11 + (h01 - h11) * (1.0 - f.x) + (h10 - h11) * (1.0 - f.y);
-}
-
+${HEIGHT_AT}
 // How far a grid point has morphed into the level above the given one.
 float morph(vec2 g, float level) {
   float r = lodRange.x * exp2(level);
@@ -194,15 +198,12 @@ export const GROUND_MAIN = /* glsl */ `
 `;
 
 export const WATER_VERTEX = /* glsl */ `
-attribute float depth;
 attribute vec2 flow;
 varying vec3 vPos;
-varying float vDepth;
 varying vec2 vFlow;
 #include <fog_pars_vertex>
 void main() {
   vPos = position;
-  vDepth = depth;
   vFlow = flow;
   vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mvPosition;
@@ -214,19 +215,24 @@ export const WATER_FRAGMENT = /* glsl */ `
 uniform float time;
 uniform sampler2D ripples;
 uniform vec3 sunDir, sunColor, skyColor, deep, shallow;
+uniform sampler2D tHeight;
+uniform vec3 grid;
+uniform vec2 gridSize;
 varying vec3 vPos;
-varying float vDepth;
 varying vec2 vFlow;
 #include <fog_pars_fragment>
+${HEIGHT_AT}
 void main() {
   vec2 p = vPos.xz;
+  // the depth is measured on the ground below, pixel by pixel
+  float depth = vPos.y - heightAt((p - grid.xy) / grid.z);
   vec2 f = vFlow * time;
   vec4 a = texture2D(ripples, (p - f) / 9.0 + vec2(time * 0.011, time * 0.004));
   vec4 b = texture2D(ripples, mat2(0.8, -0.6, 0.6, 0.8) * (p - f * 1.3) / 5.3 - vec2(time * 0.006, time * 0.013));
   vec3 nrm = normalize(vec3((a.x + b.x - 1.0) * 0.35, 1.0, (a.y + b.y - 1.0) * 0.35));
   vec3 v = normalize(cameraPosition - vPos);
   float fres = pow(1.0 - max(dot(nrm, v), 0.0), 3.0);
-  vec3 col = mix(shallow, deep, smoothstep(0.05, 0.9, vDepth));
+  vec3 col = mix(shallow, deep, smoothstep(0.05, 0.9, depth));
   col = mix(col, skyColor, 0.03 + fres * 0.35);
   // painted ripple lines where the two layers of waves meet
   float line = smoothstep(0.045, 0.0, abs(a.a - b.a));
@@ -235,11 +241,11 @@ void main() {
   float rv = max(dot(r, v), 0.0);
   col += sunColor * (pow(rv, 12.0) * 0.12 + pow(rv, 160.0) * 1.4);
   // foam where the water meets the shore
-  float foam = smoothstep(0.2, 0.0, vDepth + (a.a + b.a - 1.0) * 0.18);
-  float lace = smoothstep(0.35, 0.1, vDepth) * smoothstep(0.03, 0.0, abs(a.a - 0.5 - vDepth * 0.2)) * 0.3;
+  float foam = smoothstep(0.2, 0.0, depth + (a.a + b.a - 1.0) * 0.18);
+  float lace = smoothstep(0.35, 0.1, depth) * smoothstep(0.03, 0.0, abs(a.a - 0.5 - depth * 0.2)) * 0.3;
   col = mix(col, vec3(0.9, 0.95, 0.93), clamp(foam + lace, 0.0, 1.0) * 0.85);
-  float alpha = mix(0.68, 0.93, smoothstep(0.0, 0.9, vDepth));
-  alpha = max(alpha, foam * 0.9) * smoothstep(-0.02, 0.06, vDepth);
+  float alpha = mix(0.68, 0.93, smoothstep(0.0, 0.9, depth));
+  alpha = max(alpha, foam * 0.9) * smoothstep(-0.02, 0.06, depth);
   gl_FragColor = vec4(col, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>

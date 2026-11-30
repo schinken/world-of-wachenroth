@@ -590,6 +590,14 @@ function carve() {
   }
 }
 carve();
+// The ground's heights for the shaders: the terrain and the water's depth.
+const HEIGHT_TEX = new THREE.DataTexture(HEIGHTS, NX + 1, NY + 1, THREE.RedFormat, THREE.FloatType);
+HEIGHT_TEX.needsUpdate = true;
+const GRID = {
+  tHeight: {value: HEIGHT_TEX},
+  grid: {value: new THREE.Vector3(X0, Y0, STEP)},
+  gridSize: {value: new THREE.Vector2(NX, NY)},
+};
 
 // ------------------------------------------------------------------ ground
 
@@ -1206,14 +1214,10 @@ function terrain() {
   TERRAIN.node = new THREE.InstancedBufferAttribute(new Float32Array(NODES * 4), 4).setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('node', TERRAIN.node);
   geo.instanceCount = 0;
-  const heights = new THREE.DataTexture(HEIGHTS, NX + 1, NY + 1, THREE.RedFormat, THREE.FloatType);
-  heights.needsUpdate = true;
   const [splatA, splatB, tint] = splatMaps();
   const uniforms = {
-    tHeight: {value: heights},
+    ...GRID,
     tShade: {value: shading()},
-    grid: {value: new THREE.Vector3(X0, Y0, STEP)},
-    gridSize: {value: new THREE.Vector2(NX, NY)},
     lodRange: {value: new THREE.Vector2(LOD0, MORPH)},
     tGrass: {value: paint.grass()},
     tDirt: {value: paint.dirt()},
@@ -1269,6 +1273,7 @@ const WATER_MAT = new THREE.ShaderMaterial({
       shallow: {value: new THREE.Color('#2f7482')},
     },
   ]),
+
   vertexShader: WATER_VERTEX,
   fragmentShader: WATER_FRAGMENT,
   transparent: true,
@@ -1276,13 +1281,15 @@ const WATER_MAT = new THREE.ShaderMaterial({
 });
 WATER_MAT.uniforms.ripples.value = paint.rippleTexture();
 WATER_MAT.uniforms.sunDir.value = SUN;
+Object.assign(WATER_MAT.uniforms, GRID);
 
-// The water grid: one vertex every WS metres.
-const WS = 2;
+// The water grid: one vertex every WS metres. The depth is measured per pixel,
+// so the grid only carries the level and the flow.
+const WS = 6;
 
 /**
- * The water of the ponds and rivers as one mesh. Every vertex knows how
- * deep the water is there, for the foam and the colour.
+ * The water of the ponds and rivers as one mesh: a coarse grid with the
+ * water's level and flow. The shader measures the depth on the ground.
  * @return {!THREE.Mesh}
  */
 function water() {
@@ -1297,7 +1304,7 @@ function water() {
     }
   };
   for (const r of RIVERS) {
-    const reach = r.w / 2 + (r.w > 4 ? 6 : 5);
+    const reach = r.w / 2 + (r.w > 4 ? 6 : 5) + WS * 0.75;
     const speed = r.w > 4 ? 0.9 : 0.6;
     for (let s = 0; s + 3 < r.pts.length; s += 2) {
       const [ax, ay, bx, by] = [r.pts[s], r.pts[s + 1], r.pts[s + 2], r.pts[s + 3]];
@@ -1317,17 +1324,18 @@ function water() {
   for (const pond of PONDS) {
     const xs = pond.p.filter((_, i) => i % 2 === 0);
     const ys = pond.p.filter((_, i) => i % 2 === 1);
-    for (let y = Math.floor((Math.min(...ys) - 6) / WS); y <= Math.ceil((Math.max(...ys) + 6) / WS); y++) {
-      for (let x = Math.floor((Math.min(...xs) - 6) / WS); x <= Math.ceil((Math.max(...xs) + 6) / WS); x++) {
-        if (signedDistance(x * WS, y * WS, pond.p) < 5) {
+    const m = 6 + WS;
+    for (let y = Math.floor((Math.min(...ys) - m) / WS); y <= Math.ceil((Math.max(...ys) + m) / WS); y++) {
+      for (let x = Math.floor((Math.min(...xs) - m) / WS); x <= Math.ceil((Math.max(...xs) + m) / WS); x++) {
+        if (signedDistance(x * WS, y * WS, pond.p) < 5 + WS * 0.75) {
           mark(x * WS, y * WS, [pond.level, 0, 0, -1]);
         }
       }
     }
   }
   const pos = [];
-  const depth = [];
   const flow = [];
+  const dry = [];
   const at = new Map();
   const vertex = k => {
     if (!at.has(k)) {
@@ -1336,7 +1344,7 @@ function water() {
       const y = (Math.floor(k / 4096) - 1000) * WS;
       at.set(k, pos.length / 3);
       pos.push(x, v[0], y);
-      depth.push(v[0] - groundAt(x, y));
+      dry.push(groundAt(x, y) - v[0]);
       flow.push(v[1], v[2]);
     }
     return at.get(k);
@@ -1348,54 +1356,19 @@ function water() {
       continue;
     }
     const v = quad.map(vertex);
-    if (v.every(i => depth[i] < -0.05)) {
+    // the banks rise fast: a cell well above the water on every corner is dry
+    if (v.every(i => dry[i] > 1.5)) {
       continue;
     }
     index.push(v[0], v[2], v[1], v[1], v[2], v[3]);
   }
-  ditches(pos, depth, flow, index);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('depth', new THREE.Float32BufferAttribute(depth, 1));
   geo.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2));
   geo.setIndex(index);
   const mesh = new THREE.Mesh(geo, WATER_MAT);
   mesh.renderOrder = 1;
   return mesh;
-}
-
-/**
- * Adds the ditches and drains: thin strips of water lying on the ground.
- * @param {!Array<number>} pos
- * @param {!Array<number>} depth
- * @param {!Array<number>} flow
- * @param {!Array<number>} index
- */
-function ditches(pos, depth, flow, index) {
-  for (const road of MAP.roads.filter(r => r.t === 'ditch' || r.t === 'drain')) {
-    const c = course(road);
-    const half = road.w / 2 + 0.4;
-    for (let s = 0; s < c.pts.length; s += 2) {
-      const a = Math.max(0, s - 2);
-      const b = Math.min(c.pts.length - 2, s + 2);
-      const len = Math.hypot(c.pts[b] - c.pts[a], c.pts[b + 1] - c.pts[a + 1]) || 1;
-      const tx = (c.pts[b] - c.pts[a]) / len;
-      const ty = (c.pts[b + 1] - c.pts[a + 1]) / len;
-      const base = pos.length / 3;
-      for (const side of [-1, 0, 1]) {
-        const x = c.pts[s] - ty * half * side;
-        const y = c.pts[s + 1] + tx * half * side;
-        pos.push(x, groundAt(x, y) + 0.12, y);
-        depth.push(side ? 0 : 0.45);
-        flow.push(tx * c.flow * 0.4, ty * c.flow * 0.4);
-      }
-      if (s) {
-        for (const o of [0, 1]) {
-          index.push(base - 3 + o, base + o, base - 2 + o, base - 2 + o, base + o, base + 1 + o);
-        }
-      }
-    }
-  }
 }
 
 // ---------------------------------------------------------------------- sky
@@ -1413,14 +1386,15 @@ const SKY_UNIFORMS = {
 
 /**
  * A painted dome of sky: deep blue above, a warm haze at the horizon, the
- * glow of the sun and drifting clouds.
+ * glow of the sun and drifting clouds. The shader paints by direction, so a
+ * box around the camera, inside the far plane, does as well as a sphere.
  * @param {!THREE.Color} haze The colour of the fog, for the horizon.
  * @return {!THREE.Mesh}
  */
 export function sky(haze) {
   SKY_UNIFORMS.horizon.value = haze;
   const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(2000, 32, 16),
+    new THREE.BoxGeometry(2000, 2000, 2000),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
