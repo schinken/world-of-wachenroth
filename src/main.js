@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import {animate, lod, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as houses from './houses.js';
 import * as hud from './hud.js';
 import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
@@ -17,8 +17,11 @@ const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ scene
 
-const renderer = new THREE.WebGLRenderer({antialias: true});
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
+// Pixels per CSS pixel: as sharp as the screen allows up to 1.5, less while
+// the frames come too slowly (see sharpness()).
+let ratio = Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(ratio);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -39,8 +42,12 @@ const sun = new THREE.DirectionalLight('#ffd8a0', 3.0);
 // late afternoon, from the south-west
 const SUN = world.SUN.clone().multiplyScalar(220);
 sun.castShadow = true;
+// The shadows cover a square this many metres either side of a point a little
+// ahead of the hero, where the camera looks.
+const SHADE = 90;
+const SHADE_AHEAD = 25;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, {left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 500});
+Object.assign(sun.shadow.camera, {left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 10, far: 500});
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 // soft painted shadows, never black
@@ -181,7 +188,7 @@ function spawn(m) {
   Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1});
   m.model.fallen = 0;
   m.model.root.visible = true;
-  m.plate.querySelector('b').textContent = m.name;
+  m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
 }
 
 const mobs = [];
@@ -262,6 +269,28 @@ for (const den of CRITTER_DENS) {
   }
 }
 
+// Beyond this many metres from the hero, beasts, critters and villagers are
+// not drawn at all.
+const SHOW = 150;
+
+/**
+ * Shows a model only near the hero, and cheaper the further it is from the
+ * camera.
+ * @param {!Object} model
+ * @param {number} x
+ * @param {number} y
+ * @param {number} d From the hero.
+ * @return {boolean} Whether it shows.
+ */
+function seen(model, x, y, d) {
+  const show = d < SHOW;
+  model.root.visible = show;
+  if (show) {
+    lod(model, Math.hypot(x - camera.position.x, y - camera.position.z));
+  }
+  return show;
+}
+
 /**
  * Critters wander about their den and run off when the hero comes close.
  * @param {number} dt
@@ -269,9 +298,7 @@ for (const den of CRITTER_DENS) {
 function moveCritters(dt) {
   for (const c of critters) {
     const d = distTo(c);
-    const shown = d < 150;
-    c.model.root.visible = shown;
-    if (!shown) {
+    if (!seen(c.model, c.x, c.y, d)) {
       continue;
     }
     c.speed = 0;
@@ -354,8 +381,28 @@ function placeCamera() {
   me.model.root.visible = pos.distanceTo(head) > 2;
   camera.lookAt(head);
   sky.position.copy(pos);
-  sun.target.position.copy(head);
-  sun.position.copy(head).add(SUN);
+  aimShadows(head);
+}
+
+// The sun's own axes across the shadow map (as its camera's lookAt makes them).
+const SUN_X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize();
+const SUN_Y = new THREE.Vector3().crossVectors(SUN, SUN_X).normalize();
+const shadeAt = new THREE.Vector3();
+
+/**
+ * Centres the sun's shadows ahead of the hero, moved only in whole texels of
+ * the shadow map so their edges do not crawl as the hero walks.
+ * @param {!THREE.Vector3} head
+ */
+function aimShadows(head) {
+  shadeAt.set(head.x + Math.sin(view.yaw) * SHADE_AHEAD, head.y, head.z + Math.cos(view.yaw) * SHADE_AHEAD);
+  const texel = (2 * SHADE) / sun.shadow.mapSize.x;
+  const x = shadeAt.dot(SUN_X);
+  const y = shadeAt.dot(SUN_Y);
+  shadeAt.addScaledVector(SUN_X, Math.round(x / texel) * texel - x);
+  shadeAt.addScaledVector(SUN_Y, Math.round(y / texel) * texel - y);
+  sun.target.position.copy(shadeAt);
+  sun.position.copy(shadeAt).add(SUN);
 }
 
 /**
@@ -994,9 +1041,8 @@ function moveBeasts(dt) {
         m.ty = m.y;
       }
     }
-    const shown = d < 240;
-    m.model.root.visible = shown && (!m.dead || m.deadFor < 10);
-    if (shown) {
+    if (seen(m.model, m.x, m.y, d)) {
+      m.model.root.visible = !m.dead || m.deadFor < 10;
       m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
       m.model.root.rotation.y = m.face;
       animate(m.model, dt, m.speed);
@@ -1066,9 +1112,6 @@ function drawHud(now) {
       hp: m.hp / m.maxHp,
       selected: t === m,
     });
-    if (!m.dead) {
-      m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
-    }
   }
   for (const it of items) {
     const show = !it.away && wanted(it.what);
@@ -1087,12 +1130,38 @@ function drawHud(now) {
 
 let last = performance.now();
 let saved = 0;
+const spans = [];
+
+/**
+ * Renders fewer pixels while the frames come too slowly: most of a frame is
+ * shading pixels, so this is what helps a slow GPU most.
+ * ponytail: only ever steps down, so a long stall (another app busy) costs
+ * sharpness for the session; step back up after a long fast stretch if that
+ * matters.
+ * @param {number} ms Since the last frame.
+ */
+function sharpness(ms) {
+  spans.push(ms);
+  if (spans.length < 90) {
+    return;
+  }
+  spans.sort((a, b) => a - b);
+  const slow = spans[45] > 22;
+  spans.length = 0;
+  if (!slow || ratio <= 1) {
+    return;
+  }
+  ratio = Math.max(1, ratio - 0.25);
+  renderer.setPixelRatio(ratio);
+  resize();
+}
 /**
  * One frame.
  * @param {number} now
  */
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
+  sharpness(now - last);
   last = now;
   if (running) {
     moveHero(dt);
@@ -1104,6 +1173,9 @@ function frame(now) {
     }
     for (const n of npcs) {
       const d = distTo(n);
+      if (!seen(n.model, n.x, n.y, d)) {
+        continue;
+      }
       if (d < 12) {
         n.face += Math.atan2(Math.sin(Math.atan2(me.x - n.x, me.y - n.y) - n.face), Math.cos(Math.atan2(me.x - n.x, me.y - n.y) - n.face)) * Math.min(1, dt * 4);
       }

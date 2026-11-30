@@ -30,10 +30,26 @@ export function rng(seed) {
 /**
  * An empty model under construction.
  * @param {number} size Texture size in pixels, for the tiles.
+ * @param {number=} detail Share of the drawn segments round each tube; below
+ *     0.5 every other ring is left out as well.
  * @return {!Object}
  */
-export function kit(size) {
-  return {size, bones: [], names: new Map(), pos: [], nrm: [], uv: [], skin: [], weight: [], index: []};
+export function kit(size, detail = 1) {
+  return {size, detail, bones: [], names: new Map(), pos: [], nrm: [], uv: [], skin: [], weight: [], index: []};
+}
+
+/**
+ * How many segments go round a tube at a level of detail: even, so the front
+ * and back keep a corner each, and never fewer than four.
+ * @param {number} seg As drawn at full detail.
+ * @param {number} detail
+ * @return {number}
+ */
+function segments(seg, detail) {
+  if (detail >= 1) {
+    return seg;
+  }
+  return Math.max(4, 2 * Math.round((seg * detail) / 2));
 }
 
 /**
@@ -144,7 +160,10 @@ function pushMesh(k, pts, tris, same, matrix) {
  *     dome, shape(p, u, v, ring), matrix, bone
  */
 export function loft(k, rings, o) {
-  const seg = o.seg || 10;
+  const seg = segments(o.seg || 10, k.detail);
+  // far away, every other ring of a long tube goes (the ends stay)
+  const kept = rings.map((r, i) => i).filter(i => k.detail >= 0.5 || rings.length < 4 || i % 2 === 0 || i === rings.length - 1);
+  rings = kept.map(i => rings[i]);
   const front = new V3(...(o.front || [0, 0, 1]));
   const pts = rings.map(r => new V3(...r.at));
   const n = rings.length;
@@ -177,7 +196,7 @@ export function loft(k, rings, o) {
         .addScaledVector(a, c * (c > 0 ? rf : rb))
         .addScaledVector(b, s * rs);
       if (o.shape) {
-        o.shape(p, u, v, i, j);
+        o.shape(p, u, v, kept[i], j);
       }
       same.push(j === seg ? i * (seg + 1) : out.length);
       out.push(p);

@@ -7,6 +7,30 @@ import {ground, onGround, PX} from './world.js';
 
 const $ = id => document.getElementById(id);
 
+// The frames, bars and plates are refreshed every frame; these only touch the
+// page when something changed, so the browser does not lay it out again.
+
+/**
+ * @param {!Element} el
+ * @param {string} text
+ */
+function setText(el, text) {
+  if (el.textContent !== text) {
+    el.textContent = text;
+  }
+}
+
+/**
+ * @param {!Element} el
+ * @param {string} name
+ * @param {string} value
+ */
+function setStyle(el, name, value) {
+  if (el.style[name] !== value) {
+    el.style[name] = value;
+  }
+}
+
 /**
  * Fills a unit frame: name, level, health and rage.
  * @param {string} id 'unit' or 'target'
@@ -14,17 +38,24 @@ const $ = id => document.getElementById(id);
  */
 export function frame(id, u) {
   const el = $(id);
-  el.hidden = !u;
+  if (el.hidden !== !u) {
+    el.hidden = !u;
+  }
   if (!u) {
     return;
   }
-  el.className = `frame ${u.hostile ? 'hostile' : 'friendly'} ${u.elite ? 'elite' : ''}`;
-  el.querySelector('.name').textContent = u.name;
-  el.querySelector('.lvl').textContent = u.elite ? `${u.level}+` : u.level;
-  el.querySelector('.portrait').textContent = u.icon;
+  const cls = `frame ${u.hostile ? 'hostile' : 'friendly'} ${u.elite ? 'elite' : ''}`;
+  if (el.className !== cls) {
+    el.className = cls;
+  }
+  setText(el.querySelector('.name'), u.name);
+  setText(el.querySelector('.lvl'), u.elite ? `${u.level}+` : `${u.level}`);
+  setText(el.querySelector('.portrait'), u.icon);
   bar(el.querySelector('.hp'), u.hp, u.maxHp);
   const rage = el.querySelector('.rage');
-  rage.hidden = u.rage === undefined;
+  if (rage.hidden !== (u.rage === undefined)) {
+    rage.hidden = u.rage === undefined;
+  }
   if (u.rage !== undefined) {
     bar(rage, u.rage, 100);
   }
@@ -37,8 +68,8 @@ export function frame(id, u) {
  * @param {number} max
  */
 function bar(el, v, max) {
-  el.firstElementChild.style.width = `${(100 * Math.max(0, v)) / max}%`;
-  el.lastElementChild.textContent = `${Math.max(0, Math.ceil(v))} / ${max}`;
+  setStyle(el.firstElementChild, 'width', `${+((100 * Math.max(0, v)) / max).toFixed(1)}%`);
+  setText(el.lastElementChild, `${Math.max(0, Math.ceil(v))} / ${max}`);
 }
 
 /**
@@ -49,7 +80,7 @@ function bar(el, v, max) {
  */
 export function xp(xp, need, level) {
   bar($('xp'), xp, need);
-  $('xp').lastElementChild.textContent = `Stufe ${level} · ${xp} / ${need} EP`;
+  setText($('xp').lastElementChild, `Stufe ${level} · ${xp} / ${need} EP`);
 }
 
 /**
@@ -59,7 +90,10 @@ export function xp(xp, need, level) {
 export function actions(slots) {
   slots.forEach((s, i) => {
     const el = $('bar').children[i];
-    el.style.setProperty('--cd', s.left > 0 ? `${(360 * s.left) / s.total}deg` : '0deg');
+    const cd = s.left > 0 ? `${Math.round((360 * s.left) / s.total)}deg` : '0deg';
+    if (el.style.getPropertyValue('--cd') !== cd) {
+      el.style.setProperty('--cd', cd);
+    }
     el.classList.toggle('off', !s.ok);
     el.classList.toggle('on', !!s.active);
   });
@@ -156,16 +190,18 @@ export function plate(name, kind, title = '') {
  */
 export function place(el, at, o = {}) {
   if (!at) {
-    el.style.display = 'none';
+    setStyle(el, 'display', 'none');
     return;
   }
-  el.style.display = '';
+  setStyle(el, 'display', '');
   el.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`;
-  el.dataset.mark = o.mark || '';
+  if (el.dataset.mark !== (o.mark || '')) {
+    el.dataset.mark = o.mark || '';
+  }
   el.classList.toggle('selected', !!o.selected);
   el.classList.toggle('hurt', o.hp !== undefined && o.hp < 1);
   if (o.hp !== undefined) {
-    el.querySelector('.hp i').style.width = `${o.hp * 100}%`;
+    setStyle(el.querySelector('.hp i'), 'width', `${+(o.hp * 100).toFixed(1)}%`);
   }
 }
 
@@ -237,10 +273,12 @@ export function dialog(d) {
  */
 export function cast(c) {
   const el = $('cast');
-  el.hidden = !c;
+  if (el.hidden !== !c) {
+    el.hidden = !c;
+  }
   if (c) {
-    el.firstElementChild.style.width = `${(100 * c.t) / c.total}%`;
-    el.lastElementChild.textContent = c.label;
+    setStyle(el.firstElementChild, 'width', `${+((100 * c.t) / c.total).toFixed(1)}%`);
+    setText(el.lastElementChild, c.label);
   }
 }
 
@@ -254,6 +292,7 @@ export function dead(show) {
 
 const mini = $('minimap').querySelector('canvas');
 const mg = mini.getContext('2d');
+let drawn = '';
 /**
  * The round map in the corner: the painted ground around you, north up,
  * with quest givers and your arrow.
@@ -263,6 +302,11 @@ const mg = mini.getContext('2d');
  * @param {!Array<{x: number, y: number, mark: string}>} pins
  */
 export function minimap(x, y, face, pins) {
+  const key = `${x.toFixed(1)} ${y.toFixed(1)} ${face.toFixed(2)} ${pins.map(p => p.mark).join()}`;
+  if (key === drawn) {
+    return;
+  }
+  drawn = key;
   const size = mini.width;
   const span = 260; // metres across
   const [gx, gy] = onGround(x, y);
