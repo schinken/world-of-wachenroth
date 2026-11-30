@@ -1222,6 +1222,16 @@ function corners(L, q, R, H, F, reach) {
     const my = n1[1] + n2[1];
     const k = 1 / Math.max(0.3, (mx * n1[0] + my * n1[1]));
     const twist = -Math.atan2(n2[1], n2[0]);
+    const sq = H.post === 'woodDark' || H.post === 'postIron';
+    if (!H.jetty && L.low.t === L.up.t) {
+      // without jetties one post runs up all storeys
+      const x = c[0] + mx * k * 0.06;
+      const y = c[1] + my * k * 0.06;
+      const z1 = Math.min(F.base + F.n * F.sh, roofZ(R, x, y) - 0.05);
+      rod(L.low.t, [x, F.base - 0.3, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      rod(H.far, [x, F.base - 0.3, y], [x, z1, y], 0.46, 0.44, 4, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      continue;
+    }
     for (let s = 0; s < F.n; s++) {
       const off = H.jetty * s + 0.06;
       const x = c[0] + mx * k * off;
@@ -1229,7 +1239,6 @@ function corners(L, q, R, H, F, reach) {
       const z0 = s === 0 ? F.base - 0.3 : F.base + s * F.sh;
       const z1 = Math.min(F.base + (s + 1) * F.sh, roofZ(R, x, y) - 0.05);
       const m = s === 0 ? L.low.t : L.up.t;
-      const sq = H.post === 'woodDark' || H.post === 'postIron';
       rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist, [-mx, 0, -my]);
       if (s === F.n - 1) {
         // far away one post from the plinth up
@@ -1300,9 +1309,12 @@ function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   const out = z => o + 0.32 * clamp((base - z) / 1.4, 0, 1);
   const a = z => (s0 <= -o + 1e-6 ? -out(z) : s0);
   const b = z => (s1 >= len + o - 1e-6 ? len + out(z) : s1);
-  for (let z1 = base; z1 > lo - 0.6; z1 -= 1) {
-    const z0 = Math.max(lo - 0.6, z1 - 1);
-    quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, z1 - z0]);
+  // rows of the metre-high tile, stretched to 1.3 m at most
+  const rows = Math.ceil((base - lo + 0.6) / 1.3 - 0.01);
+  for (let k = 0; k < rows; k++) {
+    const z1 = base - k * 1.3;
+    const z0 = Math.max(lo - 0.6, z1 - 1.3);
+    quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, z1 - z0)]);
   }
   // the top, a ledge back to the wall
   quadT(m, pt(a(base), base, o), pt(b(base), base, o), pt(b(base), base, -0.05), pt(a(base), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
