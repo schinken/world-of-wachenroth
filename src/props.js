@@ -25,11 +25,16 @@ const WHITE = [1, 1, 1];
 let LOW = false;
 
 /**
- * The sides of a ring, fewer when building the far version.
- * @param {number} n
+ * The sides of a ring: few for thin parts, fewer still in the far version.
+ * @param {number} n Sides asked for.
+ * @param {number} r Radius.
+ * @param {number=} least Fewest sides in the far version.
  * @return {number}
  */
-const sidesOf = n => (LOW ? Math.max(3, Math.round(n * 0.55)) : n);
+function sidesOf(n, r, least = 3) {
+  n = Math.min(n, r < 0.05 ? 4 : r < 0.1 ? 5 : r < 0.25 ? 6 : r < 0.5 ? 8 : n);
+  return LOW ? Math.min(n, Math.max(least, Math.round(n * 0.55))) : n;
+}
 
 /**
  * Every other point of a line, keeping both ends, when building the far
@@ -129,6 +134,10 @@ function at(x, y, z, turn = 0, s = 1, tx = 0, tz = 0) {
  * @param {number=} glow
  */
 function box(b, m, w, h, d, tile, c = WHITE, glow = 0) {
+  if (LOW && [w, h, d].sort((p, q) => p - q)[1] < 0.07) {
+    // a thin bar: spokes, lantern frames
+    return;
+  }
   const nm = new THREE.Matrix3().getNormalMatrix(m);
   const pic = PICTURES.includes(tile);
   const rep = REP[tile];
@@ -221,8 +230,8 @@ function sweep(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
   if (LOW && Math.max(...radii) < 0.05) {
     return;
   }
+  sides = sidesOf(sides, Math.max(...radii));
   radii = thin(radii);
-  sides = sidesOf(sides);
   const pts = thin(path).map(p => new THREE.Vector3(...p));
   const n = pts.length;
   const tan = pts.map((p, i) => pts[Math.min(i + 1, n - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize());
@@ -319,8 +328,9 @@ function log(b, a, e, r0, r1, tile = T.BARK, c = WHITE, sides = 7, cap = T.RINGS
  * @param {number=} glow
  */
 function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 0) {
+  // turned things stay round from afar: no fewer than five sides
+  sides = sidesOf(sides, Math.max(...profile.map(([r]) => r)), 5);
   profile = thin(profile);
-  sides = sidesOf(sides);
   const part = bag();
   const n = profile.length;
   const pic = PICTURES.includes(tile);
@@ -388,7 +398,7 @@ function rope(b, a, e, sag, r = 0.035) {
     return;
   }
   const path = [];
-  const n = sag ? 5 : 1;
+  const n = sag ? 4 : 1;
   for (let k = 0; k <= n; k++) {
     const t = k / n;
     path.push([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (e[2] - a[2]) * t]);
@@ -429,7 +439,8 @@ function blob(b, m, detail, lump, seed, tile, c = WHITE, glow = 0) {
   if (LOW) {
     detail = Math.max(-1, detail - 1);
   }
-  let geo = detail < 0 ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, detail);
+  // 8, 20, 32 or 80 faces
+  let geo = detail % 2 === 0 ? new THREE.IcosahedronGeometry(1, detail / 2) : new THREE.OctahedronGeometry(1, detail > 0 ? 1 : 0);
   geo.deleteAttribute('uv');
   geo.deleteAttribute('normal');
   geo = mergeVertices(geo);
@@ -713,7 +724,7 @@ function barrel(b, r, h) {
   lathe(b, m, [[r * 0.82, 0], [r * 0.95, h * 0.25], [r, h * 0.5], [r * 0.95, h * 0.75], [r * 0.82, h]], 10, T.STAVES);
   for (const t of [0.1, 0.32, 0.68, 0.9]) {
     const rr = r * (t < 0.2 || t > 0.8 ? 0.86 : 0.98) + 0.012;
-    lathe(b, m, [[rr, h * t - 0.04], [rr + 0.01, h * t], [rr, h * t + 0.04]], 8, T.IRON);
+    lathe(b, m, [[rr, h * t - 0.04], [rr, h * t + 0.04]], 8, T.IRON);
   }
   lathe(b, m, [[r * 0.82, h], [r * 0.76, h], [r * 0.76, h - 0.03]], 10, T.STAVES, WHITE, T.PLANKS);
 }
@@ -736,9 +747,9 @@ function crate(b, s, c = WHITE) {
  */
 function sack(b, m, seed) {
   const s = bag();
-  const prof = [[0.02, 0], [0.3, 0.04], [0.36, 0.22], [0.32, 0.46], [0.16, 0.62], [0.09, 0.66], [0.15, 0.74], [0.12, 0.8], [0.02, 0.8]];
-  lathe(s, new THREE.Matrix4(), prof, 9, T.BURLAP);
-  lathe(s, new THREE.Matrix4(), [[0.1, 0.62], [0.11, 0.65], [0.1, 0.68]], 7, T.ROPE);
+  const prof = [[0.02, 0], [0.3, 0.04], [0.36, 0.24], [0.3, 0.48], [0.1, 0.65], [0.15, 0.76], [0.02, 0.8]];
+  lathe(s, new THREE.Matrix4(), prof, 7, T.BURLAP);
+  lathe(s, new THREE.Matrix4(), [[0.11, 0.61], [0.11, 0.67]], 6, T.ROPE);
   // squash it a little and lean it
   put(b, s, m.clone().multiply(at(0, 0, 0, seed, [1.1, 0.9 + hash(seed, 1) * 0.2, 0.9], 0.08, -0.06)));
 }
@@ -752,13 +763,13 @@ function sack(b, m, seed) {
 function wheel(b, m, r) {
   const w = bag();
   const rim = [];
-  for (let k = 0; k <= 12; k++) {
-    const a = (k / 12) * TAU;
+  for (let k = 0; k <= 10; k++) {
+    const a = (k / 10) * TAU;
     rim.push([0, Math.cos(a) * r, Math.sin(a) * r]);
   }
   sweep(w, rim, rim.map(() => 0.07), 4, T.BOARD);
-  for (let k = 0; k < 8; k++) {
-    const a = (k / 8) * TAU;
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
     beam(w, [0, 0, 0], [0, Math.cos(a) * r, Math.sin(a) * r], 0.06, 0.06, T.BOARD);
   }
   log(w, [-0.14, 0, 0], [0.14, 0, 0], 0.12, 0.1, T.IRON, WHITE, 8, T.IRON);
@@ -869,7 +880,7 @@ function bale(b, m) {
  * @param {!Array<number>} c
  */
 function boulder(b, seed, c, detail = 1) {
-  blob(b, at(0, 0.25, 0, 0, [1.2, 0.85, 1]), detail, 0.22, seed, T.ROCK, c);
+  blob(b, at(0, 0.25, 0, 0, [1.2, 0.85, 1]), detail ? 2 : 0, 0.22, seed, T.ROCK, c);
 }
 
 /**
@@ -1018,12 +1029,12 @@ function skull(b, m) {
   for (const side of [-1, 1]) {
     const path = [];
     const radii = [];
-    for (let k = 0; k <= 6; k++) {
-      const t = k / 6;
+    for (let k = 0; k <= 4; k++) {
+      const t = k / 4;
       path.push([side * (0.3 + t * 0.7), 0.15 + Math.sin(t * 2.4) * 0.45, 0.05 - t * 0.3 + t * t * 0.6]);
       radii.push(0.13 * (1 - t) + 0.005);
     }
-    sweep(s, path, radii, 6, T.BONE);
+    sweep(s, path, radii, 5, T.BONE);
   }
   put(b, s, m);
 }
@@ -1040,12 +1051,12 @@ function skeleton(b, seed, size) {
   const len = 7 * size;
   const ribs = 6;
   const spine = [];
-  for (let k = 0; k <= 10; k++) {
-    const t = k / 10;
+  for (let k = 0; k <= 6; k++) {
+    const t = k / 6;
     spine.push([0, 0.15 * size + Math.sin(t * Math.PI) * 0.6 * size, -len / 2 + t * len]);
   }
-  sweep(b, spine, spine.map((_, k) => (0.22 - Math.abs(k - 5) * 0.015) * size), 6, T.BONE);
-  for (let k = 0; k <= 10; k++) {
+  sweep(b, spine, spine.map((_, k) => (0.22 - Math.abs(k - 3) * 0.025) * size), 6, T.BONE);
+  for (let k = 0; k <= 6; k++) {
     blob(b, at(spine[k][0], spine[k][1] + 0.12 * size, spine[k][2], 0, [0.3 * size, 0.25 * size, 0.18 * size]), 0, 0.03, seed + k, T.BONE);
   }
   for (let k = 0; k < ribs; k++) {
@@ -1060,13 +1071,13 @@ function skeleton(b, seed, size) {
       const radii = [];
       const spread = (1.7 + Math.sin(t * Math.PI) * 0.7) * size;
       // a rib rises out of the ground and bends in over the spine
-      for (let j = 0; j <= 8; j++) {
-        const u = j / 8;
+      for (let j = 0; j <= 5; j++) {
+        const u = j / 5;
         const th = u * 1.35;
         path.push([side * spread * Math.cos(th), -0.5 * size + h * Math.sin(th), z + u * u * 0.6 * size]);
         radii.push((0.24 - u * 0.17) * size);
       }
-      sweep(b, path, radii, 6, T.BONE);
+      sweep(b, path, radii, 5, T.BONE);
     }
   }
   skull(b, at((r() - 0.5) * 2, 0.45 * size, len / 2 + 1.4 * size, (r() - 0.5) * 1.2, 2.2 * size, 0.35, (r() - 0.5) * 0.5));
@@ -1092,6 +1103,11 @@ function stake(b, a, e, r, bone = false) {
     sweep(b, [mid, [e[0] + d[0] * 0.08, e[1] + d[1] * 0.08 + r, e[2] + d[2] * 0.08]], [r * 0.95, 0.004], 6, T.TUSK);
     return;
   }
+  if (r < 0.1) {
+    // too thin to show an iron tip: the cut runs to the point
+    sweep(b, [mid, e], [r * 0.95, 0.004], 6, T.PALE, tint('#fff0d8', 1.15));
+    return;
+  }
   sweep(b, [mid, cap], [r * 0.95, r * 0.38], 6, T.PALE, tint('#fff0d8', 1.15));
   sweep(b, [cap, e], [r * 0.4, 0.004], 5, T.IRON);
 }
@@ -1107,7 +1123,7 @@ function lashing(b, p, r, h = 0.16) {
   if (LOW) {
     return;
   }
-  lathe(b, at(...p), [[r + 0.02, -h / 2], [r + 0.045, 0], [r + 0.02, h / 2]], 7, T.ROPE);
+  lathe(b, at(...p), [[r + 0.03, -h / 2], [r + 0.03, h / 2]], 7, T.ROPE);
 }
 
 /**
@@ -1429,7 +1445,7 @@ function campfire(b, f, seed, seats) {
   lathe(b, new THREE.Matrix4(), [[1.05, -0.05], [0.9, 0.04], [0.01, 0.06]], 12, T.ASH, WHITE, null, 0.25);
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU + r() * 0.2;
-    blob(b, at(Math.cos(a) * 1.05, 0.08, Math.sin(a) * 1.05, r() * 7, [0.24, 0.17, 0.2]), 0, 0.06, seed + k, T.STONE);
+    blob(b, at(Math.cos(a) * 1.05, 0.08, Math.sin(a) * 1.05, r() * 7, [0.24, 0.17, 0.2]), -1, 0.06, seed + k, T.STONE);
   }
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * TAU + r();
@@ -1780,14 +1796,16 @@ function bramble(b, seed, size) {
       y += Math.sin((1 - t) * Math.PI * 0.6) * up * 0.16 - (t > 0.7 ? 0.25 * size : 0);
     }
     const radii = path.map((_, j) => (0.3 * (1 - j / 15) + 0.02) * size);
-    sweep(b, path, radii, 6, T.BARK, vine);
+    // the vine through every other point: still round, half the faces
+    const every = (_, j) => j % 2 === 0;
+    sweep(b, path.filter(every), radii.filter(every), 5, T.BARK, vine);
     // thorns
     for (let j = 1; j < 14; j++) {
       const p = path[j];
       const ta = r() * TAU;
       const len = radii[j] * 2.6;
       const tip = [p[0] + Math.cos(ta) * len, p[1] + (r() - 0.3) * len, p[2] + Math.sin(ta) * len];
-      sweep(b, [p, tip], [radii[j] * 0.45, 0.002], 4, T.BONE, tint('#c8b888'));
+      sweep(b, [p, tip], [radii[j] * 0.45, 0.002], 3, T.BONE, tint('#c8b888'));
     }
   }
 }
@@ -1839,12 +1857,13 @@ function thornWall(b, len, seed) {
       path.push([-len / 2 + t * len, -0.2 + arch + Math.sin(t * 9 + ph) * 0.25, Math.cos(t * 7 + ph) * 0.35]);
       radii.push(0.16 - Math.abs(t - 0.5) * 0.12);
     }
-    sweep(b, path, radii, 6, T.BARK, vine);
+    const every = (_, k) => k % 2 === 0;
+    sweep(b, path.filter(every), radii.filter(every), 5, T.BARK, vine);
     for (let k = 1; k < 12; k++) {
       const p = path[k];
       const a = r() * TAU;
       const l = 0.35 + r() * 0.3;
-      sweep(b, [p, [p[0] + Math.cos(a) * l, p[1] + (r() - 0.2) * l, p[2] + Math.sin(a) * l]], [radii[k] * 0.55, 0.003], 4, T.TUSK, tint('#e0d0b0'));
+      sweep(b, [p, [p[0] + Math.cos(a) * l, p[1] + (r() - 0.2) * l, p[2] + Math.sin(a) * l]], [radii[k] * 0.55, 0.003], 3, T.TUSK, tint('#e0d0b0'));
     }
   }
   // a few big thorns reaching up out of the tangle
@@ -1952,11 +1971,11 @@ function roost(b, seed) {
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * TAU + Math.PI / 4;
     const path = [];
-    for (let j = 0; j <= 8; j++) {
-      const t = j / 8;
+    for (let j = 0; j <= 5; j++) {
+      const t = j / 5;
       path.push([Math.cos(a) * f * 1.2 * (1 - t * t * 0.85), top + Math.sin(t * Math.PI * 0.5) * 5, Math.sin(a) * f * 1.2 * (1 - t * t * 0.85)]);
     }
-    sweep(b, path, path.map((_, j) => 0.18 - j * 0.015), 6, T.BONE);
+    sweep(b, path, path.map((_, j) => 0.18 - j * 0.024), 6, T.BONE);
   }
   sweep(b, [[0, top + 4.8, 0], [0, top + 6.2, 0]], [0.16, 0.002], 6, T.IRON);
   cloth(b, [0, top - 0.3, f + 0.05], 1.4, 2.6, 2);
@@ -3601,7 +3620,7 @@ let BATCH = null;
 const GEOS = new Map();
 // Each instance's level of detail: id, centre, radius, limits, state
 // (0 full, 1 far version, 2 hidden).
-const LODS = [];
+export const LODS = [];
 const lastEye = new THREE.Vector3(Infinity, 0, 0);
 const eye = new THREE.Vector3();
 
@@ -3681,13 +3700,14 @@ function geometryIds(name, v) {
 
 /**
  * Adds an instance to the batch and to the level-of-detail list.
+ * @param {string} name
  * @param {number} full Geometry id.
  * @param {number} low Geometry id of the far version.
  * @param {!THREE.Matrix4} m
  * @param {?number} near Up to where it is drawn in full, or null to go by size.
  * @param {?number} far Up to where it is drawn at all, or null to go by size.
  */
-function track(full, low, m, near, far) {
+function track(name, full, low, m, near, far) {
   const id = BATCH.addInstance(full);
   BATCH.setMatrixAt(id, m);
   const s = BATCH.getBoundingSphereAt(full, new THREE.Sphere()).applyMatrix4(m);
@@ -3695,7 +3715,7 @@ function track(full, low, m, near, far) {
   near = near ?? Math.max(30, 20 * r);
   // ponytail: one limit per prop by its size; small clutter gets a fixed one
   far = Math.min(far ?? Math.max(150, 160 * r), 1500);
-  LODS.push({id, x: s.center.x, y: s.center.y, z: s.center.z, r, near, far, full, low, state: 0});
+  LODS.push({name, id, x: s.center.x, y: s.center.y, z: s.center.z, r, near, far, full, low, state: 0});
 }
 
 /**
@@ -3707,7 +3727,7 @@ function track(full, low, m, near, far) {
 function addInstance(name, v, m) {
   const [full, low] = geometryIds(name, v);
   const clutter = CLUTTER.find(([n]) => n === name);
-  track(full, low, m, null, clutter ? clutter[1] : null);
+  track(name, full, low, m, null, clutter ? clutter[1] : null);
 }
 
 /**
@@ -3778,7 +3798,7 @@ function finish(group) {
   const one = new THREE.Matrix4();
   for (const [full, low] of spots) {
     const f = BATCH.addGeometry(full);
-    track(f, low ? BATCH.addGeometry(low) : f, one, 60, 450);
+    track('spot', f, low ? BATCH.addGeometry(low) : f, one, 60, 450);
   }
   group.add(BATCH);
   if (FIRES.pos.length) {
