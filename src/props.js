@@ -1014,13 +1014,14 @@ function skeleton(b, seed, size) {
       // a rib rises out of the ground and bends in over the spine
       for (let j = 0; j <= 8; j++) {
         const u = j / 8;
-        path.push([side * spread * (1 - 0.7 * u * u), -0.4 * size + h * Math.sin((u * Math.PI) / 2), z + u * u * 0.5 * size]);
-        radii.push((0.17 - u * 0.12) * size);
+        const th = u * 1.35;
+        path.push([side * spread * Math.cos(th), -0.5 * size + h * Math.sin(th), z + u * u * 0.6 * size]);
+        radii.push((0.24 - u * 0.17) * size);
       }
       sweep(b, path, radii, 6, T.BONE);
     }
   }
-  skull(b, at((r() - 0.5) * 2, 0.35 * size, len / 2 + 1.2 * size, (r() - 0.5) * 1.2, 1.6 * size, 0.35, (r() - 0.5) * 0.5));
+  skull(b, at((r() - 0.5) * 2, 0.45 * size, len / 2 + 1.4 * size, (r() - 0.5) * 1.2, 2.2 * size, 0.35, (r() - 0.5) * 0.5));
 }
 
 /**
@@ -1691,7 +1692,7 @@ function mushrooms(b, seed) {
  */
 function bramble(b, seed, size) {
   const r = rng(seed);
-  const n = 3 + Math.floor(r() * 3);
+  const n = 5 + Math.floor(r() * 3);
   const vine = tint('#c8b080');
   for (let k = 0; k < n; k++) {
     let a = r() * TAU;
@@ -1710,7 +1711,7 @@ function bramble(b, seed, size) {
       z += Math.sin(a) * step * (1 - t * 0.3);
       y += Math.sin((1 - t) * Math.PI * 0.6) * up * 0.16 - (t > 0.7 ? 0.25 * size : 0);
     }
-    const radii = path.map((_, j) => (0.2 * (1 - j / 15) + 0.02) * size);
+    const radii = path.map((_, j) => (0.3 * (1 - j / 15) + 0.02) * size);
     sweep(b, path, radii, 6, T.BARK, vine);
     // thorns
     for (let j = 1; j < 14; j++) {
@@ -1946,10 +1947,10 @@ function stump(b, seed) {
  */
 function pebbles(b, seed) {
   const r = rng(seed);
-  const n = 2 + Math.floor(r() * 4);
+  const n = 2 + Math.floor(r() * 3);
   for (let k = 0; k < n; k++) {
     const s = 0.08 + r() * 0.22;
-    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.7, s]), -1, s * 0.25, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
+    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.75, s]), 0, s * 0.15, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
   }
 }
 
@@ -3363,7 +3364,7 @@ function wilds(r) {
     }
   }
   for (const [x, y] of pointsIn(OPEN_LAND, 14, r)) {
-    const s = 0.8 + r() * 0.6;
+    const s = 1.3 + r() * 0.8;
     if (!built(x, y) && free(x, y, 5 * s, 5)) {
       place('skeleton', Math.floor(r() * 3), x, y, r() * TAU, s);
       claim(x, y, 5 * s);
@@ -3371,7 +3372,7 @@ function wilds(r) {
     }
   }
   for (const [x, y] of pointsIn([...OPEN_LAND, 'forest'], 60, r)) {
-    const s = 0.8 + r() * 0.8;
+    const s = 1.1 + r() * 0.9;
     if (free(x, y, 2 * s, 2)) {
       place('bramble', Math.floor(r() * 4), x, y, r() * TAU, s);
       claim(x, y, 2 * s);
