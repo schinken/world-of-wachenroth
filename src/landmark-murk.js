@@ -389,7 +389,8 @@ function bush(m, p, rad, h, hex, r) {
 }
 
 /**
- * A young tree: a thin trunk, a stake and a round crown in two tiers.
+ * A young tree: a thin trunk with a stake and a crown of three lumps of
+ * leaves, as the ones planted in the strips of the car park.
  * @param {!Object} s
  * @param {number} u
  * @param {number} v
@@ -397,15 +398,29 @@ function bush(m, p, rad, h, hex, r) {
  */
 function youngTree(s, u, v, r) {
   const p = PG(u, v);
-  const h = 3.8 + r() * 1.2;
-  rod(s.detail, [p[0], p[1] - 0.2, p[2]], [p[0], p[1] + h * 0.6, p[2]], 0.16, 0.1, 5, 'bark');
+  const h = 4.2 + r() * 1.4;
+  rod(s.detail, [p[0], p[1] - 0.2, p[2]], [p[0], p[1] + h * 0.7, p[2]], 0.18, 0.09, 5, 'bark');
   rod(s.detail, [p[0] + 0.3, p[1] - 0.2, p[2]], [p[0] + 0.3, p[1] + 1.6, p[2]], 0.08, 0.08, 4, 'woodLight');
-  const tint = vary('#9acc58', r, 0.25);
-  const w = 0.85 + r() * 0.25;
-  drum(s.main, [p[0], p[1] + h * 0.42, p[2]], 0.45, w, h * 0.25, 7, 'leaves', tint);
-  drum(s.main, [p[0], p[1] + h * 0.67, p[2]], w, w * 0.85, h * 0.2, 7, 'leaves', tint);
-  drum(s.main, [p[0], p[1] + h * 0.87, p[2]], w * 0.85, 0.2, h * 0.3, 7, 'leaves', tint, 'leaves');
+  const tint = vary('#a8d060', r, 0.22);
+  const a = r() * Math.PI * 2;
+  ball(s.main, [p[0], p[1] + h * 0.72, p[2]], 1.05, tint);
+  for (const k of [0, 1]) {
+    const b = a + k * 2.4;
+    ball(s.main, [p[0] + Math.cos(b) * 0.65, p[1] + h * 0.58, p[2] + Math.sin(b) * 0.65], 0.78, vary('#90c050', r, 0.2));
+  }
   fileTrunk(...M(u, v), 0.25);
+}
+
+/**
+ * A lump of leaves: two drums, wide in the middle.
+ * @param {!Object} m
+ * @param {!Array<number>} c Middle.
+ * @param {number} rad
+ * @param {!Array<number>} tint
+ */
+function ball(m, c, rad, tint) {
+  drum(m, [c[0], c[1] - rad * 0.65, c[2]], rad * 0.45, rad, rad * 0.65, 7, 'leaves', tint);
+  drum(m, c, rad, rad * 0.3, rad * 0.75, 7, 'leaves', tint, 'leaves');
 }
 
 /**
@@ -1270,11 +1285,12 @@ function departments(s, L, r) {
   cube(m, 44.5, -2.5, G(44.5, -2.5), 0.8, 0.5, 0.6, all('crate', 'woodDark'));
   fileTrunk(...M(44.5, -2.5), 0.8);
   group(m, 41, -5, ['dirndl', 'leder'], Math.PI / 2, 0.7);
+  tailor(m, 30, -8.5, r);
   cafe(s, r);
   // boards over the departments, readable from both sides
-  for (const [u, v, tile] of [[-22, 1.8, 'deptDamen'], [-32.5, -4.2, 'deptBraut'], [13, 0.2, 'deptHerren'], [-1.5, -8, 'deptTracht'], [13.5, BACK_V + 3.2, 'deptUmkleide'], [5.5, 12, 'deptKasse'], [31, 6.2, 'deptSchuhe'], [44.5, 9, 'deptKinder'], [37, 24, 'deptCafe']]) {
+  for (const [u, v, tile] of [[-22, 1.8, 'deptDamen'], [-32.5, -4.2, 'deptBraut'], [13, 0.2, 'deptHerren'], [-1.5, -8, 'deptTracht'], [13.5, BACK_V + 3.2, 'deptUmkleide'], [5.5, 12, 'deptKasse'], [31, 6.2, 'deptSchuhe'], [30, -5.6, 'deptSchneider'], [44.5, 9, 'deptKinder'], [37, 24, 'deptCafe']]) {
     const roof = u > 38.6 || v > 18.3 ? annex : top;
-    const zz = Math.min(roof - 4.2, G(u, v) + 4.8);
+    const zz = Math.min(roof - 3.6, G(u, v) + 5.6);
     upright(m, [u - 1.3, v + 0.03], [u + 1.3, v + 0.03], zz - 0.32, zz + 0.32, tile);
     upright(m, [u + 1.3, v - 0.03], [u - 1.3, v - 0.03], zz - 0.32, zz + 0.32, tile);
     for (const du of [-1.1, 1.1]) {
@@ -1300,6 +1316,48 @@ function group(m, u, v, kinds, face, size = 1) {
     const k = (i - (kinds.length - 1) / 2) * 0.95;
     mannequin(m, u - sn * k, v + c * k, kind, face + k * 0.2, top, size);
   });
+}
+
+/**
+ * The tailor's corner (Murk alters what it sells): a long cutting table
+ * with a bolt of cloth, shears and spools, a sewing machine of brass and
+ * iron, two dress forms with pinned work and a wall of thread.
+ * @param {!Object} m
+ * @param {number} u
+ * @param {number} v
+ * @param {function(): number} r
+ */
+function tailor(m, u, v, r) {
+  const g = G(u, v);
+  cube(m, u, v, g, 2.2, 0.7, 0.9, all('wood', 'planks'), lin('#c09868'));
+  // cloth laid out, shears, spools
+  cube(m, u - 0.6, v, g + 0.9, 1.0, 0.55, 0.02, all('cloth'), lin('#3a6ab0'));
+  rod(m, P(u + 1.0, v - 0.4, g + 0.98), P(u + 1.0, v + 0.4, g + 0.98), 0.18, 0.18, 6, 'cloth', lin('#c83a3a'));
+  for (let k = 0; k < 5; k++) {
+    drum(m, P(u + 1.5 + (k % 2) * 0.2, v - 0.5 + k * 0.22, g + 0.9), 0.06, 0.06, 0.12, 6, 'cloth', lin(['#e8c040', '#3a7a4a', '#f0f0f0', '#7a3a7a', '#2a2a2a'][k]), 'woodLight');
+  }
+  rod(m, P(u + 0.2, v + 0.2, g + 0.92), P(u + 0.55, v + 0.35, g + 0.92), 0.04, 0.02, 3, 'chrome');
+  // the sewing machine: an iron arm on a brass bed with a wheel
+  const su = u - 1.6;
+  cube(m, su, v - 0.1, g + 0.9, 0.35, 0.18, 0.08, all('brass'));
+  cube(m, su + 0.2, v - 0.1, g + 0.98, 0.07, 0.1, 0.35, all('iron'), lin('#1a1a1a'));
+  cube(m, su - 0.05, v - 0.1, g + 1.26, 0.3, 0.08, 0.08, all('iron'), lin('#1a1a1a'));
+  rod(m, P(su - 0.3, v - 0.1, g + 1.04), P(su - 0.3, v - 0.1, g + 1.26), 0.03, 0.03, 3, 'chrome');
+  rod(m, P(su + 0.3, v + 0.02, g + 1.15), P(su + 0.3, v + 0.06, g + 1.15), 0.3, 0.3, 8, 'brass');
+  // dress forms with pinned work, a wall of thread behind
+  mannequin(m, u - 0.8, v - 1.6, 'gown', Math.PI / 2);
+  mannequin(m, u + 0.8, v - 1.6, 'dirndl', Math.PI / 2);
+  for (let k = 0; k < 3; k++) {
+    const p = PG(u - 1.2 + k * 1.2, BACK_V + 0.25, 1.2);
+    for (let j = 0; j < 4; j++) {
+      for (let i = 0; i < 5; i++) {
+        drum(m, [p[0] + (i - 2) * 0.16 * Math.cos(A), p[1] + j * 0.22, p[2] + (i - 2) * 0.16 * Math.sin(A)], 0.05, 0.05, 0.12, 5, 'cloth', vary(['#c83a3a', '#2a4a8a', '#e8c040', '#3a7a4a', '#f0ece4', '#7a3a7a'][(i + j * 2 + k) % 6], r, 0.2));
+      }
+    }
+  }
+  for (const du of [-1.4, 0, 1.4]) {
+    fileTrunk(...M(u + du, v), 0.8);
+  }
 }
 
 /**
@@ -1343,7 +1401,7 @@ function gondola(m, u, v, turn, low = false) {
     fileTrunk(...M(u, v), 0.8);
     return;
   }
-  cube(m, u, v, g - 0.05, 1.2, 0.4, 1.7, ['woodDark', 'woodDark', ['wallShelf', 0, 0, 1, 0.7], ['wallShelf', 0, 0, 1, 0.7], 'planks'], lin('#d8b888'), turn);
+  cube(m, u, v, g - 0.05, 1.2, 0.4, 1.7, ['woodDark', 'woodDark', 'shoeShelf', 'shoeShelf', 'planks'], lin('#d8b888'), turn);
   for (const du of [-0.8, 0, 0.8]) {
     fileTrunk(...M(u + du, v), 0.5);
   }
@@ -1835,7 +1893,7 @@ function buildWash(s, r) {
       const a0 = (k / n) * Math.PI * 2;
       const a1 = ((k + 1) / n) * Math.PI * 2;
       const rr = a => pr * (0.75 + 0.25 * Math.sin(a * 3 + pu));
-      poly(s.ground, [PG(pu, pv, 0.08), PG(pu + Math.cos(a0) * rr(a0) * 1.4, pv + Math.sin(a0) * rr(a0), 0.08), PG(pu + Math.cos(a1) * rr(a1) * 1.4, pv + Math.sin(a1) * rr(a1), 0.08)], [uvIn('chrome', 0.3, 0.5), uvIn('chrome', 0.6, 0.4), uvIn('chrome', 0.7, 0.6)], lin('#5a7a96'), 0.7);
+      poly(s.ground, [PG(pu, pv, 0.08), PG(pu + Math.cos(a0) * rr(a0) * 1.4, pv + Math.sin(a0) * rr(a0), 0.08), PG(pu + Math.cos(a1) * rr(a1) * 1.4, pv + Math.sin(a1) * rr(a1), 0.08)], [uvIn('white', 0.3, 0.5), uvIn('white', 0.6, 0.4), uvIn('white', 0.7, 0.6)], lin('#3e5a72'), 0.8);
     }
   }
   quadT(s.up, P(...C[3], z), P(...C[2], z), P(...C[1], z), P(...C[0], z), 'roofFlat', lin('#b0aea8'), 0.95);
@@ -2251,7 +2309,7 @@ export function clampCamera(head, pos) {
     if (best < 1) {
       pos.lerpVectors(head, pos, Math.max(0.05, best - 0.4 / head.distanceTo(pos)));
     }
-    const roof = W.ceiling ? W.ceiling(pos.x, pos.z) : W.top - 0.6;
+    const roof = W.ceiling ? W.ceiling(pos.x, pos.z) : Infinity;
     if (W.inside && pos.y > roof) {
       const k = (roof - head.y) / Math.max(0.01, pos.y - head.y);
       pos.lerpVectors(head, pos, Math.max(0.05, Math.min(1, k)));

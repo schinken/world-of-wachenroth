@@ -1723,12 +1723,58 @@ function wallShelf() {
         }
         continue;
       }
-      for (let k = 0; k < 4; k++) {
-        bevel(px, sy + 44 - (k + 1) * 10, 28, 10, tone(c, 0.85 + P.r() * 0.3), 2);
+      for (let k = 0; k < 5; k++) {
+        const cy = sy + 44 - (k + 1) * 8;
+        P.g.fillStyle = tone(c, 0.8 + P.r() * 0.35);
+        P.g.beginPath();
+        P.g.roundRect(px, cy, 40, 8, 3);
+        P.g.fill();
+        P.g.fillStyle = 'rgba(255,255,255,0.25)';
+        P.g.fillRect(px + 2, cy + 1, 36, 2);
+        P.g.fillStyle = 'rgba(0,0,0,0.3)';
+        P.g.fillRect(px + 19, cy + 2, 2, 5);
       }
-      px += 32;
+      px += 44;
     }
     bevel(x + 4, sy + 44, w - 8, 10, '#8a6a42', 3);
+  }
+  mask(b, false);
+  done();
+}
+
+/**
+ * Shelves of shoes and boots in pairs: brown, black, red, white, with a
+ * price card under each pair. 2.4 m by 1.7 m.
+ */
+function shoeShelf() {
+  const b = place('shoeShelf', 256, 192);
+  const [x, y, w] = b;
+  grain(b, '#6a4a2c');
+  const cols = ['#5a3a22', '#2a2422', '#8a5a32', '#b8282a', '#f0ece4', '#3a5a8a', '#c89850'];
+  for (let row = 0; row < 4; row++) {
+    const sy = y + 8 + row * 46;
+    P.g.fillStyle = '#2a1c12';
+    P.g.fillRect(x + 6, sy, w - 12, 36);
+    for (let px = x + 10; px < x + w - 40; px += 40) {
+      const c = cols[(P.r() * cols.length) | 0];
+      const boot = P.r() < 0.4;
+      for (const dx of [0, 15]) {
+        P.g.fillStyle = tone(c, 0.9 + P.r() * 0.2);
+        if (boot) {
+          P.g.fillRect(px + dx, sy + 6, 9, 28);
+          P.g.fillRect(px + dx, sy + 26, 15, 8);
+        } else {
+          P.g.beginPath();
+          P.g.roundRect(px + dx, sy + 22, 14, 12, [6, 6, 2, 2]);
+          P.g.fill();
+        }
+        P.g.fillStyle = 'rgba(255,255,255,0.3)';
+        P.g.fillRect(px + dx + 2, sy + (boot ? 8 : 24), 3, 4);
+      }
+      P.g.fillStyle = '#f4ecd8';
+      P.g.fillRect(px + 8, sy + 36, 14, 5);
+    }
+    bevel(x + 4, sy + 36, w - 8, 8, '#8a6a42', 2);
   }
   mask(b, false);
   done();
@@ -2101,10 +2147,10 @@ export function paintMurk() {
   rackClothes('rackTracht', ['#2a5a3a', '#b83a3a', '#6a4222', '#f2ece0', '#3a5a9a'], true);
   rackClothes('rackMen', ['#2a2c34', '#3a4a6a', '#5a5a5a', '#e8e4dc', '#6a5a4a', '#1a2a4a'], true);
   folded();
-  for (const [name, text] of [['deptDamen', 'DAMEN'], ['deptHerren', 'HERREN'], ['deptKinder', 'KINDER'], ['deptTracht', 'TRACHTEN'], ['deptBraut', 'BRAUTMODE'], ['deptKasse', 'KASSE'], ['deptUmkleide', 'UMKLEIDE'], ['deptCafe', 'CAFÉ BACK'], ['deptSchuhe', 'SCHUHE']]) {
+  for (const [name, text] of [['deptDamen', 'DAMEN'], ['deptHerren', 'HERREN'], ['deptKinder', 'KINDER'], ['deptTracht', 'TRACHTEN'], ['deptBraut', 'BRAUTMODE'], ['deptKasse', 'KASSE'], ['deptUmkleide', 'UMKLEIDE'], ['deptCafe', 'CAFÉ BACK'], ['deptSchuhe', 'SCHUHE'], ['deptSchneider', 'SCHNEIDEREI']]) {
     deptSign(name, text);
   }
-  for (const f of [washWall, hangSign, rackTop, rugTile, crate, placard, capTeal, glassRoof, canopyUnder, brushTile, washTiles, rollDoor, parasol, mulch, leaves, cloth, leather, mail, hazard, dome, bark, glow, stones, woods, flats]) {
+  for (const f of [shoeShelf, washWall, hangSign, rackTop, rugTile, crate, placard, capTeal, glassRoof, canopyUnder, brushTile, washTiles, rollDoor, parasol, mulch, leaves, cloth, leather, mail, hazard, dome, bark, glow, stones, woods, flats]) {
     f();
   }
   const img = P.g.getImageData(0, 0, S, S).data;
