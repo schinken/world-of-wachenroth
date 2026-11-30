@@ -1504,6 +1504,7 @@ function chatter(a, dt, me) {
   a.sayIn -= dt;
   a.helloIn -= dt;
   a.waveT -= dt;
+  a.attend = (a.attend || 0) - dt;
   if (a.talk) {
     return;
   }
@@ -1531,6 +1532,41 @@ function chatter(a, dt, me) {
     say(a, pick(def.says && rand() < 0.7 ? def.says : SAY[def.group] || SAY.villager));
   }
   a.sayIn = 25 + rand() * 35;
+}
+
+const ray = new THREE.Raycaster();
+let pressed = null;
+let listening = false;
+
+/**
+ * Listens for clicks on people: clicked, they turn, wave and say something.
+ * The game's own click handler sees nothing there and carries on.
+ * @param {!HTMLCanvasElement} canvas
+ * @param {!THREE.Camera} camera
+ * @param {!Object} me
+ */
+function listen(canvas, camera, me) {
+  canvas.addEventListener('pointerdown', e => (pressed = [e.clientX, e.clientY]));
+  canvas.addEventListener('pointerup', e => {
+    if (!pressed || Math.abs(e.clientX - pressed[0]) + Math.abs(e.clientY - pressed[1]) > 6) {
+      return;
+    }
+    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
+    const close = agents.filter(a => a.dist < 40 && a.model.root.visible);
+    const hit = ray.intersectObjects(close.map(a => a.model.root), true)[0];
+    const a = hit && close.find(o => hit.object === o.model.mesh || hit.object === o.model.held);
+    if (!a || a.talk) {
+      return;
+    }
+    const def = a.def;
+    const lines = def.says && rand() < 0.6 ? def.says : HELLO[def.group] || HELLO.villager;
+    say(a, pick(lines).replace('{name}', me.name));
+    a.attend = 5;
+    a.sayIn = Math.max(a.sayIn, 10);
+    if (a.mode === 'stay' && (a.act === '' || a.act === 'mug' || a.act === 'basket')) {
+      a.waveT = 1.6;
+    }
+  });
 }
 
 // ------------------------------------------------------------ drawing
@@ -1567,7 +1603,7 @@ function look(a, me, dt) {
   const other = a.talk && a.talk.other;
   if (other && free) {
     turn(a, Math.atan2(other.x - a.x, other.y - a.y), dt * 0.6);
-  } else if (a.dist < 4 && free) {
+  } else if ((a.dist < 4 || a.attend > 0) && free) {
     turn(a, Math.atan2(me.x - a.x, me.y - a.y), dt * 0.6);
   } else if (a.faceTo !== null) {
     turn(a, a.faceTo, dt * 0.5);
@@ -1623,6 +1659,10 @@ export function update(dt) {
     return;
   }
   const me = wow.me;
+  if (!listening) {
+    listening = true;
+    listen(wow.renderer.domElement, wow.camera, me);
+  }
   const close = [];
   for (const a of agents) {
     a.dist = Math.hypot(a.x - me.x, a.y - me.y);
