@@ -1937,7 +1937,6 @@ function shelter(L, b, q, R, H, F) {
     pole(L.low.t, [x, g - 0.3, y], [x, roofZ(R, x, y) + 0.1, y], 0.32, H.ribTile);
     b.walls.push(x, y, x, y);
   }
-  b.open = true;
 }
 
 /**
