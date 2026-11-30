@@ -326,7 +326,7 @@ function fir(seed, slim = 1) {
   tube(m, [v3(0, -0.05, 0), v3(0, 0.3, 0), v3(0, 0.97, 0)], [0.045, 0.032, 0.006], {sides: 6, reps: 1, bark: 'pine', lobes: 3, lobeDepth: 0.9, lobeRings: 1, ao0: 0.45, ao1: 0.9});
   roots(m, v3(0, 0.05, 0), 0.055, 4, 'pine', r);
   const tiers = 6;
-  const around = 6;
+  const around = 7;
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1);
     const y = 0.26 + t * 0.66;
@@ -342,7 +342,7 @@ function fir(seed, slim = 1) {
       const p1 = v3(0, y + R * lift, 0).addScaledVector(out, R * 0.5);
       const p2 = v3(0, y - R * (0.38 + r() * 0.12), 0).addScaledVector(out, R);
       // the bough is a little tilted, so its top faces the sky
-      const half = side.clone().multiplyScalar(R * 0.64).add(v3(0, -R * 0.08, 0));
+      const half = side.clone().multiplyScalar(R * 0.68).add(v3(0, -R * 0.08, 0));
       ribbon(m, [p0, p1, p2], half, 'fir', {normal: out.clone().multiplyScalar(0.6), lift: 0.9, ao, sway: [0.05, 0.6], widths: [0.45, 1, 0.9]});
     }
   }
