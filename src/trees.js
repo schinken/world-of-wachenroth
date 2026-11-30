@@ -473,8 +473,62 @@ function instances(geo, mat, list, o) {
 }
 
 /**
- * Puts the plants of one kind into the scene in chunks: each chunk draws
- * its far shapes always and its near shapes only while the camera is close.
+ * Splits plants into square chunks of the map.
+ * @param {!Array<!Array<number>>} list
+ * @param {number} size
+ * @return {!Array<!Array<!Array<number>>>}
+ */
+function chunked(list, size) {
+  const chunks = new Map();
+  for (const it of list) {
+    const k = cellKey(Math.floor(it[0] / size), Math.floor(it[1] / size));
+    chunks.has(k) || chunks.set(k, []);
+    chunks.get(k).push(it);
+  }
+  return [...chunks.values()];
+}
+
+/**
+ * How far away small plants are still drawn at all.
+ * @param {string} kind
+ * @return {number}
+ */
+function reach(kind) {
+  switch (kind) {
+    case 'bush':
+    case 'shrub':
+    case 'drybush':
+    case 'stump':
+    case 'log':
+      return 320;
+  }
+  return Infinity;
+}
+
+/**
+ * A level of detail that shows a mesh within a distance of its chunk and
+ * nothing beyond.
+ * @param {!THREE.Object3D} mesh
+ * @param {!THREE.Vector3} o The chunk's centre.
+ * @param {number} upTo
+ * @return {!THREE.Object3D}
+ */
+function within(mesh, o, upTo) {
+  if (upTo === Infinity) {
+    return mesh;
+  }
+  const lod = new THREE.LOD();
+  lod.position.copy(o);
+  mesh.position.set(0, 0, 0);
+  lod.addLevel(mesh, 0);
+  lod.addLevel(new THREE.Object3D(), upTo);
+  return lod;
+}
+
+/**
+ * Puts the plants of one kind into the scene in chunks: small chunks of
+ * detailed shapes near the camera, big chunks of cheap shapes everywhere.
+ * The shader hands over plant by plant.
  * @param {!THREE.Group} group
  * @param {string} kind
  * @param {!Array<!Array<number>>} list
@@ -483,26 +537,29 @@ function instances(geo, mat, list, o) {
 function scatter(group, kind, list) {
   const near = shapeOf(kind, false);
   const far = shapeOf(kind, true);
-  const chunks = new Map();
-  for (const it of list) {
-    const k = cellKey(Math.floor(it[0] / CHUNK), Math.floor(it[1] / CHUNK));
-    chunks.has(k) || chunks.set(k, []);
-    chunks.get(k).push(it);
-  }
-  for (const items of chunks.values()) {
-    const ox = (Math.floor(items[0][0] / CHUNK) + 0.5) * CHUNK;
-    const oy = (Math.floor(items[0][1] / CHUNK) + 0.5) * CHUNK;
-    const o = new THREE.Vector3(ox, groundAt(ox, oy), oy);
-    const lod = new THREE.LOD();
-    lod.position.copy(o);
+  for (const items of chunked(list, CHUNK)) {
+    const o = centre(items[0], CHUNK);
     const detail = instances(near, material('near'), items, o);
-    detail.position.set(0, 0, 0);
     detail.castShadow = true;
-    lod.addLevel(detail, 0);
-    lod.addLevel(new THREE.Object3D(), NEAR + CHUNK * 0.75);
-    group.add(lod, instances(far, material('far'), items, o));
+    group.add(within(detail, o, NEAR + CHUNK * 0.75));
+  }
+  for (const items of chunked(list, CHUNK * 2)) {
+    const o = centre(items[0], CHUNK * 2);
+    group.add(within(instances(far, material('far'), items, o), o, reach(kind) + CHUNK));
   }
   return [near.index.count / 3, far.index.count / 3];
+}
+
+/**
+ * The centre of the chunk a plant stands in, on the ground.
+ * @param {!Array<number>} it
+ * @param {number} size
+ * @return {!THREE.Vector3}
+ */
+function centre(it, size) {
+  const x = (Math.floor(it[0] / size) + 0.5) * size;
+  const y = (Math.floor(it[1] / size) + 0.5) * size;
+  return new THREE.Vector3(x, groundAt(x, y), y);
 }
 
 // ------------------------------------------------------------ ground cover

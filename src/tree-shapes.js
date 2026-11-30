@@ -291,7 +291,7 @@ function broadleaf(cell, seed, far, tall = 1) {
   for (const e of ends) {
     const s = trunk[rings - 3].clone();
     const mid = base.clone().lerp(e, 0.4).add(v3(0, 0.04, 0));
-    tube(m, [s, base.clone().lerp(e, 0.1), mid, e], [rads[rings - 3] * 0.7, rads[rings - 1] * 0.78, 0.036, 0.014], {sides: 6, bark: 'oak', v0: 0.3, span: 0.5, ao0: 0.82, ao1: 0.75, sway0: 0.03, sway1: 0.3});
+    tube(m, [s, base.clone().lerp(e, 0.1), mid, e], [rads[rings - 3] * 0.7, rads[rings - 1] * 0.78, 0.034, 0.005], {sides: 6, bark: 'oak', v0: 0.3, span: 0.5, ao0: 0.82, ao1: 0.75, sway0: 0.03, sway1: 0.3});
   }
   clump(m, crown.clone().add(v3(0, 0.12 * tall, 0)), 0.3, 14, cell, crown, ao, r, tall);
   for (const e of ends) {
