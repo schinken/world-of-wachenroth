@@ -336,7 +336,9 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     farSlope(H.far, grid, cells, rimTile, rimTint);
   }
   if (ribs) {
-    for (let i = 0; i <= nu; i += nu > 3 ? 2 : 1) {
+    // a cone's slopes meet at their sides, so each draws the rib at its start
+    const last = b0 === b1 ? 0 : nu;
+    for (let i = 0; i <= last; i += nu > 3 ? 2 : 1) {
       const col = grid[i];
       // a rib over the hide, poking out past the eave
       const past = lerp(col[nv], col[0], 1.07);
@@ -423,7 +425,7 @@ function cone(m, b, q, R, H, r) {
     // a rope binding where they cross
     rod(m, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 0.1, tip[2]], 0.5, 0.35, 6, 'logRope');
     for (let i = 0; i < n; i++) {
-      beam(m, ring[i], ring[(i + 1) % n], 0.2, 'log');
+      beam(m, ring[i], ring[(i + 1) % n], 0.2, 'log', 1, DOWN);
     }
     return;
   }
@@ -436,9 +438,10 @@ function cone(m, b, q, R, H, r) {
     spike(m, [tip[0] + Math.cos(a) * cr, crownH, tip[2] + Math.sin(a) * cr], dir, R.rad * 0.6 + 0.6, 0.22);
   }
   spike(m, [tip[0], tip[1] - 0.6, tip[2]], [0, 1, 0], 3 + R.rad * 0.4, 0.4);
+  rod(H.far, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 2.4 + R.rad * 0.4, tip[2]], 0.4, 0, 4, 'iron', WHITE, 1.1);
   // iron bands round the foot of the cone
   for (let i = 0; i < n; i++) {
-    beam(m, ring[i], ring[(i + 1) % n], 0.22, 'woodDark');
+    beam(m, ring[i], ring[(i + 1) % n], 0.22, 'woodDark', 1, DOWN);
   }
 }
 
@@ -519,7 +522,9 @@ function roof(m, b, q, R, H, r) {
   }
   // the ridge: a thick log
   const lift = 0.3;
-  pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile, 1, DOWN);
+  const ridge = [[R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile];
+  pole(m, ...ridge, 1, DOWN);
+  rod(H.far, ridge[0], ridge[1], ridge[2], ridge[2], 3, ridge[3], WHITE, 1, Math.PI / 6, DOWN);
   crest(m, R, R0, R1, H, r);
   // crossed horns of poles past both ends of the ridge
   if (H.horns) {
@@ -557,13 +562,17 @@ function crest(m, R, R0, R1, H, r) {
     const t = k / (count + 1);
     const p = [R0[0] + (R1[0] - R0[0]) * t, R0[1] + (R1[1] - R0[1]) * t + 0.45, R0[2] + (R1[2] - R0[2]) * t];
     switch (H.crest) {
-      case 'spikes':
-        spike(m, p, [0, 1, 0], 0.9 + r() * 0.5, 0.2);
+      case 'spikes': {
+        const h = 0.9 + r() * 0.5;
+        spike(m, p, [0, 1, 0], h, 0.2);
+        rod(H.far, p, [p[0], p[1] + h, p[2]], 0.2, 0, 3, 'iron', WHITE, 1.1);
         break;
+      }
       case 'stakes': {
         const s = k % 2 ? 1 : -1;
         const tip = [p[0] + across[0] * s * 0.25, p[1] + 1 + r() * 0.3, p[2] + across[2] * s * 0.25];
-        pole(m, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], tip, 0.16, 'wood');
+        rod(m, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], tip, 0.16, 0.14, 4, 'wood');
+        rod(H.far, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], [tip[0], tip[1] + 0.4, tip[2]], 0.18, 0, 3, 'wood');
         spike(m, tip, [across[0] * s * 0.24, 0.97, across[2] * s * 0.24], 0.4, 0.15, 'woodLight');
         break;
       }
@@ -1004,7 +1013,9 @@ function walls(L, b, q, R, H, F, front, r) {
         const e1 = len + off * reach[(i + 1) % n] + 0.1;
         const p0 = [A[0] + dir[0] * e0 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e0 + nrm[1] * (off + 0.08)];
         const p1 = [A[0] + dir[0] * e1 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e1 + nrm[1] * (off + 0.08)];
-        beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post, 1, back);
+        const wood = H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post;
+        beam(out.t, p0, p1, t, wood, 1, back);
+        beam(H.far, p0, p1, t, wood, 1, [back, UP, DOWN]);
       }
       // a log band lashed to stone and clay walls, held by iron brackets
       if (H.bands && (fam === 'stone' || fam === 'adobe') && len > 2) {
@@ -1220,6 +1231,10 @@ function corners(L, q, R, H, F, reach) {
       const m = s === 0 ? L.low.t : L.up.t;
       const sq = H.post === 'woodDark' || H.post === 'postIron';
       rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      if (s === F.n - 1) {
+        // far away one post from the plinth up
+        rod(H.far, [c[0] + mx * k * 0.06, F.base - 0.3, c[1] + my * k * 0.06], [x, z1, y], 0.46, 0.44, 4, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      }
     }
   }
 }
@@ -1274,6 +1289,13 @@ function plinth(m, q, lo, base, H, door) {
  */
 function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   const pt = (s, z, out) => [A[0] + dir[0] * s + nrm[0] * out, z, A[1] + dir[1] * s + nrm[1] * out];
+  // down to the ground under this piece only, not the lowest of the house
+  let ground = Infinity;
+  for (let k = 0; k <= Math.ceil((s1 - s0) / 1.5); k++) {
+    const s = Math.min(s1, s0 + k * 1.5);
+    ground = Math.min(ground, groundAt(A[0] + dir[0] * s + nrm[0] * 0.4, A[1] + dir[1] * s + nrm[1] * 0.4));
+  }
+  lo = Math.max(lo, ground);
   // the plinth leans out towards its foot, battered like a fort wall
   const out = z => o + 0.32 * clamp((base - z) / 1.4, 0, 1);
   const a = z => (s0 <= -o + 1e-6 ? -out(z) : s0);
@@ -2096,6 +2118,9 @@ const SUB = 60;
 const NEAR = 130;
 const DETAIL = 45;
 const HYST = 15;
+// Beyond this the sun's shadow map has little room left; chunks this far
+// cast no shadows.
+const SHADOW = 100;
 // Insides show only this close to their house.
 const INSIDE = 45;
 
@@ -2106,7 +2131,7 @@ const CHUNKS = [];
  * The lists of a sub chunk.
  * @return {!Object}
  */
-const subLists = () => ({mid: list(), detail: list(), both: list(), far: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
+const subLists = () => ({mid: Object.assign(list(), {tag: 'mid'}), detail: Object.assign(list(), {tag: 'detail'}), both: Object.assign(list(), {tag: 'both'}), far: Object.assign(list(), {tag: 'far'}), box: [Infinity, Infinity, -Infinity, -Infinity]});
 
 /**
  * Where a building's parts go: walls and lit panes (w, lit) to every
@@ -2199,10 +2224,13 @@ export function build(scene) {
   for (const S of supers.values()) {
     const subs = [...S.subs.values()];
     const chunk = {far: meshOf([...subs.flatMap(C => [C.far, C.both]), ...S.ups.map(up => up.both)], MAT, false), box: S.box, close: false, subs: []};
+    chunk.far.name = 'far';
     group.add(chunk.far);
     for (const C of subs) {
       const sub = {mid: meshOf([C.mid, C.both], MAT), detail: meshOf([C.detail], MAT) || new THREE.Group(), box: C.box, close: false};
       sub.mid.visible = sub.detail.visible = false;
+      sub.mid.name = 'mid';
+      sub.detail.name = 'detail';
       group.add(sub.mid, sub.detail);
       chunk.subs.push(sub);
     }
@@ -2214,6 +2242,8 @@ export function build(scene) {
     furnish(target(inner, inner, inner), b, r);
     const o = {b, chunk: S.chunk, up: meshOf([up.mid, up.both, up.detail], MAT), inner: meshOf([inner], MAT), hit: false};
     o.up.visible = o.inner.visible = false;
+    o.up.name = 'up';
+    o.inner.name = 'inner';
     group.add(o.up, o.inner);
     OPEN.push(o);
   }
@@ -2288,7 +2318,9 @@ export function update(x, y) {
     c.close = away(c.box, x, y) < NEAR + (c.close ? HYST : 0);
     c.far.visible = !c.close;
     for (const sub of c.subs) {
-      sub.close = c.close && away(sub.box, x, y) < DETAIL + (sub.close ? HYST : 0);
+      const d = away(sub.box, x, y);
+      sub.close = c.close && d < DETAIL + (sub.close ? HYST : 0);
+      sub.mid.castShadow = d < SHADOW;
       sub.mid.visible = c.close;
       sub.detail.visible = sub.close;
     }
@@ -2300,6 +2332,8 @@ export function update(x, y) {
       (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < roofZ(b.R, eye.x, eye.z) + 0.4 && pip(eye.x, eye.z, b.p));
     o.up.visible = o.chunk.close && !o.hit;
     o.inner.visible = away([b.x0, b.y0, b.x1, b.y1], x, y) < INSIDE;
+    // under its roof the inside lies in shade anyway
+    o.inner.castShadow = o.hit;
     if (o.hit) {
       inside = b;
     }

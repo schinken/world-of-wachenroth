@@ -34,5 +34,38 @@ export async function view(name) {
     top.traverse(o => o.isMesh && (built += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1)));
   }
   await wait(200);
-  return {name, all, houses, built: Math.round(built)};
+  return {name, all, houses, built: Math.round(built), split: await split()};
+}
+
+/**
+ * Splits what the houses draw by kind of mesh: triangles and meshes seen by
+ * the camera, and those casting into the sun's shadow map.
+ * @return {!Promise<!Object>}
+ */
+export async function split() {
+  const THREE = await import('three');
+  const {wow} = window;
+  const sun = wow.scene.children.find(o => o.isDirectionalLight && o.castShadow);
+  const frustum = cam => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const main = frustum(wow.camera);
+  const shadow = frustum(sun.shadow.camera);
+  const out = {};
+  for (const top of wow.scene.children.filter(o => o.userData.part === 'houses')) {
+    top.traverseVisible(o => {
+      if (!o.isMesh) {
+        return;
+      }
+      const k = (out[o.name] = out[o.name] || {seen: 0, seenTris: 0, cast: 0, castTris: 0});
+      const tris = o.geometry.attributes.position.count / 3;
+      if (main.intersectsObject(o)) {
+        k.seen++;
+        k.seenTris += tris;
+      }
+      if (o.castShadow && shadow.intersectsObject(o)) {
+        k.cast++;
+        k.castTris += tris;
+      }
+    });
+  }
+  return out;
 }

@@ -135,12 +135,15 @@ const lightOf = ny => 0.78 + 0.22 * ny;
 /**
  * Whether a face looking along n turns towards skip, so it is never seen.
  * @param {!Array<number>} n
- * @param {?Array<number>} skip
+ * @param {?Array} skip One direction or a list of them.
  * @return {boolean}
  */
 function hidden(n, skip) {
   if (!skip) {
     return false;
+  }
+  if (Array.isArray(skip[0])) {
+    return skip.some(k => hidden(n, k));
   }
   const l = Math.hypot(...n) * Math.hypot(...skip) || 1;
   return (n[0] * skip[0] + n[1] * skip[1] + n[2] * skip[2]) / l > 0.5;
