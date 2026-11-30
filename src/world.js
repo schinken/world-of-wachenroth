@@ -7,7 +7,6 @@
  */
 
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {MAP} from '../map.js';
 
 export const W = MAP.w;
@@ -25,7 +24,7 @@ const NX = Math.ceil((W + 2 * PAD) / STEP);
 const NY = Math.ceil((H + 2 * PAD) / STEP);
 
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const tone = (hex, f = 1) => new THREE.Color(hex).multiplyScalar(f);
+export const tone = (hex, f = 1) => new THREE.Color(hex).multiplyScalar(f);
 
 /**
  * A repeatable random number in [0, 1) for a pair of integers.
@@ -263,6 +262,22 @@ export function pushOut(x, y, r) {
     }
   }
   return [x, y];
+}
+
+/**
+ * Whether a point lies inside a house or under its roof.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} z Height.
+ * @return {boolean}
+ */
+export function indoors(x, y, z) {
+  for (const b of around(HOUSES, x, y, 0)) {
+    if (x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && z < b.top && pip(x, y, b.p)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 const WATER = MAP.areas.filter(a => a.k === 'water');
@@ -654,7 +669,7 @@ const HIDES = {
 };
 const IRON = '#3a3a40';
 const BONE = '#e6d8b8';
-const WOOD = '#4a2f1c';
+export const WOOD = '#4a2f1c';
 
 /**
  * Adds a triangle with a colour per corner.
@@ -666,7 +681,7 @@ const WOOD = '#4a2f1c';
  * @param {!THREE.Color=} cb
  * @param {!THREE.Color=} cc
  */
-function tri(m, a, b, c, ca, cb = ca, cc = ca) {
+export function tri(m, a, b, c, ca, cb = ca, cc = ca) {
   m.pos.push(...a, ...b, ...c);
   m.col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
 }
@@ -683,7 +698,7 @@ function tri(m, a, b, c, ca, cb = ca, cc = ca) {
  * @param {!THREE.Color=} cc
  * @param {!THREE.Color=} cd
  */
-function quad(m, a, b, c, d, ca, cb = ca, cc = ca, cd = ca) {
+export function quad(m, a, b, c, d, ca, cb = ca, cc = ca, cd = ca) {
   tri(m, a, b, c, ca, cb, cc);
   tri(m, a, c, d, ca, cc, cd);
 }
@@ -696,7 +711,7 @@ function quad(m, a, b, c, d, ca, cb = ca, cc = ca, cd = ca) {
  * @param {number} t Thickness.
  * @param {!THREE.Color} c
  */
-function beam(m, a, b, t, c) {
+export function beam(m, a, b, t, c) {
   const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
   const helper = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
   const s = new THREE.Vector3().crossVectors(dir, helper).normalize().multiplyScalar(t / 2);
@@ -751,6 +766,7 @@ function house(m, b, r) {
     hi = Math.max(hi, g);
   }
   const top = hi + b.h;
+  b.top = top + (b.r && b.r !== 'f' ? Math.min(b.x1 - b.x0, b.y1 - b.y0) * 0.6 + 1 : 1.2);
   const wall = tone(wallColor(b, r));
   const foot = wall.clone().multiplyScalar(0.45);
   const lift = Array.from({length: n}, () => (r() - 0.5) * 0.3);
@@ -796,7 +812,7 @@ function longest(p) {
  * @param {number} w
  * @param {!THREE.Color} c
  */
-function spike(m, at, h, w, c) {
+export function spike(m, at, h, w, c) {
   const [x, y, z] = at;
   const tip = [x, y + h, z];
   const ring = [
@@ -1025,7 +1041,7 @@ function flat(m, p, top, hides, r) {
  * @param {!Object} m
  * @return {!THREE.Mesh}
  */
-function meshOf(m) {
+export function meshOf(m) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
@@ -1089,7 +1105,7 @@ export function lumpy(geo, amount, seed) {
  * @param {number} seed
  * @return {!THREE.BufferGeometry}
  */
-function painted(geo, color, lump, seed) {
+export function painted(geo, color, lump, seed) {
   const g = lumpy(geo.index ? geo.toNonIndexed() : geo, lump, seed);
   g.deleteAttribute('uv');
   const c = tone(color);
@@ -1104,29 +1120,86 @@ function painted(geo, color, lump, seed) {
 }
 
 /**
+ * Merges painted geometries into one with flat normals.
+ * @param {!Array<!THREE.BufferGeometry>} list
+ * @return {!THREE.BufferGeometry}
+ */
+export function merged(list) {
+  const pos = [];
+  const col = [];
+  for (const g of list) {
+    pos.push(...g.attributes.position.array);
+    col.push(...g.attributes.color.array);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
  * A conifer one metre high: a trunk and three lumpy cones.
  * @return {!THREE.BufferGeometry}
  */
 function fir() {
-  return mergeGeometries([
+  return merged([
     painted(new THREE.CylinderGeometry(0.06, 0.1, 0.3, 5).translate(0, 0.15, 0), '#5a3c24', 0, 1),
     painted(new THREE.ConeGeometry(0.5, 0.45, 7).translate(0, 0.42, 0), '#2e5a2a', 0.03, 2),
     painted(new THREE.ConeGeometry(0.4, 0.38, 7).translate(0, 0.62, 0), '#336230', 0.03, 3),
     painted(new THREE.ConeGeometry(0.27, 0.34, 6).translate(0, 0.83, 0), '#386a34', 0.025, 4),
-  ]).computeVertexNormals();
+  ]);
 }
 
 /**
- * A broadleaf tree one metre high: a trunk and a two-blob crown.
+ * A broadleaf tree one metre high: a thick, bent trunk on roots and a big
+ * crown of lumpy blobs.
  * @return {!THREE.BufferGeometry}
  */
 function oak() {
-  return mergeGeometries([
-    painted(new THREE.CylinderGeometry(0.05, 0.08, 0.5, 5).translate(0, 0.25, 0), '#5e4028', 0, 5),
-    painted(new THREE.IcosahedronGeometry(0.32, 0).scale(1, 0.8, 1).translate(0, 0.62, 0), '#4f8a2e', 0.05, 6),
-    painted(new THREE.IcosahedronGeometry(0.22, 0).translate(0.14, 0.78, 0.08), '#5e9a34', 0.04, 7),
-    painted(new THREE.IcosahedronGeometry(0.2, 0).translate(-0.15, 0.72, -0.06), '#57913a', 0.04, 8),
-  ]).computeVertexNormals();
+  const bark = '#5e4028';
+  const parts = [
+    painted(new THREE.CylinderGeometry(0.07, 0.12, 0.42, 6).rotateZ(0.12).translate(0.02, 0.2, 0), bark, 0.01, 5),
+    painted(new THREE.CylinderGeometry(0.04, 0.07, 0.26, 5).rotateZ(-0.5).translate(0.1, 0.46, 0), bark, 0.01, 13),
+  ];
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    parts.push(
+      painted(
+        new THREE.ConeGeometry(0.06, 0.2, 4).rotateZ(1.2).rotateY(a).translate(Math.cos(a) * 0.1, 0.03, -Math.sin(a) * 0.1),
+        bark,
+        0,
+        14 + k
+      )
+    );
+  }
+  const greens = ['#4f8a2e', '#64a23a', '#3f7426', '#5a9634', '#6aa83e'];
+  const blobs = [
+    [0, 0.66, 0, 0.36],
+    [0.2, 0.74, 0.1, 0.27],
+    [-0.2, 0.7, -0.08, 0.27],
+    [0.05, 0.86, -0.16, 0.24],
+    [-0.08, 0.84, 0.18, 0.23],
+  ];
+  blobs.forEach(([x, y, z, r], k) => {
+    parts.push(painted(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.82, 1).translate(x, y, z), greens[k], r * 0.18, 6 + k));
+  });
+  return merged(parts);
+}
+
+/**
+ * A steppe tree one metre high: a thin crooked trunk under a wide flat crown.
+ * @return {!THREE.BufferGeometry}
+ */
+function steppe() {
+  const bark = '#6a4a30';
+  return merged([
+    painted(new THREE.CylinderGeometry(0.03, 0.06, 0.5, 5).rotateZ(0.25).translate(-0.06, 0.25, 0), bark, 0, 20),
+    painted(new THREE.CylinderGeometry(0.025, 0.035, 0.35, 5).rotateZ(-0.6).translate(0.04, 0.6, 0), bark, 0, 21),
+    painted(new THREE.CylinderGeometry(0.02, 0.03, 0.3, 5).rotateZ(0.7).translate(-0.12, 0.62, 0.02), bark, 0, 22),
+    painted(new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.22, 1).translate(0.05, 0.8, 0), '#7a9a34', 0.05, 23),
+    painted(new THREE.IcosahedronGeometry(0.32, 0).scale(1, 0.25, 1).translate(-0.2, 0.74, 0.12), '#8aa83c', 0.04, 24),
+  ]);
 }
 
 /**
@@ -1134,10 +1207,10 @@ function oak() {
  * @return {!THREE.BufferGeometry}
  */
 function stake() {
-  return mergeGeometries([
+  return merged([
     painted(new THREE.CylinderGeometry(0.11, 0.13, 0.8, 5).translate(0, 0.4, 0), '#6b4a2c', 0, 9),
     painted(new THREE.ConeGeometry(0.11, 0.25, 5).translate(0, 0.92, 0), '#9a7a52', 0, 10),
-  ]).computeVertexNormals();
+  ]);
 }
 
 /**
@@ -1147,7 +1220,7 @@ function stake() {
  * @param {!THREE.BufferGeometry} geo
  * @param {!Array<!Array<number>>} items x, y, z, width, height, turn, colour
  */
-function scatter(group, geo, items) {
+export function scatter(group, geo, items) {
   const chunks = new Map();
   for (const it of items) {
     const k = cellKey(Math.floor(it[0] / 256), Math.floor(it[1] / 256));
@@ -1188,17 +1261,44 @@ function trees(group) {
   const r = rng(3);
   const firs = [];
   const oaks = [];
+  const steppes = [];
+  // the surveyed trees, then woods and meadows filled in
+  const spots = [];
   const t = MAP.trees;
   for (let i = 0; i < t.length; i += 3) {
-    const x = t[i];
-    const y = t[i + 1];
-    const tall = clamp(t[i + 2] || 9 + r() * 7, 6, 26);
-    const woods = IN_FOREST.some(a => pip(x, y, a.p));
-    const isFir = r() < (woods ? 0.65 : 0.15);
+    spots.push([t[i], t[i + 1], t[i + 2], IN_FOREST.some(a => pip(t[i], t[i + 1], a.p))]);
+  }
+  for (const a of MAP.areas) {
+    const woods = a.k === 'forest';
+    if (!woods && a.k !== 'meadow' && a.k !== 'orchard') {
+      continue;
+    }
+    const step = woods ? 8 : a.k === 'orchard' ? 9 : 34;
+    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < a.p.length; i += 2) {
+      [x0, x1] = [Math.min(x0, a.p[i]), Math.max(x1, a.p[i])];
+      [y0, y1] = [Math.min(y0, a.p[i + 1]), Math.max(y1, a.p[i + 1])];
+    }
+    for (let y = Math.max(y0, -80); y < Math.min(y1, H + 80); y += step) {
+      for (let x = Math.max(x0, -80); x < Math.min(x1, W + 80); x += step) {
+        const px = x + (r() - 0.5) * step * 0.8;
+        const py = y + (r() - 0.5) * step * 0.8;
+        if (r() < (woods ? 0.85 : 0.5) && pip(px, py, a.p) && !around(HOUSES, px, py, 3).size) {
+          spots.push([px, py, woods ? 13 + r() * 11 : 0, woods]);
+        }
+      }
+    }
+  }
+  for (const [x, y, h, woods] of spots) {
+    const tall = clamp(h || 9 + r() * 7, 6, 26);
+    const pick = r();
+    const isFir = pick < (woods ? 0.65 : 0.18);
     const z = groundAt(x, y) - 0.3;
     const g = 0.8 + r() * 0.4;
     if (isFir) {
       firs.push([x, y, z, tall * 0.42, tall, r() * TAU, [g, g, g]]);
+    } else if (!woods && pick > 0.72) {
+      steppes.push([x, y, z, tall * 0.9, tall * 0.75, r() * TAU, [g, g * (0.9 + r() * 0.2), g * 0.9]]);
     } else {
       const gold = r() < 0.12;
       oaks.push([x, y, z, tall * 0.75, tall, r() * TAU, gold ? [1.9, 1.2, 0.4] : [g, g * (0.9 + r() * 0.2), g]]);
@@ -1207,6 +1307,7 @@ function trees(group) {
   }
   scatter(group, fir(), firs);
   scatter(group, oak(), oaks);
+  scatter(group, steppe(), steppes);
 }
 
 /**
@@ -1230,7 +1331,7 @@ function fences(group) {
       bushes.push([x, y, groundAt(x, y) + 0.3, s, s * 1.1, r() * TAU, [0.8 + r() * 0.3, 0.9 + r() * 0.2, 0.8]]);
     });
   }
-  scatter(group, painted(new THREE.IcosahedronGeometry(0.9, 0), '#3f6e2a', 0.12, 12).computeVertexNormals(), bushes);
+  scatter(group, painted(new THREE.IcosahedronGeometry(0.9, 0), '#3f6e2a', 0.12, 12), bushes);
 }
 
 /**
@@ -1286,7 +1387,7 @@ function ponds(group) {
  */
 export function sky(haze) {
   return new THREE.Mesh(
-    new THREE.SphereGeometry(2000, 24, 12),
+    new THREE.SphereGeometry(900, 24, 12),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,

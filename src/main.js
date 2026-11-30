@@ -6,10 +6,11 @@
 import * as THREE from 'three';
 import {animate, makeBoar, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as hud from './hud.js';
+import {brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
 import * as world from './world.js';
 
-const {POI, W, H, groundAt, clamp} = world;
+const {POI, W, H, clamp} = world;
 const TAU = Math.PI * 2;
 
 // ------------------------------------------------------------------ scene
@@ -26,7 +27,7 @@ const scene = new THREE.Scene();
 const HAZE = new THREE.Color('#bcd4d8');
 scene.fog = new THREE.Fog(HAZE, 180, 820);
 scene.background = HAZE;
-const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2400);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 950);
 const sky = world.sky(HAZE);
 scene.add(sky);
 scene.add(new THREE.HemisphereLight('#d6ecff', '#6b5536', 1.4));
@@ -40,6 +41,7 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 world.build(scene);
+buildProps(scene);
 
 /** Fits the picture to the window. */
 function resize() {
@@ -87,12 +89,17 @@ const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
 // ------------------------------------------------------------ villagers
 
+const flames = [];
 const npcs = Q.NPCS.map(d => {
   const [x, y] = world.freeSpot(...POI[d.poi], 1.5);
   const model = makeVillager(d.look);
   scene.add(model.root);
   const [bx, by] = world.freeSpot(x + 2.5, y + 1, 0.6);
   scene.add(world.banner(bx, by));
+  const [fx, fy] = world.freeSpot(x - 2.5, y - 1.5, 0.6);
+  const fire = brazier(fx, fy);
+  flames.push(fire.userData.flame);
+  scene.add(fire);
   const npc = {...d, x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
   model.root.userData.owner = npc;
   return npc;
@@ -254,8 +261,18 @@ function placeCamera() {
     head.y + Math.sin(view.pitch) * view.dist,
     head.z - Math.cos(view.yaw) * back
   );
+  // pull the camera in front of walls and roofs
+  for (let t = 1; t < view.dist; t += 0.5) {
+    const k = t / view.dist;
+    if (world.indoors(head.x + (pos.x - head.x) * k, head.z + (pos.z - head.z) * k, head.y + (pos.y - head.y) * k)) {
+      pos.lerpVectors(head, pos, Math.max(0.3, t - 0.6) / view.dist);
+      break;
+    }
+  }
   pos.y = Math.max(pos.y, groundAt(pos.x, pos.z) + 0.8);
   camera.position.copy(pos);
+  // too close to see past: look through your own head
+  me.model.root.visible = pos.distanceTo(head) > 2;
   camera.lookAt(head);
   sky.position.copy(pos);
   sun.target.position.copy(head);
@@ -1021,6 +1038,10 @@ function frame(now) {
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
     me.model.root.rotation.y = me.face;
     animate(me.model, dt, me.speed);
+    for (const f of flames) {
+      f.scale.set(1, 0.8 + Math.random() * 0.5, 1);
+      f.rotation.y += dt * 3;
+    }
     glow = Math.max(0, glow - dt);
     ring.visible = glow > 0;
     ring.position.set(me.x, groundAt(me.x, me.y) + 0.3 + (1.2 - glow) * 2, me.y);
