@@ -24,6 +24,7 @@ const NEAR = 55;
 // The roads each driver keeps to.
 const TOWN_ROADS = ['residential', 'living_street', 'unclassified', 'tertiary', 'secondary'];
 const FIELD_ROADS = ['track', 'unclassified', 'tertiary', 'secondary'];
+const ROADS_DRIVEN = [...new Set([...TOWN_ROADS, ...FIELD_ROADS])];
 
 // Every machine: its model, where it is, and its instances in the batch.
 export const VEHICLES = [];
@@ -236,6 +237,11 @@ function fits(x, y, a, m) {
     if (TAKEN.some(([tx, ty, tr]) => Math.hypot(tx - cx, ty - cy) < tr + r)) {
       return false;
     }
+    // clear of the lanes the drivers keep to
+    const [qx, qy, w] = nearestRoad(cx, cy, ROADS_DRIVEN);
+    if (w && Math.hypot(qx - cx, qy - cy) - r < laneOffset(w) + 1.8) {
+      return false;
+    }
     for (const l of PROP_LODS) {
       if (l.r < 6 && Math.hypot(l.x - cx, l.z - cy) < l.r * 0.7 + r) {
         return false;
@@ -440,7 +446,7 @@ function lineKerbs(r, count, box) {
     const name = `buggy:${(r() * CAR_COLORS.length) | 0}`;
     const m = spec(name);
     // on the verge, clear of the lane the drivers keep to
-    const off = Math.max(w / 2 + 1.05, laneOffset(w) + m.wid + 0.3);
+    const off = Math.max(w / 2 + 1.05, laneOffset(w) + m.wid + 0.7);
     const x = x0 + (x1 - x0) * t - uy * off * side;
     const y = y0 + (y1 - y0) * t + ux * off * side;
     // away from junctions, where cars turn
@@ -598,8 +604,10 @@ function lane(line, off) {
 }
 
 /**
- * A lane with a wide loop added at its end, so the driver comes round onto
- * the other lane facing back. The last point of the lane says to wait.
+ * A lane with a turning loop added at its end, so the driver comes round
+ * onto the other lane facing back: it swings out right, round a half
+ * circle wide enough for its lock, and in again. The last point of the
+ * lane says to wait.
  * @param {!Array<!Array<number>>} pts
  * @param {number} wait
  * @return {!Array<!Array<number>>}
@@ -610,15 +618,17 @@ function turnAround(pts, wait) {
   const len = Math.hypot(x1 - x0, y1 - y0) || 1;
   const ux = (x1 - x0) / len;
   const uy = (y1 - y0) / len;
+  // left of the way it goes
+  const lx = uy;
+  const ly = -ux;
   const out = pts.slice(0, -1);
   out.push([x1, y1, wait]);
-  // a loop to the left, ending 3.2 m to the left, facing back
-  const R = 6;
-  for (let k = 1; k <= 8; k++) {
-    const t = (k / 8) * Math.PI;
-    const along = 2 + Math.sin(t) * R;
-    const left = (1 - Math.cos(t)) * 1.6;
-    out.push([x1 + ux * along + uy * left, y1 + uy * along - ux * left]);
+  const R = 8;
+  const cx = x1 + ux * (R + 4) + lx * 1.6;
+  const cy = y1 + uy * (R + 4) + ly * 1.6;
+  for (let k = 0; k <= 8; k++) {
+    const phi = -Math.PI / 2 + (k / 8) * Math.PI;
+    out.push([cx + R * (Math.cos(phi) * ux + Math.sin(phi) * lx), cy + R * (Math.cos(phi) * uy + Math.sin(phi) * ly)]);
   }
   return out;
 }
@@ -702,29 +712,37 @@ function obstacle(v) {
   const s = Math.sin(v.a);
   const reach = v.m.len / 2 + 3 + v.speed * 1.2;
   let best = Infinity;
-  const test = (x, y, r) => {
+  v.blocker = null;
+  const test = (x, y, r, who) => {
     const dx = x - v.x;
     const dy = y - v.y;
     const along = dx * c + dy * s;
     const side = -dx * s + dy * c;
     // the lane ahead, bent the way it steers
     const bend = (along * along * Math.tan(v.steer)) / (2 * v.m.len * 0.6);
-    if (along > 0 && along < reach && Math.abs(side - bend) < v.m.wid / 2 + r + 0.4) {
-      best = Math.min(best, along - v.m.len / 2 - r);
+    const gap = along - v.m.len / 2 - r;
+    if (along > 0 && along < reach + r && Math.abs(side - bend) < v.m.wid / 2 + r + 0.4 && gap < best) {
+      best = gap;
+      v.blocker = who;
     }
   };
   const me = window.wow && window.wow.me;
   if (me) {
-    test(me.x, me.y, 0.6);
+    test(me.x, me.y, 0.6, null);
   }
   for (const o of BLOCKERS) {
-    test(o.x, o.y, 0.5);
+    test(o.x, o.y, 0.5, null);
   }
   for (const o of VEHICLES) {
-    if (o !== v && o !== v.tow && o.route) {
-      test(o.x, o.y, o.m.wid / 2);
-      if (o.tow) {
-        test(o.tow.x, o.tow.y, o.tow.m.wid / 2);
+    // two drivers waiting for each other: the one built first goes
+    if (o === v || o === v.tow || !o.route || (o.blocker === v && VEHICLES.indexOf(o) > VEHICLES.indexOf(v))) {
+      continue;
+    }
+    for (const w of o.tow ? [o, o.tow] : [o]) {
+      if (Math.hypot(w.x - v.x, w.y - v.y) < reach + w.m.len) {
+        for (const [x, y, r] of circles(w.x, w.y, w.a, w.m)) {
+          test(x, y, r, o);
+        }
       }
     }
   }
@@ -756,7 +774,7 @@ function step(v, dt) {
   }
   extend(v);
   // the point to steer for, a little way along the path
-  const look = 3.5 + v.speed * 0.8;
+  const look = 3 + v.speed * 0.5;
   let [tx, ty] = rt.pts[0];
   let left = look;
   let [ax, ay] = [v.x, v.y];
@@ -929,9 +947,14 @@ function populate() {
   const mixer = make('mixer', 0, 0, 0);
   shuttle(mixer, [[wx + 5, wy + 12], [wx + 45, wy + 14], [dx - 40, dy + 6], [dx - 5, dy + 4]], 3.2, 8);
   // nothing parks in its way
-  for (const [x, y] of mixer.route.loop) {
-    TAKEN.push([x, y, 2.5]);
-  }
+  const loop = mixer.route.loop;
+  loop.forEach(([x0, y0], i) => {
+    const [x1, y1] = loop[(i + 1) % loop.length];
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2);
+    for (let k = 0; k < n; k++) {
+      TAKEN.push([x0 + ((x1 - x0) * k) / n, y0 + ((y1 - y0) * k) / n, 2.6]);
+    }
+  });
   park('mixer', wx + 12, wy + 2, 0);
   park('dumper', wx + 25, wy + 6, 0.3);
   park('mixer', dx - 8, dy - 6, Math.PI);
