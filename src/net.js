@@ -19,7 +19,8 @@ const PLATE = 60;
 let socket = null;
 let myId = 0;
 let sent = 0;
-const players = new Map();
+// the others on the server, by id
+export const players = new Map();
 // my own speech bubble rides on this
 const mine = {x: 0, y: 0, z: 0, bubble: null, sayT: 0};
 
@@ -116,6 +117,8 @@ function receive(msg, onGame) {
   switch (msg.t) {
     case 'welcome':
       myId = msg.id;
+      // the server places us by our first move: send it at once
+      sent = 0;
       for (const p of msg.players) {
         add(p);
       }
@@ -160,7 +163,10 @@ function add(o) {
   window.wow.scene.add(model.root);
   const p = {...o, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
   plateName(p);
-  track(p, o.x, o.y, o.face, o.speed, o.z);
+  // 0, 0 means not placed yet: wait for the first tick
+  if (o.x || o.y) {
+    track(p, o.x, o.y, o.face, o.speed, o.z);
+  }
   players.set(o.id, p);
 }
 

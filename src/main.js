@@ -765,6 +765,8 @@ function bandage() {
   hud.log('Du legst einen Verband an.', 'combat');
 }
 
+let hitAt = -1e9; // when the last hit went to the server
+
 /**
  * Hits a beast.
  * @param {!Object} m
@@ -780,9 +782,12 @@ function hurt(m, dmg, special = false) {
   const n = crit ? dmg * 2 : dmg;
   me.calm = 0;
   if (m.id) {
-    // the server's beast: the number shows when the server took the hit
+    // The server's beast: the number shows when the server took the hit. It
+    // takes one hit per 0.7 s, so a blow right after a swing waits a little.
     m.blow = special;
-    net.send({t: 'hit', mob: m.id, dmg: n, crit});
+    const wait = Math.max(0, hitAt + 750 - performance.now());
+    hitAt = performance.now() + wait;
+    setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit}), wait);
     return;
   }
   m.hp -= n;
