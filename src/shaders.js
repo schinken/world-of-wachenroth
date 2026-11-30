@@ -245,7 +245,7 @@ export const GROUND_MAIN = /* glsl */ `
     if (square > 0.01) {
       // the town square: big flagstones, none of them missing
       vec3 gap = mix(earth * 0.55, grass * 0.7, smoothstep(0.62, 0.8, n3.y));
-      vec3 flag = flagstones(P, gap, 0.85 + 0.3 * n3.x + (lum(earth) - 0.3) * 0.5);
+      vec3 flag = flagstones(P + (n3.zw - 0.5) * 0.08, gap, 0.85 + 0.3 * n3.x + (lum(earth) - 0.3) * 0.5);
       dirt = mix(dirt, flag, square);
       yard = mix(yard, flag, square);
       wet *= 1.0 - square;
