@@ -46,6 +46,7 @@ export function furnish(m, b, r) {
   // the fire pit, as near the middle as there is room
   const hearth = bestSpot(ctx, 2.2, 1.4);
   if (hearth) {
+    ctx.fire = hearth;
     firePit(ctx, hearth);
     b.hearth = [hearth[0], groundAt(hearth[0], hearth[1]), hearth[1]];
   } else {
@@ -272,7 +273,11 @@ function clear(ctx, x, y, rad, wall, under = false) {
       return false;
     }
   }
-  return under || ctx.used.every(([ux, uy, ur]) => Math.hypot(x - ux, y - uy) > rad + ur);
+  if (under) {
+    // rugs may lie under tables, but not in the fire
+    return !ctx.fire || Math.hypot(x - ctx.fire[0], y - ctx.fire[1]) > rad + 1.3;
+  }
+  return ctx.used.every(([ux, uy, ur]) => Math.hypot(x - ux, y - uy) > rad + ur);
 }
 
 /**
