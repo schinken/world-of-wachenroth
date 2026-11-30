@@ -1407,9 +1407,9 @@ const BT = {
 function paintBoar(old) {
   const g = canvas(512);
   const rand = rng(old ? 31 : 17);
-  const back = old ? ['#1a120e', '#2e221a'] : ['#3e2614', '#7a4e2c'];
-  const belly = old ? ['#4a4038', '#3a2e24'] : ['#b89a74', '#8a6844'];
-  const hairs = old ? ['#4a3e34', '#141008', '#2e241c', '#5a4a3e'] : ['#a07a52', '#3a2414', '#7a5434', '#c49c70'];
+  const back = old ? ['#241a14', '#4a3a30'] : ['#3e2614', '#7a4e2c'];
+  const belly = old ? ['#7a6a5a', '#54463a'] : ['#b89a74', '#8a6844'];
+  const hairs = old ? ['#8a7a6a', '#1a1410', '#4a3a2e', '#a09080'] : ['#a07a52', '#3a2414', '#7a5434', '#c49c70'];
   furTile(g, BT.body, back, belly, hairs, rand, 1.3);
   // a lighter, grizzled shoulder; the dark crest along the spine
   const B = BT.body;
@@ -1602,11 +1602,12 @@ function buildBoar(old) {
  * @return {!Object}
  */
 export function makeBoar(old) {
-  const m = rig('boar', once(old ? 'keiler' : 'boar', () => buildBoar(old)), old ? 2.4 : 1.5, 1.6);
+  // main.js puts the old one's name plate at 1.8 times the height
+  const m = rig('boar', once(old ? 'keiler' : 'boar', () => buildBoar(old)), old ? 1.85 : 1.5, 1.6);
   m.stride = 1.1;
   m.halfWidth = 0.34;
   if (old) {
-    m.root.scale.setScalar(1.8);
+    m.root.scale.setScalar(2);
     const eye = new THREE.MeshBasicMaterial({color: '#ff3010'});
     for (const s of [-1, 1]) {
       const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), eye);
