@@ -547,12 +547,12 @@ function carve() {
       const dam = pond.level + 0.25;
       const u = clamp((sd - 4) / 8, 0, 1);
       let h = sd > 0 ? Math.max(h0[k], dam + (h0[k] - dam) * u * u) : h0[k];
-      const t = clamp((sd + 2) / 4, 0, 1);
+      const t = clamp((sd + 2.4) / 3, 0, 1);
       const bed = pond.level - 1 - Math.min(1.6, Math.max(0, -sd) * 0.15);
       h = Math.min(h, bed + (h - bed) * t * t);
       const d = Math.hypot(x - ISLAND[0], y - ISLAND[1]) / ISLAND[2];
       if (pip(POI.pond[0], POI.pond[1], pond.p) && d < 1.3) {
-        h = Math.max(h, pond.level + 1.1 - 1.6 * d * d);
+        h = Math.max(h, pond.level + 1.5 - 2.2 * d * d + (noise(x / 3, y / 3) - 0.5) * 0.6);
       }
       HEIGHTS[k] = h;
     });
@@ -1087,9 +1087,9 @@ const WATER_MAT = new THREE.ShaderMaterial({
       ripples: {value: null},
       sunDir: {value: new THREE.Vector3(-0.55, 0.72, 0.42).normalize()},
       sunColor: {value: new THREE.Color('#fff0d0')},
-      skyColor: {value: new THREE.Color('#9cc8e0')},
-      deep: {value: new THREE.Color('#06324a')},
-      shallow: {value: new THREE.Color('#1a7078')},
+      skyColor: {value: new THREE.Color('#a8c4dc')},
+      deep: {value: new THREE.Color('#163f5e')},
+      shallow: {value: new THREE.Color('#2f7482')},
     },
   ]),
   vertexShader: WATER_VERTEX,
