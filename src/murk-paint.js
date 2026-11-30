@@ -450,6 +450,30 @@ function panel() {
   done();
 }
 
+/** The lowest panel: the same, with splashes of dirt and moss at its foot. */
+function panelFoot() {
+  const b = place('panelFoot', 256, 128);
+  const [x, y, w, h] = b;
+  const fill = P.g.createLinearGradient(0, y, 0, y + h);
+  fill.addColorStop(0, '#eeece6');
+  fill.addColorStop(0.6, '#dcd8ce');
+  fill.addColorStop(1, '#b8b2a4');
+  P.g.fillStyle = fill;
+  P.g.fillRect(...b);
+  dabs(b, 70, 6, 22, ['#f6f4ee', '#d6d2c8', '#e4e0d8'], 0.3);
+  dabs(b, 260, 0.6, 1.6, ['#a8a49a', '#c4c0b6'], 0.5);
+  dabs([x, y + h - 34, w, 34], 50, 3, 12, ['#7a7a5a', '#8a8a62', '#6a6a4a', '#9a8a6a'], 0.35);
+  strokes([x, y + h - 40, w, 36], 60, 8, 2, -Math.PI / 2, ['#6a7a4a', '#8a8060'], 0.35);
+  P.g.fillStyle = 'rgba(70,66,60,0.75)';
+  P.g.fillRect(x, y + h - 4, w, 4);
+  P.g.fillRect(x + w - 4, y, 4, h);
+  P.g.fillStyle = 'rgba(255,255,250,0.7)';
+  P.g.fillRect(x, y, w, 2);
+  P.g.fillRect(x, y, 2, h);
+  mask(b, true);
+  done();
+}
+
 /**
  * The top of the wall: a teal-painted board cornice with brass rivets
  * between white trims, 0.7 m high.
@@ -1103,9 +1127,9 @@ function parasol() {
 function roofFlat() {
   const b = place('roofFlat', 256, 256);
   const [x, y, w, h] = b;
-  P.g.fillStyle = '#9a9a96';
+  P.g.fillStyle = '#d2d2cc';
   P.g.fillRect(...b);
-  dabs(b, 60, 10, 30, ['#a8a8a2', '#8a8a86', '#b4b2aa'], 0.4);
+  dabs(b, 60, 10, 30, ['#dcdcd6', '#bcbcb6', '#e4e2da'], 0.4);
   dabs(b, 500, 0.6, 1.8, ['#6a6a66', '#c8c6c0'], 0.6);
   P.g.fillStyle = 'rgba(60,60,58,0.35)';
   for (let i = 0; i < 4; i++) {
@@ -1221,12 +1245,12 @@ function mulch() {
 /** Leaves of a bush or small tree, to tint. */
 function leaves() {
   const b = place('leaves', 128, 128);
-  P.g.fillStyle = '#4a7a2a';
+  P.g.fillStyle = '#7aae48';
   P.g.fillRect(...b);
   for (let i = 0; i < 160; i++) {
     const px = b[0] + P.r() * 128;
     const py = b[1] + P.r() * 128;
-    P.g.fillStyle = ['#6aa03a', '#3a6a22', '#8ac04a', '#2a5418'][(P.r() * 4) | 0];
+    P.g.fillStyle = ['#8cc050', '#5a8a32', '#b0d868', '#4a7a2a'][(P.r() * 4) | 0];
     P.g.beginPath();
     P.g.ellipse(px, py, 7, 4, P.r() * 3, 0, TAU);
     P.g.fill();
@@ -1932,6 +1956,94 @@ function crate() {
   done();
 }
 
+/**
+ * The wall of the car wash: white panels with a blue wave along the foot
+ * and bubbles rising, 2.9 m by 2.5 m.
+ */
+function washWall() {
+  const b = place('washWall', 256, 224);
+  const [x, y, w, h] = b;
+  P.g.fillStyle = '#eef2f4';
+  P.g.fillRect(...b);
+  dabs(b, 40, 6, 20, ['#f8fafc', '#dfe6ea'], 0.3);
+  const wave = (y0, c, a) => {
+    P.g.fillStyle = c;
+    P.g.globalAlpha = a;
+    P.g.beginPath();
+    P.g.moveTo(x, y + h);
+    for (let px = 0; px <= w; px += 8) {
+      P.g.lineTo(x + px, y0 + Math.sin((px / w) * TAU) * 10);
+    }
+    P.g.lineTo(x + w, y + h);
+    P.g.fill();
+    P.g.globalAlpha = 1;
+  };
+  wave(y + h - 70, '#3a8ad8', 0.9);
+  wave(y + h - 48, '#1a5ab0', 1);
+  for (let i = 0; i < 14; i++) {
+    const r = 4 + P.r() * 10;
+    const cx = x + P.r() * w;
+    const cy = y + h - 80 - P.r() * 110;
+    P.g.strokeStyle = 'rgba(60,140,220,0.7)';
+    P.g.lineWidth = 2.5;
+    P.g.beginPath();
+    P.g.arc(cx, cy, r, 0, TAU);
+    P.g.stroke();
+    P.g.fillStyle = 'rgba(255,255,255,0.8)';
+    P.g.beginPath();
+    P.g.arc(cx - r * 0.35, cy - r * 0.35, r * 0.25, 0, TAU);
+    P.g.fill();
+  }
+  P.g.fillStyle = 'rgba(70,66,60,0.6)';
+  P.g.fillRect(x + w - 3, y, 3, h);
+  mask(b, false);
+  done();
+}
+
+/**
+ * The hanging sign of the house: a board in an iron frame with a teal
+ * tunic and the name, both faces.
+ */
+function hangSign() {
+  const b = place('hangSign', 256, 192);
+  const [x, y, w, h] = b;
+  grain([x, y, w, h], '#7a4a26');
+  bevel(x, y, w, h, '#2a2420', 8);
+  grain([x + 10, y + 10, w - 20, h - 20], '#8a5a30');
+  rivets(x + 6, y + 6, x + w - 6, y + 6, 6, 3.5, '#c8a040');
+  rivets(x + 6, y + h - 6, x + w - 6, y + h - 6, 6, 3.5, '#c8a040');
+  // a tunic in teal with gold trim
+  const cx = x + w / 2;
+  const cy = y + 84;
+  P.g.fillStyle = TEAL;
+  P.g.beginPath();
+  P.g.moveTo(cx - 30, cy - 44);
+  P.g.lineTo(cx - 12, cy - 50);
+  P.g.quadraticCurveTo(cx, cy - 40, cx + 12, cy - 50);
+  P.g.lineTo(cx + 30, cy - 44);
+  P.g.lineTo(cx + 52, cy - 16);
+  P.g.lineTo(cx + 38, cy - 6);
+  P.g.lineTo(cx + 28, cy - 18);
+  P.g.lineTo(cx + 28, cy + 44);
+  P.g.lineTo(cx - 28, cy + 44);
+  P.g.lineTo(cx - 28, cy - 18);
+  P.g.lineTo(cx - 38, cy - 6);
+  P.g.lineTo(cx - 52, cy - 16);
+  P.g.closePath();
+  P.g.fill();
+  P.g.strokeStyle = '#e8c050';
+  P.g.lineWidth = 4;
+  P.g.stroke();
+  P.g.fillStyle = '#f4f2ec';
+  P.g.beginPath();
+  P.g.arc(cx, cy + 6, 14, 0, TAU);
+  P.g.fill();
+  logoDisc(cx, cy + 6, 12);
+  letters('MURK', cx, y + h - 30, 34, '#f4e6c0', '#2a1408', w - 40, SLAB, 700);
+  mask(b, false);
+  done();
+}
+
 /** A warm glowing panel for lamps and lit windows. */
 function glow() {
   const b = place('glow', 64, 64);
@@ -1980,6 +2092,7 @@ export function paintMurk() {
   porchGlass('porch', false);
   porchGlass('porchDoor', true);
   panel();
+  panelFoot();
   eloFascia();
   eloLogo();
   counterFront();
@@ -1991,7 +2104,7 @@ export function paintMurk() {
   for (const [name, text] of [['deptDamen', 'DAMEN'], ['deptHerren', 'HERREN'], ['deptKinder', 'KINDER'], ['deptTracht', 'TRACHTEN'], ['deptBraut', 'BRAUTMODE'], ['deptKasse', 'KASSE'], ['deptUmkleide', 'UMKLEIDE'], ['deptCafe', 'CAFÉ BACK'], ['deptSchuhe', 'SCHUHE']]) {
     deptSign(name, text);
   }
-  for (const f of [rackTop, rugTile, crate, placard, capTeal, glassRoof, canopyUnder, brushTile, washTiles, rollDoor, parasol, mulch, leaves, cloth, leather, mail, hazard, dome, bark, glow, stones, woods, flats]) {
+  for (const f of [washWall, hangSign, rackTop, rugTile, crate, placard, capTeal, glassRoof, canopyUnder, brushTile, washTiles, rollDoor, parasol, mulch, leaves, cloth, leather, mail, hazard, dome, bark, glow, stones, woods, flats]) {
     f();
   }
   const img = P.g.getImageData(0, 0, S, S).data;

@@ -334,7 +334,7 @@ function cover(m, u0, v0, u1, v1, holes, tile, r) {
       // the part of the cell this piece is
       const s0 = ((a - u0) / cell) % 1;
       const t0 = ((c - v0) / cell) % 1;
-      quadT(m, Q(a, d), Q(b, d), Q(b, c), Q(a, c), tile, vary('#ffffff', r, 0.08), 0.95, [s0, t0, s0 + (b - a) / cell, t0 + (d - c) / cell]);
+      quadT(m, Q(a, d), Q(b, d), Q(b, c), Q(a, c), tile, vary('#ffffff', r, 0.04), 0.95, [s0, t0, s0 + (b - a) / cell, t0 + (d - c) / cell]);
     }
   }
 }
@@ -397,11 +397,11 @@ function bush(m, p, rad, h, hex, r) {
  */
 function youngTree(s, u, v, r) {
   const p = PG(u, v);
-  const h = 3.2 + r() * 1.2;
+  const h = 3.8 + r() * 1.2;
   rod(s.detail, [p[0], p[1] - 0.2, p[2]], [p[0], p[1] + h * 0.6, p[2]], 0.16, 0.1, 5, 'bark');
   rod(s.detail, [p[0] + 0.3, p[1] - 0.2, p[2]], [p[0] + 0.3, p[1] + 1.6, p[2]], 0.08, 0.08, 4, 'woodLight');
-  const tint = vary('#7ab848', r, 0.25);
-  const w = 1.0 + r() * 0.3;
+  const tint = vary('#9acc58', r, 0.25);
+  const w = 0.85 + r() * 0.25;
   drum(s.main, [p[0], p[1] + h * 0.42, p[2]], 0.45, w, h * 0.25, 7, 'leaves', tint);
   drum(s.main, [p[0], p[1] + h * 0.67, p[2]], w, w * 0.85, h * 0.2, 7, 'leaves', tint);
   drum(s.main, [p[0], p[1] + h * 0.87, p[2]], w * 0.85, 0.2, h * 0.3, 7, 'leaves', tint, 'leaves');
@@ -568,7 +568,7 @@ function storeWall(s, a, b, n, zBase, z0, top, plinthed) {
   // the first joint below the ground (or the lintel over an opening)
   const start = z0 > zBase + 0.5 ? z0 : zBase + 2.5 * Math.floor((lo - 0.35 - zBase) / 2.5);
   const cols = Math.max(1, Math.round(len / 5));
-  wall(s.main, M(...A0), M(...B0), start, top, top, len / cols, 2.5, () => 'panel', lin('#f4f2ee'));
+  wall(s.main, M(...A0), M(...B0), start, top, top, len / cols, 2.5, (c, k) => (start + k * 2.5 < lo + 0.6 ? 'panelFoot' : 'panel'), lin('#f4f2ee'));
   // the cornice, a little proud, its ends overlapping at the corners
   const e = [(B0[0] - A0[0]) / len, (B0[1] - A0[1]) / len];
   const A1 = [A0[0] - e[0] * 0.12, A0[1] - e[1] * 0.12];
@@ -577,6 +577,13 @@ function storeWall(s, a, b, n, zBase, z0, top, plinthed) {
   bar(s.main, P(A1[0] + n[0] * 0.05, A1[1] + n[1] * 0.05, top + 0.08), P(B1[0] + n[0] * 0.05, B1[1] + n[1] * 0.05, top + 0.08), 0.32, 'white', lin('#d8d6d0'));
   if (!plinthed) {
     return;
+  }
+  // wooden corbels under the cornice
+  for (let t = 1.25; t < len - 0.5; t += 2.5) {
+    const c = [A0[0] + e[0] * t, A0[1] + e[1] * t];
+    const tn = Math.atan2(n[1], n[0]);
+    cube(s.detail, c[0] + n[0] * 0.18, c[1] + n[1] * 0.18, top - 1.15, 0.18, 0.07, 0.45, all('woodDark'), WHITE, tn);
+    cube(s.detail, c[0] + n[0] * 0.1, c[1] + n[1] * 0.1, top - 1.45, 0.1, 0.07, 0.3, all('woodDark'), WHITE, tn);
   }
   const np = Math.max(1, Math.round(len / 2.5));
   for (let k = 0; k < np; k++) {
@@ -854,6 +861,8 @@ function storeDress(s, L, r) {
   disc(s.main, [-37.45, -10], [-1, 0], top - 2.4, 1.6, 'logo');
   disc(s.main, [50.9, 12], [1, 0], annex - 2.4, 1.5, 'logo');
   terrace(s, r);
+  entrance(s, L, r);
+  loading(s, L, r);
   // beds of shrubs along the front, clear of the doors
   for (const [u0, u1] of [[-37, -9], [2.5, 16.5], [26, 49.5]]) {
     const v0 = u0 > 20 ? 34.15 : 18.35;
@@ -869,6 +878,78 @@ function storeDress(s, L, r) {
   for (const [u, v] of [[-9.2, 23.4], [2.6, 23.4], [16.2, 21.6]]) {
     bin(s.detail, u, v);
   }
+}
+
+/**
+ * Before the main porch: the hanging sign of the house on an iron arm, a
+ * rack of bargains, a handcart with bolts of cloth.
+ * @param {!Object} s
+ * @param {!Object} L
+ * @param {function(): number} r
+ */
+function entrance(s, L, r) {
+  const {base} = L;
+  const z = base + 3.25;
+  const iron = lin('#2a2420');
+  rod(s.detail, P(-7.55, 22.75, z), P(-9.25, 22.75, z), 0.09, 0.09, 4, 'iron', iron);
+  rod(s.detail, P(-7.55, 22.75, z - 0.7), P(-8.2, 22.75, z), 0.05, 0.05, 4, 'iron', iron);
+  spike(s.detail, P(-9.25, 22.75, z), [-Math.cos(A), 0, -Math.sin(A)], 0.25, 0.1, 'brass');
+  const [su, sv, sz] = [-8.4, 22.75, z - 0.7];
+  for (const du of [-0.45, 0.45]) {
+    rod(s.detail, P(su + du, sv, z), P(su + du, sv, sz + 0.41), 0.03, 0.03, 3, 'dark');
+  }
+  upright(s.detail, [su - 0.55, sv + 0.04], [su + 0.55, sv + 0.04], sz - 0.41, sz + 0.41, 'hangSign', WHITE, 1.05);
+  upright(s.detail, [su + 0.55, sv - 0.04], [su - 0.55, sv - 0.04], sz - 0.41, sz + 0.41, 'hangSign', WHITE, 1.05);
+  cube(s.detail, su, sv, sz - 0.41, 0.56, 0.04, 0.82, ['dark', 'dark', null, null, 'dark']);
+  // bargains on a rack, the cart of cloth
+  rack(s.detail, -8.5, 20.4, 'rackMixed', Math.PI / 2);
+  fileTrunk(...M(-8.5, 20.4), 0.6);
+  fileTrunk(...M(-8.5, 21.4), 0.6);
+  const cu = 1.8;
+  const cv = 20.9;
+  const g = G(cu, cv);
+  cube(s.detail, cu, cv, g + 0.45, 0.48, 0.85, 0.12, all('planks'), lin('#b08860'));
+  for (const side of [-1, 1]) {
+    cube(s.detail, cu + side * 0.46, cv, g + 0.57, 0.03, 0.85, 0.18, all('woodDark'));
+    rod(s.detail, P(cu + side * 0.5, cv + 0.25, g + 0.33), P(cu + side * 0.56, cv + 0.25, g + 0.33), 0.66, 0.66, 8, 'woodDark');
+  }
+  rod(s.detail, P(cu - 0.3, cv - 0.85, g + 0.55), P(cu - 0.35, cv - 1.5, g + 0.75), 0.06, 0.06, 4, 'wood');
+  rod(s.detail, P(cu + 0.3, cv - 0.85, g + 0.55), P(cu + 0.35, cv - 1.5, g + 0.75), 0.06, 0.06, 4, 'wood');
+  const bolts = ['#c83a3a', '#2a6a5a', '#e8d8a0', '#3a5aa8', '#7a3a7a', '#d89030', '#f0ece4'];
+  for (let k = 0; k < 7; k++) {
+    const row = k < 4 ? 0 : 1;
+    const dv = row ? (k - 5) * 0.4 : (k - 1.5) * 0.4;
+    const zz = g + 0.7 + row * 0.2;
+    rod(s.detail, P(cu - 0.42, cv + dv, zz), P(cu + 0.42, cv + dv, zz), 0.2, 0.2, 6, 'cloth', lin(bolts[k]));
+  }
+  fileTrunk(...M(cu, cv), 0.7);
+  fileTrunk(...M(cu, cv - 0.8), 0.6);
+  void r;
+}
+
+/**
+ * The working sides: roller doors for the goods on the east and the back,
+ * an apron of asphalt before the east ones, the lane on the west.
+ * @param {!Object} s
+ * @param {!Object} L
+ * @param {function(): number} r
+ */
+function loading(s, L, r) {
+  const doors = [[38.6, -28, 1, 0], [38.6, -19.5, 1, 0], [22, -38, 0, -1], [30, -38, 0, -1]];
+  for (const [u, v, nu, nv] of doors) {
+    const d = [-nv, nu];
+    const g = G(u + nu, v + nv);
+    const L0 = [u + nu * 0.06 + d[0] * 1.8, v + nv * 0.06 + d[1] * 1.8];
+    const R0 = [u + nu * 0.06 - d[0] * 1.8, v + nv * 0.06 - d[1] * 1.8];
+    upright(s.main, L0, R0, g - 0.2, g + 3.8, 'rollDoor', lin('#a8b0b4'), 0.95, [0, 0, 2, 2]);
+    for (const p of [L0, R0]) {
+      bar(s.detail, P(p[0] + nu * 0.08, p[1] + nv * 0.08, g - 0.2), P(p[0] + nu * 0.08, p[1] + nv * 0.08, g + 4.0), 0.22, 'hazard');
+    }
+    cube(s.detail, u + nu * 0.4, v + nv * 0.4, g + 4.0, Math.abs(nv) * 2.1 + 0.4 * Math.abs(nu), Math.abs(nu) * 2.1 + 0.4 * Math.abs(nv), 0.25, all('iron'), lin('#3a3c40'));
+  }
+  pave(s.ground, 38.6, -36, 47.5, -8, 'asphalt', '#ffffff', r, 2.5, 2.5, 0.05);
+  pave(s.ground, -45, -6, -37.5, 18.4, 'asphalt', '#ffffff', r, 2.5, 2.44, 0.05);
+  void L;
 }
 
 /**
@@ -1729,14 +1810,7 @@ function buildWash(s, r) {
   for (const side of [1, -1]) {
     const vv = v + side * hv;
     // outside to the right of A→B for wall()
-    wall(s.main, M(u + side * hu, vv), M(u - side * hu, vv), base - 2.5, z, z, hu / 2, 2.5, () => 'panel', white);
-    for (let k = 0; k < 4; k++) {
-      const t0 = -hu + (k * hu) / 2;
-      const p0 = [u + t0, vv + side * 0.07];
-      const p1 = [u + t0 + hu / 2, vv + side * 0.07];
-      const [L0, R0] = side > 0 ? [p0, p1] : [p1, p0];
-      upright(s.main, L0, R0, Math.min(G(...L0), G(...R0)) - 0.3, base + 0.5, 'plinth', lin('#9a9892'), 0.9);
-    }
+    wall(s.main, M(u + side * hu, vv), M(u - side * hu, vv), base - 2.5, z, z, hu / 2, 2.5, (c, k) => (k === 1 ? 'washWall' : 'panel'), white);
     upright(s.main, [u - side * 2.6, vv + side * 0.1], [u + side * 2.6, vv + side * 0.1], z - 1.55, z - 0.25, 'signWash', WHITE, 1.05);
     // the inside, tiled to the lintel
     wall(s.inner, M(u - side * hu, vv - side * 0.08), M(u + side * hu, vv - side * 0.08), base - 0.1, z - 0.1, z - 0.1, 1.45, 1.5, () => 'washTiles', WHITE);
@@ -1750,6 +1824,20 @@ function buildWash(s, r) {
     cube(s.main, uu - end * 0.3, v, zo - 0.05, 0.25, hv - 0.1, 0.5, all('rollDoor', 'iron'), lin('#b8bcc0'));
   }
   const C = [[u - hu, v - hv], [u + hu, v - hv], [u + hu, v + hv], [u - hu, v + hv]];
+  for (const [cu, cv] of C) {
+    bar(s.main, PG(cu, cv, -0.3), P(cu, cv, z + 0.05), 0.4, 'iron', lin('#2a5ad0'));
+    spike(s.detail, P(cu, cv, z + 0.3), [0, 1, 0], 0.5, 0.14, 'brass');
+  }
+  // puddles at the exit
+  for (const [pu, pv, pr] of [[u + hu + 1.6, v + 0.6, 1.3], [u + hu + 3.4, v - 1.2, 0.8], [u - hu - 1.2, v - 0.4, 0.7]]) {
+    const n = 9;
+    for (let k = 0; k < n; k++) {
+      const a0 = (k / n) * Math.PI * 2;
+      const a1 = ((k + 1) / n) * Math.PI * 2;
+      const rr = a => pr * (0.75 + 0.25 * Math.sin(a * 3 + pu));
+      poly(s.ground, [PG(pu, pv, 0.08), PG(pu + Math.cos(a0) * rr(a0) * 1.4, pv + Math.sin(a0) * rr(a0), 0.08), PG(pu + Math.cos(a1) * rr(a1) * 1.4, pv + Math.sin(a1) * rr(a1), 0.08)], [uvIn('chrome', 0.3, 0.5), uvIn('chrome', 0.6, 0.4), uvIn('chrome', 0.7, 0.6)], lin('#5a7a96'), 0.7);
+    }
+  }
   quadT(s.up, P(...C[3], z), P(...C[2], z), P(...C[1], z), P(...C[0], z), 'roofFlat', lin('#b0aea8'), 0.95);
   for (let i = 0; i < 4; i++) {
     bar(s.main, P(...C[i], z + 0.1), P(...C[(i + 1) % 4], z + 0.1), 0.35, 'white', lin(TEAL));
@@ -2006,6 +2094,9 @@ function shelter(s) {
 
 // ------------------------------------------------------------------ build
 
+/** How long building took and the triangles of each site's lists. */
+export const STATS = {};
+
 /** The materials: one for the atlas, one lifted for ground covers. */
 const MAT = {main: null, ground: null};
 /** The moving parts: the gantry, the spray. */
@@ -2049,7 +2140,9 @@ export function build(scene) {
   }
   group.add(...MOVERS);
   scene.add(group);
-  console.log(`murk: ${Math.round(performance.now() - t0)} ms, triangles main/detail/ground/up/inner/floor ${JSON.stringify(tris)}`);
+  STATS.ms = Math.round(performance.now() - t0);
+  STATS.tris = tris;
+  console.log(`murk: ${STATS.ms} ms, triangles main/detail/ground/up/inner/floor ${JSON.stringify(tris)}`);
 }
 
 /**
