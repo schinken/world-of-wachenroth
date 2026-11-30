@@ -1,202 +1,791 @@
 /**
- * @fileoverview Trees, palisades and hedges.
+ * @fileoverview Trees, bushes, brambles, palms and ground cover, palisades
+ * and hedges. Big plants stand still in chunks of the map, detailed near the
+ * camera and as a few cards beyond; grass, ferns, reeds and such grow only
+ * round the camera and move along with it.
  */
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {lumpy, merged, painted, scatter} from './mesh.js';
-import {H, W, clamp, fileTrunk, groundAt, hash, nearHouse, pip, rng} from './world.js';
+import {plantMaterial, shapeOf} from './tree-shapes.js';
+import {H, W, cellKey, fileTrunk, groundAt, hash, nearHouse, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
+// Detailed shapes within this distance of the camera, a few cards beyond.
+const NEAR = 110;
+// Ground cover grows within this distance.
+const COVER = 70;
+const CHUNK = 128;
+
+// ------------------------------------------------------------ land in a grid
+
+const G = 2;
+const GX0 = -200;
+const GY0 = -200;
+const GW = Math.ceil((W + 400) / G);
+const GH = Math.ceil((H + 400) / G);
+// Land use by number, painted into the red channel of the grid.
+const LAND = ['', 'forest', 'meadow', 'farm', 'resi', 'orchard', 'park', 'scrub', 'ind', 'com', 'dump', 'pitch', 'yard', 'school', 'cem', 'play'];
+const WATERWAYS = ['river', 'stream', 'drain', 'ditch'];
+let grid = null;
 
 /**
- * A conifer one metre high: a trunk and three lumpy cones.
- * @return {!THREE.BufferGeometry}
+ * Paints land use (red), roads and houses (green) and water (blue: above
+ * 127 in the water, 120 on its shore) into a grid of 2 m cells.
+ * @return {!Uint8ClampedArray}
  */
-function fir() {
-  return merged([
-    painted(new THREE.CylinderGeometry(0.06, 0.1, 0.3, 5).translate(0, 0.15, 0), '#5a3c24', 0, 1),
-    painted(new THREE.ConeGeometry(0.5, 0.45, 7).translate(0, 0.42, 0), '#2e5a2a', 0.03, 2),
-    painted(new THREE.ConeGeometry(0.4, 0.38, 7).translate(0, 0.62, 0), '#336230', 0.03, 3),
-    painted(new THREE.ConeGeometry(0.27, 0.34, 6).translate(0, 0.83, 0), '#386a34', 0.025, 4),
-  ]);
-}
-
-/**
- * A broadleaf tree one metre high: a thick, bent trunk on roots and a big
- * crown of lumpy blobs.
- * @return {!THREE.BufferGeometry}
- */
-function oak() {
-  const bark = '#5e4028';
-  const parts = [
-    painted(new THREE.CylinderGeometry(0.07, 0.12, 0.42, 6).rotateZ(0.12).translate(0.02, 0.2, 0), bark, 0.01, 5),
-    painted(new THREE.CylinderGeometry(0.04, 0.07, 0.26, 5).rotateZ(-0.5).translate(0.1, 0.46, 0), bark, 0.01, 13),
-  ];
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2;
-    parts.push(
-      painted(
-        new THREE.ConeGeometry(0.06, 0.2, 4).rotateZ(1.2).rotateY(a).translate(Math.cos(a) * 0.1, 0.03, -Math.sin(a) * 0.1),
-        bark,
-        0,
-        14 + k
-      )
-    );
-  }
-  const greens = ['#4f8a2e', '#64a23a', '#3f7426', '#5a9634', '#6aa83e'];
-  const blobs = [
-    [0, 0.66, 0, 0.36],
-    [0.2, 0.74, 0.1, 0.27],
-    [-0.2, 0.7, -0.08, 0.27],
-    [0.05, 0.86, -0.16, 0.24],
-    [-0.08, 0.84, 0.18, 0.23],
-  ];
-  blobs.forEach(([x, y, z, r], k) => {
-    parts.push(painted(new THREE.IcosahedronGeometry(r, 0).scale(1, 0.82, 1).translate(x, y, z), greens[k], r * 0.18, 6 + k));
-  });
-  return merged(parts);
-}
-
-/**
- * A steppe tree one metre high: a thin crooked trunk under a wide flat crown.
- * @return {!THREE.BufferGeometry}
- */
-function steppe() {
-  const bark = '#6a4a30';
-  return merged([
-    painted(new THREE.CylinderGeometry(0.03, 0.06, 0.5, 5).rotateZ(0.25).translate(-0.06, 0.25, 0), bark, 0, 20),
-    painted(new THREE.CylinderGeometry(0.025, 0.035, 0.35, 5).rotateZ(-0.6).translate(0.04, 0.6, 0), bark, 0, 21),
-    painted(new THREE.CylinderGeometry(0.02, 0.03, 0.3, 5).rotateZ(0.7).translate(-0.12, 0.62, 0.02), bark, 0, 22),
-    painted(new THREE.IcosahedronGeometry(0.5, 0).scale(1, 0.22, 1).translate(0.05, 0.8, 0), '#7a9a34', 0.05, 23),
-    painted(new THREE.IcosahedronGeometry(0.32, 0).scale(1, 0.25, 1).translate(-0.2, 0.74, 0.12), '#8aa83c', 0.04, 24),
-  ]);
-}
-
-/**
- * A sharpened palisade stake one metre high.
- * @return {!THREE.BufferGeometry}
- */
-function stake() {
-  return merged([
-    painted(new THREE.CylinderGeometry(0.11, 0.13, 0.8, 5).translate(0, 0.4, 0), '#6b4a2c', 0, 9),
-    painted(new THREE.ConeGeometry(0.11, 0.25, 5).translate(0, 0.92, 0), '#9a7a52', 0, 10),
-  ]);
-}
-
-const IN_FOREST = MAP.areas.filter(a => a.k === 'forest');
-
-/**
- * The trees of the survey: firs in the woods, oaks and limes elsewhere, some
- * already turning autumn-gold.
- * @param {!THREE.Group} group
- */
-function trees(group) {
-  const r = rng(3);
-  const firs = [];
-  const oaks = [];
-  const steppes = [];
-  // the surveyed trees, then woods and meadows filled in
-  const spots = [];
-  const t = MAP.trees;
-  for (let i = 0; i < t.length; i += 3) {
-    spots.push([t[i], t[i + 1], t[i + 2], IN_FOREST.some(a => pip(t[i], t[i + 1], a.p))]);
-  }
-  for (const a of MAP.areas) {
-    const woods = a.k === 'forest';
-    if (!woods && a.k !== 'meadow' && a.k !== 'orchard') {
-      continue;
+function paintGrid() {
+  const c = document.createElement('canvas');
+  c.width = GW;
+  c.height = GH;
+  const g = c.getContext('2d', {willReadFrequently: true});
+  g.setTransform(1 / G, 0, 0, 1 / G, -GX0 / G, -GY0 / G);
+  const poly = p => {
+    g.beginPath();
+    for (let i = 0; i < p.length; i += 2) {
+      g.lineTo(p[i], p[i + 1]);
     }
-    const step = woods ? 8 : a.k === 'orchard' ? 9 : 34;
-    let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
-    for (let i = 0; i < a.p.length; i += 2) {
-      [x0, x1] = [Math.min(x0, a.p[i]), Math.max(x1, a.p[i])];
-      [y0, y1] = [Math.min(y0, a.p[i + 1]), Math.max(y1, a.p[i + 1])];
+    g.closePath();
+  };
+  const line = (p, w) => {
+    g.lineWidth = w;
+    g.beginPath();
+    for (let i = 0; i < p.length; i += 2) {
+      g.lineTo(p[i], p[i + 1]);
     }
-    for (let y = Math.max(y0, -80); y < Math.min(y1, H + 80); y += step) {
-      for (let x = Math.max(x0, -80); x < Math.min(x1, W + 80); x += step) {
-        const px = x + (r() - 0.5) * step * 0.8;
-        const py = y + (r() - 0.5) * step * 0.8;
-        if (r() < (woods ? 0.85 : 0.5) && pip(px, py, a.p) && !nearHouse(px, py, 3)) {
-          spots.push([px, py, woods ? 13 + r() * 11 : 0, woods]);
-        }
+    g.stroke();
+  };
+  // big areas first, so the small ones inside them win
+  const areas = MAP.areas.filter(a => LAND.includes(a.k)).sort((a, b) => span(b.p) - span(a.p));
+  for (const a of areas) {
+    g.fillStyle = `rgb(${LAND.indexOf(a.k)},0,0)`;
+    poly(a.p);
+    g.fill();
+  }
+  g.globalCompositeOperation = 'lighter';
+  g.lineCap = g.lineJoin = 'round';
+  for (const road of MAP.roads) {
+    if (WATERWAYS.includes(road.t)) {
+      g.strokeStyle = 'rgb(0,0,120)';
+      line(road.p, road.w + 9);
+      g.strokeStyle = 'rgb(0,0,135)';
+      line(road.p, road.w + 1);
+    } else {
+      g.strokeStyle = 'rgb(0,255,0)';
+      line(road.p, road.w + 2);
+    }
+  }
+  g.fillStyle = 'rgb(0,255,0)';
+  for (const b of MAP.buildings) {
+    poly(b.p);
+    g.fill();
+  }
+  for (const a of MAP.areas.filter(a => a.k === 'water')) {
+    g.strokeStyle = 'rgb(0,0,120)';
+    poly(a.p);
+    g.lineWidth = 8;
+    g.stroke();
+    g.fillStyle = 'rgb(0,0,135)';
+    g.fill();
+  }
+  return g.getImageData(0, 0, GW, GH).data;
+}
+
+/**
+ * The size of a polygon's bounding box, to sort areas by.
+ * @param {!Array<number>} p
+ * @return {number}
+ */
+function span(p) {
+  const [x0, y0, x1, y1] = bounds(p);
+  return (x1 - x0) * (y1 - y0);
+}
+
+/**
+ * The bounding box of a polygon: x0, y0, x1, y1.
+ * @param {!Array<number>} p
+ * @return {!Array<number>}
+ */
+function bounds(p) {
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i += 2) {
+    [x0, x1] = [Math.min(x0, p[i]), Math.max(x1, p[i])];
+    [y0, y1] = [Math.min(y0, p[i + 1]), Math.max(y1, p[i + 1])];
+  }
+  return [x0, y0, x1, y1];
+}
+
+/**
+ * Where a point sits in the grid, or -1 off it.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function cell(x, y) {
+  const i = Math.floor((x - GX0) / G);
+  const j = Math.floor((y - GY0) / G);
+  return i < 0 || j < 0 || i >= GW || j >= GH ? -1 : (j * GW + i) * 4;
+}
+
+/**
+ * The land use at a point: 'forest', 'meadow', 'farm' and so on, '' if none.
+ * @param {number} x
+ * @param {number} y
+ * @return {string}
+ */
+function landAt(x, y) {
+  const k = cell(x, y);
+  return k < 0 ? '' : LAND[grid[k]] || '';
+}
+
+/**
+ * Whether a road or a house covers a point.
+ * @param {number} x
+ * @param {number} y
+ * @return {boolean}
+ */
+function paved(x, y) {
+  const k = cell(x, y);
+  return k >= 0 && grid[k + 1] > 100;
+}
+
+/**
+ * Water at a point: 2 in it, 1 on its shore, 0 neither.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function wetAt(x, y) {
+  const k = cell(x, y);
+  const b = k < 0 ? 0 : grid[k + 2];
+  return b > 127 ? 2 : b > 60 ? 1 : 0;
+}
+
+// ------------------------------------------------------------ placing plants
+
+/**
+ * Plants one plant. Each plant in a bed is x, y, ground, width, height,
+ * turn, red, green, blue.
+ * @param {!Map<string, !Array<!Array<number>>>} beds Plants by kind.
+ * @param {string} kind
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ * @param {function(): number} r
+ * @param {!Array<number>=} tint
+ * @return {boolean}
+ */
+function plant(beds, kind, x, y, w, h, r, tint) {
+  if (!beds.has(kind)) {
+    beds.set(kind, []);
+  }
+  const g = 0.88 + r() * 0.22;
+  const [tr, tg, tb] = tint || [g, g * (0.94 + r() * 0.12), g * (0.9 + r() * 0.1)];
+  beds.get(kind).push([x, y, groundAt(x, y), w, h, r() * TAU, tr, tg, tb]);
+  return true;
+}
+
+/**
+ * A tree of the woods: firs and oaks, now and then a lime, an autumn oak or
+ * a dead one. Firs gather in stands of their own.
+ * @param {function(): number} r
+ * @param {number} x
+ * @param {number} y
+ * @return {string}
+ */
+function woodsTree(r, x, y) {
+  const stand = hash(Math.floor(x / 70), Math.floor(y / 70) + 99);
+  if (r() < stand * 0.9) {
+    return r() < 0.7 ? 'fir' : 'fir2';
+  }
+  const p = r() * 0.54 + 0.46;
+  if (p < 0.7) return 'oak';
+  if (p < 0.82) return 'oak2';
+  if (p < 0.91) return 'lime';
+  if (p < 0.97) return 'autumn';
+  return 'dead';
+}
+
+/**
+ * A garden or street tree in the village.
+ * @param {function(): number} r
+ * @param {string} land
+ * @return {string}
+ */
+function villageTree(r, land) {
+  const p = r();
+  if (land === 'orchard' || p < 0.1) return 'apple';
+  if (p < 0.35) return 'oak';
+  if (p < 0.5) return 'oak2';
+  if (p < 0.72) return 'lime';
+  if (p < 0.84) return 'autumn';
+  if (p < 0.96) return 'fir';
+  return 'palm';
+}
+
+/**
+ * A lone tree out on meadows.
+ * @param {function(): number} r
+ * @return {string}
+ */
+function meadowTree(r) {
+  const p = r();
+  if (p < 0.3) return 'oak';
+  if (p < 0.45) return 'lime';
+  if (p < 0.7) return 'steppe';
+  if (p < 0.82) return 'steppe2';
+  if (p < 0.92) return 'autumn';
+  return 'dead';
+}
+
+/**
+ * A tree of the dry fields, like the plains of the Barrens.
+ * @param {function(): number} r
+ * @return {string}
+ */
+function plainsTree(r) {
+  const p = r();
+  if (p < 0.45) return 'steppe';
+  if (p < 0.75) return 'steppe2';
+  if (p < 0.9) return 'dead';
+  return 'bramble';
+}
+
+/**
+ * How wide a tree of a kind grows for its height.
+ * @param {string} kind
+ * @return {number}
+ */
+function girth(kind) {
+  switch (kind) {
+    case 'fir':
+    case 'fir2':
+      return 0.55;
+    case 'steppe':
+    case 'steppe2':
+      return 1.1;
+    case 'palm':
+    case 'bramble':
+      return 1;
+  }
+  return 0.92;
+}
+
+/**
+ * Plants a tree and files its trunk for collisions.
+ * @param {!Map<string, !Array<!Array<number>>>} beds
+ * @param {string} kind
+ * @param {number} x
+ * @param {number} y
+ * @param {number} h
+ * @param {function(): number} r
+ * @return {boolean}
+ */
+function tree(beds, kind, x, y, h, r) {
+  // firs tower over the oaks
+  h *= kind === 'fir' || kind === 'fir2' ? 1.3 : 1;
+  const w = h * girth(kind) * (0.88 + r() * 0.24);
+  const tint = kind === 'steppe2' ? [1.2, 0.98, 0.62] : kind === 'dead' ? [0.9, 0.9, 0.95] : undefined;
+  plant(beds, kind, x, y, w, h, r, tint);
+  if (kind !== 'bramble') {
+    fileTrunk(x, y, kind === 'palm' ? 0.4 : w * 0.06 + 0.1);
+  }
+  return true;
+}
+
+/**
+ * Calls back for points spread over an area: a grid of the given step,
+ * shaken, each point kept with a chance.
+ * @param {!Array<number>} p Polygon.
+ * @param {number} step
+ * @param {number} chance
+ * @param {function(): number} r
+ * @param {function(number, number)} fn
+ */
+function sow(p, step, chance, r, fn) {
+  const [x0, y0, x1, y1] = bounds(p);
+  for (let y = Math.max(y0, GY0); y < Math.min(y1, H - GY0); y += step) {
+    for (let x = Math.max(x0, GX0); x < Math.min(x1, W - GX0); x += step) {
+      if (r() < chance) {
+        fn(x + (r() - 0.5) * step * 0.9, y + (r() - 0.5) * step * 0.9);
       }
     }
   }
-  for (const [x, y, h, woods] of spots) {
-    const tall = clamp(h || 9 + r() * 7, 6, 26);
-    const pick = r();
-    const isFir = pick < (woods ? 0.65 : 0.18);
-    const z = groundAt(x, y) - 0.3;
-    const g = 0.8 + r() * 0.4;
-    if (isFir) {
-      firs.push([x, y, z, tall * 0.42, tall, r() * TAU, [g, g, g]]);
-    } else if (!woods && pick > 0.72) {
-      steppes.push([x, y, z, tall * 0.9, tall * 0.75, r() * TAU, [g, g * (0.9 + r() * 0.2), g * 0.9]]);
-    } else {
-      const gold = r() < 0.12;
-      oaks.push([x, y, z, tall * 0.75, tall, r() * TAU, gold ? [1.9, 1.2, 0.4] : [g, g * (0.9 + r() * 0.2), g]]);
-    }
-    fileTrunk(x, y, tall * 0.03 + 0.15);
-  }
-  scatter(group, fir(), firs);
-  scatter(group, oak(), oaks);
-  scatter(group, steppe(), steppes);
 }
 
 /**
- * Fences become palisades of sharpened stakes, hedges rows of bushes.
- * @param {!THREE.Group} group
+ * Whether a big plant may grow at a point: not on a road, in water or in a
+ * house.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} room
+ * @return {boolean}
  */
-function fences(group) {
-  const r = rng(5);
-  const stakes = [];
-  for (const f of MAP.fences) {
-    along(f, 0.75, (x, y) => {
-      const g = 0.8 + r() * 0.4;
-      stakes.push([x, y, groundAt(x, y) - 0.2, 1, 1.3 + r() * 0.6, r() * TAU, [g, g, g], 0.14]);
-    });
+function free(x, y, room) {
+  return !paved(x, y) && !wetAt(x, y) && !houseAt(x, y, room);
+}
+
+// The footprints of the buildings by buckets of 32 m, to tell exactly
+// whether a tree would stand in one.
+const BUCKET = 32;
+const FOOTPRINTS = new Map();
+for (const b of MAP.buildings) {
+  const [x0, y0, x1, y1] = bounds(b.p);
+  for (let j = Math.floor(y0 / BUCKET); j <= Math.floor(y1 / BUCKET); j++) {
+    for (let i = Math.floor(x0 / BUCKET); i <= Math.floor(x1 / BUCKET); i++) {
+      const k = cellKey(i, j);
+      FOOTPRINTS.has(k) || FOOTPRINTS.set(k, []);
+      FOOTPRINTS.get(k).push({p: b.p, box: [x0, y0, x1, y1]});
+    }
   }
-  scatter(group, stake(), stakes);
-  const bushes = [];
-  for (const h of MAP.hedges) {
-    along(h, 1.4, (x, y) => {
-      const s = 0.8 + r() * 0.5;
-      bushes.push([x, y, groundAt(x, y) + 0.3, s, s * 1.1, r() * TAU, [0.8 + r() * 0.3, 0.9 + r() * 0.2, 0.8]]);
-    });
-  }
-  scatter(group, painted(new THREE.IcosahedronGeometry(0.9, 0), '#3f6e2a', 0.12, 12), bushes);
 }
 
 /**
- * Calls back at even steps along a line.
+ * Whether a house stands within a distance of a point: the world's coarse
+ * check first, then the building footprints.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @return {boolean}
+ */
+function houseAt(x, y, r) {
+  if (!nearHouse(x, y, r)) {
+    return false;
+  }
+  for (let j = Math.floor((y - r) / BUCKET); j <= Math.floor((y + r) / BUCKET); j++) {
+    for (let i = Math.floor((x - r) / BUCKET); i <= Math.floor((x + r) / BUCKET); i++) {
+      const list = FOOTPRINTS.get(cellKey(i, j)) || [];
+      // within the box grown by r; right in the footprint when r is small
+      if (list.some(({p, box}) => x > box[0] - r && x < box[2] + r && y > box[1] - r && y < box[3] + r && (r > 0.5 || pip(x, y, p)))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * The trees of the survey, then the woods, meadows, fields and shores
+ * filled in, with undergrowth, stumps and fallen logs.
+ * @param {!Map<string, !Array<!Array<number>>>} beds
+ */
+function trees(beds) {
+  const r = rng(3);
+  const t = MAP.trees;
+  for (let i = 0; i < t.length; i += 3) {
+    const [x, y] = [t[i], t[i + 1]];
+    if (houseAt(x, y, 0.5)) {
+      continue;
+    }
+    const land = landAt(x, y);
+    const h = Math.min(26, Math.max(6, t[i + 2] || 9 + r() * 7));
+    const kind = land === 'forest' ? woodsTree(r, x, y) : villageTree(r, land);
+    tree(beds, kind, x, y, kind === 'apple' ? Math.min(h, 6 + r() * 3) : h, r);
+  }
+  const woods = (x, y) => landAt(x, y) === 'forest';
+  for (const a of MAP.areas) {
+    switch (a.k) {
+      case 'forest':
+        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r, x, y), x, y, 12 + r() * 9, r));
+        sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.7 ? 'bush' : 'shrub', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
+        sow(a.p, 30, 0.3, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, 'stump', x, y, 1.2 + r() * 0.8, 1 + r() * 0.6, r));
+        sow(a.p, 34, 0.3, r, (x, y) => woods(x, y) && free(x, y, 3) && plant(beds, 'log', x, y, 4 + r() * 3, 4 + r() * 3, r));
+        break;
+      case 'meadow':
+      case 'park':
+      case 'scrub':
+        sow(a.p, 32, 0.45, r, (x, y) => free(x, y, 4) && tree(beds, meadowTree(r), x, y, 8 + r() * 8, r));
+        sow(a.p, 16, 0.25, r, (x, y) => free(x, y, 2) && plant(beds, r() < 0.5 ? 'shrub' : 'bush', x, y, 1.8 + r() * 2, 1.4 + r() * 1.4, r));
+        break;
+      case 'orchard':
+        sow(a.p, 9, 0.6, r, (x, y) => free(x, y, 3) && tree(beds, 'apple', x, y, 5 + r() * 3, r));
+        break;
+      case 'farm':
+        sow(a.p, 50, 0.3, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 6) && tree(beds, plainsTree(r), x, y, 7 + r() * 5, r));
+        sow(a.p, 30, 0.25, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 3) && plant(beds, 'drybush', x, y, 1.6 + r() * 1.6, 1 + r() * 1.2, r, [0.75 + r() * 0.2, 0.78, 0.42]));
+        break;
+    }
+  }
+  // palms round the ponds
+  for (const a of MAP.areas.filter(a => a.k === 'water')) {
+    along(a.p, 9, (x, y, dx, dy) => {
+      const d = 3 + r() * 4;
+      // try both sides of the outline, as it may run either way round
+      for (const s of [1, -1]) {
+        const px = x - dy * d * s;
+        const py = y + dx * d * s;
+        if (r() < 0.35 && free(px, py, 3)) {
+          tree(beds, 'palm', px, py, 7 + r() * 5, r);
+          return;
+        }
+      }
+    });
+  }
+}
+
+/**
+ * Fences become Horde palisades of sharpened, lashed logs, hedges rows of
+ * bushes.
+ * @param {!Map<string, !Array<!Array<number>>>} beds
+ */
+function fences(beds) {
+  const r = rng(5);
+  const logs = [];
+  beds.set('palisade', logs);
+  for (const f of MAP.fences) {
+    along(f, 1.5, (x, y, dx, dy) => {
+      const cx = x + dx * 0.75;
+      const cy = y + dy * 0.75;
+      const g = 0.85 + r() * 0.3;
+      logs.push([cx, cy, groundAt(cx, cy), 1, 0.9 + r() * 0.25, -Math.atan2(dy, dx) + (r() < 0.5 ? 0 : Math.PI), g, g * 0.96, g * 0.92]);
+    });
+  }
+  for (const h of MAP.hedges) {
+    along(h, 1.3, (x, y) => {
+      const s = 1.8 + r() * 0.9;
+      plant(beds, r() < 0.7 ? 'shrub' : 'bush', x, y, s * 1.2, s, r);
+    });
+  }
+}
+
+/**
+ * Calls back at even steps along a line, with the direction there.
  * @param {!Array<number>} p
  * @param {number} step
- * @param {function(number, number)} fn
+ * @param {function(number, number, number, number)} fn
  */
 function along(p, step, fn) {
   for (let i = 2; i < p.length; i += 2) {
     const ax = p[i - 2];
     const ay = p[i - 1];
     const len = Math.hypot(p[i] - ax, p[i + 1] - ay);
+    if (!len) {
+      continue;
+    }
+    const dx = (p[i] - ax) / len;
+    const dy = (p[i + 1] - ay) / len;
     for (let d = 0; d < len; d += step) {
-      fn(ax + ((p[i] - ax) * d) / len, ay + ((p[i + 1] - ay) * d) / len);
+      fn(ax + dx * d, ay + dy * d, dx, dy);
     }
   }
 }
 
-/**
- * Ponds as flat, shiny water.
- * @param {!THREE.Group} group
- */
+// ------------------------------------------------------------------ meshes
+
+const MATS = new Map();
 
 /**
- * Builds trees, palisades and hedges into the scene.
+ * One shared material per mode.
+ * @param {string} mode
+ * @return {!THREE.Material}
+ */
+function material(mode) {
+  if (!MATS.has(mode)) {
+    MATS.set(mode, plantMaterial(mode, mode === 'cover' ? COVER : NEAR));
+  }
+  return MATS.get(mode);
+}
+
+/**
+ * Many copies of one shape, placed relative to an origin.
+ * @param {!THREE.BufferGeometry} geo
+ * @param {!THREE.Material} mat
+ * @param {!Array<!Array<number>>} list
+ * @param {!THREE.Vector3} o
+ * @return {!THREE.InstancedMesh}
+ */
+function instances(geo, mat, list, o) {
+  const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const c = new THREE.Color();
+  const p = new THREE.Vector3();
+  const s = new THREE.Vector3();
+  list.forEach(([x, y, z, w, h, turn, tr, tg, tb], i) => {
+    e.set((hash(i, 3) - 0.5) * 0.06, turn, (hash(i, 4) - 0.5) * 0.06);
+    m4.compose(p.set(x - o.x, z - o.y, y - o.z), q.setFromEuler(e), s.set(w, h, w));
+    mesh.setMatrixAt(i, m4);
+    mesh.setColorAt(i, c.setRGB(tr, tg, tb));
+  });
+  mesh.position.copy(o);
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+/**
+ * Splits plants into square chunks of the map.
+ * @param {!Array<!Array<number>>} list
+ * @param {number} size
+ * @return {!Array<!Array<!Array<number>>>}
+ */
+function chunked(list, size) {
+  const chunks = new Map();
+  for (const it of list) {
+    const k = cellKey(Math.floor(it[0] / size), Math.floor(it[1] / size));
+    chunks.has(k) || chunks.set(k, []);
+    chunks.get(k).push(it);
+  }
+  return [...chunks.values()];
+}
+
+/**
+ * How far away small plants are still drawn at all.
+ * @param {string} kind
+ * @return {number}
+ */
+function reach(kind) {
+  switch (kind) {
+    case 'bush':
+    case 'shrub':
+    case 'drybush':
+    case 'stump':
+    case 'log':
+      return 320;
+  }
+  return Infinity;
+}
+
+/**
+ * A level of detail that shows a mesh within a distance of its chunk and
+ * nothing beyond.
+ * @param {!THREE.Object3D} mesh
+ * @param {!THREE.Vector3} o The chunk's centre.
+ * @param {number} upTo
+ * @return {!THREE.Object3D}
+ */
+function within(mesh, o, upTo) {
+  if (upTo === Infinity) {
+    return mesh;
+  }
+  const lod = new THREE.LOD();
+  lod.position.copy(o);
+  mesh.position.set(0, 0, 0);
+  lod.addLevel(mesh, 0);
+  lod.addLevel(new THREE.Object3D(), upTo);
+  return lod;
+}
+
+/**
+ * Puts the plants of one kind into the scene in chunks: small chunks of
+ * detailed shapes near the camera, big chunks of cheap shapes everywhere.
+ * The shader hands over plant by plant.
+ * @param {!THREE.Group} group
+ * @param {string} kind
+ * @param {!Array<!Array<number>>} list
+ * @return {!Array<number>} Triangles of the near and of the far shape.
+ */
+function scatter(group, kind, list) {
+  const near = shapeOf(kind, false);
+  const far = shapeOf(kind, true);
+  for (const items of chunked(list, CHUNK)) {
+    const o = centre(items[0], CHUNK);
+    const detail = instances(near, material('near'), items, o);
+    detail.castShadow = true;
+    group.add(within(detail, o, NEAR + CHUNK * 0.75));
+  }
+  for (const items of chunked(list, CHUNK * 2)) {
+    const o = centre(items[0], CHUNK * 2);
+    group.add(within(instances(far, material('far'), items, o), o, reach(kind) + CHUNK));
+  }
+  return [near.index.count / 3, far.index.count / 3];
+}
+
+/**
+ * The centre of the chunk a plant stands in, on the ground.
+ * @param {!Array<number>} it
+ * @param {number} size
+ * @return {!THREE.Vector3}
+ */
+function centre(it, size) {
+  const x = (Math.floor(it[0] / size) + 0.5) * size;
+  const y = (Math.floor(it[1] / size) + 0.5) * size;
+  return new THREE.Vector3(x, groundAt(x, y), y);
+}
+
+// ------------------------------------------------------------ ground cover
+
+const COVER_KINDS = ['grass', 'flowers', 'hay', 'fern', 'jungle', 'mushroom', 'reed', 'lily'];
+const COVER_STEP = 1.5;
+
+/**
+ * What grows in one cell of ground cover, if anything, and how big.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} p A random number for the cell.
+ * @return {?Array} Kind and size.
+ */
+function coverAt(x, y, p) {
+  const wet = wetAt(x, y);
+  if (wet === 2) {
+    // lilies on ponds, near the bank
+    const deep = wetAt(x + 9, y) + wetAt(x - 9, y) + wetAt(x, y + 9) + wetAt(x, y - 9) === 8;
+    const off = wetAt(x + 3, y) + wetAt(x - 3, y) + wetAt(x, y + 3) + wetAt(x, y - 3) < 8;
+    if (p > 0.16 || deep || off) {
+      return null;
+    }
+    return ['lily', 1 + p * 5];
+  }
+  if (paved(x, y)) {
+    return null;
+  }
+  if (wet === 1) {
+    if (p < 0.22) return ['reed', 1 + p * 1.5];
+    return p < 0.42 ? ['jungle', 1.2 + p * 2] : null;
+  }
+  switch (landAt(x, y)) {
+    case 'forest':
+      if (p < 0.3) return ['fern', 1.2 + p * 6];
+      if (p < 0.4) return ['grass', 0.6 + p];
+      if (p < 0.43) return ['mushroom', 0.4 + p * 2];
+      return p < 0.45 ? ['jungle', 1.2 + p * 2] : null;
+    case 'meadow':
+    case 'park':
+    case 'orchard':
+    case 'cem':
+    case 'play':
+    case 'scrub':
+      if (p < 0.34) return ['grass', 0.6 + p];
+      if (p < 0.46) return ['flowers', 0.55 + p];
+      return null;
+    case 'farm':
+      if (p < 0.28) return ['hay', 0.7 + p];
+      if (p < 0.34) return ['grass', 0.6 + p];
+      return null;
+    case '':
+      return p < 0.26 ? ['grass', 0.6 + p] : null;
+  }
+  if (p < 0.12) return ['grass', 0.5 + p];
+  return p < 0.15 ? ['hay', 0.5 + p] : null;
+}
+
+// Ponds and their water level, as the land draws them.
+const PONDS = MAP.areas
+  .filter(a => a.k === 'water')
+  .map(a => {
+    let lo = Infinity;
+    for (let i = 0; i < a.p.length; i += 2) {
+      lo = Math.min(lo, groundAt(a.p[i], a.p[i + 1]));
+    }
+    return {p: a.p, level: lo + 0.35};
+  });
+
+/**
+ * The pond at a point, if any.
+ * @param {number} x
+ * @param {number} y
+ * @return {?Object} p (outline) and level.
+ */
+function pondAt(x, y) {
+  return PONDS.find(a => pip(x, y, a.p)) || null;
+}
+
+/**
+ * The height of the water surface at a point in a pond or river.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function waterAt(x, y) {
+  const pond = pondAt(x, y);
+  return Math.max(pond ? pond.level + 0.02 : -Infinity, groundAt(x, y) + 0.06);
+}
+
+/**
+ * Ground cover round the camera: one mesh per kind, refilled whenever the
+ * camera has moved a few metres.
+ * @param {!THREE.Group} group
+ */
+function cover(group) {
+  const reach = Math.ceil(COVER / COVER_STEP);
+  const max = (2 * reach + 1) ** 2;
+  const meshes = COVER_KINDS.map(kind => {
+    const mesh = new THREE.InstancedMesh(shapeOf(kind, false), material('cover'), max);
+    mesh.frustumCulled = false;
+    mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    mesh.count = 0;
+    group.add(mesh);
+    return mesh;
+  });
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const p = new THREE.Vector3();
+  const s = new THREE.Vector3();
+  const c = new THREE.Color();
+  /**
+   * Refills the cover round a point.
+   * @param {number} cx
+   * @param {number} cy
+   */
+  function refill(cx, cy) {
+    for (const mesh of meshes) {
+      mesh.count = 0;
+    }
+    const i0 = Math.round(cx / COVER_STEP);
+    const j0 = Math.round(cy / COVER_STEP);
+    for (let j = j0 - reach; j <= j0 + reach; j++) {
+      for (let i = i0 - reach; i <= i0 + reach; i++) {
+        const x = (i + hash(i, j * 3 + 1) - 0.5) * COVER_STEP;
+        const y = (j + hash(i * 5, j + 7) - 0.5) * COVER_STEP;
+        if ((x - cx) ** 2 + (y - cy) ** 2 > COVER * COVER) {
+          continue;
+        }
+        const what = coverAt(x, y, hash(i * 7 + 3, j * 11 + 5));
+        if (!what) {
+          continue;
+        }
+        const [kind, size] = what;
+        const mesh = meshes[COVER_KINDS.indexOf(kind)];
+        const z = kind === 'lily' ? waterAt(x, y) : groundAt(x, y) - 0.05;
+        q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, hash(i, j) * TAU);
+        m4.compose(p.set(x, z, y), q, s.set(size, size * (0.8 + hash(j, i) * 0.4), size));
+        mesh.setMatrixAt(mesh.count, m4);
+        const g = 0.85 + hash(i + 9, j) * 0.3;
+        mesh.setColorAt(mesh.count, c.setRGB(g, g, g * 0.95));
+        mesh.count++;
+      }
+    }
+    for (const mesh of meshes) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) {
+        mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    // the first mesh must stay drawn, as it watches the camera for all
+    meshes[0].count ||= 1;
+  }
+  let last = [Infinity, Infinity];
+  meshes[0].count = 1;
+  meshes[0].onBeforeRender = (renderer, scene, camera) => {
+    const {x, z} = camera.position;
+    if (Math.hypot(x - last[0], z - last[1]) < 6) {
+      return;
+    }
+    last = [x, z];
+    refill(x, z);
+  };
+}
+
+/**
+ * Builds trees, palisades, hedges and ground cover into the scene.
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
+  const t0 = performance.now();
+  grid = paintGrid();
+  const beds = new Map();
+  trees(beds);
+  fences(beds);
   const group = new THREE.Group();
-  trees(group);
-  fences(group);
+  const stats = {};
+  for (const [kind, list] of beds) {
+    const [near, far] = scatter(group, kind, list);
+    stats[kind] = [list.length, near, far];
+  }
+  cover(group);
   scene.add(group);
+  // for the shot tool: plants, near and far triangles per kind, build time
+  window.plantStats = {ms: Math.round(performance.now() - t0), kinds: stats};
+  window.plants = group;
 }
