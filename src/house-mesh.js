@@ -422,10 +422,13 @@ export function skull(m, p, D, size) {
   const n = [D.nrm[0], 0, D.nrm[1]];
   const d = [D.dir[0], 0, D.dir[1]];
   const f = (s, out, up) => [p[0] + d[0] * s + n[0] * out, p[1] + up, p[2] + d[2] * s + n[2] * out];
-  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone');
-  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone');
+  const back = n.map(v => -v);
+  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone', WHITE, 'bone', back);
+  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone', WHITE, 'bone', back);
   for (const s of [-1, 1]) {
-    box(m, f(s * size * 0.2, size * 0.71, size * 0.12), d.map(v => v * size * 0.09), [0, size * 0.08, 0], n.map(v => v * 0.02), 'dark');
+    // a dark eye socket painted on the face
+    const e = (ds, du) => f(s * size * 0.2 + ds * size * 0.09, size * 0.72, size * 0.12 + du * size * 0.08);
+    quadT(m, e(-1, -1), e(1, -1), e(1, 1), e(-1, 1), 'dark');
     curve(m, f(s * size * 0.2, size * 0.95, -size * 0.2), f(s * size * 0.75, size * 1.2, -size * 0.1), f(s * size * 0.5, size * 1.0, size * 0.6), size * 0.16, 'bone', 4);
   }
 }

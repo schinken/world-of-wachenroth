@@ -1667,9 +1667,14 @@ function heap(m, f, kind, r) {
     case 2:
       // split logs stacked under a little roof of hide
       for (let row = 0; row < 4; row++) {
-        for (let c = 0; c < 4 - (row >> 1); c++) {
+        const n = 4 - (row >> 1);
+        for (let c = 0; c < n; c++) {
+          // only the logs in front and on top of the pile show
+          if (c < n - 1 && row < 3 && !(row === 1 && c === 3)) {
+            continue;
+          }
           const o = (c - 1.5) * 0.24;
-          pole(m, P(-1, o - 0.15, 0.13 + row * 0.24), P(1, o - 0.15, 0.13 + row * 0.24), 0.24, 'log');
+          pole(m, P(-1, o - 0.15, 0.13 + row * 0.24), P(1, o - 0.15, 0.13 + row * 0.24), 0.24, 'log', 1, E(0, -1));
         }
       }
       for (const s of [-1.1, 1.1]) {
@@ -1701,7 +1706,7 @@ function heap(m, f, kind, r) {
       }
       for (let c = 0; c < 4; c++) {
         const s = -0.55 + c * 0.37;
-        pole(m, P(s, 0.3, 0), P(s, 0, 2), 0.06, 'wood');
+        rod(m, P(s, 0.3, 0), P(s, 0, 2), 0.06, 0.05, 3, 'wood');
         spike(m, P(s, 0, 2), [0, 0.99, -0.1], 0.4, 0.09);
       }
       break;
@@ -1720,9 +1725,9 @@ function heap(m, f, kind, r) {
         const a1 = ((i + 1) / k) * TAU;
         const p0 = [c[0] + dir[0] * Math.cos(a0) * 0.6, c[1] + Math.sin(a0) * 0.6, c[2] + dir[1] * Math.cos(a0) * 0.6];
         const p1 = [c[0] + dir[0] * Math.cos(a1) * 0.6, c[1] + Math.sin(a1) * 0.6, c[2] + dir[1] * Math.cos(a1) * 0.6];
-        beam(m, p0, p1, 0.1, 'woodDark');
+        beam(m, p0, p1, 0.1, 'woodDark', 1, E(0, -1));
         if (i % 2 === 0) {
-          beam(m, c, p0, 0.06, 'wood');
+          beam(m, c, p0, 0.06, 'wood', 1, E(0, -1));
         }
       }
       rod(m, P(0.9, 0, 0), P(0.92, 0.05, 0.6), 0.48, 0.25, 6, 'fur', lin('#c8b080'));
