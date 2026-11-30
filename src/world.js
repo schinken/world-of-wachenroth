@@ -378,8 +378,10 @@ export const nearHouse = (x, y, r) => around(HOUSES, x, y, r).size > 0;
  * @return {boolean}
  */
 export function indoors(x, y, z) {
-  for (const b of around(HOUSES, x, y, 0)) {
-    if (!b.open && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1 && z < b.top && pip(x, y, b.p)) {
+  for (const b of around(HOUSES, x, y, 1.5)) {
+    // under the roof counts too: the eaves reach out past the walls
+    const m = b.eave ? 1.5 : 0;
+    if (!b.open && x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m && z < b.top && pip(x, y, b.eave || b.p)) {
       return true;
     }
   }
