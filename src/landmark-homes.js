@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {paintHomes} from './landmark-homes-textures.js';
-import {WHITE, beam, box, clipHalf, curve, drum, flame, lin, list, meshOf, pole, poly, quadT, rod, spike, tintedMaterial} from './house-mesh.js';
+import {WHITE, beam, box, clipHalf, curve, drum, flame, lin, list, meshOf, pole, poly, quadT, rod, spike, tintedMaterial, uvIn} from './house-mesh.js';
 import {CHUNKS, OPEN, POIat} from './houses.js';
 import {furnish} from './interiors.js';
 import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
@@ -555,7 +555,7 @@ function passage(K, F, tint, sh) {
     face(m, [P(F, ...a, -0.3), P(F, ...c, -0.3), P(F, ...c, h), P(F, ...a, h)], D(F, ...out), 'sand', 1, 1);
   }
   // the notice board on the back wall, like a quest board
-  quadH(K.det, P(F, 1.2, v - 0.04, 1.0), P(F, 3.0, v - 0.04, 1.0), P(F, 3.0, v - 0.04, 2.35), P(F, 1.2, v - 0.04, 2.35), 'notice');
+  quadH(m, P(F, 1.2, v - 0.04, 1.0), P(F, 3.0, v - 0.04, 1.0), P(F, 3.0, v - 0.04, 2.35), P(F, 1.2, v - 0.04, 2.35), 'notice');
   paving(K.ground, [M(F, 0.2, 0.2), M(F, u, 0.2), M(F, u, v), M(F, 0.2, v)], 'cobble', 0.75);
 }
 
@@ -1385,6 +1385,66 @@ function no14(K) {
   paving(K.ground, [M(F, 4.0, 8.6), M(F, 5.6, 8.6), M(F, 5.6, 14.5), M(F, 4.0, 14.5)], 'slabs');
   paving(K.ground, [M(F, -8.7, 4.6), M(F, -2.6, 4.6), M(F, -2.6, 7.0), M(F, 0, 7.0), M(F, 0.4, 14.5), M(F, -9.0, 14.5)], 'pavers');
   sunSail(K, F, [[-5.4, -2.9], [1.4, -3.3], [-1.6, -8.2]]);
+  // on the terrace a table with benches and a fire bowl to grill on
+  terraceTable(K.tLow, F, 6.6, -1.9);
+  fireBowl(K, F, 9.4, -2.6);
+  // a round shield with crossed spears on the east gable
+  shield(K.tUp, F, 10.25, 4.27, 8.6 - 0.5, 1, 0);
+}
+
+/**
+ * A table with two benches, mugs and a roast on it.
+ * @param {!Object} m
+ * @param {!Object} F
+ * @param {number} u
+ * @param {number} v
+ */
+function terraceTable(m, F, u, v) {
+  const g = groundAt(...M(F, u, v)) - F.z;
+  box(m, P(F, u, v, g + 0.8), D(F, 1.0, 0), [0, 0.05, 0], D(F, 0, 0.45), 'floor', WHITE, 'floor');
+  for (const s of [-0.8, 0.8]) {
+    for (const o of [-0.3, 0.3]) {
+      beam(m, P(F, u + s, v + o, g - 0.2), P(F, u + s, v + o, g + 0.78), 0.1, 'wood');
+    }
+  }
+  for (const o of [-0.85, 0.85]) {
+    box(m, P(F, u, v + o, g + 0.45), D(F, 0.95, 0), [0, 0.04, 0], D(F, 0, 0.17), 'floor', WHITE, 'floor');
+    for (const s of [-0.75, 0.75]) {
+      beam(m, P(F, u + s, v + o, g - 0.2), P(F, u + s, v + o, g + 0.43), 0.08, 'wood');
+    }
+  }
+  for (let k = 0; k < 3; k++) {
+    drum(m, P(F, u - 0.6 + k * 0.55, v + (k % 2 ? 0.2 : -0.2), g + 0.85), 0.07, 0.08, 0.18, 6, 'woodLight', WHITE, 'dark');
+  }
+  box(m, P(F, u + 0.1, v, g + 0.93), D(F, 0.22, 0.04), [0, 0.08, 0], D(F, -0.03, 0.13), 'white', lin('#a85a30'));
+}
+
+/**
+ * A round shield with two crossed spears behind it, on a wall.
+ * @param {!Object} m
+ * @param {!Object} F
+ * @param {number} u
+ * @param {number} v
+ * @param {number} z
+ * @param {number} nu
+ * @param {number} nv Which way the wall looks.
+ */
+function shield(m, F, u, v, z, nu, nv) {
+  const au = -nv;
+  const av = nu;
+  const at = (s, h, o) => P(F, u + au * s + nu * o, v + av * s + nv * o, z + h);
+  for (const s of [-1, 1]) {
+    pole(m, at(s * 0.9, -0.9, 0.04), at(-s * 0.9, 0.9, 0.04), 0.07, 'woodDark');
+    spike(m, at(-s * 0.9, 0.9, 0.04), [...D(F, -s * au * 0.6, -s * av * 0.6)].map((x, i) => (i === 1 ? 0.8 : x)), 0.35, 0.09);
+  }
+  const ring = [];
+  const uvs = [];
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    ring.push(at(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.1));
+    uvs.push([0.5 + Math.cos(a) * 0.49, 0.5 + Math.sin(a) * 0.49]);
+  }
+  poly(m, ring, uvs.map(([s, t]) => uvIn('shield0', s, t)), lin('#c02818'), 1);
 }
 
 /**
