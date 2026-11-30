@@ -1797,7 +1797,11 @@ function charger(s, u, v) {
   const g = G(u, v);
   cube(s.detail, u, v, g - 0.1, 0.4, 0.4, 0.15, all('kerb'));
   cube(s.main, u, v, g, 0.2, 0.14, 1.6, all('white', 'iron'), lin('#e8eaec'));
-  quadT(s.detail, P(u - 0.12, v + 0.16, g + 1.1), P(u + 0.12, v + 0.16, g + 1.1), P(u + 0.12, v + 0.16, g + 1.45), P(u - 0.12, v + 0.16, g + 1.45), 'glow', lin('#40e0f0'), GLOW);
+  for (const side of [1, -1]) {
+    const f = v + side * 0.16;
+    quadT(s.detail, P(u - side * 0.12, f, g + 1.1), P(u + side * 0.12, f, g + 1.1), P(u + side * 0.12, f, g + 1.45), P(u - side * 0.12, f, g + 1.45), 'glow', lin('#40e0f0'), GLOW);
+  }
+  cube(s.detail, u, v, g + 1.6, 0.24, 0.18, 0.12, all('white'), lin(TEAL));
   rod(s.detail, P(u + 0.2, v + 0.05, g + 1.0), P(u + 0.35, v + 0.1, g + 0.6), 0.05, 0.05, 4, 'rubber');
   rod(s.detail, P(u + 0.35, v + 0.1, g + 0.6), P(u + 0.22, v + 0.1, g + 0.3), 0.05, 0.05, 4, 'rubber');
   spike(s.detail, P(u, v, g + 1.6), [0, 1, 0], 0.25, 0.08, 'brass');
