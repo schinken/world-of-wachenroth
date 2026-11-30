@@ -12,6 +12,8 @@ export const WHITE = [1, 1, 1];
 
 /** The tiles of both atlases by name, set by useTiles(). */
 let TILE = {};
+/** @return {!Object} The atlas tiles in use, for tools. */
+export const tiles = () => TILE;
 
 /**
  * Sets the atlas tiles that shapes refer to by name.

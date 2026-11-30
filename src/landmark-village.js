@@ -20,7 +20,7 @@ import {WHITE, barrel, flame, GLOW, lin, list, meshOf, poly, quadT, rod, spike, 
 import {POIat} from './houses.js';
 import {paintVillage} from './village-paint.js';
 import {DOWN, at, bar, block, cover, extent, flat, frame, gable, gableZ, groundRange, heap, local, outline, paveSplat, sign, TAU, vary, wall} from './village-kit.js';
-import {buildWorks, MOVERS, STEAM, WORKS} from './village-works.js';
+import {animateWorks, buildWorks, MOVERS, STEAM, WORKS} from './village-works.js';
 import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from './world.js';
 
 // The points of interest whose buildings this file builds itself.
@@ -1060,23 +1060,27 @@ export function build(scene) {
   buildKiga(site('kindergarten'), r);
   buildHall(site('hall'), r);
   const works = site('works');
-  const yards = buildWorks(works, {own: (b, top) => own(works, b, top), grow: (...a) => grow(works, ...a), keepDoor, r});
+  // the plant paints with its own atlas: it sets plant.mat and plant.groundMat
+  const plant = site('plant');
+  const yards = buildWorks(works, {own: (b, top) => own(works, b, top), grow: (...a) => grow(works, ...a), keepDoor, plant, r});
+  useTiles(atlas.tile);
   paveSplat(scene, yards);
   const group = new THREE.Group();
   const tris = {};
   const meshOr = (m, material, shadows) => meshOf([m], material, shadows) || new THREE.Group();
   for (const s of SITES) {
-    s.mainMesh = meshOr(s.main, mat, true);
-    s.detailMesh = meshOr(s.detail, mat, true);
-    s.groundMesh = meshOr(s.ground, groundMat, false);
-    s.upMesh = meshOr(s.up, mat, true);
-    s.innerMesh = meshOr(s.inner, mat, false);
+    const m = s.mat || mat;
+    s.mainMesh = meshOr(s.main, m, true);
+    s.detailMesh = meshOr(s.detail, m, true);
+    s.groundMesh = meshOr(s.ground, s.groundMat || groundMat, false);
+    s.upMesh = meshOr(s.up, m, true);
+    s.innerMesh = meshOr(s.inner, m, false);
     s.detailMesh.visible = s.innerMesh.visible = false;
     group.add(s.mainMesh, s.detailMesh, s.groundMesh, s.upMesh, s.innerMesh);
     tris[s.name] = [s.main, s.detail, s.ground, s.up, s.inner].map(m => m.n / 3);
   }
   for (const M of MOVERS) {
-    M.mesh = meshOf([M.m], mat) || new THREE.Group();
+    M.mesh = meshOf([M.m], M.mat || mat) || new THREE.Group();
     group.add(M.mesh);
   }
   steam = steamPuffs();
@@ -1142,11 +1146,7 @@ export function update(x, y) {
     s.detailMesh.castShadow = d < 60;
   }
   const works = SITES.find(s => s.name === 'works');
-  for (const M of MOVERS) {
-    // ride slowly back and forth, resting a moment at each end
-    const k = Math.max(-1, Math.min(1, Math.sin(clock * 0.08 * M.speed + M.phase) * 1.3)) * M.reach;
-    M.mesh.position.set(M.d[0] * k, 0, M.d[1] * k);
-  }
+  animateWorks(clock, x, y);
   if (steam) {
     const pos = steam.geometry.attributes.position;
     const per = steam.userData.per;

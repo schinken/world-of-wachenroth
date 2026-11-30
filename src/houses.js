@@ -1149,7 +1149,8 @@ function litPane(H, fam, A, dir, nrm, off, c0, c1, z0, sh, mirror) {
   const hw = (c1 - c0) * (wf - 0.03);
   const zb = z0 + sh * (f0 + 0.015);
   const zt = z0 + sh * (f1 - 0.015);
-  const p = (s, h) => [A[0] + dir[0] * s + nrm[0] * (off + 0.02), h, A[1] + dir[1] * s + nrm[1] * (off + 0.02)];
+  // 5 cm out: closer, the pane and the painted window flicker from afar
+  const p = (s, h) => [A[0] + dir[0] * s + nrm[0] * (off + 0.05), h, A[1] + dir[1] * s + nrm[1] * (off + 0.05)];
   const a = mirror ? 1 : 0;
   quadT(H.lit, p(sm - hw, zb), p(sm + hw, zb), p(sm + hw, zt), p(sm - hw, zt), fam === 'adobe' ? 'litHole' : 'litPane', WHITE, GLOW, [a, 0, 1 - a, 1]);
 }
