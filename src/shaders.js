@@ -64,9 +64,11 @@ export const TERRAIN_VERTEX = /* glsl */ `
 
 // Ground: added to the Lambert material's fragment shader before main().
 export const GROUND_PARS = /* glsl */ `
-uniform sampler2D tGrass, tDirt, tRockTop, tRockSide, tCrop, tForest, tRed, tNoise;
+uniform sampler2D tGrass, tDirt, tRockTop, tRockSide, tCrop, tForest, tRed, tNoise, tCobble;
 uniform sampler2D tSplatA, tSplatB, tTint;
 uniform vec2 mapSize;
+// the middle of the village: its yards are paved
+uniform vec2 centre;
 // normals and hollows of the 2.5 m grid, mipmapped: the same light at
 // every level of detail
 uniform sampler2D tShade;
@@ -74,13 +76,26 @@ uniform vec3 grid;
 uniform vec2 gridSize;
 varying vec3 vWorld;
 
+// The gradients of the ground's x, z across the screen, taken once at the
+// top of main(): textures read inside branches need them.
+vec2 dPx, dPy;
+
+// One painted tile at a size in metres.
+vec4 flat1(sampler2D t, vec2 P, float size) {
+  return textureGrad(t, P / size, dPx / size, dPy / size);
+}
+
 // A tile sampled twice, at two sizes and turned, mixed by large noise:
-// hides the repetition at a distance.
-vec4 tile(sampler2D t, vec2 uv, float k) {
-  vec4 a = texture2D(t, uv);
-  vec2 q = mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.47 + 0.31;
-  vec4 b = texture2D(t, q);
-  return mix(a, b, smoothstep(0.38, 0.62, k));
+// hides the repetition at a distance. Only one read where one copy wins.
+vec4 tile(sampler2D t, vec2 P, float size, float k) {
+  float m = smoothstep(0.38, 0.62, k);
+  vec4 a = m < 1.0 ? flat1(t, P, size) : vec4(0.0);
+  if (m <= 0.0) {
+    return a;
+  }
+  mat2 r = mat2(0.8, -0.6, 0.6, 0.8) * (0.47 / size);
+  vec4 b = textureGrad(t, r * P + 0.31, r * dPx, r * dPy);
+  return mix(a, b, m);
 }
 
 float lum(vec3 c) {
@@ -92,6 +107,37 @@ void layer(inout vec4 acc, vec3 col, float w, float h, float top) {
   float b = max(w + h - top, 0.0) * step(0.004, w);
   acc += vec4(col * b, b);
 }
+
+// Cobbles laid on earth: stones lower than the wear are gone, the joints
+// fill with earth and grass.
+vec3 paving(vec3 earth, vec3 grass, vec4 cob, float wear, float grassy) {
+  float t = mix(0.04, 1.05, wear);
+  float stone = smoothstep(t, t + 0.07, cob.a);
+  vec3 joint = mix(mix(cob.rgb * 0.8, earth * 0.7, 0.5), grass * 0.8, grassy);
+  return mix(mix(joint, earth, smoothstep(0.2, 0.7, wear)), cob.rgb, stone);
+}
+
+float slabRand(vec2 c) {
+  return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+// Flagstones laid in rows east to west, each row shifted, each slab its own
+// shade; the joints fade out where they would flicker.
+vec3 flagstones(vec2 P, vec3 earth, float mottle) {
+  vec2 size = vec2(1.15, 0.8);
+  vec2 q = P / size;
+  q.x += slabRand(vec2(floor(q.y), 3.0));
+  vec2 cell = floor(q);
+  vec2 f = fract(q);
+  float h = slabRand(cell);
+  vec2 e = min(f, 1.0 - f) * size;
+  float aa = length(dPx) + length(dPy);
+  float joint = mix(smoothstep(0.02, 0.03 + aa, min(e.x, e.y)), 0.85, smoothstep(0.05, 0.15, aa));
+  // lit along the top left edges, shaded along the others
+  float lit = smoothstep(0.12, 0.03, f.y * size.y) * 0.12 - smoothstep(0.12, 0.03, (1.0 - f.y) * size.y) * 0.1;
+  vec3 stone = vec3(0.3, 0.28, 0.24) * (0.82 + 0.3 * h) * mottle * (1.0 + lit);
+  return mix(earth * 0.55, stone, joint);
+}
 `;
 
 // Ground: replaces <map_fragment>, sets diffuseColor from the splat maps and
@@ -99,8 +145,11 @@ void layer(inout vec4 acc, vec3 col, float w, float h, float top) {
 export const GROUND_MAIN = /* glsl */ `
 {
   vec2 P = vWorld.xz;
+  dPx = dFdx(P);
+  dPy = dFdy(P);
   vec4 shade = texture2D(tShade, ((P - grid.xy) / grid.z + 0.5) / (gridSize + 1.0));
   terrainNormal = normalize(shade.xyz * 2.0 - 1.0);
+  float hol = shade.w * 2.0 - 1.0;
   vec2 suv = P / mapSize;
   vec2 o = max(vec2(0.0), max(-P, P - mapSize));
   float outside = length(o);
@@ -111,38 +160,9 @@ export const GROUND_MAIN = /* glsl */ `
   vec4 n3 = texture2D(tNoise, P / 9.0);
   vec4 A = texture2D(tSplatA, suv) * inMap;
   vec4 B = texture2D(tSplatB, suv) * inMap;
-  vec3 tint = mix(vec3(0.5), texture2D(tTint, suv).rgb, inMap) * 2.0;
+  vec4 T = texture2D(tTint, suv);
+  vec3 tint = mix(vec3(0.5), T.rgb, inMap) * 2.0;
   float k = n2.x;
-
-  vec3 grass = tile(tGrass, P / 6.0, k).rgb * tint * 0.8;
-  grass = mix(vec3(lum(grass)), grass, 0.85);
-  // dry steppe grass towards the mountains
-  float dry = smoothstep(260.0, -40.0, inner + (n1.y - 0.5) * 260.0);
-  grass = mix(grass, lum(grass) * vec3(2.4, 1.6, 0.5), dry);
-  // ochre and deep green patches, as in a painted meadow
-  grass = mix(grass, grass * vec3(1.25, 1.08, 0.62), smoothstep(0.55, 0.8, n1.w) * 0.6);
-  grass = mix(grass, grass * vec3(0.8, 0.95, 0.85), smoothstep(0.45, 0.2, n1.w) * 0.5);
-  vec3 dirt = tile(tDirt, P / 6.5, k).rgb;
-  // roads are worn darker along their edges
-  dirt *= 1.0 - 0.22 * (1.0 - smoothstep(0.3, 0.85, A.r)) * step(0.02, A.r);
-  // two wheel ruts and a lighter hump between them
-  float mid = B.b;
-  float rut = smoothstep(0.1, 0.0, abs(mid - 0.62 - (n3.w - 0.5) * 0.08)) * step(0.05, mid);
-  dirt *= 1.0 - 0.28 * rut * (0.6 + 0.4 * n3.x);
-  dirt *= 1.0 + 0.1 * smoothstep(0.75, 0.95, mid);
-  // packed, light brown earth in the yards and squares
-  vec3 yard = mix(dirt, vec3(lum(dirt)) * vec3(1.5, 1.25, 0.95), 0.55);
-  // pale sand and pebbles along the water
-  vec3 sandy = tile(tDirt, P / 3.1, k).rgb;
-  vec3 bank = mix(sandy, vec3(lum(sandy)) * vec3(2.05, 1.68, 1.12), 0.75);
-  // the furrows' direction, not blended between neighbouring fields
-  float ang = texelFetch(tSplatB, ivec2(clamp(suv, 0.0, 1.0) * vec2(textureSize(tSplatB, 0) - 1)), 0).g * 3.14159;
-  mat2 turn = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
-  // gradients without the turn: a field's border must not blur the furrows
-  vec4 c = textureGrad(tCrop, turn * P / 11.0, turn * dFdx(P) / 11.0, turn * dFdy(P) / 11.0);
-  vec3 crop = c.rgb * mix(vec3(1.0), tint * 0.9, c.a);
-  vec3 forest = tile(tForest, P / 7.0, k).rgb;
-  vec3 red = tile(tRed, P / 9.0, k).rgb;
 
   float wRed = clamp(smoothstep(0.0, 90.0, outside + (n1.x - 0.5) * 120.0), 0.0, 1.0);
   float wDirt = A.r;
@@ -152,11 +172,105 @@ export const GROUND_MAIN = /* glsl */ `
   float wBank = B.r;
   float wGrass = max(0.0, 1.0 - wDirt - wCrop - wForest - wYard - wBank - wRed);
 
+  vec3 grass = tile(tGrass, P, 6.0, k).rgb * tint * 0.8;
+  grass = mix(vec3(lum(grass)), grass, 0.85);
+  // dry steppe grass towards the mountains
+  float dry = smoothstep(260.0, -40.0, inner + (n1.y - 0.5) * 260.0);
+  grass = mix(grass, lum(grass) * vec3(2.4, 1.6, 0.5), dry);
+  // ochre and deep green patches, as in a painted meadow
+  grass = mix(grass, grass * vec3(1.25, 1.08, 0.62), smoothstep(0.55, 0.8, n1.w) * 0.6);
+  grass = mix(grass, grass * vec3(0.8, 0.95, 0.85), smoothstep(0.45, 0.2, n1.w) * 0.5);
   float hG = lum(grass) * 0.9 + n3.y * 0.25;
-  float hD = lum(dirt) * 0.7 + n3.z * 0.3;
-  float hC = c.a * 0.3 + 0.15;
-  float hF = lum(forest) + n3.y * 0.2;
-  float hR = lum(red) * 0.8 + n3.x * 0.3;
+
+  // the ways: how far across (-1 and 1 are the edges), how paved, how much
+  // a farm track; the town square
+  float across = (B.b * 255.0 - 128.0) / 127.0;
+  float side = abs(across);
+  float kind = (B.a * 255.0 - 128.0) / 127.0;
+  float pave = clamp(kind, 0.0, 1.0);
+  float track = clamp(-kind * 1.008, 0.0, 1.0);
+  float square = T.a * inMap;
+  float core = 1.0 - smoothstep(90.0, 170.0, distance(P, centre) + (n1.y - 0.5) * 60.0);
+  float yardPave = clamp(core * 0.6 + smoothstep(0.6, 0.8, n2.z) * 0.5, 0.0, 1.0) * step(0.004, wYard);
+  vec4 cob = vec4(0.0);
+  if (max(pave * step(0.004, wDirt), max(square, yardPave)) > 0.01) {
+    cob = flat1(tCobble, P, 3.6);
+    cob.rgb *= 0.9 + 0.2 * n2.y;
+  }
+  float wet = 0.0;
+
+  vec3 dirt = vec3(0.0);
+  vec3 yard = vec3(0.0);
+  float hD = -9.0;
+  if (wDirt + wYard + wBank > 0.004) {
+    dirt = tile(tDirt, P, 6.5, k).rgb;
+    hD = lum(dirt) * 0.7 + n3.z * 0.3;
+    vec3 earth = dirt;
+    // trodden earth in the yards, darker by the walls
+    yard = dirt * vec3(0.84, 0.8, 0.76) * (0.9 + 0.2 * n3.x);
+    if (yardPave > 0.01) {
+      float wear = clamp(1.0 - yardPave + (n3.x - 0.5) * 0.7 + (1.0 - wYard) * 0.6, 0.0, 1.0);
+      yard = paving(yard, grass, cob, wear, smoothstep(0.55, 0.8, n3.y + wear * 0.3));
+    }
+    // roads are worn darker along their edges
+    dirt *= 1.0 - 0.22 * (1.0 - smoothstep(0.3, 0.85, A.r)) * step(0.02, A.r);
+    // earth ways: two wheel ruts; tracks keep a strip of grass between them
+    float rut = smoothstep(0.17, 0.0, abs(side - mix(0.5, 0.48, track) - (n3.w - 0.5) * 0.1)) * (1.0 - pave);
+    dirt *= 1.0 - 0.3 * rut * (0.6 + 0.4 * n3.x);
+    float hump = track * smoothstep(0.3, 0.12, side + (n3.y - 0.5) * 0.25);
+    dirt = mix(dirt, grass * 0.95, hump);
+    // puddles in the ruts and the hollows
+    wet = (1.0 - pave) * smoothstep(0.76, 0.82, n2.w * 0.75 + n3.z * 0.2 + rut * 0.2 + max(0.0, -hol) * 0.4) * (1.0 - hump);
+    if (pave > 0.01) {
+      // cobbles; in the village kerbstones line them, elsewhere they wear
+      // away at the edges and in patches
+      float kerb = smoothstep(0.86, 0.95, pave);
+      float wear = smoothstep(mix(0.6, 0.86, kerb), 1.02, side + (n3.x - 0.5) * 0.3);
+      wear = clamp(wear + smoothstep(0.62, 0.85, n2.z) * 0.45 * (1.0 - kerb) + (1.0 - pave) * 1.2, 0.0, 1.0);
+      dirt = paving(dirt, grass, cob, wear, smoothstep(0.5, 0.8, n3.y + wear * 0.4));
+      float band = smoothstep(0.78, 0.8, side) * smoothstep(0.97, 0.95, side) * kerb * (1.0 - square);
+      vec3 kerbstone = vec3(lum(cob.rgb)) * vec3(1.0, 0.97, 0.9) * (0.5 + 0.5 * smoothstep(0.02, 0.15, cob.a));
+      dirt = mix(dirt, kerbstone, band);
+    }
+    if (square > 0.01) {
+      // the town square: big flagstones, none of them missing
+      vec3 flag = flagstones(P, earth, 0.85 + 0.3 * n3.x + (lum(earth) - 0.3) * 0.5);
+      dirt = mix(dirt, flag, square);
+      yard = mix(yard, flag, square);
+      wet *= 1.0 - square;
+    }
+  }
+
+  float hC = -9.0;
+  vec3 crop = vec3(0.0);
+  if (wCrop > 0.004) {
+    // the furrows' direction, not blended between neighbouring fields
+    float ang = texelFetch(tSplatB, ivec2(clamp(suv, 0.0, 1.0) * vec2(textureSize(tSplatB, 0) - 1)), 0).g * 3.14159;
+    mat2 turn = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
+    // gradients without the turn: a field's border must not blur the furrows
+    vec4 c = textureGrad(tCrop, turn * P / 11.0, turn * dPx / 11.0, turn * dPy / 11.0);
+    crop = c.rgb * mix(vec3(1.0), tint * 0.9, c.a);
+    hC = c.a * 0.3 + 0.15;
+  }
+  float hF = -9.0;
+  vec3 forest = vec3(0.0);
+  if (wForest > 0.004) {
+    forest = tile(tForest, P, 7.0, k).rgb;
+    hF = lum(forest) + n3.y * 0.2;
+  }
+  float hR = -9.0;
+  vec3 red = vec3(0.0);
+  if (wRed > 0.004) {
+    red = tile(tRed, P, 9.0, k).rgb;
+    hR = lum(red) * 0.8 + n3.x * 0.3;
+  }
+  vec3 bank = vec3(0.0);
+  if (wBank > 0.004) {
+    // pale sand and pebbles along the water
+    vec3 sandy = tile(tDirt, P, 3.1, k).rgb;
+    bank = mix(sandy, vec3(lum(sandy)) * vec3(2.05, 1.68, 1.12), 0.75);
+  }
+
   float top = max(max(max(wGrass + hG, wDirt + hD), max(wCrop + hC, wForest + hF)),
                   max(max(wYard + hD, wBank + hD), wRed + hR)) - 0.12;
   vec4 acc = vec4(0.0);
@@ -172,26 +286,42 @@ export const GROUND_MAIN = /* glsl */ `
   // close to the eye, a finer copy of the paint keeps the ground sharp
   float near = 1.0 - smoothstep(6.0, 18.0, distance(cameraPosition, vWorld));
   if (near > 0.0) {
-    float fine = mix(lum(texture2D(tDirt, P / 1.6).rgb) / 0.42, lum(texture2D(tGrass, P / 1.5).rgb) / 0.3,
+    float fine = mix(lum(flat1(tDirt, P, 1.6).rgb) / 0.42, lum(flat1(tGrass, P, 1.5).rgb) / 0.3,
                      clamp(wGrass + wForest + wCrop, 0.0, 1.0));
     col *= mix(1.0, clamp(fine, 0.6, 1.4), near * 0.35);
   }
 
   // rock on the steep slopes, projected from three sides
   vec3 n = terrainNormal;
-  vec3 bw = pow(abs(n), vec3(4.0));
-  bw /= bw.x + bw.y + bw.z;
-  vec3 rock = texture2D(tRockSide, vec2(vWorld.z, -vWorld.y) / 11.0).rgb * bw.x
-            + texture2D(tRockTop, P / 10.0).rgb * bw.y
-            + texture2D(tRockSide, vec2(vWorld.x, -vWorld.y) / 11.0).rgb * bw.z;
   float slope = 1.0 - n.y;
-  float wRock = smoothstep(0.2, 0.32, slope + (n2.y - 0.5) * 0.14 + (lum(rock) - lum(col)) * 0.25);
-  col = mix(col, rock, wRock);
+  if (slope > 0.03) {
+    vec3 dWx = dFdx(vWorld);
+    vec3 dWy = dFdy(vWorld);
+    vec3 bw = pow(abs(n), vec3(4.0));
+    bw /= bw.x + bw.y + bw.z;
+    vec3 rock = textureGrad(tRockSide, vec2(vWorld.z, -vWorld.y) / 11.0, vec2(dWx.z, -dWx.y) / 11.0, vec2(dWy.z, -dWy.y) / 11.0).rgb * bw.x
+              + flat1(tRockTop, P, 10.0).rgb * bw.y
+              + textureGrad(tRockSide, vec2(vWorld.x, -vWorld.y) / 11.0, vec2(dWx.x, -dWx.y) / 11.0, vec2(dWy.x, -dWy.y) / 11.0).rgb * bw.z;
+    float wRock = smoothstep(0.2, 0.32, slope + (n2.y - 0.5) * 0.14 + (lum(rock) - lum(col)) * 0.25);
+    col = mix(col, rock, wRock);
+  }
+
+  // puddles: dark water that mirrors the sky at a glance
+  wet *= smoothstep(0.3, 0.7, wDirt) * (1.0 - smoothstep(0.1, 0.3, slope));
+  float pool = smoothstep(0.35, 0.6, wet);
+  col *= 1.0 - 0.3 * wet;
+  col = mix(col, col * 0.55, pool);
+  #ifdef USE_FOG
+    vec3 skyTint = fogColor;
+  #else
+    vec3 skyTint = vec3(0.6, 0.7, 0.8);
+  #endif
+  float fres = pow(1.0 - clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0), 2.0);
+  totalEmissiveRadiance += skyTint * pool * (0.03 + 0.25 * fres);
 
   // big soft patches of light and shade, as a painter would lay them
   col *= 0.86 + 0.28 * n1.z;
   // hollows darker and cooler, crests lighter and warmer
-  float hol = shade.w * 2.0 - 1.0;
   col *= mix(vec3(1.0), hol < 0.0 ? vec3(0.78, 0.8, 0.9) : vec3(1.1, 1.06, 0.98), abs(hol));
   diffuseColor.rgb = col;
 }
