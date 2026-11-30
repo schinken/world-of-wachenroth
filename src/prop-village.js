@@ -24,6 +24,7 @@ const TAU = Math.PI * 2;
 // Every village prop by name, with how many variants of it are built.
 export const VILLAGE_KINDS = [
   ['wagon', 3],
+  ['carriage', 2],
   ['brokenCart', 1],
   ['handcart', 4],
   ['wheelbarrow', 2],
@@ -64,6 +65,7 @@ export const VILLAGE_KINDS = [
 // How far off, in metres, the small ones are still drawn.
 export const VILLAGE_CLUTTER = [
   ['wagon', 260],
+  ['carriage', 260],
   ['brokenCart', 200],
   ['baleStack', 220],
   ['roundBale', 320],
@@ -286,6 +288,67 @@ function wagon(b, v, seed) {
   blob(b, at(0, y + 0.55, 0, 0, [w * 0.62, 0.9, len * 0.56]), 1, 0.12, seed, T.STRAW);
   blob(b, at(0.1, y + 1.3, -0.2, 0.3, [w * 0.45, 0.5, len * 0.4]), 1, 0.1, seed + 1, T.STRAW);
   hayfork(b, at(0.3, y + 1.0, 1.0, 0.4, 1, -0.6, 0.2));
+}
+
+/**
+ * An old coach: a painted cabin with windows and a door on springs, a
+ * driver's bench, lanterns, a trunk on the roof, big wheels behind.
+ * @param {!Object} b
+ * @param {number} v Green or red paint.
+ */
+function carriage(b, v) {
+  const paint = tint(v ? '#3a5a3a' : '#7a2a20', 1.2);
+  const trim = tint('#d8b050');
+  for (const s of [-1, 1]) {
+    beam(b, [s * 0.45, 0.85, -1.7], [s * 0.45, 0.85, 1.7], 0.12, 0.12, T.BOARD, tint('#4a3020'));
+    disc(b, s * 0.88, 0.78, -1.1, 0.78, 0.12);
+    disc(b, s * 0.82, 0.55, 1.15, 0.55, 0.12);
+    // springs under the cabin
+    for (const z of [-0.9, 0.6]) {
+      sweep(b, [[s * 0.45, 0.9, z - 0.2], [s * 0.45, 1.02, z], [s * 0.45, 0.9, z + 0.2]], [0.03, 0.03, 0.03], 4, T.IRON);
+    }
+  }
+  log(b, [-0.95, 0.78, -1.1], [0.95, 0.78, -1.1], 0.06, 0.06, T.IRON, WHITE, 5, null);
+  log(b, [-0.9, 0.55, 1.15], [0.9, 0.55, 1.15], 0.06, 0.06, T.IRON, WHITE, 5, null);
+  // the cabin, a little wider at the top
+  const y0 = 1.0;
+  const y1 = 2.3;
+  box(b, at(0, y0, -0.25), 1.3, 0.5, 1.7, T.PLANKS, paint);
+  box(b, at(0, y0 + 0.5, -0.25), 1.42, y1 - y0 - 0.5, 1.8, T.PLANKS, paint);
+  box(b, at(0, y0 + 0.46, -0.25), 1.46, 0.06, 1.84, T.BRASS, trim);
+  box(b, at(0, y1, -0.25), 1.56, 0.1, 1.95, T.BOARD, tint('#2a1a10'));
+  const roof = bag();
+  gable(roof, 1.95, 1.56, 0, 0.16, T.LEATHER);
+  put(b, roof, at(0, y1 + 0.1, -0.25, Math.PI / 2));
+  for (const s of [-1, 1]) {
+    const x = s * 0.715;
+    // a window either side of the door, and the door
+    for (const [z0, z1] of [[-1.0, -0.6], [0.1, 0.5]]) {
+      const [a, e] = s > 0 ? [z1, z0] : [z0, z1];
+      face(b, [[x, 1.6, a], [x, 1.6, e], [x, 2.1, e], [x, 2.1, a]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON, tint('#1a2030', 0.7));
+    }
+    const [a, e] = s > 0 ? [0.0, -0.5] : [-0.5, 0.0];
+    face(b, [[x * 1.01, 1.0, a], [x * 1.01, 1.0, e], [x * 1.01, 2.15, e], [x * 1.01, 2.15, a]], [[0, 1], [0.5, 1], [0.5, 0], [0, 0]], T.PLANKS, tint(v ? '#2a4a2a' : '#5a1a14', 1.2));
+    face(b, [[x * 1.02, 1.62, a - s * 0.08], [x * 1.02, 1.62, e + s * 0.08], [x * 1.02, 2.05, e + s * 0.08], [x * 1.02, 2.05, a - s * 0.08]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON, tint('#1a2030', 0.7));
+    box(b, at(x * 1.04, 1.4, -0.4), 0.04, 0.04, 0.12, T.BRASS, trim);
+    lantern(b, at(s * 0.8, 1.95, 0.62, 0, 0.7), '#ffc860');
+  }
+  // the back window and the driver's bench in front
+  face(b, [[0.35, 1.65, -1.155], [-0.35, 1.65, -1.155], [-0.35, 2.05, -1.155], [0.35, 2.05, -1.155]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON, tint('#1a2030', 0.7));
+  box(b, at(0, 1.0, 0.95), 1.1, 0.75, 0.5, T.PLANKS, paint);
+  box(b, at(0, 1.75, 0.95), 1.2, 0.1, 0.55, T.BOARD);
+  box(b, at(0, 1.85, 0.72), 1.2, 0.3, 0.06, T.BOARD);
+  beam(b, [-0.5, 1.15, 1.25], [0.5, 1.15, 1.25], 0.06, 0.3, T.BOARD);
+  // a trunk and a bag on the roof behind a rail
+  box(b, at(0, y1 + 0.2, -0.6, 0.1), 0.9, 0.42, 0.55, T.LEATHER, tint('#8a5a30', 1.2));
+  box(b, at(0, y1 + 0.38, -0.6, 0.1), 0.94, 0.06, 0.59, T.IRON);
+  sack(b, at(0.35, y1 + 0.2, 0.05, 1, 0.7, 0, 1.4), 5);
+  for (const s of [-1, 1]) {
+    log(b, [s * 0.72, y1 + 0.35, -1.15], [s * 0.72, y1 + 0.35, 0.65], 0.03, 0.03, T.BRASS, trim, 4, null);
+  }
+  // the shaft resting on the ground
+  beam(b, [0, 0.6, 1.5], [0, 0.08, 3.6], 0.12, 0.12, T.BOARD);
+  beam(b, [-0.5, 0.1, 3.4], [0.5, 0.1, 3.4], 0.08, 0.08, T.BOARD);
 }
 
 /**
@@ -1164,6 +1227,9 @@ function maypole(b, seed) {
  */
 export function villageProp(name, v, b, seed) {
   switch (name) {
+    case 'carriage':
+      carriage(b, v);
+      return true;
     case 'wagon':
       wagon(b, v, seed);
       return true;
@@ -1526,6 +1592,27 @@ function shopSigns() {
   }
 }
 
+/**
+ * A coach waiting at the road in front of each inn.
+ */
+function coaches() {
+  ['inn', 'adler', 'maras'].forEach((poi, i) => {
+    const [px, py] = POI[poi];
+    const t = nearestRoad(px, py);
+    const len = Math.hypot(t[0] - px, t[1] - py) || 1;
+    const [ux, uy] = [(t[0] - px) / len, (t[1] - py) / len];
+    for (let d = len - 2; d > 2; d -= 0.5) {
+      for (const side of [5, -5, 8, -8, 11, -11]) {
+        const x = px + ux * d - uy * side;
+        const y = py + uy * d + ux * side;
+        if (stand('carriage', i % 2, x, y, along(ux, uy) + Math.PI / 2, {r: 1.3, half: 1.7, solid: true, gap: 0.4})) {
+          return;
+        }
+      }
+    }
+  });
+}
+
 // What may stand behind and beside a house, by weight: name, variants,
 // out from the wall, footprint, how it turns ('wall' with the wall, 'out'
 // facing out, 'any').
@@ -1682,6 +1769,7 @@ function square(r) {
     }
   }
   const wants = [
+    ['carriage', 0, {r: 1.3, half: 1.6, solid: true, gap: 0.5}],
     ['wagon', 1, {r: 1.3, half: 1.7, solid: true, gap: 0.5}],
     ['pump', 0, {r: 0.7, solid: true, gap: 0.4}],
     ['barrelStack', 0, {r: 0.6, half: 0.7, solid: true}],
@@ -1921,6 +2009,7 @@ function pond(r) {
 export function dress(r) {
   fileDoors();
   shopSigns();
+  coaches();
   square(r);
   fronts(r);
   pond(r);
