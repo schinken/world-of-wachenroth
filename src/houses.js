@@ -6,7 +6,12 @@
  *
  * Each wall is cut into bays, one storey high, and each bay is painted from
  * a tile of the WALLS atlas. Walls reach up under the roof, so gables come
- * out of the same bays. Everything else uses the THINGS atlas.
+ * out of the same bays. Everything else uses the THINGS atlas. Both atlases
+ * share one texture and material.
+ *
+ * Houses are merged into chunks with four levels of detail by distance from
+ * the hero: small things close by, walls, roofs and trim near, merged roof
+ * patches far, and merged bays very far (see CHUNKS).
  */
 
 import * as THREE from 'three';
@@ -2154,10 +2159,10 @@ function buildingAt(x, y) {
 }
 
 // Houses are merged into chunks of SUPER metres, each cut into sub chunks of
-// SUB metres. Far away a chunk is one coarse mesh, beyond VFAR a coarser one. Within NEAR metres its
-// sub chunks show full walls and roofs, and within DETAIL metres also the
-// small things: clutter, window frames, rafter ends, torches. HYST keeps a
-// chunk from flipping back and forth at the edge.
+// SUB metres. Far away a chunk is one coarse mesh, beyond VFAR a coarser
+// one. Within NEAR metres its sub chunks show full walls and roofs, and
+// within DETAIL metres also the small things: clutter, window frames,
+// rafter ends, torches. HYST keeps a chunk from flipping at the edge.
 const SUPER = 120;
 const SUB = 60;
 const NEAR = 130;
@@ -2224,6 +2229,8 @@ const meshOr = (lists, shadows = true) => meshOf(lists, MAT, shadows) || new THR
 /**
  * A mesh whose shadow comes only from its first lists, the walls and roof
  * patches, and not from the beams, posts and trim after them.
+ * ponytail: needs Object3D.onBeforeShadow (three r163+); without it the
+ * whole mesh casts, which only costs triangles.
  * @param {!Array<!Object>} casting
  * @param {!Array<!Object>} rest
  * @return {!THREE.Object3D}
@@ -2239,11 +2246,13 @@ function shadowFirst(casting, rest) {
   mesh.onAfterShadow = () => (range.count = Infinity);
   return mesh;
 }
+
 let smoke = null;
 let light = null;
 
 /**
- * Builds all houses into the scene, in chunks with a near and a far version.
+ * Builds all houses into the scene, in chunks with a level of detail for
+ * every distance.
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
