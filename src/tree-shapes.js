@@ -80,7 +80,7 @@ function tube(m, pts, rads, o) {
   }
   // repeat the strip round thick trunks so the bark keeps its proportions
   const mean = rads.reduce((a, b) => a + b, 0) / n;
-  const reps = o.reps || Math.max(1, Math.round((TAU * mean * (o.span || 1) * 1024) / total / 256));
+  const reps = o.reps || Math.max(1, Math.round((TAU * mean * (o.span || 1) * 1024) / total / 128));
   const sides = Math.ceil(o.sides / reps) * reps;
   let len = 0;
   let side = null;
@@ -519,21 +519,23 @@ function palm(seed, far) {
     pts.push(v3(lean * f * f, -0.04 + f * 0.86, 0));
     rads.push(0.035 * (1.25 - f * 0.45));
   }
-  tube(m, pts, rads, {sides: far ? 4 : 7, bark: 'pine', lobes: 4, lobeDepth: 0.9, lobeRings: 1, ao0: 0.6, ao1: 0.9, sway1: 0.15});
+  tube(m, pts, rads, {sides: far ? 4 : 7, bark: 'palm', lobes: 4, lobeDepth: 0.9, lobeRings: 1, ao0: 0.6, ao1: 0.9, sway1: 0.15});
   const top = pts[n - 1];
-  const fronds = far ? 5 : 9;
+  const fronds = far ? 6 : 11;
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * TAU + r() * 0.4;
     const out = v3(Math.cos(a), 0, Math.sin(a));
-    const up = 0.08 + r() * 0.1;
-    const len = 0.42 + r() * 0.12;
-    const spine = [top.clone(), top.clone().addScaledVector(out, len * 0.35).add(v3(0, up, 0)), top.clone().addScaledVector(out, len * 0.7).add(v3(0, up * 0.6, 0)), top.clone().addScaledVector(out, len).add(v3(0, -0.12, 0))];
-    ribbon(m, far ? [spine[0], spine[2], spine[3]] : spine, v3(-out.z, 0, out.x).multiplyScalar(0.16), 'palm', {
+    // the young fronds stand up, the old ones hang low
+    const up = i % 3 === 0 ? 0.16 : 0.04 + r() * 0.08;
+    const len = 0.4 + r() * 0.14;
+    const at = (f, h) => top.clone().addScaledVector(out, len * f).add(v3(0, h, 0));
+    const spine = far ? [top.clone(), at(0.5, up), at(1, -0.2)] : [top.clone(), at(0.3, up), at(0.6, up * 0.7), at(0.85, -0.08), at(1, -0.24)];
+    ribbon(m, spine, v3(-out.z, 0, out.x).multiplyScalar(0.17), 'palm', {
       normal: out.clone().multiplyScalar(0.4),
       lift: 1,
-      ao: [0.6, 1.05, top.y - 0.1, top.y + 0.1],
+      ao: [0.6, 1.05, top.y - 0.15, top.y + 0.1],
       sway: [0.2, 1],
-      widths: far ? [0.4, 1, 0.5] : [0.4, 1, 0.9, 0.5],
+      widths: far ? [0.3, 1, 0.5] : [0.3, 0.9, 1, 0.8, 0.45],
     });
   }
   return geometryOf(m);

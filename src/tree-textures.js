@@ -35,8 +35,9 @@ export const CELLS = {
   hay: [3, 3, 3],
 };
 
-// Bark strips, 256 px wide and 1024 px high, from the left.
-export const BARKS = {oak: 0, pine: 1, pale: 2, log: 3};
+// Bark strips, 128 px wide and 1024 px high, from the left.
+export const BARKS = {oak: 0, pine: 1, pale: 2, log: 3, palm: 4};
+const STRIP = 128;
 
 /**
  * The pixel square of a cell: left, top, side.
@@ -88,7 +89,7 @@ function inCell(g, name, paint) {
  */
 export function barkUV(name) {
   const c = BARKS[name];
-  return [(c * 256) / SIZE, 0.5 + 2 / SIZE, ((c + 1) * 256) / SIZE, 1 - 2 / SIZE];
+  return [(c * STRIP) / SIZE, 0.5 + 2 / SIZE, ((c + 1) * STRIP) / SIZE, 1 - 2 / SIZE];
 }
 
 /**
@@ -374,17 +375,17 @@ function fern(g) {
  */
 function grass(g, pal, seed, blooms, seeds) {
   const r = rng(seed);
-  const n = 90;
+  const n = 120;
   for (let i = 0; i < n; i++) {
     const t = i / n;
     const bx = CELL / 2 + (r() - 0.5) * 220;
     const by = CELL - 6;
     const h = (0.45 + r() * 0.5) * (CELL - 40) * (1 - Math.abs(bx - CELL / 2) / 400);
     const lean = (bx - CELL / 2) * 0.9 + (r() - 0.5) * 120;
-    const w = 7 + r() * 7;
+    const w = 6 + r() * 5;
     const grd = g.createLinearGradient(0, by, 0, by - h);
-    grd.addColorStop(0, ramp(pal, 0.1 * t, 0.1, r));
-    grd.addColorStop(0.6, ramp(pal, 0.35 + t * 0.4, 0.12, r));
+    grd.addColorStop(0, ramp(pal, 0.25 + 0.1 * t, 0.1, r));
+    grd.addColorStop(0.6, ramp(pal, 0.45 + t * 0.3, 0.12, r));
     grd.addColorStop(1, ramp(pal, 0.7 + t * 0.3, 0.12, r));
     g.fillStyle = grd;
     g.beginPath();
@@ -448,8 +449,8 @@ function wrapped(w, draw) {
  */
 function bark(g, name, o) {
   const r = rng(o.seed);
-  const x0 = BARKS[name] * 256;
-  const w = 256;
+  const x0 = BARKS[name] * STRIP;
+  const w = STRIP;
   const h = 1024;
   g.save();
   g.beginPath();
@@ -472,7 +473,9 @@ function bark(g, name, o) {
     });
   }
   g.globalAlpha = 1;
-  if (o.plates) {
+  if (o.rings) {
+    rings(g, x0, w, h, o, r);
+  } else if (o.plates) {
     plates(g, x0, w, h, o, r);
   } else {
     ridges(g, x0, w, h, o, r);
@@ -581,6 +584,53 @@ function ridges(g, x0, w, h, o, r) {
 }
 
 /**
+ * Rings of old leaf bases stacked up the trunk, like a palm.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {number} x0
+ * @param {number} w
+ * @param {number} h
+ * @param {!Object} o
+ * @param {function(): number} r
+ */
+function rings(g, x0, w, h, o, r) {
+  const n = 16;
+  const band = h / n;
+  for (let i = 0; i < n; i++) {
+    const y = i * band;
+    const grd = g.createLinearGradient(0, y, 0, y + band);
+    grd.addColorStop(0, o.light);
+    grd.addColorStop(0.55, o.base);
+    grd.addColorStop(1, o.dark);
+    g.fillStyle = grd;
+    g.fillRect(x0, y, w, band);
+    // the frayed lip of each ring, scales pointing up
+    for (let k = 0; k < 6; k++) {
+      const x = ((k + (i % 2) * 0.5) / 6) * w;
+      wrapped(w, s => {
+        g.fillStyle = mix(o.base, o.light, 0.4 + r() * 0.4, 0.1, r);
+        g.beginPath();
+        g.moveTo(x0 + x + s - w / 12, y + band * 0.9);
+        g.lineTo(x0 + x + s, y + band * 0.35);
+        g.lineTo(x0 + x + s + w / 12, y + band * 0.9);
+        g.fill();
+        g.strokeStyle = o.dark;
+        g.lineWidth = 2;
+        g.stroke();
+      });
+    }
+    for (let k = 0; k < 20; k++) {
+      g.strokeStyle = 'rgba(40,24,12,0.35)';
+      g.lineWidth = 1.5;
+      const x = x0 + r() * w;
+      g.beginPath();
+      g.moveTo(x, y + r() * band * 0.5);
+      g.lineTo(x + (r() - 0.5) * 6, y + band * (0.5 + r() * 0.4));
+      g.stroke();
+    }
+  }
+}
+
+/**
  * Scaly plates with dark gaps, like pine bark.
  * @param {!CanvasRenderingContext2D} g
  * @param {number} x0
@@ -592,7 +642,7 @@ function ridges(g, x0, w, h, o, r) {
 function plates(g, x0, w, h, o, r) {
   g.fillStyle = o.dark;
   g.fillRect(x0, 0, w, h);
-  const cols = 6;
+  const cols = 3;
   const pw = w / cols;
   for (let c = 0; c < cols; c++) {
     let y = -r() * 60;
@@ -876,10 +926,11 @@ export function paintAtlas() {
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
   const g = c.getContext('2d', {willReadFrequently: true});
-  bark(g, 'oak', {base: '#b47a44', dark: '#6a3c1e', light: '#f2c27e', warm: '#c8864a', ridges: 9, wave: 7, cracks: 25, knots: 0, seed: 1});
+  bark(g, 'oak', {base: '#b47a44', dark: '#6a3c1e', light: '#f2c27e', warm: '#c8864a', ridges: 5, wave: 5, cracks: 14, knots: 0, seed: 1});
   bark(g, 'pine', {base: '#9c5436', dark: '#3e1e14', light: '#d88c5c', warm: '#b0663c', plates: true, knots: 0, seed: 2});
-  bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 10, wave: 10, cracks: 30, knots: 0, seed: 3});
-  bark(g, 'log', {base: '#b49c7c', dark: '#6a5442', light: '#ecdcbc', warm: '#c4a682', ridges: 6, wave: 6, cracks: 12, knots: 0, seed: 4});
+  bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 5, wave: 7, cracks: 16, knots: 0, seed: 3});
+  bark(g, 'log', {base: '#b49c7c', dark: '#6a5442', light: '#ecdcbc', warm: '#c4a682', ridges: 3, wave: 4, cracks: 6, knots: 0, seed: 4});
+  bark(g, 'palm', {base: '#8a7050', dark: '#3e2e1e', light: '#c8ac82', rings: true, knots: 0, seed: 5});
   inCell(g, 'leaf', g => foliage(g, ['#34481a', '#4a6620', '#668a26', '#8eaa2e', '#c6bc3a', '#f0dc78'], {lobes: 11, spread: 0.23, size: 22, seed: 11, density: 1.6}));
   inCell(g, 'lime', g => foliage(g, ['#2e5a1c', '#447a22', '#62982a', '#8cba36', '#bcd84a', '#eef08a'], {lobes: 10, spread: 0.23, size: 22, seed: 12, density: 1.6}));
   inCell(g, 'autumn', g => foliage(g, ['#7a3014', '#a2401a', '#cc5c1e', '#e8862a', '#f6b83c', '#ffe27a'], {lobes: 10, spread: 0.23, size: 22, seed: 13, density: 1.6}));
@@ -888,8 +939,8 @@ export function paintAtlas() {
   inCell(g, 'fir', firBough);
   inCell(g, 'palm', palmFrond);
   inCell(g, 'fern', fern);
-  inCell(g, 'grass', g => grass(g, ['#2a4a14', '#4a7a1e', '#78a82a', '#a8c840', '#dce27a'], 21));
-  inCell(g, 'flowers', g => grass(g, ['#2a4a14', '#4a7a1e', '#6a9a26', '#94bc38', '#c8d868'], 22, ['#f4f0e8', '#e8c838', '#c03a6a', '#8a5ad0']));
+  inCell(g, 'grass', g => grass(g, ['#3a5a18', '#5a8a22', '#82b02e', '#acc844', '#e0e480'], 21));
+  inCell(g, 'flowers', g => grass(g, ['#3a5a18', '#5a8a22', '#78a42a', '#9cc23c', '#cede6c'], 22, ['#f4f0e8', '#e8c838', '#c03a6a', '#8a5ad0']));
   inCell(g, 'hay', g => grass(g, ['#8a6a2a', '#a88838', '#c8a848', '#e2c662', '#f8e8a0'], 23, null, true));
   inCell(g, 'wood', wood);
   inCell(g, 'rope', rope);

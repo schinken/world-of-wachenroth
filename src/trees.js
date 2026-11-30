@@ -340,7 +340,7 @@ function trees(beds) {
     switch (a.k) {
       case 'forest':
         sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r), x, y, 12 + r() * 9, r));
-        sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.6 ? 'shrub' : 'bush', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
+        sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.7 ? 'bush' : 'shrub', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
         sow(a.p, 30, 0.3, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, 'stump', x, y, 1.2 + r() * 0.8, 1 + r() * 0.6, r));
         sow(a.p, 34, 0.3, r, (x, y) => woods(x, y) && free(x, y, 3) && plant(beds, 'log', x, y, 4 + r() * 3, 4 + r() * 3, r));
         break;
@@ -501,7 +501,7 @@ function scatter(group, kind, list) {
 // ------------------------------------------------------------ ground cover
 
 const COVER_KINDS = ['grass', 'flowers', 'hay', 'fern', 'mushroom', 'reed', 'lily'];
-const COVER_STEP = 2.2;
+const COVER_STEP = 1.8;
 
 /**
  * What grows in one cell of ground cover, if anything, and how big.
@@ -521,13 +521,13 @@ function coverAt(x, y, p) {
     return null;
   }
   if (wet === 1) {
-    return p < 0.5 ? ['reed', 1.3 + p] : null;
+    return p < 0.35 ? ['reed', 1.1 + p] : null;
   }
   switch (landAt(x, y)) {
     case 'forest':
-      if (p < 0.3) return ['fern', 1 + p * 2];
-      if (p < 0.42) return ['grass', 0.6 + p];
-      if (p < 0.45) return ['mushroom', 0.4 + p];
+      if (p < 0.3) return ['fern', 1.2 + p * 6];
+      if (p < 0.4) return ['grass', 0.6 + p];
+      if (p < 0.43) return ['mushroom', 0.4 + p * 2];
       return null;
     case 'meadow':
     case 'park':
