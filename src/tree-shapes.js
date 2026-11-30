@@ -829,6 +829,26 @@ export function shapeOf(kind) {
 
 let atlas = null;
 
+let small = null;
+
+/**
+ * The atlas at half size, for baking: plenty for the far pictures, and a
+ * quarter of the upload into the baking context.
+ * @return {!THREE.Texture}
+ */
+function smallAtlas() {
+  if (!small) {
+    const [top, ...rest] = atlas.mipmaps.slice(1);
+    small = new THREE.DataTexture(top.data, top.width, top.height);
+    small.mipmaps = [top, ...rest];
+    for (const key of ['generateMipmaps', 'minFilter', 'magFilter', 'colorSpace']) {
+      small[key] = atlas[key];
+    }
+    small.needsUpdate = true;
+  }
+  return small;
+}
+
 /**
  * Softer light for plants: both faces of a card share one normal, and the
  * light wraps round.
@@ -874,7 +894,7 @@ const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0
  */
 export function plantMaterial(mode, reach = 0) {
   atlas ||= atlasTexture();
-  const mat = new THREE.MeshLambertMaterial({map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, fog: !mode.startsWith('bake')});
+  const mat = new THREE.MeshLambertMaterial({map: mode.startsWith('bake') ? smallAtlas() : atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, fog: !mode.startsWith('bake')});
   mat.onBeforeCompile = shader => {
     shader.uniforms.uTime = {
       get value() {
@@ -977,13 +997,15 @@ const ELEV = 0.2;
  */
 export function bakeImpostors(kinds, shape, fixed) {
   const rows = Math.ceil((kinds.length * VIEWS) / COLS);
-  const [w, h] = [COLS * TILE, rows * TILE];
   const renderer = new THREE.WebGLRenderer({alpha: true});
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera();
   const boxes = kinds.map(kind => boxOf(shape(kind)));
   const out = {boxes, fixed, cols: COLS, rows};
   for (const pass of ['color', 'normal']) {
+    // the facing only shades, so half the size does
+    const s = pass === 'color' ? 1 : 2;
+    const [w, h, tile] = [COLS * TILE / s, rows * TILE / s, TILE / s];
     const rt = new THREE.WebGLRenderTarget(w, h, {colorSpace: pass === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace});
     rt.scissorTest = true;
     // the colour of the leaves, so edges blend into green, not black
@@ -995,7 +1017,7 @@ export function bakeImpostors(kinds, shape, fixed) {
       scene.add(mesh);
       for (let view = 0; view < VIEWS; view++) {
         const t = k * VIEWS + view;
-        rt.viewport.set((t % COLS) * TILE, Math.floor(t / COLS) * TILE, TILE, TILE);
+        rt.viewport.set((t % COLS) * tile, Math.floor(t / COLS) * tile, tile, tile);
         rt.scissor.copy(rt.viewport);
         aim(cam, view, boxes[k]);
         renderer.setRenderTarget(rt);
