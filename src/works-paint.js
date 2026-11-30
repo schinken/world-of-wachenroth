@@ -366,6 +366,32 @@ function scriptSign() {
   done();
 }
 
+/** A tall banner for the flagpoles: blue hem, the emblem, the word running down. */
+function banner() {
+  const [x, y, w, h] = place('flag', 128, 384, false);
+  P.g.fillStyle = '#f6f6f2';
+  P.g.fillRect(x, y, w, h);
+  P.g.fillStyle = KR_BLUE;
+  P.g.fillRect(x, y, w, 16);
+  P.g.fillRect(x, y + h - 24, w, 24);
+  emblem(x + 14, y + 30, w - 28, (w - 28) / 1.48);
+  P.g.save();
+  P.g.translate(x + w / 2, y + 250);
+  P.g.rotate(Math.PI / 2);
+  wordmark(0, 0, 58, 200);
+  P.g.restore();
+  // folds
+  for (let i = 0; i < 3; i++) {
+    const grad = P.g.createLinearGradient(x + i * 43, 0, x + i * 43 + 43, 0);
+    grad.addColorStop(0, 'rgba(0,0,0,0.12)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,0.1)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.08)');
+    P.g.fillStyle = grad;
+    P.g.fillRect(x + i * 43, y, 43, h);
+  }
+  done();
+}
+
 /** Bay numbers: ten white digits on blue enamel, side by side. */
 function numbers() {
   const [x, y] = place('digits', 640, 64, false);
@@ -1192,6 +1218,7 @@ export function paintWorks() {
     f();
   }
   plateKR();
+  banner();
   for (const f of [door, blocksWall, belt, ironBand, hazard, roofLight, brass, gauge, grating, plaster, bronze, safety, dark, flats]) {
     f();
   }

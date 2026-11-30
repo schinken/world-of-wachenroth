@@ -27,7 +27,7 @@ import {KR_BLUE, paintWorks} from './works-paint.js';
 import {fileTrunk, groundAt, pip} from './world.js';
 
 const BLUE = KR_BLUE;
-const SILO = '#3a74c8';
+const SILO = '#5a94dc';
 const CREAM = '#efe9dc';
 const YELLOW = '#f2c414';
 const IRON = '#4a4c54';
@@ -146,6 +146,15 @@ export const STEAM = [];
 let PL = null;
 
 /**
+ * The far level of detail: shells of the halls, the tower and the silos in
+ * the site's `inner` list, shown instead of the main list from afar.
+ */
+let FAR = null;
+
+// Beyond this many metres from the works the far shells stand in.
+const FAR_AT = 330;
+
+/**
  * Builds the works into the sites' lists.
  * @param {!Object} s The village site: loose stock in the village atlas.
  * @param {{own: function(!Object, number), grow: function(number, number, number, number), keepDoor: function(!Array<number>, !Array<number>), plant: !Object, r: function(): number}} ctx
@@ -159,6 +168,7 @@ export function buildWorks(s, ctx) {
   useTiles(atlas.tile);
   const p = ctx.plant;
   PL = p;
+  FAR = p.inner;
   p.mat = tintedMaterial(atlas.map);
   p.groundMat = tintedMaterial(atlas.map);
   p.groundMat.polygonOffset = true;
@@ -232,8 +242,17 @@ export function buildWorks(s, ctx) {
  */
 export function animateWorks(clock, x, y) {
   const near = PL ? PL.close : true;
+  let far = false;
+  if (PL && PL.mainMesh) {
+    const [x0, y0, x1, y1] = PL.box;
+    const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
+    far = d > FAR_AT + (PL.far ? -20 : 20);
+    PL.far = far;
+    PL.mainMesh.visible = !far;
+    PL.innerMesh.visible = far;
+  }
   for (const M of MOVERS) {
-    M.mesh.visible = near || M.kind === 'ride';
+    M.mesh.visible = !far && (near || M.kind === 'ride');
     switch (M.kind) {
       case 'ride':
         M.k = rideAt(M, clock);
@@ -512,6 +531,26 @@ function hallWalls(p, q, base, top, cuts, o) {
     }
   }
   return no;
+}
+
+/**
+ * The far shell of a building's walls: one face an edge, the blue band on
+ * top.
+ * @param {!Array<!Array<number>>} q
+ * @param {number} base
+ * @param {function(number, number): number} top
+ * @param {string} hex
+ * @param {string=} tile
+ */
+function farShell(q, base, top, hex, tile = 'clad') {
+  for (let i = 0; i < q.length; i++) {
+    const E = edgeOf(q, i);
+    const ta = top(...E.A);
+    const tb = top(...E.B);
+    const g = Math.min(groundOf(E, 0), groundOf(E, E.len)) - 0.3;
+    face(FAR, E, 0, E.len, [g, ta - 0.8, g, tb - 0.8], 0, tile, lin(hex), [0, 1, 0, 1, 0, 1]);
+    face(FAR, E, 0, E.len, [ta - 0.8, ta + 0.1, tb - 0.8, tb + 0.1], 0.2, 'fascia', WHITE, [0, 1, 0, 1, 0, 1]);
+  }
 }
 
 /**
@@ -838,7 +877,7 @@ function hallRoof(p, b, q, F, ext, e, rise, n, w, r) {
         rod(p.main, at(F, ua, c, e + rise + 0.04), at(F, ub, c, e + rise + 0.04), 0.4, 0.4, 3, 'iron', lin('#9a9c9e'), 1, Math.PI / 2);
       } else {
         // the valley gutter, dark and wet
-        quadT(p.main, at(F, ua, c - 0.35, zAt(...mapAt(F, ua, c - 0.35)) + 0.03), at(F, ub, c - 0.35, zAt(...mapAt(F, ub, c - 0.35)) + 0.03), at(F, ub, c + 0.35, zAt(...mapAt(F, ub, c + 0.35)) + 0.03), at(F, ua, c + 0.35, zAt(...mapAt(F, ua, c + 0.35)) + 0.03), 'dark', WHITE, 0.8);
+        quadT(p.main, at(F, ua, c - 0.35, zAt(...mapAt(F, ua, c - 0.35)) + 0.07), at(F, ub, c - 0.35, zAt(...mapAt(F, ub, c - 0.35)) + 0.07), at(F, ub, c + 0.35, zAt(...mapAt(F, ub, c + 0.35)) + 0.07), at(F, ua, c + 0.35, zAt(...mapAt(F, ua, c + 0.35)) + 0.07), 'dark', WHITE, 0.8);
       }
       if (ridge && w.lights === 'lantern') {
         lanterns(p, F, ua, ub, c, e + rise, w.n || 3);
@@ -1005,6 +1044,8 @@ function hall(p, b, w, r, ctx, gateNo) {
   const parapet = !pitched;
   const zp = e + rise + 0.55;
   const top = parapet ? () => zp : zAt;
+  farShell(q, base, top, '#e8e4da');
+  roofCells(FAR, q, F, ext, zAt, vs, w.roof === 'mem' ? 'roofMem' : 'roofFc', w.hex || '#b0b2b0', r, 24);
   gateNo = hallWalls(p, q, base, top, parapet ? null : {F, vs}, {
     big,
     wallHex: big ? '#f2f0ea' : '#e4e0d6',
@@ -1077,6 +1118,8 @@ function plantBlock(p, q, h, r) {
   const [, hi] = groundRange(q);
   const z = hi + h;
   const z0 = hi + 7.4;
+  farShell(q, z0, () => z, CREAM, 'tclad');
+  flat(FAR, q, z - 0.3, 'gravel', '#b4ab98', r, 12, 0.95);
   for (let i = 0; i < q.length; i++) {
     const E = edgeOf(q, i);
     const n = Math.max(1, Math.round(E.len / 4));
@@ -1127,6 +1170,8 @@ function tower(p, b, r, ctx) {
   const z = hi + b.h;
   const bay = hi + 4.6;
   const cream = lin(CREAM);
+  farShell(q, hi, () => z, CREAM, 'tclad');
+  flat(FAR, q, z - 0.15, 'gravel', '#a8a090', r, 12, 0.95);
   for (let i = 0; i < q.length; i++) {
     const E = edgeOf(q, i);
     if (E.len < 0.5) {
@@ -1172,6 +1217,7 @@ function tower(p, b, r, ctx) {
     const E = facingEdge(q, toward);
     const pw = Math.min(7.6, E.len + 0.4);
     signOn(p.main, E, E.len / 2, z - 4.4, pw, pw / 1.14, 'krWord');
+    sign(FAR, wp(E, E.len / 2, 0.5, z - 4.4), E.n, pw, pw / 1.14, 'krWord', 0.14);
   }
   // the catwalk round the top with a yellow rail
   const [cx, cy] = centre(q);
@@ -1211,16 +1257,37 @@ function tower(p, b, r, ctx) {
   }
   // the great cog on the east face, turning; a little one beside it
   const E = facingEdge(q, [1560, 1240]);
-  const c = wp(E, E.len / 2, 0.55, hi + 9.5);
+  const c = wp(E, 2.9, 0.55, hi + 8.6);
   cogMover(c, [E.n[0], 0, E.n[1]], 2.4, 0.35);
-  const c2 = wp(E, E.len / 2 + 2.9, 0.5, hi + 12.6);
+  const c2 = wp(E, 3.4, 0.5, hi + 12.3);
   cogMover(c2, [E.n[0], 0, E.n[1]], 1.25, -0.67);
-  rod(p.main, wp(E, E.len / 2, 0, hi + 9.5), wp(E, E.len / 2, 0.5, hi + 9.5), 1.2, 1.2, 8, 'iron', lin(IRON));
-  rod(p.main, wp(E, E.len / 2 + 2.9, 0, hi + 12.6), wp(E, E.len / 2 + 2.9, 0.45, hi + 12.6), 0.8, 0.8, 8, 'iron', lin(IRON));
-  // gauges and a valve wheel by the cog
-  for (const [s, zz] of [[E.len / 2 - 3, hi + 8], [E.len / 2 - 3, hi + 9.2]]) {
+  rod(p.main, wp(E, 2.9, 0, hi + 8.6), wp(E, 2.9, 0.5, hi + 8.6), 1.2, 1.2, 8, 'iron', lin(IRON));
+  rod(p.main, wp(E, 3.4, 0, hi + 12.3), wp(E, 3.4, 0.45, hi + 12.3), 0.8, 0.8, 8, 'iron', lin(IRON));
+  // gauges by the cog
+  for (const [s, zz] of [[0.8, hi + 5.6], [1.6, hi + 5.6]]) {
     face(p.detail, E, s - 0.35, s + 0.35, [zz - 0.35, zz + 0.35, zz - 0.35, zz + 0.35], 0.08, 'gauge', WHITE, [0, 1, 0, 1, 0, 1]);
   }
+  // a steel stair zigzags up the east face to the catwalk
+  stairs(p, E, 6.1, E.len - 0.3, hi, zc);
+  // pipes up the north-east corner, flanged in brass, into the top storey
+  for (const [s, t] of [[0.35, 0.34], [0.95, 0.26]]) {
+    const foot = wp(E, s, 0.35, hi - 0.2);
+    const head = wp(E, s, 0.35, z - 2);
+    rod(p.main, foot, head, t, t, 6, 'iron', lin('#8a8e96'));
+    rod(p.main, head, wp(E, s, -0.1, z - 2), t, t, 6, 'iron', lin('#8a8e96'));
+    for (let zz = hi + 1.5; zz < z - 2.5; zz += 3) {
+      rod(p.detail, wp(E, s, 0.35, zz), wp(E, s, 0.35, zz + 0.16), t + 0.12, t + 0.12, 6, 'brass');
+    }
+  }
+  // a hoist beam over the south edge, its chain and hook
+  const S = facingEdge(q, [1491, 1320]);
+  const hb0 = wp(S, S.len / 2, -2.5, z + 2.9);
+  const hb1 = wp(S, S.len / 2, 2.2, z + 2.9);
+  bar(p.main, hb0, hb1, 0.4, 'iron', lin(YELLOW));
+  bar(p.main, wp(S, S.len / 2, -2.5, z), hb0, 0.3, 'iron', lin(IRON));
+  rod(p.main, wp(S, S.len / 2, 1.9, z + 2.75), wp(S, S.len / 2, 1.9, z - 3.6), 0.07, 0.07, 3, 'dark');
+  block(p.main, ...xyOf(wp(S, S.len / 2, 1.9, 0)), z - 4.1, 0.22, 0.25, 0.15, 0, 'hazard', WHITE, 'iron');
+  rod(p.main, wp(S, S.len / 2, 1.9, z - 4.1), wp(S, S.len / 2, 1.9, z - 4.6), 0.14, 0.06, 6, 'brass');
   ctx.own(b, z + 3);
 }
 
@@ -1257,6 +1324,54 @@ function cogMover(c, axis, rad, speed) {
   }
   MOVERS.push({kind: 'spin', m, at: c, axis: ax, speed});
 }
+
+/**
+ * A steel stair against a wall, zigzagging up in flights of half a storey
+ * between landings: grating treads, yellow rails, dark stringers and posts.
+ * @param {!Object} p
+ * @param {!Object} E The wall.
+ * @param {number} s0 Where the flights start along it.
+ * @param {number} s1 Where they turn.
+ * @param {number} g The ground.
+ * @param {number} top Where they end.
+ */
+function stairs(p, E, s0, s1, g, top) {
+  const n = Math.max(1, Math.round((top - g) / 1.7));
+  const rise = (top - g) / n;
+  const yellow = lin(YELLOW);
+  const dark = lin(IRON);
+  const lw = 0.7;
+  for (let k = 0; k < n; k++) {
+    const up = k % 2 === 0;
+    const a = up ? s0 + lw : s1 - lw;
+    const b = up ? s1 - lw : s0 + lw;
+    const za = g + k * rise;
+    const zb = za + rise;
+    // the flight, its treads as a sloping grating
+    quadT(p.detail, wp(E, a, 0.35, za), wp(E, b, 0.35, zb), wp(E, b, 1.45, zb), wp(E, a, 1.45, za), 'grate', WHITE, 0.9);
+    quadT(p.main, wp(E, a, 0.3, za - 0.15), wp(E, b, 0.3, zb - 0.15), wp(E, b, 1.5, zb - 0.15), wp(E, a, 1.5, za - 0.15), 'iron', dark, 0.6, [0, 0, 1, 0.2]);
+    bar(p.main, wp(E, a, 1.5, za - 0.1), wp(E, b, 1.5, zb - 0.1), 0.1, 'iron', dark);
+    bar(p.detail, wp(E, a, 1.5, za + 1), wp(E, b, 1.5, zb + 1), 0.07, 'iron', yellow);
+    bar(p.detail, wp(E, a, 1.5, za + 0.5), wp(E, b, 1.5, zb + 0.5), 0.05, 'iron', yellow);
+    // the landing at its head, on a post
+    const land = up ? [s1 - lw, s1] : [s0, s0 + lw];
+    quadT(p.main, wp(E, land[0], 0.3, zb), wp(E, land[1], 0.3, zb), wp(E, land[1], 1.5, zb), wp(E, land[0], 1.5, zb), 'grate', WHITE, 0.9);
+    const ps = up ? s1 : s0;
+    const [px, , py] = wp(E, ps, 1.5, 0);
+    bar(p.main, [px, groundAt(px, py) - 0.2, py], [px, zb + 1.05, py], 0.12, 'iron', dark);
+    bar(p.detail, wp(E, land[0], 1.5, zb + 1), wp(E, land[1], 1.5, zb + 1), 0.07, 'iron', yellow);
+    bar(p.detail, wp(E, ps, 0.3, zb + 1), wp(E, ps, 1.5, zb + 1), 0.07, 'iron', yellow);
+  }
+  const [fx, , fy] = wp(E, (s0 + s1) / 2, 0.9, 0);
+  fileTrunk(fx, fy, 1);
+}
+
+/**
+ * A scene point as a map point.
+ * @param {!Array<number>} pt
+ * @return {!Array<number>}
+ */
+const xyOf = pt => [pt[0], pt[2]];
 
 /**
  * The control cabin of the batching plant by the tower: windows all round,
@@ -1299,6 +1414,8 @@ function cabin(p, b, ctx) {
  */
 function silo(p, x, y, rad, h, r) {
   const g = groundAt(x, y);
+  rod(FAR, [x, g + 3, y], [x, g + h - 2, y], rad * 2, rad * 2, 8, 'iron', lin(SILO));
+  rod(FAR, [x, g + h - 2, y], [x, g + h, y], rad * 2, 0.8, 8, 'iron', lin('#244a90'));
   const legs = 6.5;
   for (const a of [0.8, 2.4, 3.9, 5.5]) {
     const lx = x + Math.cos(a) * rad * 0.9;
@@ -1865,6 +1982,7 @@ function hipRoof(p, q, e, rise, hex, r) {
   const F = frame(...centre(q), longestDir(q));
   const ext = extent(F, q);
   const R = gable(p.main, F, ext, e, rise, 0.6, 'tiles', hex, r, {hip: true, cell: 3});
+  gable(FAR, F, ext, e, rise, 0.6, 'tiles', hex, r, {hip: true, cell: 12});
   rod(p.main, [R.R0[0], R.R0[1] + 0.05, R.R0[2]], [R.R1[0], R.R1[1] + 0.05, R.R1[2]], 0.3, 0.3, 4, 'tiles', lin(hex, 0.8), 1, Math.PI / 4);
   for (let i = 0; i < 4; i++) {
     const a = R.E[i];
@@ -1893,6 +2011,7 @@ function headOffice(p, b, r, ctx) {
   const wing = outline(HQ_WING.flat());
   const e = hi + 16;
   storeys(p.main, main, base, e, 3.1, 3, (E, c, k) => (k === 0 && E.len > 14 && c % 4 === 1 ? 'entrance' : 'hqBay'), '#f2ecdc');
+  storeys(FAR, main, base, e, 3.1, 6, () => 'hqBay', '#f2ecdc');
   hipRoof(p, main, e, 5.4, '#b0624a', r);
   const ew = hi + 8.8;
   storeys(p.main, wing, base, ew, 3.1, 3, (E, c, k) => (k === 0 && c === 1 && E.len > 6 ? 'entrance' : 'hqBay'), '#f2ecdc');
@@ -1944,6 +2063,7 @@ function frontHouse(p, b, r, ctx) {
   // the front looks onto the forecourt it shares with the head office
   const front = facingEdge(east, [1630, 1140]);
   storeys(p.main, east, base, e, 3.3, 2.8, (E, c, k, nb) => (E.A === front.A && k === 0 && c === Math.floor(nb / 2) ? 'entrance' : 'frontBay'), '#f6f4ee');
+  storeys(FAR, all, base, e, 3.3, 6, () => 'frontBay', '#f6f4ee');
   hipRoof(p, east, e, 3.6, '#7a6a5e', r);
   const ew = hi + 10.2;
   storeys(p.main, west, base, ew, 3.3, 2.8, () => 'frontBay', '#f2f0ea');
@@ -1973,7 +2093,43 @@ function frontHouse(p, b, r, ctx) {
     const [x, , y] = wp(front, front.len + 0.8, 1.9 + k * 2.2, 0);
     block(p.main, x, y, groundAt(x, y) - 0.3, 1.1, 0.55, 0.22, Math.atan2(front.n[1], front.n[0]), 'stoneWall', lin('#c4c0b6'), 'conc');
   }
+  // flags of the firm by the road
+  for (const t of [0.5, 0.57, 0.64]) {
+    const x = 1622 + 34 * t - 0.76 * 3.2;
+    const y = 1113 + 40 * t + 0.65 * 3.2;
+    if (!MAP.buildings.some(o => pip(x, y, o.p))) {
+      flagpole(p, x, y, 0.86);
+    }
+  }
   ctx.own(b, e + 3.6);
+}
+
+/**
+ * A white flagpole with a brass knob, the firm's banner hanging from its
+ * crossbar, a little blown out.
+ * @param {!Object} p
+ * @param {number} x
+ * @param {number} y
+ * @param {number} a The way the banner faces, in radians.
+ */
+function flagpole(p, x, y, a) {
+  const g = groundAt(x, y);
+  const h = 9;
+  rod(p.main, [x, g - 0.2, y], [x, g + h, y], 0.16, 0.1, 6, 'white', lin('#f0f0ee'));
+  rod(p.main, [x, g + h, y], [x, g + h + 0.25, y], 0.24, 0.24, 6, 'brass');
+  block(p.detail, x, y, g - 0.1, 0.3, 0.12, 0.3, a, 'conc', lin(CONC));
+  const d = [Math.cos(a), Math.sin(a)];
+  bar(p.detail, [x - d[0] * 0.05, g + h - 0.3, y - d[1] * 0.05], [x + d[0] * 1.3, g + h - 0.3, y + d[1] * 1.3], 0.05, 'white', lin('#e0e0e0'));
+  // three strips, each a little out of line: the cloth moves in the wind
+  const n = [-d[1], d[0]];
+  const waves = [0, 0.18, -0.08, 0.12];
+  for (let k = 0; k < 3; k++) {
+    const s0 = 0.1 + k * 0.4;
+    const s1 = s0 + 0.4;
+    const P = (s, z, wv) => [x + d[0] * s + n[0] * wv, g + h - 0.3 - z, y + d[1] * s + n[1] * wv];
+    quadT(p.main, P(s0, 3.6, waves[k] * 1.4), P(s1, 3.6, waves[k + 1] * 1.4), P(s1, 0, waves[k + 1]), P(s0, 0, waves[k]), 'flag', WHITE, 1, [k / 3, 0, (k + 1) / 3, 1]);
+  }
+  fileTrunk(x, y, 0.3);
 }
 
 /**
@@ -2040,6 +2196,7 @@ function office(p, b, w, r, ctx) {
   const E0 = facingEdge(q, w.front);
   const mid = E0.len / 2;
   storeys(p.main, q, base, e, 3.1, 2.8, (E, c, k, nb) => (E.A === E0.A && k === 0 && c === Math.floor(nb / 2) ? 'entrance' : k === 0 ? 'frontBay' : 'hqBay'), '#f2eee2');
+  storeys(FAR, q, base, e, 3.1, 6, () => 'hqBay', '#f2eee2');
   hipRoof(p, q, e, rise, w.roof, r);
   const size = w.sign === 'signWorks' ? Math.min(9, E0.len - 2) : Math.min(7, E0.len - 2);
   signOn(p.main, E0, mid, e - 0.7, size, size / (w.sign === 'signWorks' ? 6.4 : 6), w.sign);
