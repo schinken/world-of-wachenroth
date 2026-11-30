@@ -336,6 +336,9 @@ function trees(beds) {
   const t = MAP.trees;
   for (let i = 0; i < t.length; i += 3) {
     const [x, y] = [t[i], t[i + 1]];
+    if (nearHouse(x, y, 1)) {
+      continue;
+    }
     const land = landAt(x, y);
     const h = Math.min(26, Math.max(6, t[i + 2] || 9 + r() * 7));
     const kind = land === 'forest' ? woodsTree(r, x, y) : villageTree(r, land);
@@ -361,7 +364,7 @@ function trees(beds) {
         break;
       case 'farm':
         sow(a.p, 50, 0.3, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 6) && tree(beds, plainsTree(r), x, y, 7 + r() * 5, r));
-        sow(a.p, 30, 0.25, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 3) && plant(beds, 'drybush', x, y, 1.6 + r() * 1.6, 1 + r() * 1.2, r));
+        sow(a.p, 30, 0.25, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 3) && plant(beds, 'drybush', x, y, 1.6 + r() * 1.6, 1 + r() * 1.2, r, [0.75 + r() * 0.2, 0.78, 0.42]));
         break;
     }
   }

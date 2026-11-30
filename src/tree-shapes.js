@@ -887,7 +887,7 @@ export function shapeOf(kind, far) {
     case 'shrub':
       return bush('leaf', 14);
     case 'drybush':
-      return bush('steppe', 21);
+      return bush('autumn', 21);
     case 'stump':
       return stump(18);
     case 'log':
