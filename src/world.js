@@ -448,6 +448,23 @@ export function nearDoor(x, y, r) {
 export const inWater = (x, y) => WATER.some(a => pip(x, y, a.p));
 
 /**
+ * Whether a point lies inside a house one can walk into.
+ * @param {number} x
+ * @param {number} y
+ * @return {boolean}
+ */
+export function inHouse(x, y) {
+  for (const b of around(HOUSES, x, y, 0)) {
+    // walls of real length, not the posts of a tower or a pavilion
+    const w = b.walls;
+    if (w && w.length && (w[0] !== w[2] || w[1] !== w[3]) && pip(x, y, b.p)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
  * The free spot nearest to a point, searched in growing rings.
  * @param {number} x
  * @param {number} y
@@ -561,7 +578,8 @@ function toSegment(x, y, p, i) {
   return [Math.hypot(x - p[i] - dx * t, y - p[i + 1] - dy * t), t];
 }
 
-const RIVERS = MAP.roads.filter(r => r.t === 'river' || r.t === 'stream').map(course);
+// The rivers and streams: their courses, water levels and widths.
+export const RIVERS = MAP.roads.filter(r => r.t === 'river' || r.t === 'stream').map(course);
 // The ponds: their water stands at the lowest point of their shore.
 export const PONDS = WATER.map(a => {
   let level = Infinity;
@@ -1176,7 +1194,33 @@ function splatMaps() {
   // the town square, soft at its edges, in the tint's alpha
   const square = soften(layer(g, g => g.fill(outline(SQUARE))), 1);
   const tint = tintMap(g, square);
+  SOIL = {a, b};
   return [data(a), data(b), tint];
+}
+
+// The splat maps' bytes, kept to tell what the ground is made of.
+let SOIL = null;
+
+/**
+ * What the ground is made of at a point, as painted: 'stone' on cobbled
+ * ways, the town square and the paved yards in the middle of the village,
+ * else 'earth'.
+ * @param {number} x
+ * @param {number} y
+ * @return {string}
+ */
+export function soil(x, y) {
+  if (!SOIL) {
+    return 'earth';
+  }
+  if (pip(x, y, SQUARE)) {
+    return 'stone';
+  }
+  const i = 4 * (clamp(Math.floor((y / H) * SH), 0, SH - 1) * SW + clamp(Math.floor((x / W) * SW), 0, SW - 1));
+  // on a way (dirt) that is mostly cobbled (its kind past half paved)
+  const way = SOIL.a[i] > 100 && SOIL.b[i + 3] > 192;
+  const yard = SOIL.a[i + 3] > 128 && Math.hypot(x - CENTRE[0], y - CENTRE[1]) < COBBLED[0];
+  return way || yard ? 'stone' : 'earth';
 }
 
 /**
