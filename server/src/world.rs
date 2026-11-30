@@ -1,0 +1,1091 @@
+//! The shared world: players, beasts and gathering spots, ticked 10 times a second.
+//! Rules and numbers follow `beastStats` and `moveBeasts` in `src/main.js`.
+
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::collections::{BTreeMap, VecDeque};
+use tokio::sync::mpsc::{error::TrySendError, Sender};
+use tracing::{debug, info, warn};
+
+/// Messages queued per client before it counts as too slow and is kicked.
+pub const QUEUE: usize = 256;
+
+const LEASH: f64 = 55.0;
+const HIT_RANGE: f64 = 8.0;
+const HIT_EVERY: f64 = 0.7;
+const ITEM_AWAY: f64 = 30.0;
+const FULL_MOBS_EVERY: f64 = 5.0;
+const SUMMARY_EVERY: f64 = 60.0;
+const MAX_JUMP: f64 = 15.0;
+
+#[derive(Deserialize)]
+pub struct Spawns {
+    pub dens: Vec<Den>,
+    pub items: Vec<ItemSpot>,
+}
+
+#[derive(Deserialize)]
+pub struct Den {
+    pub kind: String,
+    pub x: f64,
+    pub y: f64,
+    #[serde(default)]
+    pub spots: Vec<[f64; 2]>,
+    pub n: usize,
+}
+
+#[derive(Deserialize)]
+pub struct ItemSpot {
+    pub id: u32,
+    pub what: String,
+    pub x: f64,
+    pub y: f64,
+}
+
+/// Reads and checks the spawns file.
+pub fn load_spawns(path: &str) -> Result<Spawns, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let spawns: Spawns = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+    if let Some(den) = spawns
+        .dens
+        .iter()
+        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler"))
+    {
+        return Err(format!("{path}: unknown beast kind {:?}", den.kind));
+    }
+    let mut ids: Vec<u32> = spawns.items.iter().map(|i| i.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    if ids.len() != spawns.items.len() {
+        return Err(format!("{path}: item ids are not unique"));
+    }
+    Ok(spawns)
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(tag = "t", rename_all = "lowercase")]
+pub enum ClientMsg {
+    Hello {
+        name: String,
+        #[serde(default)]
+        guild: String,
+        level: i64,
+        #[serde(default)]
+        version: i64,
+    },
+    Move {
+        x: f64,
+        y: f64,
+        #[serde(default)]
+        z: f64,
+        #[serde(default)]
+        face: f64,
+        #[serde(default)]
+        speed: f64,
+        #[serde(default)]
+        dead: bool,
+    },
+    Level {
+        level: i64,
+    },
+    Chat {
+        text: String,
+    },
+    Hit {
+        mob: u32,
+        dmg: f64,
+        #[serde(default)]
+        crit: bool,
+    },
+    Gather {
+        item: u32,
+    },
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum State {
+    Idle,
+    Fight,
+    Home,
+    Dead,
+}
+
+impl State {
+    fn name(self) -> &'static str {
+        match self {
+            State::Idle => "idle",
+            State::Fight => "fight",
+            State::Home => "home",
+            State::Dead => "dead",
+        }
+    }
+}
+
+struct Stats {
+    max_hp: i32,
+    bite: (u32, u32),
+    aggro: f64,
+    run: f64,
+    respawn: f64,
+    size: f64,
+}
+
+fn stats(kind: &str, level: u32) -> Stats {
+    let elite = kind == "keiler";
+    let l = level as f64;
+    let e = if elite { 1.3 } else { 1.0 };
+    Stats {
+        max_hp: ((40.0 + 22.0 * l) * if elite { 3.5 } else { 1.0 }).round() as i32,
+        bite: (
+            ((2.0 + 2.0 * l) * e).round() as u32,
+            ((4.0 + 3.0 * l) * e).round() as u32,
+        ),
+        aggro: match kind {
+            "wolf" => 13.0,
+            "keiler" => 16.0,
+            _ => 9.0,
+        },
+        run: if kind == "wolf" { 7.2 } else { 6.4 },
+        respawn: if elite { 60.0 } else { 25.0 },
+        size: if elite { 1.6 } else { 0.8 },
+    }
+}
+
+pub struct Mob {
+    pub id: u32,
+    den: usize,
+    pub kind: String,
+    pub level: u32,
+    pub max_hp: i32,
+    pub hp: i32,
+    pub x: f64,
+    pub y: f64,
+    pub hx: f64,
+    pub hy: f64,
+    tx: f64,
+    ty: f64,
+    face: f64,
+    speed: f64,
+    wait: f64,
+    swing: f64,
+    dead_for: f64,
+    pub state: State,
+    pub tag: u32,
+    pub target: u32,
+    last: Value,
+}
+
+impl Mob {
+    fn object(&self) -> Value {
+        json!({"id": self.id, "kind": self.kind, "level": self.level, "maxHp": self.max_hp,
+            "hp": self.hp, "x": r2(self.x), "y": r2(self.y), "face": r2(self.face),
+            "state": self.state.name(), "tag": self.tag})
+    }
+
+    fn row(&self) -> Value {
+        json!([
+            self.id,
+            r2(self.x),
+            r2(self.y),
+            r2(self.face),
+            r2(self.speed),
+            self.hp,
+            self.state.name(),
+            self.tag
+        ])
+    }
+
+    fn go_home(&mut self) {
+        self.state = State::Home;
+        self.hp = self.max_hp;
+        self.tag = 0;
+        self.target = 0;
+    }
+
+    /// Walks towards a point, like `walk` in the game.
+    fn walk(&mut self, x: f64, y: f64, speed: f64, dt: f64) {
+        let (dx, dy) = (x - self.x, y - self.y);
+        let d = dx.hypot(dy);
+        if d < 0.05 {
+            return;
+        }
+        let s = d.min(speed * dt);
+        self.x += dx / d * s;
+        self.y += dy / d * s;
+        self.face = dx.atan2(dy);
+        self.speed = speed;
+    }
+}
+
+pub struct Player {
+    pub id: u32,
+    pub name: String,
+    pub guild: String,
+    pub level: u32,
+    pub x: f64,
+    pub y: f64,
+    pub z: f64,
+    pub face: f64,
+    pub speed: f64,
+    pub dead: bool,
+    /// False until the first `move`: before that the position is unknown.
+    pub placed: bool,
+    tx: Sender<String>,
+    joined: f64,
+    moved_at: f64,
+    move_window: f64,
+    moves: u32,
+    chats: VecDeque<f64>,
+    hit_at: f64,
+}
+
+impl Player {
+    fn object(&self) -> Value {
+        json!({"id": self.id, "name": self.name, "guild": self.guild, "level": self.level,
+            "x": r2(self.x), "y": r2(self.y), "z": r2(self.z), "face": r2(self.face),
+            "speed": r2(self.speed), "dead": self.dead})
+    }
+
+    fn row(&self) -> Value {
+        json!([
+            self.id,
+            r2(self.x),
+            r2(self.y),
+            r2(self.z),
+            r2(self.face),
+            r2(self.speed),
+            self.dead
+        ])
+    }
+}
+
+struct Item {
+    id: u32,
+    what: String,
+    x: f64,
+    y: f64,
+    back_at: Option<f64>,
+}
+
+impl Item {
+    fn object(&self) -> Value {
+        json!({"id": self.id, "what": self.what, "x": r2(self.x), "y": r2(self.y),
+            "away": self.back_at.is_some()})
+    }
+}
+
+/// xorshift64*: good enough for beasts, no dependency.
+struct Rng(u64);
+
+impl Rng {
+    fn next(&mut self) -> f64 {
+        self.0 ^= self.0 >> 12;
+        self.0 ^= self.0 << 25;
+        self.0 ^= self.0 >> 27;
+        (self.0.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+    }
+
+    /// An integer in lo..=hi.
+    fn range(&mut self, lo: u32, hi: u32) -> u32 {
+        lo + (self.next() * (hi - lo + 1) as f64) as u32
+    }
+}
+
+fn r2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
+fn dist(ax: f64, ay: f64, bx: f64, by: f64) -> f64 {
+    (ax - bx).hypot(ay - by)
+}
+
+/// Puts a beast back into its den, alive and whole, at a random spot.
+fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
+    let [x, y] = match den.spots.len() {
+        0 => [den.x, den.y],
+        n => den.spots[((rng.next() * n as f64) as usize).min(n - 1)],
+    };
+    let (lo, hi) = match m.kind.as_str() {
+        "boar" => (1, 3),
+        "wolf" => (3, 5),
+        _ => (6, 6),
+    };
+    m.level = rng.range(lo, hi);
+    m.max_hp = stats(&m.kind, m.level).max_hp;
+    m.hp = m.max_hp;
+    (m.x, m.y, m.hx, m.hy, m.tx, m.ty) = (x, y, x, y, x, y);
+    m.wait = rng.next() * 4.0;
+    m.state = State::Idle;
+    (m.tag, m.target, m.dead_for, m.swing, m.speed) = (0, 0, 0.0, 1.0, 0.0);
+}
+
+pub struct World {
+    pub players: BTreeMap<u32, Player>,
+    pub mobs: Vec<Mob>,
+    items: Vec<Item>,
+    dens: Vec<Den>,
+    rng: Rng,
+    next_id: u32,
+    max_players: usize,
+    motd: String,
+    last_tick: f64,
+    last_full: f64,
+    last_summary: f64,
+    /// Players whose queue overflowed; removed at the end of the tick.
+    kicked: Vec<u32>,
+}
+
+impl World {
+    pub fn new(spawns: Spawns, max_players: usize, motd: String, seed: u64) -> World {
+        let mut rng = Rng(seed | 1);
+        let mut mobs = Vec::new();
+        for (i, den) in spawns.dens.iter().enumerate() {
+            for _ in 0..den.n {
+                let mut m = Mob {
+                    id: mobs.len() as u32 + 1,
+                    den: i,
+                    kind: den.kind.clone(),
+                    level: 1,
+                    max_hp: 1,
+                    hp: 1,
+                    x: 0.0,
+                    y: 0.0,
+                    hx: 0.0,
+                    hy: 0.0,
+                    tx: 0.0,
+                    ty: 0.0,
+                    face: rng.next() * std::f64::consts::TAU,
+                    speed: 0.0,
+                    wait: 0.0,
+                    swing: 1.0,
+                    dead_for: 0.0,
+                    state: State::Idle,
+                    tag: 0,
+                    target: 0,
+                    last: Value::Null,
+                };
+                spawn(&mut m, den, &mut rng);
+                mobs.push(m);
+            }
+        }
+        let items = spawns
+            .items
+            .into_iter()
+            .map(|s| Item {
+                id: s.id,
+                what: s.what,
+                x: s.x,
+                y: s.y,
+                back_at: None,
+            })
+            .collect();
+        World {
+            players: BTreeMap::new(),
+            mobs,
+            items,
+            dens: spawns.dens,
+            rng,
+            next_id: 1,
+            max_players,
+            motd,
+            last_tick: 0.0,
+            last_full: 0.0,
+            last_summary: 0.0,
+            kicked: Vec::new(),
+        }
+    }
+
+    pub fn item_count(&self) -> usize {
+        self.items.len()
+    }
+
+    fn send(&mut self, id: u32, msg: &Value) {
+        let Some(p) = self.players.get(&id) else {
+            return;
+        };
+        if let Err(TrySendError::Full(_)) = p.tx.try_send(msg.to_string()) {
+            self.kicked.push(id);
+        }
+    }
+
+    /// Sends to everybody, or everybody but `except`.
+    fn broadcast(&mut self, msg: &Value, except: u32) {
+        let text = msg.to_string();
+        for p in self.players.values().filter(|p| p.id != except) {
+            if let Err(TrySendError::Full(_)) = p.tx.try_send(text.clone()) {
+                self.kicked.push(p.id);
+            }
+        }
+    }
+
+    /// A valid hello adds the player and returns its id; otherwise the error text for the client.
+    #[allow(clippy::too_many_arguments)]
+    pub fn hello(
+        &mut self,
+        now: f64,
+        name: &str,
+        guild: &str,
+        level: i64,
+        version: i64,
+        from: &str,
+        tx: Sender<String>,
+    ) -> Result<u32, String> {
+        let name = name.trim();
+        let len = name.chars().count();
+        let reject = |why: &str, text: &str| {
+            warn!("reject hello from={from} name={name:?} reason=\"{why}\"");
+            Err(text.to_string())
+        };
+        if len == 0 || len > 16 || name.chars().any(char::is_control) {
+            return reject("bad name", "Ungültiger Name");
+        }
+        if !guild.is_empty() && guild != "Schwallclub" {
+            return reject("bad guild", "Unbekannte Gilde");
+        }
+        if !(1..=20).contains(&level) {
+            return reject("bad level", "Ungültige Stufe");
+        }
+        if version != 1 {
+            return reject("bad version", "Falsche Version, bitte neu laden");
+        }
+        if self.players.len() >= self.max_players {
+            return reject("server full", "Der Server ist voll");
+        }
+        let id = self.next_id;
+        self.next_id += 1;
+        let p = Player {
+            id,
+            name: name.to_string(),
+            guild: guild.to_string(),
+            level: level as u32,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            face: 0.0,
+            speed: 0.0,
+            dead: false,
+            placed: false,
+            tx,
+            joined: now,
+            moved_at: now,
+            move_window: now,
+            moves: 0,
+            chats: VecDeque::new(),
+            hit_at: f64::NEG_INFINITY,
+        };
+        info!("join id={id} name={name:?} guild={guild:?} level={level} from={from}");
+        let welcome = json!({
+            "t": "welcome",
+            "id": id,
+            "players": self.players.values().map(Player::object).collect::<Vec<_>>(),
+            "mobs": self.mobs.iter().map(Mob::object).collect::<Vec<_>>(),
+            "items": self.items.iter().map(Item::object).collect::<Vec<_>>(),
+            "motd": self.motd,
+        });
+        let join = json!({"t": "join", "player": p.object()});
+        self.players.insert(id, p);
+        self.send(id, &welcome);
+        self.broadcast(&join, id);
+        Ok(id)
+    }
+
+    /// Removes a player; safe to call twice.
+    pub fn leave(&mut self, now: f64, id: u32) {
+        let Some(p) = self.players.remove(&id) else {
+            return;
+        };
+        let minutes = (now - p.joined) / 60.0;
+        info!("leave id={id} name={:?} minutes={minutes:.1}", p.name);
+        for m in self.mobs.iter_mut() {
+            if m.target == id {
+                m.go_home();
+            }
+            if m.tag == id && m.state != State::Dead {
+                m.tag = 0;
+            }
+        }
+        self.broadcast(&json!({"t": "leave", "id": id}), 0);
+    }
+
+    pub fn handle(&mut self, now: f64, id: u32, msg: ClientMsg) {
+        match msg {
+            ClientMsg::Move {
+                x,
+                y,
+                z,
+                face,
+                speed,
+                dead,
+            } => self.on_move(now, id, [x, y, z, face, speed], dead),
+            ClientMsg::Level { level } => self.on_level(id, level),
+            ClientMsg::Chat { text } => self.on_chat(now, id, &text),
+            ClientMsg::Hit { mob, dmg, crit } => self.on_hit(now, id, mob, dmg, crit),
+            ClientMsg::Gather { item } => self.on_gather(now, id, item),
+            ClientMsg::Hello { .. } => debug!("drop id={id} reason=\"second hello\""),
+            ClientMsg::Other => {}
+        }
+    }
+
+    fn on_move(&mut self, now: f64, id: u32, v: [f64; 5], dead: bool) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        if v.iter().any(|n| !n.is_finite()) {
+            debug!("drop move id={id} reason=\"not finite\"");
+            return;
+        }
+        if now - p.move_window >= 1.0 {
+            p.move_window = now;
+            p.moves = 0;
+        }
+        p.moves += 1;
+        if p.moves > 20 {
+            debug!("drop move id={id} reason=\"too many\"");
+            return;
+        }
+        let [x, y, z, face, speed] = v;
+        // 15 m per move, plus some slack after a pause so a stalled client is not stuck forever.
+        let allowed = MAX_JUMP + 10.0 * (now - p.moved_at);
+        if p.placed && !p.dead && dist(x, y, p.x, p.y) > allowed {
+            debug!("drop move id={id} reason=\"jump\"");
+            return;
+        }
+        (p.x, p.y, p.z, p.face, p.speed, p.dead) = (x, y, z, face, speed, dead);
+        p.placed = true;
+        p.moved_at = now;
+    }
+
+    fn on_level(&mut self, id: u32, level: i64) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        if !(1..=20).contains(&level) {
+            debug!("drop level id={id} level={level}");
+            return;
+        }
+        if p.level == level as u32 {
+            return;
+        }
+        p.level = level as u32;
+        info!("level id={id} name={:?} level={level}", p.name);
+        self.broadcast(&json!({"t": "level", "id": id, "level": level}), id);
+    }
+
+    fn on_chat(&mut self, now: f64, id: u32, text: &str) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        let text = text.trim();
+        let len = text.chars().count();
+        if len == 0 || len > 200 || text.chars().any(char::is_control) {
+            debug!("drop chat id={id} reason=\"bad text\"");
+            return;
+        }
+        while p.chats.front().is_some_and(|&t| now - t >= 10.0) {
+            p.chats.pop_front();
+        }
+        if p.chats.back().is_some_and(|&t| now - t < 1.0) || p.chats.len() >= 5 {
+            debug!("drop chat id={id} reason=\"too fast\"");
+            self.send(id, &json!({"t": "error", "text": "Nicht so schnell"}));
+            return;
+        }
+        p.chats.push_back(now);
+        info!("chat {}: {text}", p.name);
+        let msg = json!({"t": "chat", "id": id, "name": p.name, "text": text});
+        self.broadcast(&msg, 0);
+    }
+
+    fn on_hit(&mut self, now: f64, id: u32, mob: u32, dmg: f64, crit: bool) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        // a critical heavy blow with the Sword of a Thousand Truths: 2 · (1.5 · 1.6 · weapon + 6)
+        let max = 5.0 * (12.0 + 4.0 * p.level as f64) + 12.0;
+        let dmg = dmg.round();
+        let why = if !p.placed || p.dead {
+            "not placed or dead"
+        } else if now - p.hit_at < HIT_EVERY {
+            "too fast"
+        } else if !(0.0..=max).contains(&dmg) {
+            "too strong"
+        } else {
+            ""
+        };
+        if !why.is_empty() {
+            debug!("drop hit id={id} mob={mob} dmg={dmg} reason=\"{why}\"");
+            return;
+        }
+        let Some(m) = self.mobs.iter_mut().find(|m| m.id == mob) else {
+            debug!("drop hit id={id} mob={mob} reason=\"no such mob\"");
+            return;
+        };
+        // a beast on its way home evades
+        if m.state == State::Dead || m.state == State::Home {
+            debug!("drop hit id={id} mob={mob} reason=\"{}\"", m.state.name());
+            return;
+        }
+        if dist(m.x, m.y, p.x, p.y) > HIT_RANGE {
+            debug!("drop hit id={id} mob={mob} reason=\"too far\"");
+            return;
+        }
+        p.hit_at = now;
+        if m.tag == 0 {
+            m.tag = id;
+        }
+        if m.state == State::Idle {
+            m.state = State::Fight;
+            m.target = id;
+        }
+        m.hp = (m.hp - dmg as i32).max(0);
+        let hit = json!({"t": "mobhit", "mob": mob, "by": id, "dmg": dmg as i32, "crit": crit, "hp": m.hp});
+        if m.hp > 0 {
+            self.broadcast(&hit, 0);
+            return;
+        }
+        m.state = State::Dead;
+        (m.dead_for, m.target, m.speed) = (0.0, 0, 0.0);
+        let (tag, kind, level) = (m.tag, m.kind.clone(), m.level);
+        let killer = self.players.get(&tag).map_or("?", |p| p.name.as_str());
+        info!("kill id={tag} name={killer:?} killed={kind} level={level} mob={mob}");
+        self.broadcast(&hit, 0);
+        self.broadcast(&json!({"t": "kill", "mob": mob, "by": tag}), 0);
+    }
+
+    fn on_gather(&mut self, now: f64, id: u32, item: u32) {
+        let Some(p) = self.players.get(&id) else {
+            return;
+        };
+        let Some(it) = self.items.iter_mut().find(|i| i.id == item) else {
+            debug!("drop gather id={id} item={item} reason=\"no such item\"");
+            return;
+        };
+        if it.back_at.is_some() || !p.placed || dist(it.x, it.y, p.x, p.y) > HIT_RANGE {
+            debug!("drop gather id={id} item={item} reason=\"away or too far\"");
+            return;
+        }
+        it.back_at = Some(now + ITEM_AWAY);
+        self.broadcast(&json!({"t": "item", "id": item, "away": true}), 0);
+        self.send(id, &json!({"t": "gathered", "item": item}));
+    }
+
+    pub fn tick(&mut self, now: f64) {
+        let dt = (now - self.last_tick).clamp(0.0, 1.0);
+        self.last_tick = now;
+        self.move_beasts(dt);
+        let back: Vec<u32> = self
+            .items
+            .iter_mut()
+            .filter(|i| i.back_at.is_some_and(|t| now >= t))
+            .map(|i| {
+                i.back_at = None;
+                i.id
+            })
+            .collect();
+        for id in back {
+            self.broadcast(&json!({"t": "item", "id": id, "away": false}), 0);
+        }
+        self.send_players();
+        self.send_mobs(now);
+        if now - self.last_summary >= SUMMARY_EVERY {
+            self.last_summary = now;
+            self.summary();
+        }
+        for id in std::mem::take(&mut self.kicked) {
+            if self.players.contains_key(&id) {
+                warn!("kick id={id} reason=\"too slow\"");
+                self.leave(now, id);
+            }
+        }
+    }
+
+    /// The beasts: graze, notice a player, chase, bite, give up and go home.
+    fn move_beasts(&mut self, dt: f64) {
+        let mut events = Vec::new();
+        for m in self.mobs.iter_mut() {
+            m.speed = 0.0;
+            let s = stats(&m.kind, m.level);
+            match m.state {
+                State::Dead => {
+                    m.dead_for += dt;
+                    if m.dead_for > s.respawn {
+                        spawn(m, &self.dens[m.den], &mut self.rng);
+                        events.push(json!({"t": "spawn", "mob": m.object()}));
+                    }
+                }
+                State::Idle => {
+                    m.wait -= dt;
+                    if m.wait <= 0.0 {
+                        if dist(m.tx, m.ty, m.x, m.y) < 0.5 {
+                            let a = self.rng.next() * std::f64::consts::TAU;
+                            let r = self.rng.next() * 14.0;
+                            m.tx = m.hx + a.cos() * r;
+                            m.ty = m.hy + a.sin() * r;
+                            m.wait = 2.0 + self.rng.next() * 5.0;
+                        } else {
+                            let (tx, ty) = (m.tx, m.ty);
+                            m.walk(tx, ty, 1.6, dt);
+                        }
+                    }
+                    let nearest = self
+                        .players
+                        .values()
+                        .filter(|p| p.placed && !p.dead && p.level <= m.level + 4)
+                        .map(|p| (dist(p.x, p.y, m.x, m.y), p.id))
+                        .filter(|&(d, _)| d < s.aggro)
+                        .min_by(|a, b| a.0.total_cmp(&b.0));
+                    if let Some((_, id)) = nearest {
+                        m.state = State::Fight;
+                        m.target = id;
+                    }
+                }
+                State::Fight => {
+                    let target = self.players.get(&m.target).filter(|p| !p.dead);
+                    let Some(p) = target else {
+                        m.go_home();
+                        continue;
+                    };
+                    if dist(m.x, m.y, m.hx, m.hy) > LEASH {
+                        m.go_home();
+                        continue;
+                    }
+                    if dist(m.x, m.y, p.x, p.y) > 2.4 + s.size - 0.4 {
+                        m.walk(p.x, p.y, s.run, dt);
+                        m.swing = m.swing.max(0.6);
+                        continue;
+                    }
+                    m.face = (p.x - m.x).atan2(p.y - m.y);
+                    m.swing -= dt;
+                    if m.swing <= 0.0 {
+                        m.swing = 2.0;
+                        let dmg = self.rng.range(s.bite.0, s.bite.1);
+                        events.push(json!({"t": "bite", "mob": m.id, "target": p.id, "dmg": dmg}));
+                    }
+                }
+                State::Home => {
+                    m.hp = m.max_hp;
+                    let (hx, hy) = (m.hx, m.hy);
+                    m.walk(hx, hy, 11.0, dt);
+                    if dist(m.x, m.y, hx, hy) < 1.0 {
+                        m.state = State::Idle;
+                        (m.tx, m.ty) = (m.x, m.y);
+                    }
+                }
+            }
+        }
+        for e in events {
+            self.broadcast(&e, 0);
+        }
+    }
+
+    fn send_players(&mut self) {
+        let rows: Vec<(u32, Value)> = self
+            .players
+            .values()
+            .filter(|p| p.placed)
+            .map(|p| (p.id, p.row()))
+            .collect();
+        let ids: Vec<u32> = self.players.keys().copied().collect();
+        for id in ids {
+            let list: Vec<&Value> = rows.iter().filter(|r| r.0 != id).map(|r| &r.1).collect();
+            if !list.is_empty() {
+                self.send(id, &json!({"t": "players", "list": list}));
+            }
+        }
+    }
+
+    fn send_mobs(&mut self, now: f64) {
+        let full = now - self.last_full >= FULL_MOBS_EVERY;
+        if full {
+            self.last_full = now;
+        }
+        let mut list = Vec::new();
+        for m in self.mobs.iter_mut() {
+            let row = m.row();
+            if full || row != m.last {
+                list.push(row.clone());
+                m.last = row;
+            }
+        }
+        if !list.is_empty() {
+            self.broadcast(&json!({"t": "mobs", "list": list}), 0);
+        }
+    }
+
+    fn summary(&self) {
+        let list: Vec<String> = self
+            .players
+            .values()
+            .map(|p| format!("{} lvl={} at {:.0},{:.0}", p.name, p.level, p.x, p.y))
+            .collect();
+        info!("online n={} {}", self.players.len(), list.join("; "));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio::sync::mpsc::{channel, Receiver};
+
+    fn world() -> World {
+        let spawns = Spawns {
+            dens: vec![Den {
+                kind: "boar".into(),
+                x: 100.0,
+                y: 100.0,
+                spots: vec![[100.0, 100.0]],
+                n: 1,
+            }],
+            items: vec![ItemSpot {
+                id: 7,
+                what: "sheaf".into(),
+                x: 0.0,
+                y: 0.0,
+            }],
+        };
+        let mut w = World::new(spawns, 50, "hi".into(), 42);
+        let m = &mut w.mobs[0];
+        m.level = 1;
+        m.max_hp = stats("boar", 1).max_hp;
+        m.hp = m.max_hp;
+        m.wait = 100.0;
+        w
+    }
+
+    /// Joins a player and puts them at (x, y).
+    fn join(w: &mut World, level: i64, x: f64, y: f64) -> (u32, Receiver<String>) {
+        let (tx, rx) = channel(10_000);
+        let id = w.hello(0.0, "Test", "", level, 1, "test", tx).unwrap();
+        w.on_move(0.0, id, [x, y, 0.0, 0.0, 0.0], false);
+        (id, rx)
+    }
+
+    fn got(rx: &mut Receiver<String>, t: &str) -> Vec<Value> {
+        let mut out = Vec::new();
+        while let Ok(s) = rx.try_recv() {
+            let v: Value = serde_json::from_str(&s).unwrap();
+            if v["t"] == t {
+                out.push(v);
+            }
+        }
+        out
+    }
+
+    /// Ticks from `from` to `to` seconds in steps of 0.1 s.
+    fn run(w: &mut World, from: f64, to: f64) {
+        let mut t = from;
+        while t < to - 1e-9 {
+            t += 0.1;
+            w.tick(t);
+        }
+    }
+
+    #[test]
+    fn stats_match_the_game() {
+        let s = stats("keiler", 6);
+        assert_eq!(s.max_hp, 602);
+        assert_eq!(s.bite, (18, 29));
+        assert_eq!(stats("boar", 2).max_hp, 84);
+        assert_eq!(stats("wolf", 4).bite, (10, 16));
+    }
+
+    #[test]
+    fn aggro_picks_the_nearest_valid_player() {
+        let mut w = world();
+        let (_high, _r1) = join(&mut w, 20, 103.0, 100.0); // too high for a level 1 boar
+        let (dead, _r2) = join(&mut w, 1, 101.0, 100.0);
+        w.on_move(0.0, dead, [101.0, 100.0, 0.0, 0.0, 0.0], true);
+        let (far, _r3) = join(&mut w, 1, 108.0, 100.0);
+        let (near, _r4) = join(&mut w, 5, 106.0, 100.0); // 5 <= 1 + 4
+        let (_out, _r5) = join(&mut w, 1, 110.0, 100.0); // outside 9 m
+        w.tick(0.1);
+        assert_eq!(w.mobs[0].state, State::Fight);
+        assert_eq!(w.mobs[0].target, near);
+        assert_ne!(w.mobs[0].target, far);
+    }
+
+    #[test]
+    fn no_aggro_on_players_too_high() {
+        let mut w = world();
+        let (_id, _rx) = join(&mut w, 6, 102.0, 100.0);
+        run(&mut w, 0.0, 1.0);
+        assert_eq!(w.mobs[0].state, State::Idle);
+    }
+
+    #[test]
+    fn leash_sends_a_beast_home_and_heals_it() {
+        let mut w = world();
+        let (id, _rx) = join(&mut w, 1, 105.0, 100.0);
+        w.on_hit(1.0, id, 1, 10.0, false);
+        assert_eq!(w.mobs[0].tag, id);
+        let m = &mut w.mobs[0];
+        (m.x, m.y) = (160.0, 100.0);
+        w.players.get_mut(&id).unwrap().x = 160.0; // chased far away
+        w.tick(1.1);
+        let m = &w.mobs[0];
+        assert_eq!(m.state, State::Home);
+        assert_eq!(m.hp, m.max_hp);
+        assert_eq!(m.tag, 0);
+        run(&mut w, 1.1, 8.0);
+        let m = &w.mobs[0];
+        assert_eq!(m.state, State::Idle);
+        assert!(dist(m.x, m.y, 100.0, 100.0) < 1.0);
+    }
+
+    #[test]
+    fn beast_bites_its_target() {
+        let mut w = world();
+        let (id, mut rx) = join(&mut w, 1, 101.0, 100.0);
+        run(&mut w, 0.0, 0.5);
+        assert!(got(&mut rx, "bite").is_empty());
+        run(&mut w, 0.5, 2.5);
+        let bites = got(&mut rx, "bite");
+        assert_eq!(bites.len(), 1);
+        assert_eq!(bites[0]["target"], id);
+        let dmg = bites[0]["dmg"].as_u64().unwrap();
+        assert!((4..=7).contains(&dmg));
+    }
+
+    #[test]
+    fn target_leaving_sends_the_beast_home() {
+        let mut w = world();
+        let (id, _rx) = join(&mut w, 1, 101.0, 100.0);
+        w.tick(0.1);
+        assert_eq!(w.mobs[0].target, id);
+        w.leave(0.2, id);
+        assert_eq!(w.mobs[0].state, State::Home);
+    }
+
+    #[test]
+    fn the_first_hitter_gets_the_kill() {
+        let mut w = world();
+        let (a, mut ra) = join(&mut w, 20, 102.0, 100.0);
+        let (b, mut rb) = join(&mut w, 20, 98.0, 100.0);
+        w.on_hit(1.0, a, 1, 5.0, false);
+        w.on_hit(1.0, b, 1, 200.0, true);
+        assert_eq!(w.mobs[0].state, State::Dead);
+        for rx in [&mut ra, &mut rb] {
+            let kills = got(rx, "kill");
+            assert_eq!(kills.len(), 1);
+            assert_eq!(kills[0]["by"], a);
+        }
+    }
+
+    #[test]
+    fn a_dead_beast_respawns_after_its_timer() {
+        let mut w = world();
+        let (a, mut rx) = join(&mut w, 20, 102.0, 100.0);
+        w.on_hit(0.0, a, 1, 200.0, false);
+        run(&mut w, 0.0, 24.9);
+        assert_eq!(w.mobs[0].state, State::Dead);
+        assert!(got(&mut rx, "spawn").is_empty());
+        run(&mut w, 24.9, 25.5);
+        let m = &w.mobs[0];
+        assert_eq!(m.state, State::Idle);
+        assert_eq!((m.hp, m.tag), (m.max_hp, 0));
+        let spawns = got(&mut rx, "spawn");
+        assert_eq!(spawns.len(), 1);
+        assert_eq!(spawns[0]["mob"]["id"], 1);
+    }
+
+    #[test]
+    fn hits_are_checked() {
+        let mut w = world();
+        let (a, _rx) = join(&mut w, 1, 109.0, 100.0);
+        let full = w.mobs[0].max_hp;
+        w.on_hit(1.0, a, 1, 5.0, false); // 9 m away
+        assert_eq!(w.mobs[0].hp, full);
+        w.on_move(1.0, a, [105.0, 100.0, 0.0, 0.0, 0.0], false);
+        w.on_hit(1.0, a, 1, 5.0 * 16.0 + 13.0, false); // too strong for level 1
+        assert_eq!(w.mobs[0].hp, full);
+        w.on_hit(1.0, a, 1, 5.0, false);
+        assert_eq!(w.mobs[0].hp, full - 5);
+        w.on_hit(1.5, a, 1, 5.0, false); // too fast
+        assert_eq!(w.mobs[0].hp, full - 5);
+        w.on_hit(1.7, a, 1, 5.0, false);
+        assert_eq!(w.mobs[0].hp, full - 10);
+        w.on_hit(1.7, a, 99, 5.0, false); // no such mob: no panic
+    }
+
+    #[test]
+    fn gathering_takes_an_item_away_for_30_s() {
+        let mut w = world();
+        let (a, mut rx) = join(&mut w, 1, 3.0, 0.0);
+        let (b, _rb) = join(&mut w, 1, 9.0, 0.0);
+        w.on_gather(1.0, b, 7); // too far
+        assert!(w.items[0].back_at.is_none());
+        w.on_gather(1.0, a, 7);
+        assert!(w.items[0].back_at.is_some());
+        assert_eq!(got(&mut rx, "gathered").len(), 1);
+        w.on_gather(2.0, a, 7); // already away
+        assert!(got(&mut rx, "gathered").is_empty());
+        run(&mut w, 1.0, 30.9);
+        assert!(w.items[0].back_at.is_some());
+        run(&mut w, 30.9, 31.1);
+        assert!(w.items[0].back_at.is_none());
+        let items = got(&mut rx, "item");
+        assert_eq!(items.last().unwrap()["away"], false);
+    }
+
+    #[test]
+    fn chat_is_rate_limited() {
+        let mut w = world();
+        let (a, mut rx) = join(&mut w, 1, 0.0, 0.0);
+        let mut sent = 0;
+        for t in [0.0, 0.5, 1.0, 2.0, 3.0, 4.0, 5.0, 10.5] {
+            w.on_chat(t, a, "Servus");
+            let n = got(&mut rx, "chat").len();
+            sent += n;
+            let expect = !matches!(t, 0.5 | 5.0);
+            assert_eq!(n == 1, expect, "at {t}");
+        }
+        assert_eq!(sent, 6);
+        w.on_chat(20.0, a, "   ");
+        w.on_chat(21.0, a, &"x".repeat(201));
+        assert!(got(&mut rx, "chat").is_empty());
+    }
+
+    #[test]
+    fn hello_is_checked() {
+        let mut w = world();
+        let (tx, _rx) = channel(10);
+        assert!(w.hello(0.0, "  ", "", 1, 1, "t", tx.clone()).is_err());
+        assert!(w.hello(0.0, "a\nb", "", 1, 1, "t", tx.clone()).is_err());
+        assert!(w
+            .hello(0.0, &"x".repeat(17), "", 1, 1, "t", tx.clone())
+            .is_err());
+        assert!(w
+            .hello(0.0, "Gromsch", "Bande", 1, 1, "t", tx.clone())
+            .is_err());
+        assert!(w.hello(0.0, "Gromsch", "", 21, 1, "t", tx.clone()).is_err());
+        assert!(w.hello(0.0, "Gromsch", "", 1, 2, "t", tx.clone()).is_err());
+        assert!(w
+            .hello(0.0, " Gromsch ", "Schwallclub", 4, 1, "t", tx)
+            .is_ok());
+        assert_eq!(w.players.values().next().unwrap().name, "Gromsch");
+    }
+
+    #[test]
+    fn far_jumps_are_ignored_unless_dead() {
+        let mut w = world();
+        let (a, _rx) = join(&mut w, 1, 0.0, 0.0);
+        w.on_move(0.1, a, [20.0, 0.0, 0.0, 0.0, 0.0], false);
+        assert_eq!(w.players[&a].x, 0.0);
+        w.on_move(0.2, a, [0.0, 0.0, 0.0, 0.0, 0.0], true);
+        w.on_move(0.3, a, [500.0, 0.0, 0.0, 0.0, 0.0], false);
+        assert_eq!(w.players[&a].x, 500.0);
+    }
+
+    #[test]
+    fn only_changed_mobs_are_sent() {
+        let mut w = world();
+        let (_a, mut rx) = join(&mut w, 20, 0.0, 0.0);
+        w.tick(0.1);
+        assert_eq!(got(&mut rx, "mobs").len(), 1); // first sight
+        w.tick(0.2);
+        assert!(got(&mut rx, "mobs").is_empty()); // the boar waits
+        run(&mut w, 0.2, 5.2);
+        assert_eq!(got(&mut rx, "mobs").len(), 1); // all of them every 5 s
+    }
+}

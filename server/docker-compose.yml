@@ -1,0 +1,13 @@
+services:
+  wow-server:
+    build: .
+    image: wow-server
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:7777:${PORT:-7777}"
+    environment:
+      RUST_LOG: info
+      PORT: ${PORT:-7777}
+      MAX_PLAYERS: ${MAX_PLAYERS:-50}
+      SPAWNS: ${SPAWNS:-/app/spawns.json}
+      MOTD: ${MOTD:-Servus in Wachenroth!}

@@ -1,0 +1,231 @@
+// Plays two heroes on tools/fake-server.js in headless Chrome and checks the
+// online client: moves, chat, hits, kills, gathering, falling back offline.
+//
+//   node tools/mp-check.js
+//   MP_SERVER=ws://localhost:7777/ws node tools/mp-check.js   (the real server
+//   from server/docker-compose.yml; the dropout step stops its container)
+import assert from 'node:assert/strict';
+import {execSync, spawn} from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import {chromium} from 'playwright-core';
+
+const root = path.resolve(import.meta.dirname, '..');
+const WS = 7791;
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json'};
+const web = http
+  .createServer((req, res) => {
+    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    if (p.endsWith('/')) p += 'index.html';
+    fs.readFile(path.join(root, p), (err, data) => {
+      if (err) {
+        res.writeHead(404).end();
+        return;
+      }
+      res.writeHead(200, {'content-type': TYPES[path.extname(p)] || 'application/octet-stream'});
+      res.end(data);
+    });
+  })
+  .listen(0);
+const REAL = process.env.MP_SERVER;
+const url = `http://127.0.0.1:${web.address().port}/index.html?server=${REAL || `ws://localhost:${WS}/ws`}`;
+const fake = REAL ? null : spawn('node', ['tools/fake-server.js', String(WS)], {cwd: root, stdio: 'ignore'});
+process.on('exit', () => fake && fake.kill());
+/**
+ * Walks a hero somewhere far away in steps of 8 m, as fast as the real
+ * server lets a hero move (it refuses jumps of more than 15 m).
+ * @param {!Object} page
+ * @param {number} x
+ * @param {number} y
+ * @param {!Object=} more
+ */
+async function jump(page, x, y, more = {}) {
+  await page.evaluate(more => void Object.assign(wow.me, more), more);
+  for (;;) {
+    const left = await page.evaluate(([x, y]) => {
+      const d = Math.hypot(x - wow.me.x, y - wow.me.y);
+      const k = Math.min(1, 8 / (d || 1));
+      wow.me.x += (x - wow.me.x) * k;
+      wow.me.y += (y - wow.me.y) * k;
+      // boars on the way bite a walking hero: keep them alive for the test
+      wow.me.hp = wow.me.maxHp;
+      return d;
+    }, [x, y]);
+    await wait(250);
+    if (left <= 8) {
+      return;
+    }
+  }
+}
+
+/** Takes the server away, to test falling back offline. */
+function stopServer() {
+  if (fake) {
+    fake.kill();
+    return;
+  }
+  execSync('docker compose -f server/docker-compose.yml stop', {cwd: root, stdio: 'ignore'});
+}
+await new Promise(r => setTimeout(r, 500));
+
+// both heroes keep running: headless Chrome would pause the page in the background
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+});
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/**
+ * A page joined to the fake server as a hero of this name.
+ * @param {string} name
+ * @return {!Promise<!Object>}
+ */
+async function hero(name) {
+  const page = await (await browser.newContext({viewport: {width: 1000, height: 640}})).newPage();
+  page.on('pageerror', e => console.log(`${name} PAGE ERROR:`, e.message));
+  page.on('crash', () => console.log(`${name} CRASHED`));
+  if (process.env.MP_LOG) {
+    // keep what the server sends and what the page sends, for debugging
+    await page.addInitScript(() => {
+      window.__in = [];
+      window.__out = [];
+      const Send = WebSocket.prototype.send;
+      WebSocket.prototype.send = function (d) {
+        window.__out.push(String(d).slice(0, 160));
+        return Send.call(this, d);
+      };
+      const on = Object.getOwnPropertyDescriptor(WebSocket.prototype, 'onmessage');
+      Object.defineProperty(WebSocket.prototype, 'onmessage', {
+        set(f) {
+          on.set.call(this, e => (window.__in.push(String(e.data).slice(0, 160)), f(e)));
+        },
+        get() {
+          return on.get.call(this);
+        },
+      });
+    });
+  }
+  page.on('console', m => m.type() === 'error' && console.log(`${name}:`, m.text().slice(0, 200)));
+  await page.goto(url);
+  await page.waitForFunction(() => window.wow, null, {timeout: 60000});
+  await page.fill('#name', name);
+  await page.click('#join');
+  await page.waitForFunction(() => wow.net.online(), null, {timeout: 10000});
+  return page;
+}
+
+const a = await hero('Arni');
+const b = await hero('Berta');
+// both stand by the first boar
+const boar = await a.evaluate(() => {
+  const m = wow.mobs[0];
+  return {id: m.id, x: m.x, y: m.y};
+});
+await jump(a, boar.x + 2, boar.y, {level: 6});
+await jump(b, boar.x - 2, boar.y);
+await wait(800);
+
+// they see each other where they are
+const seen = await b.evaluate(() => [...wow.net.players.values()].map(p => [p.name, Math.round(p.x)]));
+assert.deepEqual(seen, [['Arni', Math.round(boar.x + 2)]], 'Berta sees Arni');
+assert.ok(await a.evaluate(() => [...wow.net.players.values()].some(p => p.name === 'Berta')), 'Arni sees Berta');
+assert.ok(await a.evaluate(() => wow.mobs.every(m => m.id)) , 'online beasts are the server\'s');
+console.log('ok: both see each other');
+
+// chat
+await a.keyboard.press('Enter');
+await a.keyboard.type('Servus Berta');
+await a.keyboard.press('Enter');
+await wait(300);
+assert.ok((await b.textContent('#chat')).includes('[Arni]: Servus Berta'), 'chat arrives');
+assert.equal(await a.evaluate(() => wow.me.x), boar.x + 2, 'typing does not move the hero');
+console.log('ok: chat');
+
+// Berta hits first and tags it, Arni kills it
+// the boar grazed on while the heroes walked: Berta steps up to it
+await b.evaluate(id => {
+  const m = wow.mobs.find(m => m.id === id);
+  Object.assign(wow.me, {x: m.x - 1.5, y: m.y, target: m});
+}, boar.id);
+await wait(300);
+const hp = await b.evaluate(() => wow.me.hp);
+await b.keyboard.press('Digit1');
+await b.waitForSelector('.float.hit, .float.crit', {timeout: 3000});
+// the real boar runs over first and bites 0.6 s later
+await b.waitForFunction(h => wow.me.hp < h, hp, {timeout: 4000}).catch(() => {});
+if (process.env.MP_LOG) {
+  console.log(await b.evaluate(() => ({out: __out.filter(m => !m.includes('"move"')).slice(-5), in: __in.filter(m => !/"t":"(players|mobs)"/.test(m)).slice(-8), boar: __in.filter(m => m.includes('"mobs"')).slice(-2)})));
+}
+assert.ok((await b.evaluate(() => wow.me.hp)) < hp, 'the boar bites back');
+console.log('ok: a hit shows the number, the bite hurts');
+await b.evaluate(() => void (wow.me.auto = false));
+await a.evaluate(id => void (wow.me.target = wow.mobs.find(m => m.id === id)), boar.id);
+await wait(300);
+assert.ok(await a.evaluate(id => (m => m.tag && m.tag !== wow.net.id())(wow.mobs.find(m => m.id === id)), boar.id), 'tagged by another');
+const xp = [await a.evaluate(() => wow.me.xp), await b.evaluate(() => wow.me.xp)];
+// the real boar ran over to Berta: Arni steps up to it, within axe reach
+await a.evaluate(id => {
+  const m = wow.mobs.find(m => m.id === id);
+  Object.assign(wow.me, {x: m.x + 1.5, y: m.y});
+}, boar.id);
+await wait(300);
+await a.keyboard.press('Digit1');
+await a.waitForFunction(id => wow.mobs.find(m => m.id === id).dead, boar.id, {timeout: 20000}).catch(async e => {
+  if (process.env.MP_LOG) {
+    console.log(await a.evaluate(id => {
+      const m = wow.mobs.find(m => m.id === id);
+      return {me: [wow.me.x, wow.me.y, wow.me.auto, wow.me.target && wow.me.target.id, wow.me.dead, wow.me.hp], mob: [m.x, m.y, m.hp, m.state, m.tag], out: __out.filter(t => !t.includes('"move"')).slice(-4), in: __in.filter(t => /mobhit|kill|bite|error/.test(t)).slice(-5)};
+    }, boar.id));
+  }
+  throw e;
+});
+await wait(300);
+assert.equal(await a.evaluate(() => wow.me.xp), xp[0], 'no experience for a beast tagged by another');
+assert.ok((await b.evaluate(() => wow.me.xp)) > xp[1], 'the tagger gets the experience');
+assert.ok(await b.evaluate(id => wow.mobs.find(m => m.id === id).dead, boar.id), 'Berta sees it dead');
+console.log('ok: a kill gives experience to the tagger only');
+
+// gathering
+const sheaf = await a.evaluate(() => {
+  wow.Q.accept(wow.log, 'sheaves');
+  const it = wow.items.find(i => i.what === 'sheaf');
+  return {id: it.id, x: it.x, y: it.y};
+});
+await jump(a, sheaf.x + 1, sheaf.y);
+await a.evaluate(s => void Object.assign(wow.me, {x: s.x + 1, y: s.y}), sheaf);
+await wait(400);
+await a.keyboard.press('KeyF');
+await a.waitForFunction(() => wow.log.active.sheaves === 1, null, {timeout: 5000});
+await wait(300);
+assert.ok(await b.evaluate(id => wow.items.find(i => i.id === id).away > 0, sheaf.id), 'the sheaf is gone for Berta too');
+console.log('ok: gathering');
+
+// the server goes away: offline beasts again
+stopServer();
+await a.waitForFunction(() => !wow.net.online(), null, {timeout: 5000});
+await wait(300);
+const off = await a.evaluate(() => [wow.mobs.length, wow.mobs.some(m => m.id), wow.items.length, wow.net.players.size]);
+assert.deepEqual(off, [27, false, 27, 0], 'own beasts and items are back');
+assert.ok((await a.textContent('#chat')).includes('Verbindung zum Server verloren'));
+console.log('ok: falls back to offline');
+
+// offline from the start: own beasts fight as before
+const c = await (await browser.newContext()).newPage();
+await c.goto(url);
+await c.waitForFunction(() => window.wow, null, {timeout: 60000});
+await c.click('#play');
+const left = await c.evaluate(async () => {
+  const m = wow.mobs[0];
+  Object.assign(wow.me, {x: m.x + 2, y: m.y});
+  wow.me.target = m;
+  dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit1'}));
+  await new Promise(r => setTimeout(r, 600));
+  return [wow.net.online(), m.hp < m.maxHp, m.id];
+});
+assert.deepEqual(left, [false, true, undefined], 'offline fight');
+console.log('ok: offline still works');
+
+await browser.close();
+web.close();
+console.log('multiplayer client ok');
