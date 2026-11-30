@@ -108,3 +108,33 @@ export async function bench(name) {
   renderer.render(window.wow.scene, window.wow.camera);
   return out;
 }
+
+/**
+ * Median GPU and CPU ms of a bare render, for comparing settings in place.
+ * @param {number=} n
+ * @return {!Promise<!Object>}
+ */
+export async function gpu(n = 30) {
+  const [cpu, g] = await renders(n);
+  return {cpu, gpu: g};
+}
+
+/**
+ * Compares settings fairly while other work shares the GPU: renders each
+ * variant in turn, many rounds, and reports the median per variant.
+ * @param {!Array<string>} names
+ * @param {function(string)} use Puts a variant in place.
+ * @param {number=} rounds
+ * @return {!Promise<!Object>} median gpu ms per variant
+ */
+export async function compare(names, use, rounds = 12) {
+  const times = Object.fromEntries(names.map(n => [n, []]));
+  for (let r = 0; r < rounds; r++) {
+    for (const n of names) {
+      use(n);
+      await renders(2);
+      times[n].push((await renders(5))[1]);
+    }
+  }
+  return Object.fromEntries(names.map(n => [n, median(times[n])]));
+}
