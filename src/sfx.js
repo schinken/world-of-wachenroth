@@ -133,6 +133,8 @@ let yaw = 0;
 const ends = [];
 // The beds by name: {gain, pan}.
 const beds = new Map();
+// When each one-shot last started.
+const started = new Map();
 
 /**
  * Builds the buses on the music's AudioContext once it exists.
@@ -221,10 +223,16 @@ export function listen(x, y, heading) {
  * @param {number=} y
  */
 export function play(name, x, y) {
-  if (!wake()) {
+  const bus = ambientSound(name) ? 'ambient' : 'sfx';
+  if (!wake() || !level(bus)) {
     return;
   }
   const t = ctx.currentTime + 0.01;
+  // the same sound twice at once (seven levels in one go) sounds once
+  if (t - (started.get(name) ?? -1) < 0.05) {
+    return;
+  }
+  started.set(name, t);
   while (ends.length && ends[0] <= t) {
     ends.shift();
   }
@@ -243,7 +251,7 @@ export function play(name, x, y) {
     return;
   }
   STATS[name] = (STATS[name] || 0) + 1;
-  voice(name, t, gain, pan, ambientSound(name) ? around : shots);
+  voice(name, t, gain, pan, bus === 'ambient' ? around : shots);
 }
 
 // How often each sound played, for tools.
