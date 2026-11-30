@@ -275,7 +275,8 @@ function sweep(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
     [0, -1],
     [n - 1, 1],
   ]) {
-    if (radii[i] < 0.001) {
+    // no cap on a point, nor down in the ground
+    if (radii[i] < 0.001 || pts[i].y < -0.05) {
       continue;
     }
     const normal = tan[i].clone().multiplyScalar(s);
@@ -312,7 +313,8 @@ function sweep(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
  * @param {?number=} cap
  */
 function log(b, a, e, r0, r1, tile = T.BARK, c = WHITE, sides = 7, cap = T.RINGS) {
-  sweep(b, [a, e], [r0, r1], sides, tile, c, cap);
+  // the ends of thin poles do not show
+  sweep(b, [a, e], [r0, r1], sides, tile, c, Math.max(r0, r1) < 0.1 ? null : cap);
 }
 
 /**
@@ -1399,7 +1401,7 @@ function totem(b, seed) {
   }
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * TAU;
-    blob(b, at(Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.75, r() * 7, [0.28, 0.2, 0.25]), 0, 0.06, seed + k, T.STONE);
+    blob(b, at(Math.cos(a) * 0.75, 0.05, Math.sin(a) * 0.75, r() * 7, [0.28, 0.2, 0.25]), -1, 0.06, seed + k, T.STONE);
   }
 }
 
@@ -1411,16 +1413,16 @@ function drum(b) {
   const y0 = 0.45;
   const R = 0.8;
   const prof = [[R * 0.9, y0], [R, y0 + 0.4], [R * 1.04, y0 + 0.65], [R, y0 + 0.9], [R * 0.92, y0 + 1.25]];
-  lathe(b, new THREE.Matrix4(), prof, 14, T.RED_WOOD);
-  lathe(b, at(0, y0 + 1.25, 0), [[R * 0.98, -0.1], [R * 0.98, 0.02], [R * 0.93, 0.03]], 14, T.IRON, WHITE, T.DRUM);
-  lathe(b, at(0, y0, 0), [[R * 0.96, -0.06], [R * 0.96, 0.08]], 14, T.IRON);
-  for (let k = 0; k < 14; k++) {
-    const a0 = (k / 14) * TAU;
-    const a1 = ((k + 0.5) / 14) * TAU;
+  lathe(b, new THREE.Matrix4(), prof, 12, T.RED_WOOD);
+  lathe(b, at(0, y0 + 1.25, 0), [[R * 0.98, -0.1], [R * 0.98, 0.02], [R * 0.93, 0.03]], 12, T.IRON, WHITE, T.DRUM);
+  lathe(b, at(0, y0, 0), [[R * 0.96, -0.06], [R * 0.96, 0.08]], 12, T.IRON);
+  for (let k = 0; k < 12; k++) {
+    const a0 = (k / 12) * TAU;
+    const a1 = ((k + 0.5) / 12) * TAU;
     const top = [Math.cos(a0) * R * 0.97, y0 + 1.15, Math.sin(a0) * R * 0.97];
     const bot = [Math.cos(a1) * R * 0.95, y0 + 0.1, Math.sin(a1) * R * 0.95];
     const mid = [Math.cos((a0 + a1) / 2) * R * 1.07, y0 + 0.65, Math.sin((a0 + a1) / 2) * R * 1.07];
-    sweep(b, [top, mid, bot], [0.025, 0.025, 0.025], 4, T.ROPE);
+    sweep(b, [top, mid, bot], [0.025, 0.025, 0.025], 3, T.ROPE);
   }
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * TAU + 0.4;
@@ -1764,7 +1766,7 @@ function mushrooms(b, seed) {
     const z = Math.sin(a) * d;
     const lean = (r() - 0.5) * 0.3;
     log(b, [x, -0.05, z], [x + lean * 0.3 * s, 0.4 * s, z], 0.06 * s, 0.05 * s, T.BONE, WHITE, 6, null);
-    lathe(b, at(x + lean * 0.3 * s, 0.36 * s, z, 0, s, lean, 0), [[0.05, -0.02], [0.2, 0.0], [0.24, 0.06], [0.18, 0.14], [0.01, 0.18]], 7, T.MUSHROOM);
+    lathe(b, at(x + lean * 0.3 * s, 0.36 * s, z, 0, s, lean, 0), [[0.05, -0.02], [0.24, 0.03], [0.18, 0.14], [0.01, 0.18]], 7, T.MUSHROOM);
   }
 }
 
@@ -2037,7 +2039,7 @@ function pebbles(b, seed) {
   const n = 2 + Math.floor(r() * 3);
   for (let k = 0; k < n; k++) {
     const s = 0.08 + r() * 0.22;
-    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.75, s]), 0, s * 0.15, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
+    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.75, s]), -1, s * 0.15, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
   }
 }
 
