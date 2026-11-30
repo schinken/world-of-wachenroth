@@ -877,7 +877,7 @@ function needle(b, seed, h, base, ox, oz, r) {
   }
   prof.push([base * 0.12, h], [0.002, h * 1.02]);
   const part = bag();
-  lathe(part, new THREE.Matrix4(), prof, 9, T.SPIRE);
+  lathe(part, new THREE.Matrix4(), prof, 7, T.SPIRE);
   // lean it: shift each corner by its height
   for (let i = 0; i < part.pos.length; i += 3) {
     const t = part.pos[i + 1] / h;
@@ -1758,23 +1758,55 @@ function spikyHut(b, seed) {
  */
 function thornWall(b, len, seed) {
   const r = rng(seed);
-  const n = Math.max(2, Math.round(len / 1.4));
-  for (let k = 0; k <= n; k++) {
-    const x = -len / 2 + (k / n) * len;
-    stake(b, [x, -0.2, 0], [x + (r() - 0.5) * 0.3, 2 + r() * 0.8, (r() - 0.5) * 0.4], 0.11);
-  }
-  for (let j = 0; j < 3; j++) {
+  const vine = tint('#b09070');
+  // thick thorny vines twisted round each other along the wall
+  for (let j = 0; j < 4; j++) {
     const path = [];
-    for (let k = 0; k <= 8; k++) {
-      path.push([-len / 2 + (k / 8) * len, 0.5 + j * 0.55 + Math.sin(k * 1.3 + j + seed) * 0.18, Math.cos(k * 1.7 + j) * 0.15]);
+    const radii = [];
+    const ph = r() * TAU;
+    for (let k = 0; k <= 12; k++) {
+      const t = k / 12;
+      const arch = Math.sin(t * Math.PI) * (1.2 + j * 0.25);
+      path.push([-len / 2 + t * len, -0.2 + arch + Math.sin(t * 9 + ph) * 0.25, Math.cos(t * 7 + ph) * 0.35]);
+      radii.push(0.16 - Math.abs(t - 0.5) * 0.12);
     }
-    sweep(b, path, path.map(() => 0.08), 5, T.BARK, tint('#c8b080'));
-    for (let k = 0; k < 8; k++) {
+    sweep(b, path, radii, 6, T.BARK, vine);
+    for (let k = 1; k < 12; k++) {
       const p = path[k];
       const a = r() * TAU;
-      sweep(b, [p, [p[0] + Math.cos(a) * 0.35, p[1] + (r() - 0.3) * 0.4, p[2] + Math.sin(a) * 0.35]], [0.05, 0.002], 4, T.BONE, tint('#c8b888'));
+      const l = 0.35 + r() * 0.3;
+      sweep(b, [p, [p[0] + Math.cos(a) * l, p[1] + (r() - 0.2) * l, p[2] + Math.sin(a) * l]], [radii[k] * 0.55, 0.003], 4, T.TUSK, tint('#e0d0b0'));
     }
   }
+  // a few big thorns reaching up out of the tangle
+  for (let k = 0; k < 4; k++) {
+    const x = -len / 2 + ((k + 0.5) / 4) * len;
+    sweep(b, [[x, 0.5, 0], [x + (r() - 0.5) * 0.4, 1.8, (r() - 0.5) * 0.6], [x + (r() - 0.5) * 0.8, 2.8 + r(), (r() - 0.5) * 0.8]], [0.16, 0.09, 0.004], 5, T.BARK, vine);
+  }
+}
+
+/**
+ * A stack of split firewood, cut ends showing.
+ * @param {!Object} b
+ * @param {number} seed
+ */
+function woodpile(b, seed) {
+  const r = rng(seed);
+  const rows = 3 + Math.floor(r() * 2);
+  for (let j = 0; j < rows; j++) {
+    const n = rows + 1 - j;
+    for (let k = 0; k < n; k++) {
+      const x = (k - (n - 1) / 2) * 0.34 + (r() - 0.5) * 0.05;
+      const y = 0.16 + j * 0.29;
+      const z = (r() - 0.5) * 0.15;
+      log(b, [x, y, z - 0.7], [x + (r() - 0.5) * 0.06, y, z + 0.7], 0.15, 0.15, T.BARK, WHITE, 6);
+    }
+  }
+  // the chopping block with an axe in it
+  const cx = 1.1;
+  lathe(b, at(cx, 0, 0.3), [[0.32, -0.1], [0.3, 0.55]], 8, T.BARK, WHITE, T.RINGS);
+  log(b, [cx - 0.05, 0.55, 0.3], [cx - 0.35, 1.2, 0.35], 0.035, 0.03, T.LEATHER, WHITE, 5, null);
+  face(b, [[cx, 0.5, 0.3], [cx + 0.18, 0.62, 0.3], [cx - 0.02, 0.82, 0.3], [cx - 0.15, 0.7, 0.3]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON);
 }
 
 /**
@@ -1882,8 +1914,8 @@ function roost(b, seed) {
  */
 function fencePost(b, seed) {
   const r = rng(seed);
-  log(b, [0, -0.3, 0], [(r() - 0.5) * 0.08, 1.15 + r() * 0.2, (r() - 0.5) * 0.08], 0.13, 0.11, T.PALE, WHITE, 6);
-  sweep(b, [[0, 1.2, 0], [0, 1.4, 0]], [0.11, 0.02], 6, T.PALE);
+  log(b, [0, -0.3, 0], [(r() - 0.5) * 0.08, 1.15 + r() * 0.2, (r() - 0.5) * 0.08], 0.13, 0.11, T.PALE, WHITE, 5, null);
+  sweep(b, [[0, 1.2, 0], [0, 1.4, 0]], [0.11, 0.02], 5, T.PALE);
 }
 
 /**
@@ -1990,6 +2022,7 @@ const KINDS = [
   ['tusks', 6],
   ['bannerLine', 2],
   ['pavilion', 3],
+  ['woodpile', 3],
   ['grave', 3],
 ];
 
@@ -2129,6 +2162,9 @@ function template(name, v) {
       break;
     case 'bannerLine':
       bannerLine(b, 8 + v * 4);
+      break;
+    case 'woodpile':
+      woodpile(b, seed);
       break;
     case 'pavilion':
       pavilion(b, seed);
@@ -2874,6 +2910,7 @@ function camp(cx, cy, seed, banners) {
     ['totem', seed % 3, 0.7, 6.5],
     ['pile', seed % 6, 1.2, 6.5],
     ['pile', (seed + 3) % 6, 1.2, 12],
+    ['woodpile', seed % 3, 1.3, 7],
     ['torch', 0, 0.3, 4.6],
     ['torch', 1, 0.3, 4.6],
     ['bale', 0, 0.8, 11],
@@ -3210,12 +3247,12 @@ function fences(r) {
         const ny = dx / len;
         const x = road.p[i] + (dx * s) / len + nx * side * (road.w / 2 + 1.3);
         const y = road.p[i + 1] + (dy * s) / len + ny * side * (road.w / 2 + 1.3);
-        if (!on || built(x, y) || !free(x, y, 0.2, 0.6)) {
+        if (!on || built(x, y) || Math.hypot(x - 1450, y - 950) > 750 || !free(x, y, 0.2, 0.6)) {
           prev = null;
           continue;
         }
         const g = groundAt(x, y);
-        if (!prev && r() < 0.3 && free(x + nx * side * 0.5, y + ny * side * 0.5, 0.3, 0.6)) {
+        if (!prev && r() < 0.15 && free(x + nx * side * 0.5, y + ny * side * 0.5, 0.3, 0.6)) {
           // a lantern on a post where the fence starts
           place('lanternPost', 0, x + nx * side * 0.5, y + ny * side * 0.5, along(-nx * side, -ny * side));
           fileTrunk(x + nx * side * 0.5, y + ny * side * 0.5, 0.15);
@@ -3284,7 +3321,9 @@ function yards(r) {
     const y = my + ny * 1.6;
     if (free(x, y, 1, 0.3)) {
       const what = r();
-      if (what < 0.55) {
+      if (what < 0.15) {
+        place('woodpile', Math.floor(r() * 3), x, y, along(ex, ey));
+      } else if (what < 0.55) {
         place('pile', Math.floor(r() * 6), x, y, r() * TAU, 0.9 + r() * 0.2);
       } else if (what < 0.75) {
         place('sacks', Math.floor(r() * 3), x, y, r() * TAU);
@@ -3397,7 +3436,7 @@ function wilds(r) {
     const x = side === 0 ? -d : side === 1 ? W + d : t * W;
     const y = side === 2 ? -d : side === 3 ? H + d : t * H;
     const s = 3 + r() * 9;
-    if (k % 7 === 0) {
+    if (k % 14 === 0) {
       const h = 14 + r() * 22;
       place('spire', Math.floor(r() * 6), x, y, r() * TAU, [h, h, h], groundAt(x, y) - 1);
       continue;
