@@ -397,14 +397,15 @@ function settle(v) {
 
 /**
  * Parks a tractor with its wagon behind it.
+ * @param {string} kind Which tractor.
  * @param {string} load
  * @param {number} x
  * @param {number} y
  * @param {number} a
  * @return {boolean}
  */
-function parkTrain(load, x, y, a) {
-  const t = spec('tractor');
+function parkTrain(kind, load, x, y, a) {
+  const t = spec(kind);
   const w = spec(`trailer:${load}`);
   const gap = -t.hook[0] + w.bar;
   for (const [px, py] of around(x, y, 15, 1.5)) {
@@ -412,7 +413,7 @@ function parkTrain(load, x, y, a) {
       const wx = px - Math.cos(aa) * gap;
       const wy = py - Math.sin(aa) * gap;
       if (fits(px, py, aa, t) && fits(wx, wy, aa, w)) {
-        settle(make('tractor', px, py, aa));
+        settle(make(kind, px, py, aa));
         settle(make(`trailer:${load}`, wx, wy, aa));
         return true;
       }
@@ -1036,9 +1037,9 @@ function populate() {
   park('lorry', POI.drinks[0], POI.drinks[1] + 8, 0);
   // the brigade's pump wagon in front of the station, nose to the road
   park('fire', POI.firestation[0], POI.firestation[1] + 14, Math.PI / 2);
-  parkTrain('sacks', POI.warehouse[0] - 8, POI.warehouse[1] + 30, 0);
-  parkTrain('hay', POI.farmyard[0], POI.farmyard[1], 0);
-  parkTrain('hay', POI.muehle[0] + 6, POI.muehle[1] + 6, 0);
+  parkTrain('tractor:0', 'sacks', POI.warehouse[0] - 8, POI.warehouse[1] + 30, 0);
+  parkTrain('tractor:1', 'hay', POI.farmyard[0], POI.farmyard[1], 0);
+  parkTrain('tractor:2', 'hay', POI.muehle[0] + 6, POI.muehle[1] + 6, 0);
   park('trailer:empty', POI.farmyard[0] + 12, POI.farmyard[1] + 8, 1);
   // dwarf cars in Flo's estate and about the village
   drives(r, POI.hq[0], POI.hq[1], 70, 4);
@@ -1049,7 +1050,7 @@ function populate() {
   drive(make('buggy:3', 1505, 985, 0), TOWN_ROADS, 5.5, 260);
   drive(make('buggy:0', 1740, 520, 0), TOWN_ROADS, 5, 160);
   drive(make('buggy:5', 1250, 860, 0), TOWN_ROADS, 5, 200);
-  const tractor = make('tractor', 1600, 1180, 0);
+  const tractor = make('tractor:2', 1600, 1180, 0);
   drive(tractor, FIELD_ROADS, 3.6, 300);
   tractor.tow = make('trailer:hay', tractor.x, tractor.y, tractor.a);
   tow(tractor, tractor.tow, 0);
@@ -1115,7 +1116,7 @@ export function update(dt) {
  * @return {!Array<!Array>} Name, x and triangles of each.
  */
 export function lineup(scene, low = false) {
-  const names = ['buggy:0', 'buggy:1', 'buggy:2', 'buggy:3', 'tractor', 'trailer:hay', 'trailer:sacks', 'trailer:gravel', 'mixer', 'lorry', 'dumper', 'digger', 'fire'];
+  const names = ['buggy:0', 'buggy:1', 'buggy:2', 'buggy:3', 'tractor:0', 'tractor:2', 'trailer:hay', 'trailer:sacks', 'trailer:gravel', 'mixer', 'lorry', 'dumper', 'digger', 'fire'];
   const out = [];
   let x = 0;
   for (const n of names) {

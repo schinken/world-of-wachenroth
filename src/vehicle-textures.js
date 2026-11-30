@@ -228,7 +228,7 @@ function iron(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function brass(g) {
-  fill(g, [[0, '#7a5418'], [0.25, '#f8dc80'], [0.4, '#fff4c0'], [0.6, '#b88a30'], [1, '#5a3c10']]);
+  fill(g, [[0, '#a07828'], [0.3, '#ffe9a0'], [0.5, '#fff6d0'], [0.72, '#d0a048'], [1, '#8a6420']]);
   wrap(g, 139, r => strokes(g, r, 90, 30, 2, 0, 0.1, ['#fff4c0', '#4a3010'], 0.25));
 }
 

@@ -572,7 +572,8 @@ export function geometryOf(b, shadeFeet) {
 
 const IRON = tint('#8a8a90');
 const DARK = tint('#5a5658');
-const GOLD = tint('#ffe8b0');
+// Thin brass rings catch the dark end of the brass tile; lift them.
+const SHINE = [1.5, 1.35, 1.1];
 
 /**
  * A smoke stack with a flared, crowned top, standing at x, y, z.
@@ -586,7 +587,7 @@ const GOLD = tint('#ffe8b0');
  */
 function stack(b, x, y, z, h, r, tile = T.SOOT) {
   lathe(b, at(x, y, z), [[r * 1.15, 0], [r, 0.12], [r, h * 0.8], [r * 1.9, h * 0.96], [r * 1.7, h]], 8, tile, WHITE, T.SOOT);
-  lathe(b, at(x, y + h * 0.3, z), [[r * 1.12, 0], [r * 1.12, 0.08]], 8, T.BRASS);
+  lathe(b, at(x, y + h * 0.3, z), [[r * 1.12, 0], [r * 1.12, 0.08]], 8, T.BRASS, SHINE);
   if (!LOW) {
     // the crown's points
     for (let k = 0; k < 6; k++) {
@@ -610,7 +611,7 @@ function stack(b, x, y, z, h, r, tile = T.SOOT) {
 function boilerUp(b, x, y, z, r, h, tile, c) {
   lathe(b, at(x, y, z), [[r, 0], [r, h], [r * 0.85, h + r * 0.35], [r * 0.45, h + r * 0.6], [0.001, h + r * 0.66]], 10, tile, c);
   for (const f of [0.15, 0.55, 0.92]) {
-    lathe(b, at(x, y + h * f, z), [[r * 1.04, 0], [r * 1.04, 0.09]], 8, T.BRASS);
+    lathe(b, at(x, y + h * f, z), [[r * 1.04, 0], [r * 1.04, 0.09]], 8, T.BRASS, SHINE);
   }
 }
 
@@ -809,11 +810,13 @@ function buggy(color, seed) {
   // the tub, side on: a long nose, the dip of the seat, the boiler deck
   const outline = [[-1.45, 0.52], [1.3, 0.52], [1.62, 0.66], [1.62, 0.86], [1.4, 1.0], [0.45, 1.06], [0.3, 0.92], [-0.62, 0.92], [-0.7, 1.0], [-1.45, 1.0]];
   prism(b, at(0, 0, 0), outline, 1.24, T.PAINT, c, T.PAINT, c);
-  // a brass band around the tub and down the nose
-  box(b, at(0.2, 0.78, 0), 3.32, 0.07, 1.27, T.BRASS);
+  // a brass band along the sides and a strip down the nose
+  for (const s of [-1, 1]) {
+    box(b, at(-0.05, 0.78, s * 0.63), 2.8, 0.07, 0.04, T.BRASS);
+  }
   box(b, at(1.0, 1.04, 0), 0.9, 0.04, 0.12, T.BRASS);
   // a riveted ram on the nose
-  prism(b, at(1.62, 0, 0), [[0, 0.46], [0.22, 0.52], [0.24, 0.8], [0, 0.86]], 1.1, T.IRON, IRON);
+  prism(b, at(1.62, 0, 0), [[0, 0.5], [0.15, 0.55], [0.17, 0.76], [0, 0.82]], 1.0, T.IRON, IRON);
   for (const z of [-0.42, 0.42]) {
     headLamp(b, 1.62, 1.0, z, 0.13);
   }
@@ -831,6 +834,13 @@ function buggy(color, seed) {
     for (const s of [-1, 1]) {
       fender(b, x, s * 0.8, rr, 0.32, c);
     }
+  }
+  // some have a folded hood behind the seat, some a spare wheel
+  const extra = seed % 3;
+  if (extra === 1) {
+    prism(b, at(0, 0, 0), [[-0.72, 0.95], [-0.25, 0.95], [-0.32, 1.35], [-0.5, 1.5], [-0.7, 1.42]], 1.22, T.CANVAS, tint('#5a4632'), T.CANVAS, tint('#6a5440'));
+  } else if (extra === 2 && !LOW) {
+    put(b, wheelBag(0.42, 0.16, '#e8c870', 'spoke'), at(-1.62, 0.95, 0, Math.PI / 2));
   }
   // a whistle and a pennant on the stack's side
   if (r() < 0.6) {
@@ -852,19 +862,24 @@ function buggy(color, seed) {
   };
 }
 
+// Tractor paints: body, wheels, canopy; the first is the Lagerhaus's.
+const TRACTORS = [['#3a8a3c', '#c03020', '#d8c8a0'], ['#3a8a3c', '#c03020', '#a8b890'], ['#c8501c', '#3a3430', '#d8c8a0']];
+
 /**
- * A steam tractor, a "Bulldog": a green boiler barrel on red wheels, the
- * driving wheels huge and cleated, a flywheel at the side and a canopy.
+ * A steam tractor, a "Bulldog": a boiler barrel on big wheels, the driving
+ * wheels huge and cleated, a flywheel at the side and a canopy.
+ * @param {number} k Which paint; the first carries the Lagerhaus's sign.
  * @return {!Object}
  */
-function tractor() {
+function tractor(k) {
   const b = bag();
-  const c = tint('#3a8a3c');
+  const [body, wheels, roof] = TRACTORS[k];
+  const c = tint(body);
   frame(b, -1.55, 1.75, 0.5, 0.38);
   // the boiler barrel and its smokebox with the round door in front
   tube(b, [[-0.75, 1.3, 0], [1.45, 1.3, 0]], [0.52, 0.52], 12, T.PAINT, c, null);
   for (const x of [-0.6, 0.35, 1.3]) {
-    tube(b, [[x, 1.3, 0], [x + 0.1, 1.3, 0]], [0.55, 0.55], 12, T.BRASS);
+    tube(b, [[x, 1.3, 0], [x + 0.1, 1.3, 0]], [0.55, 0.55], 12, T.BRASS, SHINE);
   }
   tube(b, [[1.45, 1.3, 0], [1.9, 1.3, 0]], [0.56, 0.56], 12, T.SOOT, WHITE, T.BOILER);
   box(b, at(1.65, 0.5, 0), 0.5, 0.35, 0.9, T.IRON, IRON);
@@ -886,7 +901,7 @@ function tractor() {
       bar(b, [x, x < 0 ? 0.6 : 1.7, s * 0.62], [x, 2.75, s * 0.62], 0.04, T.IRON, IRON, 5);
     }
   }
-  prism(b, at(-0.2, 0, 0, Math.PI / 2), [[-0.85, 2.72], [0.85, 2.72], [0.85, 2.8], [0, 2.95], [-0.85, 2.8]], 3.3, T.CANVAS, tint('#d8c8a0'), T.CANVAS, tint('#a89870'));
+  prism(b, at(-0.2, 0, 0, Math.PI / 2), [[-0.85, 2.72], [0.85, 2.72], [0.85, 2.8], [0, 2.95], [-0.85, 2.8]], 3.3, T.CANVAS, tint(roof), T.CANVAS, tint(roof, 0.75));
   // great fenders over the driving wheels, a toolbox on each
   for (const s of [-1, 1]) {
     fender(b, -0.95, s * 0.98, 0.95, 0.5, c, 0.2, Math.PI - 0.3);
@@ -897,16 +912,18 @@ function tractor() {
   tube(b, [[-2.0, 0.6, -0.08], [-2.0, 0.6, 0.08]], [0.1, 0.1], 6, T.IRON, IRON);
   headLamp(b, 1.95, 1.95, -0.3, 0.12);
   // a sign of the Lagerhaus on the barrel's sides
-  plaque(b, 0.4, 1.0, 0.53, 0.7, 0.55, T.SIGN_L);
-  plaque(b, 0.4, 1.0, -0.53, 0.7, 0.55, T.SIGN_L);
+  if (k === 0) {
+    plaque(b, 0.4, 1.0, 0.53, 0.7, 0.55, T.SIGN_L);
+    plaque(b, 0.4, 1.0, -0.53, 0.7, 0.55, T.SIGN_L);
+  }
   return {
     body: b,
     parts: [
-      wheelPart(1.35, -0.75, 0.5, 0.22, '#c03020', 'spoke', true),
-      wheelPart(1.35, 0.75, 0.5, 0.22, '#c03020', 'spoke', true),
-      wheelPart(-0.95, -0.98, 0.95, 0.45, '#c03020', 'cleat'),
-      wheelPart(-0.95, 0.98, 0.95, 0.45, '#c03020', 'cleat'),
-      {key: 'wheel:0.55:0.1:#c03020:fly', at: [0.2, 1.25, 0.72], turn: 0, lean: 0, spin: 'road', rate: -3, steer: false, r: 0.55},
+      wheelPart(1.35, -0.75, 0.5, 0.22, wheels, 'spoke', true),
+      wheelPart(1.35, 0.75, 0.5, 0.22, wheels, 'spoke', true),
+      wheelPart(-0.95, -0.98, 0.95, 0.45, wheels, 'cleat'),
+      wheelPart(-0.95, 0.98, 0.95, 0.45, wheels, 'cleat'),
+      {key: `wheel:0.55:0.1:${wheels}:fly`, at: [0.2, 1.25, 0.72], turn: 0, lean: 0, spin: 'road', rate: -3, steer: false, r: 0.55},
     ],
     stacks: [[1.68, 3.05, 0]],
     len: 4.0,
@@ -1292,7 +1309,7 @@ export const CAR_COLORS = ['#b8322a', '#2e7a3a', '#2a5aa8', '#c8902a', '#6a3a8a'
 
 /**
  * Builds a model by name.
- * @param {string} name 'buggy:<colour index>', 'tractor', 'trailer:<load>',
+ * @param {string} name 'buggy:<colour index>', 'tractor:<paint index>', 'trailer:<load>',
  *     'mixer', 'lorry', 'dumper', 'digger' or 'fire'.
  * @param {boolean} low The far version.
  * @return {!Object}
@@ -1306,7 +1323,7 @@ export function model(name, low) {
       out = buggy(CAR_COLORS[+arg], 17 + +arg);
       break;
     case 'tractor':
-      out = tractor();
+      out = tractor(+arg);
       break;
     case 'trailer':
       out = trailer(arg);
