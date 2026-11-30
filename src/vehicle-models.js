@@ -585,7 +585,7 @@ const GOLD = tint('#ffe8b0');
  * @param {number=} tile
  */
 function stack(b, x, y, z, h, r, tile = T.SOOT) {
-  lathe(b, at(x, y, z), [[r * 1.15, 0], [r, 0.12], [r, h * 0.78], [r * 1.25, h * 0.84], [r * 1.9, h * 0.96], [r * 1.7, h]], 8, tile, WHITE, T.SOOT);
+  lathe(b, at(x, y, z), [[r * 1.15, 0], [r, 0.12], [r, h * 0.8], [r * 1.9, h * 0.96], [r * 1.7, h]], 8, tile, WHITE, T.SOOT);
   lathe(b, at(x, y + h * 0.3, z), [[r * 1.12, 0], [r * 1.12, 0.08]], 8, T.BRASS);
   if (!LOW) {
     // the crown's points
@@ -716,6 +716,23 @@ function plaque(b, x, y, z, w, h, tile) {
   const p = [[x - w / 2, y, zz], [x + w / 2, y, zz], [x + w / 2, y + h, zz], [x - w / 2, y + h, zz]];
   // seen from outside the picture reads left to right
   face(b, s > 0 ? p : [p[1], p[0], p[3], p[2]], tile);
+}
+
+/**
+ * A board with a picture on its front, facing +x, standing on posts.
+ * @param {!Object} b
+ * @param {number} x
+ * @param {number} y Bottom.
+ * @param {number} w Width along z.
+ * @param {number} h
+ * @param {number} tile
+ */
+function board(b, x, y, w, h, tile) {
+  box(b, at(x - 0.04, y - 0.02, 0), 0.06, h + 0.04, w + 0.04, T.PLANKS);
+  face(b, [[x, y, w / 2], [x, y, -w / 2], [x, y + h, -w / 2], [x, y + h, w / 2]], tile);
+  for (const s of [-1, 1]) {
+    bar(b, [x - 0.05, y - 0.3, s * w * 0.35], [x - 0.05, y + 0.05, s * w * 0.35], 0.03, T.IRON, IRON, 4);
+  }
 }
 
 // --------------------------------------------------------------- wheels
@@ -959,7 +976,7 @@ function trailer(load) {
  * @param {!Array<number>} c
  * @param {number} sign Tile of the plates on the doors.
  */
-function cab(b, x0, c, sign) {
+function cab(b, x0, c, sign, top = null) {
   const x1 = x0 + 1.55;
   // the boiler front: a rounded nose
   prism(b, at(0, 0, 0), [[x1 - 0.55, 0.75], [x1 + 0.05, 0.75], [x1 + 0.1, 1.5], [x1 - 0.05, 1.75], [x1 - 0.55, 1.75]], 2.0, T.PAINT, c);
@@ -976,7 +993,10 @@ function cab(b, x0, c, sign) {
   box(b, at(x0, 0.75, 0), 0.1, 1.95, 2.0, T.PAINT, c);
   // the roof, its eaves curling up a little
   prism(b, at(x0 + 0.7, 0, 0, Math.PI / 2), [[-1.15, 2.62], [1.15, 2.62], [1.2, 2.72], [0.6, 2.82], [-0.6, 2.82], [-1.2, 2.72]], 1.95, T.IRON, IRON, T.PAINT, c.map(v => v * 0.75));
-  stack(b, x1 - 0.55, 2.5, 0, 1.0, 0.14);
+  stack(b, x1 - 0.55, 2.5, 0, 1.3, 0.14);
+  if (top !== null) {
+    board(b, x1 - 0.02, 2.95, 1.9, 0.46, top);
+  }
   seat(b, x0 + 0.45, 1.05, 0.25, 1.0);
   steering(b, x0 + 0.95, 0.9, -0.5, 0.75);
   box(b, at(x0 + 0.8, 0.7, 0), 1.6, 0.08, 1.9, T.PLANKS);
@@ -995,7 +1015,7 @@ function mixer() {
   const c = tint('#2f55b0');
   frame(b, -2.9, 2.9, 0.6, 0.45);
   box(b, at(-0.6, 0.75, 0), 4.6, 0.12, 1.6, T.IRON, IRON);
-  cab(b, 1.35, c, T.SIGN_R);
+  cab(b, 1.35, c, T.SIGN_R, T.BOARD_R);
   // the drum's cradle: a frame at each end, a roller ring at the front
   for (const [x, h] of [[0.9, 1.25], [-2.3, 1.95]]) {
     for (const s of [-1, 1]) {
@@ -1032,7 +1052,7 @@ function mixer() {
       wheelPart(-2.3, 0.95, 0.62, 0.36, '#2a2a30'),
       {key: 'drum', at: [-0.65, 2.05, 0], turn: -Math.PI / 2, lean: -0.22, spin: 'time', rate: 1.3, steer: false},
     ],
-    stacks: [[2.35, 3.6, 0]],
+    stacks: [[2.35, 3.9, 0]],
     len: 6.4,
     wid: 2.3,
     hook: null,
@@ -1051,8 +1071,8 @@ function drumBag() {
   // spiral blades on the outside, the way a drum's fins show
   for (let k = 0; k < 2 && !LOW; k++) {
     const path = [];
-    for (let i = 0; i <= 10; i++) {
-      const t = i / 10;
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7;
       const y = -1.5 + t * 2.8;
       const a = k * Math.PI + t * TAU * 1.1;
       const rr = y < -0.8 ? 0.85 + ((y + 1.45) / 0.65) * 0.15 : y > 0.35 ? 1.0 - ((y - 0.35) / 0.85) * 0.22 : 1.0;
@@ -1110,7 +1130,7 @@ function lorry() {
       wheelPart(-1.6, -0.95, 0.62, 0.36, '#d8c8a0'),
       wheelPart(-1.6, 0.95, 0.62, 0.36, '#d8c8a0'),
     ],
-    stacks: [[2.35, 3.6, 0]],
+    stacks: [[2.35, 3.9, 0]],
     len: 5.9,
     wid: 2.3,
     hook: null,
@@ -1221,6 +1241,7 @@ function fireEngine() {
   for (const s of [-1, 1]) {
     headLamp(b, 2.45, 1.4, s * 0.62, 0.15);
   }
+  board(b, 2.32, 1.95, 1.6, 0.4, T.BOARD_F);
   // the bell on a bracket
   bar(b, [2.3, 1.45, 0.3], [2.3, 1.85, 0.3], 0.03, T.BRASS);
   lathe(b, at(2.3, 1.55, 0.3), [[0.2, 0], [0.18, 0.06], [0.12, 0.2], [0.09, 0.3], [0.001, 0.32]], 10, T.BRASS);

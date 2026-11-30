@@ -5,14 +5,14 @@
  * boiler door, a glowing lamp, the signs of Röckelein, the fire brigade and
  * the Lagerhaus), drawn on canvases in code in a hand-painted style.
  *
- * The atlas is a grid of 5 x 5 cells of 256 px. Each cell holds a 224 px
+ * The atlas is a grid of 6 x 6 cells of 256 px. Each cell holds a 224 px
  * picture with a 16 px border of its own wrapped edges, so the material can
  * repeat a cell with fract() and still filter cleanly.
  */
 
 import {rng} from './world.js';
 
-export const GRID = 5;
+export const GRID = 6;
 export const CELL = 256;
 export const PAD = 16;
 const S = CELL - 2 * PAD;
@@ -45,13 +45,15 @@ export const T = {
   CLEATS: 22,
   SIGN_G: 23,
   SIGN_B: 24,
+  BOARD_R: 25,
+  BOARD_F: 26,
 };
 
 // Metres one repeat of a tile covers, by tile number.
-export const REP = [1, 0.9, 0.5, 1.2, 1, 0.6, 2.2, 1, 0.6, 1, 0.8, 1, 1, 1, 1.4, 1, 0.5, 0.8, 1.2, 1.2, 1, 1, 0.9, 1, 1];
+export const REP = [1, 0.9, 0.5, 1.2, 1, 0.6, 2.2, 1, 0.6, 1, 0.8, 1, 1, 1, 1.4, 1, 0.5, 0.8, 1.2, 1.2, 1, 1, 0.9, 1, 1, 1, 1];
 
 // Tiles that hold one picture rather than a repeating pattern.
-export const PICTURES = [T.WHEEL, T.SIGN_R, T.SIGN_F, T.LAMP, T.BOILER, T.SIGN_L, T.COG, T.SIGN_G, T.SIGN_B];
+export const PICTURES = [T.WHEEL, T.SIGN_R, T.SIGN_F, T.LAMP, T.BOILER, T.SIGN_L, T.COG, T.SIGN_G, T.SIGN_B, T.BOARD_R, T.BOARD_F];
 
 /**
  * A new canvas.
@@ -498,47 +500,52 @@ function soot(g) {
 }
 
 /**
- * An enamel plate with a riveted rim and painted letters.
+ * An enamel plate with a riveted rim and painted letters. A wide plate is
+ * painted squeezed, to be stretched back over a board that much wider than
+ * high.
  * @param {!CanvasRenderingContext2D} g
  * @param {string} ground
  * @param {string} ink
  * @param {!Array<string>} lines
+ * @param {number=} aspect Width over height of the board it goes on.
  */
-function plate(g, ground, ink, lines) {
+function plate(g, ground, ink, lines, aspect = 1) {
+  const W = S * aspect;
+  g.save();
+  g.scale(1 / aspect, 1);
   g.fillStyle = '#3a2c1c';
-  g.fillRect(0, 0, S, S);
-  const grad = g.createLinearGradient(0, 0, 0, S);
-  grad.addColorStop(0, ground);
-  grad.addColorStop(1, '#000');
+  g.fillRect(0, 0, W, S);
   g.fillStyle = ground;
-  g.fillRect(8, 8, S - 16, S - 16);
-  g.globalAlpha = 0.3;
+  g.fillRect(8, 8, W - 16, S - 16);
+  const grad = g.createLinearGradient(0, 0, 0, S);
+  grad.addColorStop(0, 'rgba(255,255,255,0.25)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.35)');
   g.fillStyle = grad;
-  g.fillRect(8, 8, S - 16, S - 16);
-  g.globalAlpha = 1;
+  g.fillRect(8, 8, W - 16, S - 16);
   g.strokeStyle = '#e8c060';
   g.lineWidth = 5;
-  g.strokeRect(16, 16, S - 32, S - 32);
-  for (const [x, y] of [[22, 22], [S - 22, 22], [22, S - 22], [S - 22, S - 22]]) {
+  g.strokeRect(16, 16, W - 32, S - 32);
+  for (const [x, y] of [[22, 22], [W - 22, 22], [22, S - 22], [W - 22, S - 22]]) {
     rivet(g, x, y, 5, '#d8b050');
   }
-  g.fillStyle = ink;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  const sizes = lines.length === 1 ? [64] : [34, 70];
+  const sizes = lines.length === 1 ? [aspect > 1 ? 120 : 64] : [34, 70];
   lines.forEach((t, i) => {
     let size = sizes[i];
     g.font = `bold ${size}px Cinzel, Georgia, serif`;
-    while (g.measureText(t).width > S - 44 && size > 10) {
+    while (g.measureText(t).width > W - 50 && size > 10) {
       size -= 2;
       g.font = `bold ${size}px Cinzel, Georgia, serif`;
     }
-    const y = lines.length === 1 ? S / 2 : i === 0 ? S * 0.32 : S * 0.62;
-    g.fillStyle = 'rgba(0,0,0,0.5)';
-    g.fillText(t, S / 2 + 2, y + 3);
+    const y = lines.length === 1 ? S * 0.54 : i === 0 ? S * 0.32 : S * 0.62;
+    g.fillStyle = 'rgba(0,0,0,0.55)';
+    g.fillText(t, W / 2 + 3, y + 4);
     g.fillStyle = ink;
-    g.fillText(t, S / 2, y);
+    g.fillText(t, W / 2, y);
   });
+  g.restore();
 }
 
 /**
@@ -787,6 +794,10 @@ function paint(g, t) {
       return plate(g, '#d0a020', '#2a1a0a', ['Bau', 'Gumbrecht']);
     case T.SIGN_B:
       return plate(g, '#6a1a40', '#f4ecd8', ['Getränke', 'Braun']);
+    case T.BOARD_R:
+      return plate(g, '#24449a', '#f4ecd8', ['RÖCKELEIN'], 4);
+    case T.BOARD_F:
+      return plate(g, '#b01a14', '#f8d870', ['FEUERWEHR'], 4);
   }
 }
 
