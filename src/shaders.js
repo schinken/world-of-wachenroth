@@ -113,8 +113,10 @@ void layer(inout vec4 acc, vec3 col, float w, float h, float top) {
 vec3 paving(vec3 earth, vec3 grass, vec4 cob, float wear, float grassy) {
   float t = mix(0.04, 1.05, wear);
   float stone = smoothstep(t, t + 0.07, cob.a);
-  vec3 joint = mix(mix(cob.rgb * 0.8, earth * 0.7, 0.5), grass * 0.8, grassy);
-  return mix(mix(joint, earth, smoothstep(0.2, 0.7, wear)), cob.rgb, stone);
+  // the stones take on the colour of the earth they lie in
+  vec3 rock = mix(cob.rgb, earth * 1.25, 0.25);
+  vec3 joint = mix(mix(cob.rgb, earth, 0.7) * 0.75, grass * 0.8, grassy);
+  return mix(mix(joint, earth, smoothstep(0.2, 0.7, wear)), rock, stone);
 }
 
 float slabRand(vec2 c) {
@@ -139,7 +141,7 @@ vec3 flagstones(vec2 P, vec3 earth, float mottle) {
   // lit along the north edge, shaded along the south, darker towards the rim
   float lit = smoothstep(0.14, 0.03, f.y * size.y) * 0.14 - smoothstep(0.14, 0.03, (1.0 - f.y) * size.y) * 0.12;
   float rim = mix(0.86, 1.0, smoothstep(0.03, 0.2 + aa, edge));
-  vec3 hue = mix(vec3(0.3, 0.28, 0.24), vec3(0.32, 0.27, 0.2), h2);
+  vec3 hue = mix(vec3(0.3, 0.27, 0.22), vec3(0.33, 0.27, 0.19), h2);
   hue = mix(hue, vec3(0.24, 0.25, 0.24), step(0.8, h2));
   vec3 stone = hue * (0.82 + 0.3 * h) * mottle * (1.0 + lit) * rim;
   return mix(earth * 0.55, stone, joint);
@@ -237,7 +239,7 @@ export const GROUND_MAIN = /* glsl */ `
       wear = clamp(wear + smoothstep(0.62, 0.85, n2.z) * 0.45 * (1.0 - kerb) + (1.0 - pave) * 1.2, 0.0, 1.0);
       dirt = paving(dirt, grass, cob, wear, smoothstep(0.5, 0.8, n3.y + wear * 0.4));
       float band = smoothstep(0.78, 0.8, side) * smoothstep(0.97, 0.95, side) * kerb * (1.0 - square);
-      vec3 kerbstone = vec3(lum(cob.rgb)) * vec3(1.0, 0.97, 0.9) * (0.5 + 0.5 * smoothstep(0.02, 0.15, cob.a));
+      vec3 kerbstone = vec3(lum(cob.rgb)) * vec3(1.15, 1.1, 1.0) * (0.55 + 0.45 * smoothstep(0.02, 0.15, cob.a));
       dirt = mix(dirt, kerbstone, band);
     }
     if (square > 0.01) {
