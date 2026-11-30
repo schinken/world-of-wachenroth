@@ -14,6 +14,7 @@ import {CALLS, CHATS, HELLO, SAY} from './ambient-talk.js';
 import * as hud from './hud.js';
 import {beam, meshOf} from './mesh.js';
 import {CAMPS, SPOTS, standAt} from './props.js';
+import {BLOCKERS} from './vehicles.js';
 import {NPCS} from './quests.js';
 import {POI, blocked, fileTrunk, freeSpot, groundAt, inWater, pip, pushOut, tone} from './world.js';
 
@@ -370,9 +371,17 @@ function route(a, tx, ty) {
       w = widthOf(nodes[i], nodes[j]);
     }
     const len = Math.hypot(nx, ny) || 1;
-    const off = a.side * Math.max(0, Math.min(2.5, w / 2 - 0.7));
-    const [sx, sy] = [x + (nx / len) * off, y + (ny / len) * off];
-    pts.push(...(walkable(sx, sy) ? [sx, sy] : [x, y]));
+    // on the verge, off the lanes the drivers keep to; nearer the middle
+    // where a house stands in the way
+    let p = [x, y];
+    for (const off of [w / 2 + 0.3, w / 2 - 0.5]) {
+      const q = [x + (nx / len) * off * a.side, y + (ny / len) * off * a.side];
+      if (off > 0 && walkable(...q)) {
+        p = q;
+        break;
+      }
+    }
+    pts.push(...p);
   }
   pts.push(tx, ty);
   a.path = pts;
@@ -795,7 +804,7 @@ function makeModel(def) {
 export function build(scene) {
   const t0 = performance.now();
   buildRoads();
-  givers = NPCS.map(d => freeSpot(...POI[d.poi], 1.5));
+  givers = NPCS.map(d => freeSpot(...(d.at || POI[d.poi]), 1.5));
   survey();
   furnish(scene);
   addStyle();
@@ -992,6 +1001,13 @@ function standAtPlace(name) {
  * @param {!Object} there secs, act, hold, face, seat
  */
 function go(a, x, y, way, there) {
+  // never stop on a quest giver's spot
+  for (const [gx, gy] of givers) {
+    const d = Math.hypot(x - gx, y - gy);
+    if (d < 1.8) {
+      [x, y] = freeSpot(gx + ((x - gx) / (d || 1)) * 1.8, gy + ((y - gy) / (d || 1)) * 1.8, 0.45);
+    }
+  }
   a.mode = 'walk';
   a.act = way.act || '';
   hold(a.model, way.hold || null);
@@ -1066,7 +1082,7 @@ function planStroll(a) {
     a.seat = s;
     a.model.seat = 0.48;
     // walk up behind the bench, then sit down on it
-    go(a, s.x - Math.sin(s.face) * 0.6, s.y - Math.cos(s.face) * 0.6, {hold: def.hold}, {...there, act: 'sit', hold: 'mug', face: s.face, seat: s, secs: 30 + rand() * 40});
+    go(a, s.x - Math.sin(s.face) * 0.9, s.y - Math.cos(s.face) * 0.9, {hold: def.hold}, {...there, act: 'sit', hold: 'mug', face: s.face, seat: s, secs: 30 + rand() * 40});
     return;
   }
   const p = standAtPlace(name);
@@ -1271,14 +1287,12 @@ function step(a, dt) {
 }
 
 /**
- * Keeps somebody near out of houses, out of the others' way and out of the
- * hero's and the quest givers' way.
+ * Keeps somebody near out of the others' way and out of the hero's.
  * @param {!Object} a
  * @param {!Array<!Object>} close Everybody near the hero.
  * @param {!Object} me
- * @param {!Array<!Object>} npcs
  */
-function avoid(a, close, me, npcs) {
+function avoid(a, close, me) {
   // seated, working, selling and guarding people stay put
   if (a.mode === 'stay' && (a.fixed || (a.act && a.act !== 'mug' && a.act !== 'basket'))) {
     return;
@@ -1287,9 +1301,6 @@ function avoid(a, close, me, npcs) {
     if (o !== a) {
       shove(a, o.x, o.y, o.mode === 'walk' ? 0.75 : 0.9, 0.5);
     }
-  }
-  for (const n of npcs) {
-    shove(a, n.x, n.y, 1.3, 1);
   }
   // step aside for the hero
   shove(a, me.x, me.y, 1.25, 1);
@@ -1423,7 +1434,8 @@ function run(a, x, y, pace, dt) {
   const s = Math.min(d, pace * dt);
   const nx = a.x + (dx / d) * s;
   const ny = a.y + (dy / d) * s;
-  if (pip(nx, ny, a.play.area)) {
+  // (a kid pushed outside may run back in)
+  if (pip(nx, ny, a.play.area) || !pip(a.x, a.y, a.play.area)) {
     a.x = nx;
     a.y = ny;
   } else {
@@ -1431,6 +1443,13 @@ function run(a, x, y, pace, dt) {
   }
   a.speed = pace;
   turn(a, Math.atan2(dx, dy), dt);
+  // run into a wall for a while: go somewhere else
+  if ((a.stuck += dt) > 3) {
+    if (Math.hypot(a.x - a.sx, a.y - a.sy) < 1) {
+      a.goal = reachable(a, a.play.pts);
+    }
+    [a.sx, a.sy, a.stuck] = [a.x, a.y, 0];
+  }
 }
 
 /**
@@ -1780,11 +1799,19 @@ export function update(dt) {
     a.chatIn -= dt;
   }
   for (const a of close) {
-    avoid(a, close, me, wow.npcs);
+    avoid(a, close, me);
   }
+  // the drivers stop for whoever walks
+  BLOCKERS.length = 0;
   for (const a of agents) {
     if (a.dist < SHOW && (a.mode === 'walk' || a.play)) {
-      [a.x, a.y] = pushOut(a.x, a.y, 0.35);
+      // round the quest givers, out of houses, trunks and props (twice, for
+      // where they crowd)
+      for (const n of wow.npcs) {
+        shove(a, n.x, n.y, 1.2, 1);
+      }
+      [a.x, a.y] = pushOut(...pushOut(a.x, a.y, 0.35), 0.35);
+      BLOCKERS.push(a);
     }
   }
   helloGap -= dt;

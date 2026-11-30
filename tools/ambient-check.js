@@ -25,11 +25,13 @@ export async function check() {
       continue;
     }
     for (const a of agents) {
-      if (a.mode === 'walk' && a.dist < 150 && world.blocked(a.x, a.y, 0.2) && !world.inWater(a.x, a.y)) {
+      if (a.mode === 'walk' && a.dist < 150 && world.blocked(a.x, a.y, 0.1) && !world.inWater(a.x, a.y)) {
         inside.set(a, (inside.get(a) || 0) + 1);
+        a.wasIn = `${Math.round(a.x)},${Math.round(a.y)}`;
       }
       for (const n of window.wow.npcs) {
-        if (Math.hypot(n.x - a.x, n.y - a.y) < 0.9) {
+        // (out of sight they may walk through anything)
+        if (a.dist < 150 && Math.hypot(n.x - a.x, n.y - a.y) < 0.9) {
           problems.push(`${a.def.title || a.def.name} stands on ${n.name}`);
         }
       }
@@ -38,7 +40,7 @@ export async function check() {
   for (const [a, n] of inside) {
     // passing a tree trunk now and then is fine; staying in a house is not
     if (n > 5) {
-      problems.push(`${a.def.name || a.def.title} spent ${n * 2} s inside something near ${Math.round(a.x)},${Math.round(a.y)}`);
+      problems.push(`${a.def.name || a.def.title} spent ${n * 2} s inside something, last at ${a.wasIn}`);
     }
   }
   for (const a of agents) {

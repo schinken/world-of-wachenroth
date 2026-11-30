@@ -79,7 +79,7 @@ export const CHATS = {
   ],
   club: [
     ['Prost!', 'Prost, Schwallclub!', 'Auf\'n Flo!'],
-    ['Wer will an K1?', 'Pasi, net scho\' wieder...', 'Perkele! Des is Medizin!'],
+    ['Der Pasi hat wieder K1 g\'macht.', 'Oh mei. Des brennt bis in die Zehen.', 'Perkele, sagt er dann immer.'],
     ['Mara, no a Seidla bitte!', 'Kommt glei. Aber des is dei letzts.', 'Des hast gestern a scho\' g\'sagt.'],
     ['Michi, was machen deine Hennen?', 'Sieben Eier heut. Die Berta is a Wucht.', 'Dann gibt\'s morgen Rührei für\'n ganzen Club!'],
     ['Bernhard, mei Karren quietscht.', 'Bring\'n vorbei, mir Mechanic Monkeys richten des.', 'Was kost\'s?', 'A Kasten Bier.'],

@@ -61,9 +61,7 @@ const CENTRE = ['church', 'townhall', 'market', 'market', 'adler', 'inn', 'maras
 //   or on the shore; camp: chop, train, or stand by the fire at the Horde
 //   camp.
 export const CAST = [
-  // the Schwallclub, the hero's guild
-  {name: 'Pasi', title: 'Schwallclub', look: 'pasi', group: 'club', job: 'stroll', home: 'club', homeHold: 'mug', homeAct: 'mug', places: ['maras', 'adler', 'bakery', 'drinks', 'market'],
-    says: ['Perkele!', 'Wer will an K1? Selbstg\'macht!', 'In Finnland is des Bier stärker.', 'Sauna is wie Bier, nur heißer.']},
+  // the Schwallclub, the hero's guild (Pasi gives quests at the club)
   {name: 'Mara', title: 'Schwallclub', look: 'mara', group: 'club', job: 'stroll', home: 'maras', homeAct: '', places: ['club', 'market', 'bakery', 'butcher'],
     says: ['Heut gibt\'s Schäufele in der Marktschänke!', 'Kommt\'s rein, die Marktschänke hat offen!', 'Wer hat sei Seidla net zahlt?']},
   {name: 'Michi', title: 'Schwallclub', look: 'michi', group: 'club', job: 'stroll', home: 'schul22', homeHold: 'basket', homeAct: 'basket', places: ['club', 'club', 'bakery', 'market'],
