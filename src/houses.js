@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
-import {WHITE, barrel, beam, box, clipHalf, curve, flame, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {GLOW, WHITE, barrel, beam, box, clipHalf, curve, flame, flicker, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {furnish, inset} from './interiors.js';
 import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
 
@@ -315,16 +315,22 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     const drop = H.roof === 'thatch' ? 0.45 : 0.3;
     quadT(m, [a[0], a[1] - drop, a[2]], [c[0], c[1] - drop, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
   }
+  const cells = [];
   for (let i = 0; i < nu; i++) {
+    cells.push([]);
     for (let k = 0; k < nv; k++) {
       const tile = hide ? `hide${(r() * 8) | 0}` : H.roof;
       const base = hide && r() < 0.18 ? pick(H.hides, r) : H.hide;
       const tint = lin(hide ? base : H.roof === 'scales' ? H.hide : H.roofTint, 0.9 + r() * 0.16);
+      cells[i].push([tile, tint]);
       // painted shadow low on the slope, light high up
       const lo = 0.7 + (0.25 * k) / nv;
       const hi = 0.7 + (0.25 * (k + 1)) / nv;
       quadT(m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, [lo, lo, hi, hi]);
     }
+  }
+  if (H.far) {
+    farSlope(H.far, grid, cells, rimTile, rimTint);
   }
   if (ribs) {
     for (let i = 0; i <= nu; i += nu > 3 ? 2 : 1) {
@@ -339,6 +345,47 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     }
   }
   return grid;
+}
+
+/**
+ * Every other line of a grid, and the last.
+ * @param {number} n
+ * @return {!Array<number>}
+ */
+function everyOther(n) {
+  const out = [];
+  for (let i = 0; i < n; i += 2) {
+    out.push(i);
+  }
+  out.push(n);
+  return out;
+}
+
+/**
+ * Adds the far version of a slope: patches two by two, the rim as one strip.
+ * @param {!Object} m FAR list.
+ * @param {!Array<!Array<!Array<number>>>} grid
+ * @param {!Array<!Array<!Array>>} cells Tile and tint of each patch.
+ * @param {string} rimTile
+ * @param {!Array<number>} rimTint
+ */
+function farSlope(m, grid, cells, rimTile, rimTint) {
+  const nu = cells.length;
+  const nv = cells[0].length;
+  const a = grid[0][0];
+  const c = grid[nu][0];
+  quadT(m, [a[0], a[1] - 0.3, a[2]], [c[0], c[1] - 0.3, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
+  const us = everyOther(nu);
+  const vs = everyOther(nv);
+  for (let i = 0; i + 1 < us.length; i++) {
+    for (let k = 0; k + 1 < vs.length; k++) {
+      const [i0, i1, k0, k1] = [us[i], us[i + 1], vs[k], vs[k + 1]];
+      const [tile, tint] = cells[i0][k0];
+      const lo = 0.7 + (0.25 * k0) / nv;
+      const hi = 0.7 + (0.25 * k1) / nv;
+      quadT(m, grid[i0][k0], grid[i1][k0], grid[i1][k1], grid[i0][k1], tile, tint, [lo, lo, hi, hi]);
+    }
+  }
 }
 
 /**
@@ -544,6 +591,14 @@ function flatRoof(m, b, q, R, H, r) {
     const tint = lin(H.hides[(r() * H.hides.length) | 0], 0.85 + r() * 0.15);
     for (const [a, c, d] of cell) {
       poly(m, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
+    }
+  });
+  // far away in cells twice as big
+  patches(q, 5.2, (cell, x0, y0) => {
+    const tile = `hide${((x0 * 7 + y0 * 13) / 5.2) & 7}`;
+    const tint = lin(H.hides[((x0 + y0) / 5.2) & 3] || H.hide, 0.92);
+    for (const [a, c, d] of cell) {
+      poly(H.far, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 5.2, (y - y0) / 5.2)), tint, 0.85);
     }
   });
   // log ends sticking out under the parapet, spikes along its top
@@ -1057,7 +1112,7 @@ function litPane(H, fam, A, dir, nrm, off, c0, c1, z0, sh, mirror) {
   const zt = z0 + sh * (f1 - 0.015);
   const p = (s, h) => [A[0] + dir[0] * s + nrm[0] * (off + 0.02), h, A[1] + dir[1] * s + nrm[1] * (off + 0.02)];
   const a = mirror ? 1 : 0;
-  quadT(H.lit, p(sm - hw, zb), p(sm + hw, zb), p(sm + hw, zt), p(sm - hw, zt), fam === 'adobe' ? 'litHole' : 'litPane', WHITE, 1, [a, 0, 1 - a, 1]);
+  quadT(H.lit, p(sm - hw, zb), p(sm + hw, zb), p(sm + hw, zt), p(sm - hw, zt), fam === 'adobe' ? 'litHole' : 'litPane', WHITE, GLOW, [a, 0, 1 - a, 1]);
 }
 
 /**
@@ -1233,6 +1288,9 @@ function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   }
   // the top, a ledge back to the wall
   quadT(m, pt(a(base), base, o), pt(b(base), base, o), pt(b(base), base, -0.05), pt(a(base), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
+  // far away one face down to the ground
+  const foot = lo - 0.6;
+  quadT(H.far, pt(a(foot), foot, out(foot)), pt(b(foot), foot, out(foot)), pt(b(base), base, o), pt(a(base), base, o), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, base - foot)]);
 }
 
 // ----------------------------------------------------------------- trimmings
@@ -1362,7 +1420,7 @@ function trimmings(L, b, q, R, H, F, r) {
     const size = 0.5;
     const ex = [R.ux * size, 0, R.uy * size];
     const ez = [-R.uy * size, 0, R.ux * size];
-    box(L.up.t, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'rock', H.stone);
+    box(L.up.w, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'rock', H.stone);
     box(L.up.t, [foot[0], h + 0.08, foot[2]], ex.map(v => v * 1.25), [0, 0.1, 0], ez.map(v => v * 1.25), 'rock', H.stone);
     quadT(L.up.t, [foot[0] - ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 + ez[2] * 0.7], [foot[0] - ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 + ez[2] * 0.7], 'dark');
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -1677,6 +1735,7 @@ function building(L, b, r) {
   const H = styleOf(b, r);
   H.d = b.enter ? L.up.t : L.low.d;
   H.lit = L.low.lit;
+  H.far = L.far;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
   const top = Math.max(base + 2.4, hi + b.h);
   const n = b.k === 't' ? Math.round((top - base) / 3.5) : clamp(Math.round((top - base) / 3), 1, 4);
@@ -1765,7 +1824,7 @@ function building(L, b, r) {
     shelter(L, b, q, R, H, F);
   } else {
     walls(L, b, q, R, H, F, front, r);
-    plinth(L.low.w, q, lo, base, H, b.enter ? b.door : null);
+    plinth(L.low.t, q, lo, base, H, b.enter ? b.door : null);
   }
   roof(L.up.t, b, q, R, H, r);
   doorway(L, b, H, F, r);
@@ -1852,7 +1911,7 @@ function watchtower(L, b, R, lo, r) {
   for (const leg of legs) {
     const f = foot(leg);
     f[1] = groundAt(f[0], f[2]) - 0.3;
-    pole(m, f, head(leg), 0.4, 'logRope');
+    pole(L.low.w, f, head(leg), 0.4, 'logRope');
     b.walls.push(f[0], f[2], f[0], f[2]);
   }
   // cross braces between the legs, two tiers
@@ -1869,7 +1928,7 @@ function watchtower(L, b, R, lo, r) {
   const ex = [R.ux * (hu + 0.7), 0, R.uy * (hu + 0.7)];
   const ez = [-R.uy * (hv + 0.7), 0, R.ux * (hv + 0.7)];
   const mid = at(R, R.um, R.vm, deck);
-  box(m, mid, ex, [0, 0.15, 0], ez, 'floor', WHITE, 'floor');
+  box(L.low.w, mid, ex, [0, 0.15, 0], ez, 'floor', WHITE, 'floor');
   const rim = legs.map(([a, c]) => at(R, R.um + a * (hu + 0.6), R.vm + c * (hv + 0.6), deck + 0.15));
   for (let i = 0; i < 4; i++) {
     const a = rim[i];
@@ -1900,7 +1959,7 @@ function watchtower(L, b, R, lo, r) {
     beam(m, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
   }
   // a flared roof of red hide on the legs
-  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, horns: false};
+  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, far: L.far, horns: false};
   const eave = legs.map(([a, c]) => at(R, R.um + a * (hu + 1.4), R.vm + c * (hv + 1.4), deck + 2.7));
   const tip = at(R, R.um, R.vm, deck + 5.2);
   const knee = legs.map(([a, c]) => at(R, R.um + a * (hu * 0.5), R.vm + c * (hv * 0.5), deck + 4));
@@ -1973,7 +2032,7 @@ function shelter(L, b, q, R, H, F) {
   b.walls = [];
   for (const [x, y] of posts) {
     const g = groundAt(x, y);
-    pole(L.low.t, [x, g - 0.3, y], [x, roofZ(R, x, y) + 0.1, y], 0.32, H.ribTile);
+    pole(L.low.w, [x, g - 0.3, y], [x, roofZ(R, x, y) + 0.1, y], 0.32, H.ribTile);
     b.walls.push(x, y, x, y);
   }
 }
@@ -2030,51 +2089,45 @@ function buildingAt(x, y) {
   return best;
 }
 
+// Houses are merged into square chunks with a near and a far version each.
+const CHUNK = 120;
+// The near version shows within NEAR metres of the hero, the far one
+// beyond; HYST keeps a chunk from flipping back and forth at the edge.
+const NEAR = 150;
+const HYST = 20;
+// Insides show only this close to their house.
+const INSIDE = 45;
+
+/** Chunks: {near, far: meshes, x0, y0, x1, y1, close}. */
+const CHUNKS = [];
+
 /**
- * Lists for both atlases and the flames.
+ * The lists of a chunk: near only, far only, and both near and far.
  * @return {!Object}
  */
-const lists = () => ({w: list(), t: list(), g: list(), d: list(), lit: list()});
-
-/** Meshes of small things, shown only near the hero: [mesh, x, y]. */
-const DETAIL = [];
-
-let MATS = null;
+const chunkLists = () => ({near: list(), far: list(), both: list(), ups: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity});
 
 /**
- * Turns lists into meshes in a group.
- * @param {!Object} l
- * @param {!THREE.Group} group
+ * Where a building's parts go: walls and lit panes (w, lit) near and far,
+ * the rest (t, g, d) only near; far versions go to far.
+ * @param {!Object} near
+ * @param {!Object} both
+ * @return {!Object}
  */
-function addMeshes(l, group) {
-  for (const [m, mat, shadows] of [[l.w, MATS.walls, true], [l.t, MATS.things, true], [l.g, MATS.glow, false], [l.d, MATS.things, true], [l.lit, MATS.lit, false]]) {
-    const mesh = meshOf(m, mat, shadows);
-    if (mesh) {
-      group.add(mesh);
-    }
-    if (mesh && m === l.d) {
-      const c = mesh.geometry.boundingSphere.center;
-      DETAIL.push([mesh, c.x, c.z]);
-    }
-  }
-}
+const target = (near, both) => ({w: both, t: near, g: near, d: near, lit: both});
 
+let MAT = null;
 let smoke = null;
 let light = null;
 
 /**
- * Builds all houses into the scene, in chunks the camera can skip.
+ * Builds all houses into the scene, in chunks with a near and a far version.
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
   const atlas = paintAtlases();
   useTiles(atlas.tile);
-  MATS = {
-    walls: tintedMaterial(atlas.walls),
-    things: tintedMaterial(atlas.things),
-    glow: new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, fog: true}),
-    lit: new THREE.MeshBasicMaterial({map: atlas.things, vertexColors: true, side: THREE.DoubleSide}),
-  };
+  MAT = tintedMaterial(atlas.map);
   fileRoads();
   for (const poi of ENTER) {
     const b = POIat(poi);
@@ -2084,6 +2137,7 @@ export function build(scene) {
   }
   const r = rng(11);
   const chunks = new Map();
+  const opens = [];
   const group = new THREE.Group();
   for (const b of MAP.buildings) {
     b.x0 = b.y0 = Infinity;
@@ -2094,34 +2148,45 @@ export function build(scene) {
       b.y0 = Math.min(b.y0, b.p[i + 1]);
       b.y1 = Math.max(b.y1, b.p[i + 1]);
     }
-    let L;
-    if (b.enter) {
-      L = {low: lists(), up: lists()};
-      b.lists = L;
-    } else {
-      const k = Math.floor((b.x0 + b.x1) / 2 / 120) * 1000 + Math.floor((b.y0 + b.y1) / 2 / 120);
-      if (!chunks.has(k)) {
-        chunks.set(k, lists());
-      }
-      L = {low: chunks.get(k), up: chunks.get(k)};
+    const k = Math.floor((b.x0 + b.x1) / 2 / CHUNK) * 1000 + Math.floor((b.y0 + b.y1) / 2 / CHUNK);
+    if (!chunks.has(k)) {
+      chunks.set(k, chunkLists());
     }
+    const C = chunks.get(k);
+    const low = target(C.near, C.both);
+    // the floors above of a house you can walk into hide while you are in
+    const up = b.enter ? {near: list(), both: list()} : null;
+    const L = {low, up: up ? target(up.near, up.both) : low, far: C.far};
     building(L, b, r);
     fileHouse(b);
+    C.x0 = Math.min(C.x0, b.x0 - 5);
+    C.y0 = Math.min(C.y0, b.y0 - 5);
+    C.x1 = Math.max(C.x1, b.x1 + 5);
+    C.y1 = Math.max(C.y1, b.y1 + 5);
+    if (up) {
+      C.ups.push(up);
+      opens.push({b, up, C});
+    }
   }
-  for (const l of chunks.values()) {
-    addMeshes(l, group);
+  for (const C of chunks.values()) {
+    const chunk = {
+      near: meshOf([C.near, C.both], MAT),
+      far: meshOf([C.far, C.both, ...C.ups.map(up => up.both)], MAT, false),
+      x0: C.x0, y0: C.y0, x1: C.x1, y1: C.y1, close: false,
+    };
+    chunk.far.visible = true;
+    chunk.near.visible = false;
+    group.add(chunk.near, chunk.far);
+    CHUNKS.push(chunk);
+    C.chunk = chunk;
   }
-  for (const b of MAP.buildings.filter(b => b.enter)) {
-    const inner = lists();
-    furnish(inner, b, r);
-    const low = new THREE.Group();
-    const up = new THREE.Group();
-    addMeshes(b.lists.low, low);
-    addMeshes(inner, low);
-    addMeshes(b.lists.up, up);
-    group.add(low, up);
-    OPEN.push({b, up});
-    delete b.lists;
+  for (const {b, up, C} of opens) {
+    const inner = list();
+    furnish(target(inner, inner), b, r);
+    const o = {b, chunk: C.chunk, up: meshOf([up.near, up.both], MAT), inner: meshOf([inner], MAT), hit: false};
+    o.up.visible = o.inner.visible = false;
+    group.add(o.up, o.inner);
+    OPEN.push(o);
   }
   scene.add(group);
   smoke = smokePuffs();
@@ -2130,9 +2195,13 @@ export function build(scene) {
   scene.add(light);
   // learn where the camera is, to lift the roof when it slips into a house
   smoke.onBeforeRender = (renderer, scene, camera) => eye.copy(camera.position);
-  let tris = 0;
-  group.traverse(o => o.isMesh && (tris += o.geometry.attributes.position.count / 3));
-  console.log(`houses: ${tris} triangles in ${group.children.length} groups`);
+  let near = 0;
+  let far = 0;
+  for (const c of CHUNKS) {
+    near += c.near.geometry.attributes.position.count / 3;
+    far += c.far.geometry.attributes.position.count / 3;
+  }
+  console.log(`houses: ${CHUNKS.length} chunks, ${near} triangles near, ${far} far`);
 }
 
 /**
@@ -2184,13 +2253,20 @@ export function update(x, y) {
   const now = performance.now();
   clock += Math.min(0.1, (now - last) / 1000);
   last = now;
+  for (const c of CHUNKS) {
+    const d = Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.y0 - y, 0, y - c.y1));
+    c.close = d < NEAR + (c.close ? HYST : 0);
+    c.near.visible = c.close;
+    c.far.visible = !c.close;
+  }
   let inside = null;
   for (const o of OPEN) {
     const b = o.b;
-    const hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
+    o.hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
       (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < roofZ(b.R, eye.x, eye.z) + 0.4 && pip(eye.x, eye.z, b.p));
-    o.up.visible = !hit;
-    if (hit) {
+    o.up.visible = o.chunk.close && !o.hit;
+    o.inner.visible = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < INSIDE;
+    if (o.hit) {
       inside = b;
     }
   }
@@ -2200,12 +2276,7 @@ export function update(x, y) {
       light.position.set(inside.hearth[0], inside.hearth[1] + 1.5, inside.hearth[2]);
     }
   }
-  for (const [mesh, mx, my] of DETAIL) {
-    mesh.visible = Math.abs(mx - x) < 260 && Math.abs(my - y) < 260;
-  }
-  if (MATS) {
-    MATS.glow.color.setScalar(0.85 + Math.random() * 0.2);
-  }
+  flicker.value = 0.85 + Math.random() * 0.2;
   if (smoke) {
     // puffs only near the hero, the rest wait
     const pos = smoke.geometry.attributes.position;
@@ -2235,7 +2306,7 @@ export function update(x, y) {
  * @param {!THREE.Vector3} pos The camera, moved in place.
  */
 export function clampCamera(head, pos) {
-  for (const {b, up} of OPEN) {
+  for (const {b, hit} of OPEN) {
     const x0 = Math.min(head.x, pos.x);
     const x1 = Math.max(head.x, pos.x);
     const z0 = Math.min(head.z, pos.z);
@@ -2243,7 +2314,7 @@ export function clampCamera(head, pos) {
     if (x1 < b.x0 || x0 > b.x1 || z1 < b.y0 || z0 > b.y1 || !b.F) {
       continue;
     }
-    const top = up.visible ? b.top : b.F.base + b.F.sh;
+    const top = hit ? b.F.base + b.F.sh : b.top;
     const w = b.walls;
     let best = 1;
     for (let i = 0; i < w.length; i += 4) {

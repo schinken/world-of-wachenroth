@@ -392,16 +392,17 @@ export function skull(m, p, D, size) {
 
 /**
  * Adds a flame: crossed glowing blades.
- * @param {!Object} m GLOW list.
+ * @param {!Object} m
  * @param {!Array<number>} p
  * @param {number} s Size.
  */
 export function flame(m, p, s) {
+  const uv = uvIn('white', 0.5, 0.5);
   for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
     const dx = Math.cos(a) * s;
     const dz = Math.sin(a) * s;
-    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#ffb040'), 1);
-    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#fff2b0'), 1);
+    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [uv, uv, uv], lin('#ffb040'), FLICKER);
+    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [uv, uv, uv], lin('#fff2b0'), FLICKER);
   }
 }
 
@@ -417,40 +418,65 @@ export function barrel(m, p, r) {
   drum(m, [p[0], p[1] + h / 2, p[2]], 0.38, 0.32, h / 2, 8, 'barrel', WHITE, 'barrelTop');
 }
 
+/** Shade that makes a face glow by itself, like a lit window. */
+export const GLOW = 2;
+/** Shade that makes a face glow and flicker, like a flame. */
+export const FLICKER = 3;
+/** How bright the flames burn this frame. */
+export const flicker = {value: 1};
+
 /**
- * The material for both atlases: the vertex colour tints where the alpha
- * mask says so, and its alpha darkens like painted shadow.
+ * The material for the atlas: the vertex colour tints where the alpha mask
+ * says so, and its alpha darkens like painted shadow. An alpha of GLOW or
+ * more makes the face shine by itself, FLICKER also by the flicker.
  * @param {!THREE.Texture} map
  * @return {!THREE.MeshLambertMaterial}
  */
 export function tintedMaterial(map) {
   const mat = new THREE.MeshLambertMaterial({map, vertexColors: true, side: THREE.DoubleSide});
   mat.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
-      diffuseColor.rgb = sampledDiffuseColor.rgb * diffuse * mix(vec3(1.0), vColor.rgb, tintMask) * vColor.a;
-      diffuseColor.a = 1.0;`
-    );
+    shader.uniforms.flicker = flicker;
+    shader.fragmentShader = 'uniform float flicker;\n' + shader.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
+        vec3 painted = sampledDiffuseColor.rgb * diffuse * mix(vec3(1.0), vColor.rgb, tintMask);
+        float glow = step(${GLOW - 0.5}, vColor.a);
+        vec3 shine = painted * glow * mix(1.0, flicker, step(${FLICKER - 0.5}, vColor.a));
+        diffuseColor.rgb = painted * vColor.a * (1.0 - glow);
+        diffuseColor.a = 1.0;`
+      )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += shine;');
   };
   return mat;
 }
 
 /**
- * Turns a list into a mesh.
- * @param {!Object} m
+ * Turns lists into one mesh.
+ * @param {!Array<!Object>} lists
  * @param {!THREE.Material} mat
  * @param {boolean=} shadows
  * @return {?THREE.Mesh}
  */
-export function meshOf(m, mat, shadows = true) {
-  if (!m.n) {
+export function meshOf(lists, mat, shadows = true) {
+  const n = lists.reduce((sum, m) => sum + m.n, 0);
+  if (!n) {
     return null;
   }
+  const p = new Float32Array(n * 3);
+  const u = new Float32Array(n * 2);
+  const c = new Float32Array(n * 4);
+  let at = 0;
+  for (const m of lists) {
+    p.set(m.p.subarray(0, m.n * 3), at * 3);
+    u.set(m.u.subarray(0, m.n * 2), at * 2);
+    c.set(m.c.subarray(0, m.n * 4), at * 4);
+    at += m.n;
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(m.p.slice(0, m.n * 3), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(m.u.slice(0, m.n * 2), 2));
-  geo.setAttribute('color', new THREE.BufferAttribute(m.c.slice(0, m.n * 4), 4));
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(u, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, mat);

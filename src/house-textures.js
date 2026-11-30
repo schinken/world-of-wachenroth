@@ -1788,19 +1788,22 @@ function paintWalls() {
 }
 
 /**
- * Turns a painted surface into a texture, the mask going into alpha:
- * 255 where tinted, 128 where not.
- * @param {!Object} s
+ * Turns painted surfaces into one texture, stacked top to bottom, the masks
+ * going into alpha: 255 where tinted, 128 where not.
+ * @param {!Array<!Object>} surfaces
  * @return {!THREE.DataTexture}
  */
-function textureOf(s) {
-  const img = s.g.getImageData(0, 0, S, S);
-  const m = s.mk.getImageData(0, 0, S, S).data;
-  const d = img.data;
-  for (let i = 3; i < d.length; i += 4) {
-    d[i] = 128 + (m[i - 3] >> 1);
-  }
-  const tex = new THREE.DataTexture(d, S, S);
+function textureOf(surfaces) {
+  const d = new Uint8Array(S * S * 4 * surfaces.length);
+  surfaces.forEach((s, k) => {
+    const img = s.g.getImageData(0, 0, S, S).data;
+    const m = s.mk.getImageData(0, 0, S, S).data;
+    for (let i = 3; i < img.length; i += 4) {
+      img[i] = 128 + (m[i - 3] >> 1);
+    }
+    d.set(img, k * img.length);
+  });
+  const tex = new THREE.DataTexture(d, S, S * surfaces.length);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1811,16 +1814,21 @@ function textureOf(s) {
 }
 
 /**
- * Paints both atlases.
- * @return {{walls: !THREE.DataTexture, things: !THREE.DataTexture, tile: !Object<string, !Array<number>>}}
+ * Paints both atlases into one texture, walls above things, so all houses
+ * share one material.
+ * @return {{map: !THREE.DataTexture, tile: !Object<string, !Array<number>>, canvases: !Array<!HTMLCanvasElement>}}
  */
 export function paintAtlases() {
   const w = paintWalls();
   const t = paintThings();
-  for (const name in t.tiles) {
-    if (name in w.tiles) {
-      throw new Error(`tile ${name} is in both atlases`);
+  const tile = {};
+  [w, t].forEach((s, k) => {
+    for (const [name, [x0, y0, x1, y1]] of Object.entries(s.tiles)) {
+      if (name in tile) {
+        throw new Error(`tile ${name} is in both atlases`);
+      }
+      tile[name] = [x0, (k + y0) / 2, x1, (k + y1) / 2];
     }
-  }
-  return {walls: textureOf(w), things: textureOf(t), tile: {...w.tiles, ...t.tiles}, canvases: [w.g.canvas, t.g.canvas]};
+  });
+  return {map: textureOf([w, t]), tile, canvases: [w.g.canvas, t.g.canvas]};
 }
