@@ -1278,7 +1278,7 @@ function doorway(L, b, H, F, r) {
       curve(m, root, onWall(D, sm + s * (w / 2 + 1.4), 1.4, g + 2.4), onWall(D, sm + s * 0.35, 1.0, zTop + 0.6), 0.32, 'bone', 7);
     }
   }
-  if (H.fancy > 0.3) {
+  if (H.fancy > 0.3 && zTop + 0.8 < F.base + F.sh * F.n) {
     skull(m, onWall(D, sm, 0.2, zTop + 0.25), D, 0.55);
   }
 }
@@ -1301,7 +1301,7 @@ function trimmings(L, b, q, R, H, F, r) {
     // a red banner on a T pole by the door
     if (H.fancy > 0.5 || b.enter) {
       for (const s of b.enter ? [-1, 1] : [r() < 0.5 ? -1 : 1]) {
-        const ss = sm + s * (w / 2 + 1.3);
+        const ss = sm + s * ('ydgi'.includes(b.k) ? w * 1.5 + 1 : w / 2 + 1.3);
         if (ss < 0.5 || ss > D.len - 0.5) {
           continue;
         }
@@ -1665,6 +1665,11 @@ function building(L, b, r) {
     H.bayW = 1.2;
     H.bands = r() < 0.5;
   }
+  if (b.k === 'd' && b.a < 22 && q.length <= 5 && r() < 0.25) {
+    b.look = 'watch';
+    watchtower(L, b, R, lo, r);
+    return;
+  }
   if (b.k === 'o' && b.a < 45 && q.length <= 6 && r() < 0.6) {
     // small open shelters become tents of pale hide, with a totem in front
     q = ellipse(R, 10);
@@ -1785,6 +1790,91 @@ function ellipse(R, n) {
     area += ax * by - bx * ay;
   }
   return area < 0 ? q.reverse() : q;
+}
+
+/**
+ * A watchtower on four thick stilts with cross braces and a ladder, a
+ * platform with a spiked rim and a flared roof of red hide.
+ * @param {!Object} L
+ * @param {!Object} b
+ * @param {!Object} R Roof frame of the outline.
+ * @param {number} lo Lowest ground.
+ * @param {function(): number} r
+ */
+function watchtower(L, b, R, lo, r) {
+  const m = L.low.t;
+  const hu = Math.max(1.4, (R.u1 - R.u0) / 2);
+  const hv = Math.max(1.4, (R.v1 - R.v0) / 2);
+  const deck = lo + 5.5 + r() * 1.5;
+  const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const foot = ([a, c]) => at(R, R.um + a * (hu + 0.3), R.vm + c * (hv + 0.3), 0);
+  const head = ([a, c]) => at(R, R.um + a * hu * 0.85, R.vm + c * hv * 0.85, deck + 3);
+  b.walls = [];
+  for (const leg of legs) {
+    const f = foot(leg);
+    f[1] = groundAt(f[0], f[2]) - 0.3;
+    pole(m, f, head(leg), 0.4, 'logRope');
+    b.walls.push(f[0], f[2], f[0], f[2]);
+  }
+  // cross braces between the legs, two tiers
+  for (let i = 0; i < 4; i++) {
+    const a = legs[i];
+    const c = legs[(i + 1) % 4];
+    for (const [z0, z1] of [[lo + 0.6, deck - 0.3], [deck - 0.3, lo + 0.6]]) {
+      const pa = at(R, R.um + a[0] * (hu + 0.3 - 0.3 * ((z0 - lo) / (deck - lo))), R.vm + a[1] * (hv + 0.3 - 0.3 * ((z0 - lo) / (deck - lo))), z0);
+      const pc = at(R, R.um + c[0] * (hu + 0.3 - 0.3 * ((z1 - lo) / (deck - lo))), R.vm + c[1] * (hv + 0.3 - 0.3 * ((z1 - lo) / (deck - lo))), z1);
+      pole(m, pa, pc, 0.16, 'log');
+    }
+  }
+  // the platform with a rim of stakes
+  const ex = [R.ux * (hu + 0.7), 0, R.uy * (hu + 0.7)];
+  const ez = [-R.uy * (hv + 0.7), 0, R.ux * (hv + 0.7)];
+  const mid = at(R, R.um, R.vm, deck);
+  box(m, mid, ex, [0, 0.15, 0], ez, 'floor', WHITE, 'floor');
+  const rim = legs.map(([a, c]) => at(R, R.um + a * (hu + 0.6), R.vm + c * (hv + 0.6), deck + 0.15));
+  for (let i = 0; i < 4; i++) {
+    const a = rim[i];
+    const c = rim[(i + 1) % 4];
+    const len = Math.hypot(c[0] - a[0], c[2] - a[2]);
+    beam(m, [a[0], deck + 0.9, a[2]], [c[0], deck + 0.9, c[2]], 0.14, 'woodDark');
+    for (let s = 0; s < len; s += 0.45) {
+      const p = [a[0] + ((c[0] - a[0]) * s) / len, deck, a[2] + ((c[2] - a[2]) * s) / len];
+      const out = norm2(p[0] - mid[0], p[2] - mid[2]);
+      const t = [p[0] + out[0] * 0.2, deck + 1.2 + (s * 3.7) % 0.35, p[2] + out[1] * 0.2];
+      pole(m, p, t, 0.14, 'wood');
+      spike(m, t, [out[0] * 0.2, 0.98, out[1] * 0.2], 0.3, 0.14, 'woodLight');
+    }
+  }
+  // a ladder up one side
+  const la = foot([-1, -1]);
+  const lb = foot([1, -1]);
+  const lm = [(la[0] + lb[0]) / 2, 0, (la[2] + lb[2]) / 2];
+  const out = norm2(lm[0] - mid[0], lm[2] - mid[2]);
+  const side = norm2(lb[0] - la[0], lb[2] - la[2]);
+  const g = groundAt(lm[0] + out[0] * 1.2, lm[2] + out[1] * 1.2);
+  for (const s of [-0.3, 0.3]) {
+    pole(m, [lm[0] + out[0] * 1.2 + side[0] * s, g - 0.2, lm[2] + out[1] * 1.2 + side[1] * s], [lm[0] + out[0] * 0.3 + side[0] * s, deck + 0.8, lm[2] + out[1] * 0.3 + side[1] * s], 0.08, 'wood');
+  }
+  for (let z = g + 0.3; z < deck; z += 0.4) {
+    const f = (z - g + 0.2) / (deck + 1 - g);
+    const o = 1.2 - 0.9 * f;
+    beam(m, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
+  }
+  // a flared roof of red hide on the legs
+  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, horns: false};
+  const eave = legs.map(([a, c]) => at(R, R.um + a * (hu + 1.4), R.vm + c * (hv + 1.4), deck + 2.7));
+  const tip = at(R, R.um, R.vm, deck + 5.2);
+  const knee = legs.map(([a, c]) => at(R, R.um + a * (hu * 0.5), R.vm + c * (hv * 0.5), deck + 4));
+  for (let i = 0; i < 4; i++) {
+    slope(m, eave[i], eave[(i + 1) % 4], knee[(i + 1) % 4], knee[i], H, r, true);
+    slope(m, knee[i], knee[(i + 1) % 4], tip, tip, H, r, false);
+  }
+  spike(m, [tip[0], tip[1] - 0.3, tip[2]], [0, 1, 0], 1.6, 0.25);
+  for (const e of eave) {
+    curve(m, [e[0], e[1] - 0.1, e[2]], [e[0] + (e[0] - mid[0]) * 0.25, e[1] + 0.2, e[2] + (e[2] - mid[2]) * 0.25], [e[0] + (e[0] - mid[0]) * 0.2, e[1] + 1.1, e[2] + (e[2] - mid[2]) * 0.2], 0.2, 'bone', 4);
+  }
+  b.open = true;
+  b.top = deck + 5;
 }
 
 /**
