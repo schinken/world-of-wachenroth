@@ -9,6 +9,10 @@ import * as ambient from './ambient.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
+import * as music from './music.js';
+import * as sfx from './sfx.js';
+import * as soundscape from './soundscape.js';
+import * as volume from './volume.js';
 import * as worksYard from './works-yard.js';
 import * as village from './landmark-village.js';
 import * as vehicles from './vehicles.js';
@@ -756,6 +760,7 @@ function heavyBlow() {
   me.gcd = 1.5;
   me.strikeCd = 4;
   me.auto = true;
+  sfx.play('swing');
   strike(me.model);
   hurt(t, Math.round(roll(weapon()) * 1.6 + 6), true);
 }
@@ -768,6 +773,7 @@ function bandage() {
   }
   me.bandageCd = 40;
   me.heal = me.maxHp * 0.4;
+  sfx.play('bandage');
   hud.log('Du legst einen Verband an.', 'combat');
 }
 
@@ -781,10 +787,12 @@ let hitAt = -1e9; // when the last hit went to the server
  */
 function hurt(m, dmg, special = false) {
   if (m.dead || m.state === 'home') {
+    sfx.play('miss', m.x, m.y);
     hud.warn('Ausgewichen');
     return;
   }
   const crit = Math.random() < 0.1;
+  sfx.play(crit || special ? 'crit' : 'hit', m.x, m.y);
   const n = crit ? dmg * 2 : dmg;
   me.calm = 0;
   if (m.id) {
@@ -814,6 +822,7 @@ function hurt(m, dmg, special = false) {
 function die(m) {
   m.dead = true;
   m.state = 'dead';
+  sfx.play(`${m.kind}-die`, m.x, m.y);
   m.hp = 0;
   me.auto = false;
   const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.elite ? 3 : 1));
@@ -856,6 +865,7 @@ function gainXp(n) {
     net.send({t: 'level', level: me.level});
     me.maxHp = maxHp(me.level);
     me.hp = me.maxHp;
+    sfx.play('levelup');
     hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
     if (inGuild()) {
       setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
@@ -877,6 +887,8 @@ function hitMe(m, dmg = roll(m.hit)) {
   me.calm = 0;
   me.cast = null;
   strike(m.model);
+  sfx.play(`${m.kind}-bite`, m.x, m.y);
+  sfx.play('hurt');
   const at = screenAt(me.x, me.y, 2.6);
   if (at) {
     hud.float(at[0], at[1], `-${dmg}`, 'hurt');
@@ -884,6 +896,7 @@ function hitMe(m, dmg = roll(m.hit)) {
   if (me.hp <= 0) {
     me.hp = 0;
     me.dead = true;
+    sfx.play('die');
     me.auto = false;
     me.model.fallen = 1;
     hud.dead(true);
@@ -952,6 +965,7 @@ let talking = null;
  */
 function take(npc, q) {
   Q.accept(log, q.id);
+  sfx.play('quest-take');
   hud.log(`Quest angenommen: ${q.title}`, 'quest');
   refresh();
   hud.dialog(null);
@@ -967,6 +981,7 @@ function handIn(npc, q) {
   if (!Q.finish(log, q.id)) {
     return;
   }
+  sfx.play('quest-done');
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
   gainXp(q.xp);
   if (q.sword) {
@@ -1102,6 +1117,7 @@ function guildSay(text, who) {
 
 /** The hero joins the Schwallclub. */
 function joinGuild() {
+  sfx.play('guild');
   hud.log(`Du bist der Gilde <${Q.GUILD.name}> beigetreten.`, 'guild');
   hud.banner(`<${Q.GUILD.name}>`, 'Willkommen in der Gilde! (G: Mitglieder)');
   setTimeout(() => guildSay(`Servus ${me.name}! Willkommen im Club!`, 'Mara'), 2000);
@@ -1222,6 +1238,7 @@ function fightHero(dt) {
   if (me.auto && t && !t.dead && me.swing <= 0 && distTo(t) <= reach(t)) {
     me.swing = 2.2;
     me.rage = Math.min(100, me.rage + 9);
+    sfx.play('swing');
     strike(me.model);
     hurt(t, roll(weapon()));
   }
@@ -1246,6 +1263,7 @@ function fightHero(dt) {
  * @param {!Object} it
  */
 function collect(it) {
+  sfx.play('gathered');
   for (const q of Q.credit(log, it.what)) {
     progressed(q);
   }
@@ -1285,6 +1303,7 @@ function moveBeasts(dt) {
       }
       if (!me.dead && d < m.aggro && me.level <= m.level + 4) {
         m.state = 'fight';
+        sfx.play(`${m.kind}-aggro`, m.x, m.y);
         hud.log(`${m.name} greift dich an!`, 'combat');
       }
     } else if (m.state === 'fight') {
@@ -1507,9 +1526,12 @@ function frame(now) {
     homes.update(me.x, me.y);
     village.update(me.x, me.y);
     murk.update(me.x, me.y);
+    // the village sounds warmer than the woods and fields around it
+    music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
     worksYard.update(dt);
     vehicles.update(dt);
     ambient.update(dt);
+    soundscape.update(dt);
     placeCamera();
     drawHud(now);
     saved += dt;
@@ -1734,6 +1756,9 @@ function moved(m, x, y, face, speed, hp, state, tag) {
     m.deadFor = 0;
     m.model.fallen = 0;
   }
+  if (state === 'fight' && m.state !== 'fight' && !dead) {
+    sfx.play(`${m.kind}-aggro`, x, y);
+  }
   Object.assign(m, {hp, state, tag, dead});
 }
 
@@ -1759,6 +1784,10 @@ function mobHit(msg) {
     return;
   }
   m.hp = msg.hp;
+  if (msg.by !== net.id()) {
+    // somebody else's blow; the hero's own sounded when swung
+    sfx.play(msg.crit ? 'crit' : 'hit', m.x, m.y);
+  }
   const at = msg.by === net.id() && screenAt(m.x, m.y, m.model.height);
   if (at) {
     hud.float(at[0], at[1], msg.crit ? `${msg.dmg}!` : `${msg.dmg}`, msg.crit || m.blow ? 'crit' : 'hit');
@@ -1778,6 +1807,7 @@ function bite(msg) {
     hitMe(m, msg.dmg);
   } else {
     strike(m.model);
+    sfx.play(`${m.kind}-bite`, m.x, m.y);
   }
 }
 
@@ -1797,6 +1827,9 @@ function kill(msg) {
   if (msg.by === net.id()) {
     die(m);
     return;
+  }
+  if (!m.dead) {
+    sfx.play(`${m.kind}-die`, m.x, m.y);
   }
   Object.assign(m, {dead: true, state: 'dead', hp: 0});
   if (me.target === m) {
@@ -1832,6 +1865,8 @@ function start(fresh) {
   running = true;
   refresh();
   save();
+  music.start();
+  hud.volumePanel(volume.get, volume.set);
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
   if (!s) {
@@ -1854,6 +1889,14 @@ document.getElementById('offline').onclick = () => {
   start(false);
 };
 let address = new URLSearchParams(location.search).get('server');
+// Playing on a server stays hidden until the public server runs: only a
+// ?server= in the address shows it, for testing.
+// ponytail: switch on for everybody by dropping this check once
+// wss://world-of-wachenroth.schirner.org/ws is up.
+if (address) {
+  document.getElementById('joinRow').hidden = false;
+  document.getElementById('chatKey').hidden = false;
+}
 try {
   address = address || localStorage.getItem(SERVER);
 } catch {
@@ -1878,6 +1921,6 @@ view.pitch = 0.45;
 requestAnimationFrame(frame);
 
 // for testing from the console
-window.wow = {renderer, scene, camera, me, mobs, npcs, items, view, get log() {
+window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, get log() {
   return log;
 }, start, Q, gainXp, net, DENS, ITEM_DENS, inDen};

@@ -3,6 +3,7 @@
  * the quest tracker, the minimap, name plates, combat text and dialogs.
  */
 
+import * as sfx from './sfx.js';
 import {ground, onGround, PX} from './world.js';
 
 const $ = id => document.getElementById(id);
@@ -109,6 +110,9 @@ export function actions(slots) {
  * @param {string=} kind 'quest', 'xp', 'combat', 'system'
  */
 export function log(text, kind = 'system') {
+  if (kind === 'say' || kind === 'guild') {
+    sfx.play('chat');
+  }
   const line = document.createElement('div');
   line.className = kind;
   line.textContent = text;
@@ -142,6 +146,9 @@ let warnTimer = 0;
  * @param {boolean=} error
  */
 export function warn(text, error = false) {
+  if (error) {
+    sfx.play('error');
+  }
   const el = $('warn');
   el.textContent = text;
   el.className = error ? 'error show' : 'show';
@@ -252,6 +259,9 @@ export function tracker(list) {
  */
 export function dialog(d) {
   const el = $('dialog');
+  if (el.hidden === !!d) {
+    sfx.play(d ? 'open' : 'close');
+  }
   el.hidden = !d;
   if (!d) {
     return;
@@ -398,4 +408,30 @@ export function roster(guild) {
     el.append(row);
   }
   el.hidden = false;
+}
+
+/**
+ * The speaker button by the minimap opens sliders for music, the world
+ * around and the effects. Neither keeps the keyboard, so Space still jumps.
+ * @param {function(string): number} get Level 0..1 of a kind.
+ * @param {function(string, number)} set
+ */
+export function volumePanel(get, set) {
+  const panel = $('volume');
+  const button = $('music');
+  const icon = () => (button.textContent = ['music', 'ambient', 'sfx'].some(k => get(k) > 0) ? '🔊' : '🔇');
+  for (const input of panel.querySelectorAll('input')) {
+    input.value = Math.round(get(input.dataset.kind) * 100);
+    input.addEventListener('input', () => {
+      set(input.dataset.kind, input.value / 100);
+      icon();
+    });
+    input.addEventListener('pointerup', () => input.blur());
+  }
+  button.addEventListener('mousedown', e => e.preventDefault());
+  button.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    button.blur();
+  });
+  icon();
 }
