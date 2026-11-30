@@ -960,7 +960,7 @@ function tintMap(g) {
     }
   }
   // stubble, olive, fresh, middle and dark green
-  const kinds = ['#e89b27', '#746c17', '#3e8711', '#2a640f', '#17420a'];
+  const kinds = ['#e89b27', '#7a6c1c', '#4e7a1c', '#3c621a', '#2a4818'];
   FIELDS.forEach((img, k) => g.drawImage(solid(img, kinds[k]), 0, 0, img.width * 2, img.height * 2));
   return data(new Uint8Array(g.getImageData(0, 0, SW, SH).data.buffer));
 }
@@ -1201,6 +1201,7 @@ const SKY_UNIFORMS = {
   sunColor: {value: new THREE.Color('#fff0c8')},
   time: {value: 0},
   tNoise: {value: NOISE},
+  tClouds: {value: paint.clouds()},
 };
 
 /**

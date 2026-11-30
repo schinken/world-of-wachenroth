@@ -87,6 +87,9 @@ export function tileNoise(n, cells, octaves, seed) {
   return out;
 }
 
+const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smooth = t => t * t * (3 - 2 * t);
+
 /**
  * Parses a colour into 0..255 channels.
  * @param {string} hex
@@ -406,29 +409,40 @@ export function dirt() {
  */
 export function rockTop() {
   const [c, g] = sheet();
-  const v = voronoi(7, 31);
+  const v = voronoi(6, 31);
+  const fine = voronoi(16, 32);
   const grain = tileNoise(N, 32, 3, 5);
   const big = tileNoise(N, 4, 3, 6);
-  const palette = ['#b4693a', '#a05a32', '#c47e48', '#8e4d2c', '#b97446', '#9c6440'].map(rgb);
+  const wx = tileNoise(N, 5, 3, 7);
+  const wy = tileNoise(N, 5, 3, 8);
+  const palette = ['#b06a3c', '#a45e34', '#bc7646', '#9a5732', '#b4703f', '#a86a44'].map(rgb);
   const img = g.createImageData(N, N);
-  for (let k = 0; k < N * N; k++) {
-    const p = palette[v.id[k] % palette.length];
-    const edge = v.f2[k] - v.f1[k];
-    // light comes from the top left: the plate's far side is lit, near side shaded
-    const len = Math.hypot(v.dx[k], v.dy[k]) || 1;
-    const facing = (v.dx[k] + v.dy[k]) / len / 1.41;
-    const bevel = Math.max(0, 1 - edge / 22) * facing * 0.35;
-    const crack = edge < 3.5 ? 0.25 + edge * 0.1 : 1;
-    const shade = (0.8 + grain[k] * 0.35 + (big[k] - 0.5) * 0.3 + bevel) * crack;
-    for (let ch = 0; ch < 3; ch++) {
-      img.data[k * 4 + ch] = Math.min(255, p[ch] * shade);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const k = y * N + x;
+      // look the plates up a little off: wavy, broken edges instead of straight ones
+      const sx = (x + Math.round((wx[k] - 0.5) * 90) + N) % N;
+      const sy = (y + Math.round((wy[k] - 0.5) * 90) + N) % N;
+      const q = sy * N + sx;
+      const p = palette[v.id[q] % palette.length];
+      const edge = v.f2[q] - v.f1[q];
+      // light from the top left: the plate's far side is lit, its near side shaded
+      const len = Math.hypot(v.dx[q], v.dy[q]) || 1;
+      const facing = (v.dx[q] + v.dy[q]) / len / 1.41;
+      const bevel = Math.max(0, 1 - edge / 26) * facing * 0.4;
+      const crack = 0.3 + 0.7 * smooth(clamp01((edge - 1.5) / 3));
+      const hair = 0.82 + 0.18 * smooth(clamp01((fine.f2[k] - fine.f1[k] - 0.8) / 2));
+      const shade = (0.8 + grain[k] * 0.35 + (big[k] - 0.5) * 0.35 + bevel) * crack * hair;
+      for (let ch = 0; ch < 3; ch++) {
+        img.data[k * 4 + ch] = Math.min(255, p[ch] * shade);
+      }
+      img.data[k * 4 + 3] = 255;
     }
-    img.data[k * 4 + 3] = 255;
   }
   g.putImageData(img, 0, 0);
   const r = rng(13);
-  cracks(g, r, 60, 90, 'rgba(50,20,10,0.45)', 1.6);
   grit(g, r, 6000, ['#6a3a1e', '#d6a070', '#7a4a2a'], 2);
+  pebbles(g, r, 40, 3, 8, ['#9a6a4a', '#7a5a48', '#b08060']);
   return repeat(c);
 }
 
@@ -607,18 +621,18 @@ export function redEarth() {
   const r = rng(17);
   mottle(g, '#8e4a2a', '#bb7444', 5, 5);
   blots(g, r, 200, 40, 120, ['200,140,90', '120,60,30', '170,100,60'], 0.3);
-  const v = voronoi(9, 57);
+  const v = voronoi(6, 57);
   const img = g.getImageData(0, 0, N, N);
   for (let k = 0; k < N * N; k++) {
     const edge = v.f2[k] - v.f1[k];
-    const f = edge < 2.5 ? 0.55 : edge < 8 ? 1.06 : 1;
+    const f = 0.76 + 0.24 * smooth(clamp01((edge - 1) / 2.5)) + (edge > 3 && edge < 9 ? 0.04 : 0);
     for (let ch = 0; ch < 3; ch++) {
       img.data[k * 4 + ch] *= f;
     }
   }
   g.putImageData(img, 0, 0);
   grit(g, r, 16000, ['#6a3418', '#c88a5a', '#a0603a', '#e0a878'], 2);
-  pebbles(g, r, 160, 3, 10, ['#9a6a4a', '#7a5a48', '#b08060', '#8a8070']);
+  pebbles(g, r, 70, 3, 8, ['#9a6a4a', '#7a5a48', '#b08060', '#8a8070']);
   clumps(g, r, 110, ['#6e5a24', '#9a8434', '#c8b45a'], 26);
   return repeat(c);
 }
@@ -668,6 +682,55 @@ export function rippleTexture() {
   }
   const t = new THREE.DataTexture(out, n, n);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
+ * Painted cumulus clouds on a see-through tile: heaps of soft round puffs,
+ * grey-blue underneath and lit warm-white on top. Alpha is the cover.
+ * @return {!THREE.DataTexture}
+ */
+export function clouds() {
+  const [c, g] = sheet();
+  const r = rng(18);
+  const puffs = [];
+  for (let k = 0; k < 11; k++) {
+    const cx = r() * N;
+    const cy = r() * N;
+    const w = 50 + r() * 120;
+    const n = 10 + ((r() * 14) | 0);
+    for (let i = 0; i < n; i++) {
+      const a = r() * TAU;
+      const d = Math.sqrt(r());
+      puffs.push([cx + Math.cos(a) * d * w, cy + Math.sin(a) * d * w * 0.4, 14 + r() * w * 0.35]);
+    }
+  }
+  // the shaded bellies first, then the lit tops a little up-sun
+  const layers = [
+    [0, 0, '150,160,190', 0.9],
+    [-0.12, -0.18, '220,224,236', 0.85],
+    [-0.22, -0.3, '255,250,240', 0.8],
+  ];
+  for (const [ox, oy, col, alpha] of layers) {
+    for (const [x, y, rad] of puffs) {
+      const rr = rad * (1 - Math.abs(oy) * 0.6);
+      tiled(x + ox * rad, y + oy * rad, rr, (px, py) => {
+        const grad = g.createRadialGradient(px, py, 0, px, py, rr);
+        grad.addColorStop(0, `rgba(${col},${alpha})`);
+        grad.addColorStop(0.6, `rgba(${col},${alpha * 0.7})`);
+        grad.addColorStop(1, `rgba(${col},0)`);
+        g.fillStyle = grad;
+        g.fillRect(px - rr, py - rr, rr * 2, rr * 2);
+      });
+    }
+  }
+  const t = new THREE.DataTexture(new Uint8Array(g.getImageData(0, 0, N, N).data.buffer), N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true;

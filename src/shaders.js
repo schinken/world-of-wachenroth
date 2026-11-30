@@ -47,7 +47,8 @@ export const GROUND_MAIN = /* glsl */ `
   vec3 tint = mix(vec3(0.5), texture2D(tTint, suv).rgb, inMap) * 2.0;
   float k = n2.x;
 
-  vec3 grass = tile(tGrass, P / 6.0, k).rgb * tint * 0.9;
+  vec3 grass = tile(tGrass, P / 6.0, k).rgb * tint * 0.8;
+  grass = mix(vec3(lum(grass)), grass, 0.85);
   // dry steppe grass towards the mountains
   float dry = smoothstep(260.0, -40.0, inner + (n1.y - 0.5) * 260.0);
   grass = mix(grass, lum(grass) * vec3(2.4, 1.6, 0.5), dry);
@@ -175,13 +176,8 @@ void main() {
 export const SKY_FRAGMENT = /* glsl */ `
 uniform vec3 top, horizon, glow, sunDir, sunColor;
 uniform float time;
-uniform sampler2D tNoise;
+uniform sampler2D tNoise, tClouds;
 varying vec3 vDir;
-
-float clouds(vec2 uv) {
-  return texture2D(tNoise, uv * 0.028).r * 0.62 + texture2D(tNoise, uv * 0.085).g * 0.26
-       + texture2D(tNoise, uv * 0.3).b * 0.12;
-}
 
 void main() {
   vec3 d = normalize(vDir);
@@ -192,18 +188,15 @@ void main() {
   col = mix(col, glow, exp(-up * 9.0) * (0.55 + 0.45 * s));
   col += sunColor * (pow(s, 6.0) * 0.18 + pow(s, 60.0) * 0.35 + smoothstep(0.9993, 0.9997, s) * 2.0);
   if (d.y > 0.0) {
-    vec2 uv = d.xz / (d.y + 0.1) + vec2(time * 0.01, time * 0.004);
-    float c = clouds(uv);
-    float c2 = clouds(uv + sunDir.xz * 0.35);
-    float cov = smoothstep(0.5, 0.66, c);
-    // thick clouds are grey underneath, their edges towards the sun bright
-    float dens = smoothstep(0.56, 0.8, c);
-    float lit = clamp((c - c2) * 6.0 + 0.6, 0.0, 1.0);
-    vec3 shade = mix(vec3(0.58, 0.6, 0.72), horizon, 0.3);
-    vec3 cloud = mix(shade, vec3(1.0, 0.97, 0.92), lit) * (1.0 - dens * 0.18);
-    cloud = mix(cloud, glow, exp(-up * 5.0) * 0.55);
-    cloud += sunColor * pow(s, 10.0) * 0.4;
-    col = mix(col, cloud, cov * smoothstep(0.0, 0.2, d.y) * 0.95);
+    vec2 uv = d.xz / (d.y + 0.12);
+    // two decks of painted clouds drifting at different speeds
+    vec4 hi = texture2D(tClouds, uv * 0.11 + vec2(time * 0.0016, time * 0.0007));
+    vec4 lo = texture2D(tClouds, mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.055 + vec2(time * 0.0028, 0.3));
+    float fade = smoothstep(0.0, 0.18, d.y);
+    vec3 tintHi = mix(hi.rgb, glow, exp(-up * 5.0) * 0.5) + sunColor * pow(s, 8.0) * 0.3;
+    vec3 tintLo = mix(lo.rgb, glow, exp(-up * 5.0) * 0.5) + sunColor * pow(s, 8.0) * 0.3;
+    col = mix(col, tintHi, hi.a * 0.4 * fade);
+    col = mix(col, tintLo, lo.a * 0.9 * fade);
   }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
