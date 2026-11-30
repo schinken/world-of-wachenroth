@@ -41,16 +41,16 @@ const CONC = '#d8d2c6';
  */
 export const WORKS = [
   {at: [1380.5, 1114.8], kind: 'hall', roof: 'mem', hex: '#f4f4f0', lights: 'lantern', n: 4, sign: [1430, 1090]},
-  {at: [1302.5, 1192.5], kind: 'hall', roof: 'fc', hex: '#aeb0ae', lights: 'rows', spans: 3},
+  {at: [1302.5, 1192.5], kind: 'hall', roof: 'fc', hex: '#8e9296', lights: 'rows', spans: 3, wall: '#ece0c6', logo: [1200, 1200]},
   {at: [1337.2, 1190], kind: 'open'},
-  {at: [1377.2, 1205], kind: 'hall', roof: 'fc', hex: '#b4b6b4', lights: 'rows', spans: 2},
+  {at: [1377.2, 1205], kind: 'hall', roof: 'fc', hex: '#94989a', lights: 'rows', spans: 2, light: [0, 0.24], wall: '#f0e6d0'},
   {at: [1491, 1240], kind: 'tower'},
   {at: [1481.9, 1242.5], kind: 'cabin'},
-  {at: [1408.8, 1261.8], kind: 'hall', roof: 'fc', hex: '#b0b2b0', lights: 'rows'},
+  {at: [1408.8, 1261.8], kind: 'hall', roof: 'fc', hex: '#8a8e92', lights: 'rows', wall: '#e8dcc2', logo: [1300, 1255]},
   {at: [1466.8, 1275.6], kind: 'hall', roof: 'fc', hex: '#c8c8c4'},
-  {at: [1484.5, 1271.3], kind: 'hall', roof: 'mem', hex: '#f2f4f4', lights: 'rows'},
-  {at: [1550.7, 1212.3], kind: 'hall', roof: 'fc', hex: '#a8aaa8', lights: 'rows', spans: 2, logo: [1640, 1200]},
-  {at: [1595.8, 1223.4], kind: 'hall', roof: 'fc', hex: '#a4a6a4', lights: 'rows'},
+  {at: [1484.5, 1271.3], kind: 'hall', roof: 'mem', hex: '#f2f4f4', lights: 'rows', wall: '#f2eee4'},
+  {at: [1550.7, 1212.3], kind: 'hall', roof: 'fc', hex: '#8c9094', lights: 'rows', spans: 2, logo: [1640, 1200], wall: '#efe5d0'},
+  {at: [1595.8, 1223.4], kind: 'hall', roof: 'fc', hex: '#868a8e', lights: 'rows', wall: '#e6ddca'},
   {at: [1623, 1206.8], kind: 'hall', roof: 'fc', hex: '#c8cac8'},
   {at: [1614.2, 1210.7], kind: 'open'},
   {at: [1514.6, 1144.5], kind: 'office', sign: 'signDepot', front: [1515, 1165], roof: '#6e7078'},
@@ -492,6 +492,15 @@ function hallWalls(p, q, base, top, cuts, o) {
       }
       if (gate) {
         no = gateIn(p, E, a + 0.35, b - 0.35, base, gh, no, o.keepDoor);
+      } else if (o.big && E.len > 12) {
+        // here and there a door, or a vent high up
+        const mid = (a + b) / 2;
+        if (k % 5 === 3 && bw > 3.5) {
+          wallDoor(p, E, mid, base, o.keepDoor);
+        } else if (k % 4 === 2 && o.ribbon && o.ribbon - 1.8 > base + o.plinth) {
+          const zv = o.ribbon - 1.7;
+          face(p.main, E, mid - 1, mid + 1, [zv, zv + 1, zv, zv + 1], 0.05, 'louvre', WHITE, [0, 1, 0, 1, 0, 1]);
+        }
       }
     }
     // pillars between the bays, a heavier one at the corner
@@ -652,6 +661,28 @@ function gateIn(p, E, s0, s1, base, gh, no, keepDoor) {
 }
 
 /**
+ * A steel door in a wall: blue, a little roof of iron over it, a warning
+ * plate beside it and a lamp.
+ * @param {!Object} p
+ * @param {!Object} E
+ * @param {number} s Middle along the wall.
+ * @param {number} base
+ * @param {function(!Array<number>, !Array<number>)} keepDoor
+ */
+function wallDoor(p, E, s, base, keepDoor) {
+  const g = groundOf(E, s);
+  if (base - g > 0.6) {
+    return;
+  }
+  face(p.main, E, s - 0.6, s + 0.6, [g - 0.1, g + 2.4, g - 0.1, g + 2.4], 0.04, 'door', WHITE, [0, 1, 0, 1, 0, 1]);
+  boxOn(p.main, E, s, 0.9, 0.7, g + 2.55, g + 2.7, 'iron', lin(BLUE));
+  face(p.detail, E, s + 0.9, s + 1.35, [g + 1.3, g + 1.75, g + 1.3, g + 1.75], 0.05, 'warn', WHITE, [0, 1, 0, 1, 0, 1]);
+  face(p.detail, E, s + 0.9, s + 1.35, [g + 1.8, g + 2.25, g + 1.8, g + 2.25], 0.05, 'order', WHITE, [0, 1, 0, 1, 0, 1]);
+  lamp(p.detail, wp(E, s, 0.05, g + 3.1), E.n);
+  keepDoor([E.A[0] + E.d[0] * s, E.A[1] + E.d[1] * s], E.n);
+}
+
+/**
  * A lamp on an iron bracket, the goblin way: a brass hood and glowing glass.
  * @param {!Object} m
  * @param {!Array<number>} p At the wall.
@@ -700,8 +731,10 @@ function spansZ(F, ext, e, rise, n) {
  * @param {string} hex
  * @param {function(): number} r
  * @param {number} cell
+ * @param {!Array<number>=} light A stretch along the hall, as parts of
+ *     its length, where the sheets are new and light.
  */
-function roofCells(m, q, F, ext, zAt, vs, tile, hex, r, cell) {
+function roofCells(m, q, F, ext, zAt, vs, tile, hex, r, cell, light) {
   const ql = q.map(([x, y]) => local(F, x, y));
   const [u0, v0, u1, v1] = ext;
   const vl = [v0];
@@ -731,8 +764,9 @@ function roofCells(m, q, F, ext, zAt, vs, tile, hex, r, cell) {
         continue;
       }
       const roll = r();
+      const f = ((ua + ub) / 2 - u0) / (u1 - u0);
       // now and then a newer sheet, or one gone rusty
-      const tint = roll < 0.05 ? lin(hex, 1.14) : roll < 0.08 ? lin(hex).map((v, i) => v * [1.04, 0.94, 0.84][i]) : vary(hex, r, 0.1);
+      const tint = light && f > light[0] && f < light[1] ? vary('#e4e4e0', r, 0.06) : roll < 0.05 ? lin(hex, 1.14) : roll < 0.08 ? lin(hex).map((v, i) => v * [1.04, 0.94, 0.84][i]) : vary(hex, r, 0.1);
       const contour = piece.map(([u, v]) => new THREE.Vector2(u, v));
       for (const tri of THREE.ShapeUtils.triangulateShape(contour, [])) {
         const pts = tri.map(k => piece[k]);
@@ -865,7 +899,7 @@ function hallRoof(p, b, q, F, ext, e, rise, n, w, r) {
   const half = (ext[3] - ext[1]) / (2 * n);
   const vs = Array.from({length: 2 * n - 1}, (_, k) => ext[1] + half * (k + 1));
   const tile = w.roof === 'mem' ? 'roofMem' : 'roofFc';
-  roofCells(p.main, q, F, ext, zAt, vs, tile, w.hex || '#b0b2b0', r, w.roof === 'mem' ? 6 : 8);
+  roofCells(p.main, q, F, ext, zAt, vs, tile, w.hex || '#b0b2b0', r, w.roof === 'mem' ? 6 : 8, w.light);
   const ql = q.map(([x, y]) => local(F, x, y));
   const grey = lin('#8a8c90');
   for (let k = 0; k < 2 * n - 1; k++) {
@@ -1048,7 +1082,7 @@ function hall(p, b, w, r, ctx, gateNo) {
   roofCells(FAR, q, F, ext, zAt, vs, w.roof === 'mem' ? 'roofMem' : 'roofFc', w.hex || '#b0b2b0', r, 24);
   gateNo = hallWalls(p, q, base, top, parapet ? null : {F, vs}, {
     big,
-    wallHex: big ? '#f2f0ea' : '#e4e0d6',
+    wallHex: w.wall || (big ? '#f2ede2' : '#e2dccc'),
     plinth: big ? Math.min(2.6, (e - base) * 0.3) : Math.min(1.2, (e - base) * 0.3),
     ribbon: big && e - base > 6.5 ? e - 2.6 : null,
     gates: big || b.a > 150,
@@ -1860,10 +1894,12 @@ function pylon(p, x, y, a) {
       rod(p.detail, [x + d[0] * k, z, y + d[1] * k], [x + d[0] * k, z + 0.18, y + d[1] * k], 0.62, 0.62, 4, 'brass', WHITE, 1, Math.PI / 4);
     }
   }
-  sign(p.main, [x, g + 3.0, y], n, 4.4, 0.69, 'signWorks', 0.2);
-  sign(p.main, [x, g + 3.0, y], [-n[0], -n[1]], 4.4, 0.69, 'signWorks', 0.2);
-  sign(p.main, [x, g + 6.6, y], n, 4.2, 3.7, 'krWord', 0.3);
-  sign(p.main, [x, g + 6.6, y], [-n[0], -n[1]], 4.2, 3.7, 'krWord', 0.3);
+  // back to back, each board a little off the other so they never fight
+  for (const k of [1, -1]) {
+    const m = [n[0] * k, n[1] * k];
+    sign(p.main, [x + m[0] * 0.14, g + 3.0, y + m[1] * 0.14], m, 4.4, 0.69, 'signWorks', 0.2);
+    sign(p.main, [x + m[0] * 0.19, g + 6.6, y + m[1] * 0.19], m, 4.2, 3.7, 'krWord', 0.3);
+  }
   block(p.main, x, y, g + 8.5, 2.5, 0.12, 0.3, a + Math.PI / 2, 'iron', lin(BLUE), 'iron');
   lamp(p.detail, [x + n[0] * 0.2, g + 8.6, y + n[1] * 0.2], n);
   lamp(p.detail, [x - n[0] * 0.2, g + 8.6, y - n[1] * 0.2], [-n[0], -n[1]]);

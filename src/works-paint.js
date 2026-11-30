@@ -480,25 +480,25 @@ function plinth() {
 function cladding() {
   const b = place('clad', 256, 256, true);
   const [x, y, w, h] = b;
-  for (let i = 0; i < w; i += 32) {
-    const grad = P.g.createLinearGradient(x + i, 0, x + i + 32, 0);
-    grad.addColorStop(0, '#d6d6d2');
-    grad.addColorStop(0.12, '#ffffff');
-    grad.addColorStop(0.3, '#f0f0ec');
-    grad.addColorStop(0.62, '#e4e4e0');
-    grad.addColorStop(0.7, '#a8a8a4');
-    grad.addColorStop(1, '#dcdcd8');
+  for (let i = 0; i < w; i += 16) {
+    const grad = P.g.createLinearGradient(x + i, 0, x + i + 16, 0);
+    grad.addColorStop(0, '#d2d2ce');
+    grad.addColorStop(0.15, '#ffffff');
+    grad.addColorStop(0.35, '#f0f0ec');
+    grad.addColorStop(0.6, '#e2e2de');
+    grad.addColorStop(0.72, '#a4a4a0');
+    grad.addColorStop(1, '#dadad6');
     P.g.fillStyle = grad;
-    P.g.fillRect(x + i, y, 32, h);
+    P.g.fillRect(x + i, y, 16, h);
   }
   dabs(b, 70, 4, 18, ['#c8c8c0', '#ffffff'], 0.16);
   streaks(b, 22, '#6a6a64', 0.22, 4);
   streaks(b, 5, '#9a5a2a', 0.3, 3);
   // fixings in two rows
   for (const yy of [y + 8, y + h * 0.5]) {
-    for (let i = 0; i < w; i += 32) {
+    for (let i = 0; i < w; i += 16) {
       P.g.fillStyle = 'rgba(40,40,40,0.55)';
-      P.g.fillRect(x + i + 24, yy, 3, 3);
+      P.g.fillRect(x + i + 11, yy, 2, 2);
     }
   }
   grime(b, 'rgba(80,80,76,0.12)', 'rgba(80,80,76,0)', 0);
@@ -568,6 +568,23 @@ function gate() {
   for (let i = 0; i < 4; i++) {
     P.g.fillRect(x + 34 + i * 50, y + 110, 34, 10);
   }
+  done();
+}
+
+/** A louvred vent in a frame, dark slats lit on top, a little rust. */
+function louvre() {
+  const b = place('louvre', 256, 128, false);
+  const [x, y, w, h] = b;
+  bevel(x, y, w, h, '#7a7e86', 6);
+  for (let k = 10; k < h - 10; k += 12) {
+    const grad = P.g.createLinearGradient(0, y + k, 0, y + k + 12);
+    grad.addColorStop(0, '#d0d4d8');
+    grad.addColorStop(0.4, '#8a8e94');
+    grad.addColorStop(1, '#2a2c30');
+    P.g.fillStyle = grad;
+    P.g.fillRect(x + 10, y + k, w - 20, 12);
+  }
+  streaks([x, y + h - 20, w, 20], 8, '#8a4a20', 0.4, 3);
   done();
 }
 
@@ -1219,7 +1236,7 @@ export function paintWorks() {
   }
   plateKR();
   banner();
-  for (const f of [door, blocksWall, belt, ironBand, hazard, roofLight, brass, gauge, grating, plaster, bronze, safety, dark, flats]) {
+  for (const f of [door, louvre, blocksWall, belt, ironBand, hazard, roofLight, brass, gauge, grating, plaster, bronze, safety, dark, flats]) {
     f();
   }
   const img = P.g.getImageData(0, 0, S, S).data;
