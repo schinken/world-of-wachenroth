@@ -313,6 +313,43 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
   plain(s, len);
 }
 
+// Where the painted frame of a modern window sits in its tile: its share
+// of the bay across, and the heights of its lintel and sill in the storey.
+const FRAMED = {modWin: [0.71, 0.806, 0.15], modTall: [0.71, 0.956, 0.02]};
+
+/**
+ * Chunky timber lintels and sills over the painted modern windows of a
+ * storey, standing out of the wall.
+ * @param {!Object} m House atlas list.
+ * @param {!Object} F
+ * @param {!Array<number>} a
+ * @param {!Array<number>} b
+ * @param {number} z0
+ * @param {number} z1
+ * @param {!Array<!Array>} list The storey's bays.
+ */
+function frames(m, F, a, b, z0, z1, list) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const du = (b[0] - a[0]) / len;
+  const dv = (b[1] - a[1]) / len;
+  const at = (s, z, o) => P(F, a[0] + du * s + dv * o, a[1] + dv * s - du * o, z);
+  const back = D(F, -dv, du);
+  for (const [b0, b1, tile] of list) {
+    const f = FRAMED[tile];
+    if (!f) {
+      continue;
+    }
+    const mid = (b0 + b1) / 2;
+    const hw = ((b1 - b0) * f[0]) / 2 + 0.12;
+    const zt = z0 + (z1 - z0) * f[1] + 0.06;
+    beam(m, at(mid - hw - 0.1, zt, 0.1), at(mid + hw + 0.1, zt, 0.1), 0.24, 'woodDark', 1, back);
+    if (f[2] > 0.05) {
+      const zs = z0 + (z1 - z0) * f[2];
+      beam(m, at(mid - hw, zs, 0.1), at(mid + hw, zs, 0.1), 0.16, 'woodLight', 1, back);
+    }
+  }
+}
+
 /**
  * Bays of width w round the given middles.
  * @param {!Array<number>} mids
@@ -1176,6 +1213,8 @@ function floHouse(b, K) {
     const c = ol[(i + 1) % ol.length];
     storey(K.low, F, a, c, HQ_G0, HQ_G1, low, tint, sh);
     storey(K.up, F, a, c, HQ_G1, HQ.eaves, up, tint, sh);
+    frames(K.tLow, F, a, c, HQ_G0, HQ_G1, low);
+    frames(K.tUp, F, a, c, HQ_G1, HQ.eaves, up);
   }
   // the bay's walls run up to its own eaves
   plinthRound(K.tLow, F, ol, HQ_G0 + 0.05, [[0, 4.65, 6.25]]);
@@ -1353,6 +1392,8 @@ function no14(K) {
   plan.forEach(([low, up], i) => {
     storey(K.low, F, ol[i], ol[(i + 1) % 4], G0, G1, low, tint, sh);
     storey(K.up, F, ol[i], ol[(i + 1) % 4], G1, N14.eaves, up, tint, sh);
+    frames(K.tLow, F, ol[i], ol[(i + 1) % 4], G0, G1, low);
+    frames(K.tUp, F, ol[i], ol[(i + 1) % 4], G1, N14.eaves, up);
   });
   plinthRound(K.tLow, F, ol, G0 + 0.05);
   timbers(K.tUp, F, ol, -0.3, N14.eaves, [G1]);
