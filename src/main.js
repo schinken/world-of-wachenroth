@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, makeBoar, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import {animate, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as houses from './houses.js';
 import * as hud from './hud.js';
 import {brazier, build as buildProps, standAt as groundAt} from './props.js';
@@ -226,6 +226,68 @@ function bubbles() {
     g.add(b);
   }
   return g;
+}
+
+// Harmless life: where the critters live, how many, and how close the hero
+// may come before they run off.
+const CRITTER_DENS = [
+  {kind: 'rabbit', x: 1150, y: 1200, r: 160, n: 10, shy: 7},
+  {kind: 'rabbit', x: 2100, y: 1000, r: 120, n: 6, shy: 7},
+  {kind: 'crow', x: 950, y: 1040, r: 70, n: 6, shy: 6},
+  {kind: 'crow', x: 1500, y: 600, r: 120, n: 5, shy: 6},
+  {kind: 'frog', x: 1153, y: 1561, r: 30, n: 6, shy: 2},
+  {kind: 'deer', x: 1700, y: 300, r: 80, n: 4, shy: 16},
+  {kind: 'deer', x: 1950, y: 1150, r: 60, n: 3, shy: 16},
+  {kind: 'sheep', x: 2150, y: 900, r: 40, n: 10, shy: 3},
+];
+const critters = [];
+for (const den of CRITTER_DENS) {
+  for (let i = 0; i < den.n; i++) {
+    const [x, y] = inDen(den);
+    const model = makeCritter(den.kind);
+    scene.add(model.root);
+    critters.push({den, model, x, y, tx: x, ty: y, face: Math.random() * TAU, wait: Math.random() * 5, flee: 0, speed: 0});
+  }
+}
+
+/**
+ * Critters wander about their den and run off when the hero comes close.
+ * @param {number} dt
+ */
+function moveCritters(dt) {
+  for (const c of critters) {
+    const d = distTo(c);
+    const shown = d < 150;
+    c.model.root.visible = shown;
+    if (!shown) {
+      continue;
+    }
+    c.speed = 0;
+    if (d < c.den.shy && !me.dead) {
+      // run straight away from the hero for a while
+      const a = Math.atan2(c.x - me.x, c.y - me.y) + (Math.random() - 0.5) * 0.6;
+      c.tx = c.x + Math.sin(a) * 12;
+      c.ty = c.y + Math.cos(a) * 12;
+      c.flee = 1.5;
+    }
+    if (c.flee > 0) {
+      c.flee -= dt;
+      walk(c, c.tx, c.ty, c.den.kind === 'crow' ? 7 : c.den.kind === 'frog' ? 2.5 : 6, dt);
+    } else if ((c.wait -= dt) <= 0) {
+      if (Math.hypot(c.tx - c.x, c.ty - c.y) < 0.3) {
+        const a = Math.random() * TAU;
+        const far = Math.random() * c.den.r;
+        c.tx = c.den.x + Math.sin(a) * far;
+        c.ty = c.den.y + Math.cos(a) * far;
+        c.wait = 2 + Math.random() * 6;
+      } else {
+        walk(c, c.tx, c.ty, c.den.kind === 'frog' ? 0.8 : 1.2, dt);
+      }
+    }
+    c.model.root.position.set(c.x, groundAt(c.x, c.y), c.y);
+    c.model.root.rotation.y = c.face;
+    animate(c.model, dt, c.speed);
+  }
 }
 
 const items = [];
@@ -1023,6 +1085,7 @@ function frame(now) {
     moveHero(dt);
     fightHero(dt);
     moveBeasts(dt);
+    moveCritters(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
     }
