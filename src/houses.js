@@ -2191,3 +2191,56 @@ export function update(x, y) {
     pos.needsUpdate = true;
   }
 }
+
+/**
+ * Pulls the camera in front of the walls of the houses you can walk into,
+ * which the camera otherwise passes through. Only the ground floor counts
+ * while the hero is inside, as the floors above are hidden then.
+ * @param {!THREE.Vector3} head Where the camera looks at.
+ * @param {!THREE.Vector3} pos The camera, moved in place.
+ */
+export function clampCamera(head, pos) {
+  for (const {b, up} of OPEN) {
+    const x0 = Math.min(head.x, pos.x);
+    const x1 = Math.max(head.x, pos.x);
+    const z0 = Math.min(head.z, pos.z);
+    const z1 = Math.max(head.z, pos.z);
+    if (x1 < b.x0 || x0 > b.x1 || z1 < b.y0 || z0 > b.y1 || !b.F) {
+      continue;
+    }
+    const top = up.visible ? b.top : b.F.base + b.F.sh;
+    const w = b.walls;
+    let best = 1;
+    for (let i = 0; i < w.length; i += 4) {
+      const t = crossAt(head.x, head.z, pos.x, pos.z, w[i], w[i + 1], w[i + 2], w[i + 3]);
+      if (t < best && head.y + (pos.y - head.y) * t < top) {
+        best = t;
+      }
+    }
+    if (best < 1) {
+      pos.lerpVectors(head, pos, Math.max(0.05, best - 0.4 / head.distanceTo(pos)));
+    }
+  }
+}
+
+/**
+ * Where along a→b the segment c→d is crossed, as a fraction, or 1.
+ * @param {number} ax
+ * @param {number} ay
+ * @param {number} bx
+ * @param {number} by
+ * @param {number} cx
+ * @param {number} cy
+ * @param {number} dx
+ * @param {number} dy
+ * @return {number}
+ */
+function crossAt(ax, ay, bx, by, cx, cy, dx, dy) {
+  const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+  if (!den) {
+    return 1;
+  }
+  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
+  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : 1;
+}
