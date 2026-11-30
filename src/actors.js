@@ -1995,6 +1995,11 @@ const CT = {
   crowHead: [256, 320, 64, 64],
   beak: [320, 320, 32, 64],
   crowLeg: [352, 320, 32, 64],
+  hen: [384, 320, 128, 64],
+  henWing: [384, 384, 128, 64],
+  henHead: [0, 448, 64, 64],
+  comb: [64, 448, 32, 32],
+  henLeg: [96, 448, 32, 64],
 };
 
 /**
@@ -2091,6 +2096,24 @@ function paintCritters() {
   }
   fill(g, CT.beak, ['#5a5a60', '#2a2a30', '#101012']);
   fill(g, CT.crowLeg, ['#3a3a3a', '#1a1a1a']);
+  // hen: red-brown with light speckles, a red comb, yellow legs and beak
+  soft(CT.hen, ['#c0703a', '#9a4a22', '#6a2e14'], ['#e0a060', '#5a2410'], 2);
+  for (let i = 0; i < 40; i++) {
+    blob(g, CT.hen[0] + rand() * CT.hen[2], CT.hen[1] + rand() * CT.hen[3], 2.5, 2, '#f0d0a0', 0.6);
+  }
+  const HW = CT.henWing;
+  fill(g, HW, ['#a85a2a', '#7a3a18']);
+  for (let i = 0; i < 12; i++) {
+    line(g, [[HW[0] + i * 11 + 4, HW[1]], [HW[0] + i * 11 + 8, HW[1] + HW[3]]], '#d89050', 3, 0.7);
+    line(g, [[HW[0] + i * 11 + 9, HW[1]], [HW[0] + i * 11 + 12, HW[1] + HW[3]]], '#4a1c08', 2, 0.6);
+  }
+  soft(CT.henHead, ['#c87a40', '#a0582a'], ['#e0a060', '#5a2410'], 2);
+  for (const u of [0.3, 0.7]) {
+    blob(g, CT.henHead[0] + u * 64, CT.henHead[1] + 30, 4, 4, '#2a1a08', 1);
+    blob(g, CT.henHead[0] + u * 64 - 1, CT.henHead[1] + 29, 1.2, 1.2, '#ffffff', 1);
+  }
+  fill(g, CT.comb, ['#f03a2a', '#b8180e']);
+  fill(g, CT.henLeg, ['#f0c040', '#c89020']);
   return texture(g);
 }
 
@@ -2371,11 +2394,19 @@ const CROW = {
 };
 
 /**
- * Builds a crow with wings that fold along the body.
+ * Builds a crow with wings that fold along the body, or a plump hen with a
+ * comb.
+ * @param {number} detail
+ * @param {boolean=} hen
  * @return {!Object}
  */
-function buildCrow(detail) {
+function buildCrow(detail, hen = false) {
   const k = kit(512, detail);
+  const t = hen
+    ? {body: CT.hen, wing: CT.henWing, head: CT.henHead, beak: CT.henLeg, leg: CT.henLeg}
+    : {body: CT.crow, wing: CT.crowWing, head: CT.crowHead, beak: CT.beak, leg: CT.crowLeg};
+  // a hen is rounder
+  const fat = hen ? 1.45 : 1;
   bone(k, 'root', null, [0, 0, 0]);
   bone(k, 'body', 'root', CROW.body);
   bone(k, 'neck', 'body', CROW.neck);
@@ -2389,13 +2420,13 @@ function buildCrow(detail) {
   bodyAlongZ(
     k,
     [
-      [-0.11, 0.19, 0.03, 0.03, 0.03, 'body'],
-      [-0.06, 0.19, 0.065, 0.07, 0.075, 'body'],
-      [0.02, 0.2, 0.075, 0.075, 0.08, 'body'],
+      [-0.11, 0.19 + (fat - 1) * 0.06, 0.03 * fat, 0.03 * fat, 0.03 * fat, 'body'],
+      [-0.06, 0.19, 0.065 * fat, 0.07 * fat, 0.075 * fat, 'body'],
+      [0.02, 0.2, 0.075 * fat, 0.075 * fat, 0.08 * fat, 'body'],
       [0.08, 0.23, 0.055, 0.055, 0.055, 'neck'],
       [0.11, 0.26, 0.045, 0.045, 0.045, 'head'],
     ],
-    {seg: 10, tile: CT.crow, cap: [true, false]}
+    {seg: 10, tile: t.body, cap: [true, false]}
   );
   bodyAlongZ(
     k,
@@ -2404,21 +2435,31 @@ function buildCrow(detail) {
       [0.13, 0.29, 0.05, 0.05, 0.045],
       [0.16, 0.285, 0.035, 0.035, 0.03],
     ],
-    {seg: 10, tile: CT.crowHead, bone: 'head', dome: 0.4}
+    {seg: 10, tile: t.head, bone: 'head', dome: 0.4}
   );
-  horn(k, [0, 0.282, 0.155], [0, -0.2, 1], 0.08, 0.026, {tile: CT.beak, bone: 'head', seg: 6});
+  horn(k, [0, 0.282, 0.155], [0, -0.2, 1], hen ? 0.045 : 0.08, 0.026, {tile: t.beak, bone: 'head', seg: 6});
+  if (hen) {
+    // the comb on top and the wattle under the beak
+    slab(k, [[-0.05, 0], [0.04, 0], [0.05, 0.03], [0.02, 0.05], [0, 0.035], [-0.02, 0.055], [-0.04, 0.035]], 0.014, {
+      tile: CT.comb,
+      bone: 'head',
+      matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0.315, 0.13),
+    });
+    loft(k, [{at: [0, 0.265, 0.165], r: 0.012}, {at: [0, 0.235, 0.16], r: 0.016}], {seg: 5, tile: CT.comb, bone: 'head'});
+  }
   // fan tail
   slab(k, [[-0.035, 0], [0.035, 0], [0.06, -0.15], [0.02, -0.17], [-0.02, -0.17], [-0.06, -0.15]], 0.012, {
-    tile: CT.crowWing,
+    tile: t.wing,
     bone: 'tail',
-    matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.2, -0.08),
+    // a hen's tail sticks up
+    matrix: new THREE.Matrix4().makeRotationX(hen ? 2.3 : Math.PI / 2).setPosition(0, hen ? 0.24 : 0.2, hen ? -0.12 : -0.08),
   });
   const flat = new THREE.Matrix4().makeRotationX(Math.PI / 2);
   for (const [sd, s] of [['L', 1], ['R', -1]]) {
     const inner = [[0.04, 0.05], [0.2, 0.04], [0.2, -0.1], [0.12, -0.12], [0.04, -0.06]].map(([x, z]) => [x * s, z]);
-    slab(k, inner, 0.012, {tile: CT.crowWing, bone: 'wing' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
+    slab(k, inner, 0.012, {tile: t.wing, bone: 'wing' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
     const outer = [[0.19, 0.04], [0.3, 0.03], [0.4, -0.02], [0.42, -0.06], [0.36, -0.07], [0.37, -0.1], [0.3, -0.1], [0.3, -0.12], [0.24, -0.11], [0.19, -0.1]].map(([x, z]) => [x * s, z]);
-    slab(k, outer, 0.01, {tile: CT.crowWing, bone: 'tip' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
+    slab(k, outer, 0.01, {tile: t.wing, bone: 'tip' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
     loft(
       k,
       [
@@ -2426,14 +2467,14 @@ function buildCrow(detail) {
         {at: [s * 0.03, 0.01, 0.01], r: 0.007},
         {at: [s * 0.03, 0.005, 0.05], r: 0.005},
       ],
-      {seg: 5, tile: CT.crowLeg, bone: 'leg' + sd}
+      {seg: 5, tile: t.leg, bone: 'leg' + sd}
     );
   }
   return finish(k);
 }
 
 /**
- * A harmless critter: 'rabbit', 'crow', 'frog', 'deer' or 'sheep'. Rabbits
+ * A harmless critter: 'rabbit', 'crow', 'frog', 'deer', 'sheep' or 'hen'. Rabbits
  * and frogs hop, deer and sheep graze, and a crow that goes faster than
  * 2.5 m/s takes off and flies about 3 m up (lower than that it hops on the
  * ground).
@@ -2452,6 +2493,11 @@ export function makeCritter(kind) {
       return Object.assign(rig('sheep', once('sheep', buildSheep, crittersPaint, DETAIL.critter), 1.3, 1.4), {stride: 1.0, halfWidth: 0.3});
     case 'crow':
       return Object.assign(rig('crow', once('crow', buildCrow, crittersPaint, DETAIL.critter), 0.7, 4), {stride: 0.25, air: 0});
+    case 'hen': {
+      const m = Object.assign(rig('hen', once('hen', d => buildCrow(d, true), crittersPaint, [0.9, 0.4]), 0.7, 4), {stride: 0.25, air: 0});
+      m.root.scale.setScalar(1.35);
+      return m;
+    }
   }
   throw new Error(`no critter ${kind}`);
 }
@@ -3175,6 +3221,8 @@ export function animate(m, dt, speed) {
       animateHop(m, dt, speed);
       return;
     case 'crow':
+    case 'hen':
+      // a hen never goes fast enough to fly
       animateBird(m, dt, speed);
       return;
   }
