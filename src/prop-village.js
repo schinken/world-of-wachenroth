@@ -1502,21 +1502,21 @@ function fronts(r) {
     const hw = (D.s1 - D.s0) / 2;
     const out = facing(D.nrm[0], D.nrm[1]);
     for (const side of [-1, 1]) {
-      const pick = r();
+      const roll = r();
       const s = sm + side * (hw + 1.7 + r() * 1.5);
       if (s < 0.8 || s > D.len - 0.8) {
         continue;
       }
-      if (pick < 0.4) {
+      if (roll < 0.4) {
         const [x, y] = by(D, s, 0.42);
         stand('flowerBox', r() < 0.7 ? 0 : 1, x, y, out, {r: 0.25, half: 0.5, gap: 0.1});
-      } else if (pick < 0.6) {
+      } else if (roll < 0.6) {
         const [x, y] = by(D, sm + side * (hw + 1.9), 0.55);
         stand('bench', r() < 0.75 ? 0 : 1, x, y, out, {r: 0.35, half: 0.7, gap: 0.2, solid: true});
-      } else if (pick < 0.8) {
+      } else if (roll < 0.8) {
         const [x, y] = by(D, s, 0.5);
         stand('flowerBox', 2, x, y, r() * TAU, {r: 0.45, gap: 0.1});
-      } else if (pick < 0.9) {
+      } else if (roll < 0.9) {
         const [x, y] = by(D, s, 0.9);
         stand(r() < 0.5 ? 'appleCrates' : 'barrelStack', 1, x, y, out + Math.PI / 2, {r: 0.6, half: 0.4, gap: 0.1, solid: true});
       }
@@ -1826,7 +1826,7 @@ function square(r) {
  * @param {function(): number} r
  */
 function streets(r) {
-  const along_ = [
+  const goods = [
     ['bench', 2, {r: 0.35, half: 0.75, solid: true}, 4],
     ['barrelStack', 2, {r: 0.6, half: 0.7, solid: true}, 3],
     ['crateStack', 2, {r: 0.6, half: 0.7, solid: true}, 3],
@@ -1849,7 +1849,7 @@ function streets(r) {
         const side = r() < 0.5 ? 1 : -1;
         const nx = (-dy / len) * side;
         const ny = (dx / len) * side;
-        const [name, n, , foot] = pick(along_, r);
+        const [name, n, , foot] = pick(goods, r);
         const off = road.w / 2 + 0.5 + foot.r + (name === 'wagon' ? 0.8 : 0);
         const x = road.p[i] + (dx * s) / len + nx * off;
         const y = road.p[i + 1] + (dy * s) / len + ny * off;
