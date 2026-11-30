@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Vehicles</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd4d8; }
+      #names { position: fixed; left: 8px; top: 8px; font: 12px monospace; color: #000; }
+    </style>
+  </head>
+  <body>
+    <div id="names"></div>
+    <script type="module">
+      // A lineup of every machine on flat ground under the game's light.
+      // In the console or shot.js: look(x, dist, yaw, pitch).
+      import * as THREE from 'three';
+      import * as vehicles from '../src/vehicles.js';
+
+      const renderer = new THREE.WebGLRenderer({antialias: true});
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      document.body.append(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#bcd4d8');
+      scene.add(new THREE.HemisphereLight('#d6ecff', '#6b5536', 1.4));
+      const sun = new THREE.DirectionalLight('#ffe0b0', 2.6);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, {left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 300});
+      sun.shadow.bias = -0.0004;
+      scene.add(sun, sun.target);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: '#a8865a'}));
+      ground.receiveShadow = true;
+      scene.add(ground);
+      const list = vehicles.lineup(scene, location.search.includes('low'));
+      document.getElementById('names').textContent = list.map(([n, x, t]) => `${n}@${Math.round(x)}:${t}`).join(' ');
+      const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2000);
+      window.list = list;
+      window.scene = scene;
+      window.look = (x, dist = 10, yaw = 0.5, pitch = 0.35, y = 1.5) => {
+        const t = new THREE.Vector3(x, y, 0);
+        camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);
+        camera.lookAt(t);
+        sun.position.set(x - 30, 50, 25);
+        sun.target.position.set(x, 0, 0);
+      };
+      window.at = name => list.find(l => l[0] === name)[1];
+      look(10);
+      let last = performance.now();
+      renderer.setAnimationLoop(now => {
+        vehicles.update((now - last) / 1000);
+        last = now;
+        renderer.render(scene, camera);
+      });
+      window.wow = true;
+    </script>
+  </body>
+</html>
