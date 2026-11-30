@@ -746,7 +746,7 @@ function rings(group, beds) {
   }
   const kinds = [...beds.keys()].filter(kind => cardReach(kind) > 0);
   const t0 = performance.now();
-  const bake = bakeImpostors(kinds, shape);
+  const bake = bakeImpostors(kinds, shape, kinds.map(kind => kind === 'palisade'));
   window.bakeMs = Math.round(performance.now() - t0);
   // the cards, all kinds in one ring: kind, when the full plant turned, and
   // whether into the full plant, and how far they reach

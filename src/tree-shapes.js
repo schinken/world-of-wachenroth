@@ -969,18 +969,20 @@ const ELEV = 0.2;
  * thrown away afterwards. Far plants are cards showing these pictures.
  * @param {!Array<string>} kinds
  * @param {function(string): !THREE.BufferGeometry} shape
+ * @param {!Array<boolean>} fixed Per kind whether its card keeps facing
+ *     ahead instead of turning to the camera, as fences do.
  * @return {!Object} color and normal textures; boxes: per kind the half
  *     width of the pictures, their bottom and top, and the height of the
- *     card seen from above as a share of that.
+ *     card seen from above as a share of that; fixed.
  */
-export function bakeImpostors(kinds, shape) {
+export function bakeImpostors(kinds, shape, fixed) {
   const rows = Math.ceil((kinds.length * VIEWS) / COLS);
   const [w, h] = [COLS * TILE, rows * TILE];
   const renderer = new THREE.WebGLRenderer({alpha: true});
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera();
   const boxes = kinds.map(kind => boxOf(shape(kind)));
-  const out = {boxes, cols: COLS, rows};
+  const out = {boxes, fixed, cols: COLS, rows};
   for (const pass of ['color', 'normal']) {
     const rt = new THREE.WebGLRenderTarget(w, h, {colorSpace: pass === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace});
     rt.scissorTest = true;
@@ -1113,6 +1115,7 @@ export function cardShape(flat) {
 function cardVertex(shader, bake, eye, billboard, shadow = false) {
   const n = bake.boxes.length;
   shader.uniforms.uBox = {value: bake.boxes.map(b => new THREE.Vector4(...b))};
+  shader.uniforms.uFixed = {value: bake.fixed.map(Number)};
   shader.uniforms.uGrid = {value: new THREE.Vector2(bake.cols, bake.rows)};
   shader.uniforms.uEye = eye;
   shader.uniforms.uTime = {
@@ -1134,10 +1137,13 @@ varying vec2 vUvB;
 varying vec2 vMirror;
 varying float vBlend;
 uniform vec4 uBox[${n}];
+uniform float uFixed[${n}];
 uniform vec2 uGrid;
 uniform vec2 uEye;
 // towards the camera, round the upright, in the plant's own frame
+// or straight ahead for kinds that keep their card fixed, like fences
 vec2 toEye() {
+  if (uFixed[int(imp.x + 0.5)] > 0.5) return vec2(0.0, 1.0);
   vec3 eye = (inverse(modelMatrix * instanceMatrix) * vec4(cameraPosition, 1.0)).xyz;
   return normalize(eye.xz + vec2(0.0, 1e-4));
 }
@@ -1176,7 +1182,9 @@ vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
   vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   float d = distance(root.xz, uEye);
   vFade = ${billboard ? `vec2(clamp((d - imp.y) / ${BAND.toFixed(1)} + 1.0, 0.0, 1.0), 1.0)` : `vec2(1.0 - full(imp.yz), clamp((imp.w - d) / ${BAND.toFixed(1)}, 0.0, 1.0))`};
-  if (${shadow ? '' : 'vFade.x <= 0.0 ||'} vFade.y <= 0.0) transformed = vec3(0.0);
+  // fixed kinds show no top
+  bool hidden = lying && uFixed[int(imp.x + 0.5)] > 0.5;
+  if (hidden || ${shadow ? '' : 'vFade.x <= 0.0 ||'} vFade.y <= 0.0) transformed = vec3(0.0);
 }`
     );
 }
@@ -1217,7 +1225,12 @@ varying float vBlend;`
         '#include <map_fragment>',
         `vec2 dx = dFdx(vMapUv) * ${bias};
 vec2 dy = dFdy(vMapUv) * ${bias};
-diffuseColor *= mix(textureGrad(map, vMapUv, dx, dy), textureGrad(map, vUvB, dx, dy), vBlend);
+// blending the two outlines would thin both, so keep what either covers,
+// coloured by both
+vec4 picA = textureGrad(map, vMapUv, dx, dy);
+vec4 picB = textureGrad(map, vUvB, dx, dy);
+vec2 cover = vec2(picA.a * (1.0 - vBlend), picB.a * vBlend);
+diffuseColor *= vec4((picA.rgb * cover.x + picB.rgb * cover.y) / max(cover.x + cover.y, 1e-4), max(picA.a * min(1.0, 2.0 - 2.0 * vBlend), picB.a * min(1.0, 2.0 * vBlend)));
 diffuseColor.a *= smoothstep(0.1, 0.45, abs(dot(normalize(vNormal), normalize(vViewPosition))));
 float dither = ${DITHER};
 if (1.0 - dither > vFade.x || dither >= vFade.y) discard;`
