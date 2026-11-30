@@ -447,59 +447,49 @@ export function rockTop() {
 }
 
 /**
- * Layers of red sandstone, as on the cliffs of a canyon: bands of red,
- * ochre and tan with dark seams and vertical cracks.
+ * Weathered red and ochre rock as on the steppe's hills: soft vertical
+ * flutes worn by the rain, lit on one side and shaded on the other, with a
+ * few faint layers across.
  * @return {!THREE.Texture}
  */
 export function rockSide() {
   const [c, g] = sheet();
   const r = rng(14);
-  const bands = [];
-  for (let y = 0; y < N;) {
-    const h = 30 + r() * 90;
-    bands.push([y, Math.min(N, y + h)]);
-    y += h;
-  }
-  bands[bands.length - 1][1] = N;
-  const palette = ['#a85a34', '#c07a4a', '#8e4a2c', '#b86e3e', '#cf9058', '#9a5636', '#7e4228'].map(rgb);
-  const colors = bands.map(() => palette[(r() * palette.length) | 0]);
-  const wave = tileNoise(N, 6, 3, 9);
+  const warp = tileNoise(N, 6, 3, 9);
   const grain = tileNoise(N, 48, 2, 10);
-  const blot = tileNoise(N, 8, 3, 11);
+  const blot = tileNoise(N, 5, 3, 11);
+  const hue = tileNoise(N, 3, 2, 12);
+  // the flutes: a sum of waves across, of a few widths, bent by the warp
+  const waves = [];
+  for (let k = 0; k < 7; k++) {
+    waves.push([2 + ((r() * 9) | 0) * (k < 3 ? 1 : 3), r() * TAU, 0.5 / (k + 1)]);
+  }
+  const red = rgb('#a8552e');
+  const ochre = rgb('#c98a4c');
   const img = g.createImageData(N, N);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
       const k = y * N + x;
-      const yy = (y + (wave[x] - 0.5) * 60 + (grain[k] - 0.5) * 6 + N) % N;
-      const b = bands.findIndex(([a, z]) => yy >= a && yy < z);
-      const [a, z] = bands[b];
-      const t = (yy - a) / (z - a);
-      // lit lip on top, shadow under the overhang at the bottom
-      let shade = 0.82 + grain[k] * 0.3 + (blot[k] - 0.5) * 0.35;
-      shade *= t < 0.08 ? 1.25 : t > 0.85 ? 0.55 + (1 - t) * 2.5 : 1 - t * 0.12;
-      const p = colors[b];
+      const u = (x + (warp[k] - 0.5) * 120) / N;
+      let ridge = 0;
+      let slope = 0;
+      for (const [f, ph, a] of waves) {
+        ridge += Math.sin(u * TAU * f + ph) * a;
+        slope += Math.cos(u * TAU * f + ph) * a * f;
+      }
+      const lit = Math.max(-1, Math.min(1, slope / 8));
+      const band = Math.sin((y / N) * TAU * 5 + warp[k] * 8) * 0.05;
+      const t = clamp01(hue[k] * 1.6 - 0.3 + ridge * 0.25);
+      let shade = 0.82 + lit * 0.22 + ridge * 0.08 + (grain[k] - 0.5) * 0.18 + (blot[k] - 0.5) * 0.3 + band;
+      shade *= ridge < -0.45 ? 0.75 : 1;
       for (let ch = 0; ch < 3; ch++) {
-        img.data[k * 4 + ch] = Math.min(255, p[ch] * shade);
+        img.data[k * 4 + ch] = Math.min(255, (red[ch] + (ochre[ch] - red[ch]) * t) * shade);
       }
       img.data[k * 4 + 3] = 255;
     }
   }
   g.putImageData(img, 0, 0);
-  // vertical cracks through single bands
-  g.lineCap = 'round';
-  for (let i = 0; i < 90; i++) {
-    const [a, z] = bands[(r() * bands.length) | 0];
-    const x = r() * N;
-    g.strokeStyle = 'rgba(40,16,8,0.55)';
-    g.lineWidth = 1.5 + r() * 2.5;
-    tiled(x, a, 20, (px, py) => {
-      g.beginPath();
-      g.moveTo(px, py + (z - a) * 0.1);
-      g.lineTo(px + (r() - 0.5) * 14, py + (z - a) * 0.95);
-      g.stroke();
-    });
-  }
-  grit(g, r, 5000, ['#5a2a14', '#e0a878'], 2);
+  grit(g, r, 4000, ['#6a3018', '#e0a878'], 2);
   return repeat(c);
 }
 

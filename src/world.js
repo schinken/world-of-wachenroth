@@ -92,8 +92,35 @@ function surveyed(x, y) {
 }
 
 /**
+ * Rounded peaks, one in every cell of 64 m, the highest wins: the lumpy
+ * hills of the steppe.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function peaks(x, y) {
+  const C = 64;
+  const ci = Math.floor(x / C);
+  const cj = Math.floor(y / C);
+  let top = 0;
+  for (let j = cj - 1; j <= cj + 1; j++) {
+    for (let i = ci - 1; i <= ci + 1; i++) {
+      const px = (i + 0.2 + hash(i, j + 501) * 0.6) * C;
+      const py = (j + 0.2 + hash(i + 502, j) * 0.6) * C;
+      const r = 32 + hash(i + 503, j) ** 2 * 70;
+      const t = Math.hypot(x - px, y - py) / r;
+      if (t < 1) {
+        // a dome with a softly pointed top
+        top = Math.max(top, (0.3 + hash(i, j + 504) ** 2 * 1.2) * r * 0.8 * (1 - t * t) ** 1.6);
+      }
+    }
+  }
+  return top;
+}
+
+/**
  * The mountains outside the map: slopes that rise the further out they lie,
- * broken in places into mesas with cliffs between flat steps.
+ * crowded with rounded peaks.
  * @param {number} x
  * @param {number} y
  * @param {number} out Metres outside the map.
@@ -103,14 +130,8 @@ function mountain(x, y, out) {
   if (out <= 0) {
     return 0;
   }
-  const base =
-    out * (0.2 + 0.4 * noise(x / 170, y / 170)) + out * 0.18 * noise(x / 40, y / 40) + out * 0.03 * noise(x / 9, y / 9);
-  const step = 24;
-  const f = base / step - Math.floor(base / step);
-  const t = clamp((f - 0.5) / 0.3, 0, 1);
-  const mesa = (Math.floor(base / step) + t * t * (3 - 2 * t)) * step;
-  const k = clamp(noise(x / 260 + 9, y / 260) * 2.4 - 0.5, 0, 1) * clamp(out / 80, 0, 1);
-  return base + (mesa - base) * k;
+  const base = out * (0.15 + 0.3 * noise(x / 170, y / 170)) + out * 0.1 * noise(x / 40, y / 40);
+  return base + peaks(x, y) * clamp((out - 10) / 90, 0, 1) + noise(x / 9, y / 9) * clamp(out / 40, 0, 1) * 1.5;
 }
 
 // Every ground vertex: the survey, gentle bumps, and the mountains.
@@ -539,8 +560,11 @@ function carve() {
   const dug = HEIGHTS.slice();
   for (const r of RIVERS) {
     const half = r.w / 2;
-    const reach = half + (r.w > 4 ? 11 : 7);
-    const deep = r.w > 4 ? 1.5 : 0.8;
+    const big = r.w > 4;
+    const deep = big ? 1.6 : 0.9;
+    // the banks rise this many metres per metre from the bed
+    const slope = big ? 0.6 : 0.4;
+    const reach = half + (deep + 5) / slope;
     for (let s = 0; s + 3 < r.pts.length; s += 2) {
       const lv0 = r.level[s / 2];
       const lv1 = r.level[s / 2 + 1];
@@ -550,9 +574,8 @@ function carve() {
         if (d >= reach) {
           return;
         }
-        const bed = lv0 + (lv1 - lv0) * t - deep;
-        const u = clamp((d - half - 0.5) / (reach - half - 0.5), 0, 1);
-        HEIGHTS[k] = Math.min(HEIGHTS[k], Math.min(dug[k], bed + (dug[k] - bed) * u * u));
+        const bed = lv0 + (lv1 - lv0) * t - deep + Math.max(0, d - half) * slope;
+        HEIGHTS[k] = Math.min(HEIGHTS[k], dug[k], bed);
       });
     }
   }
@@ -906,7 +929,7 @@ function splatMaps() {
     }
   });
   const bank = soften(layer(g, g => {
-    roads(g, r => r.t === 'river' || r.t === 'stream', r => r.w + 9);
+    roads(g, r => r.t === 'river' || r.t === 'stream', r => (r.w > 4 ? r.w + 11 : r.w + 7));
     roads(g, r => r.t === 'ditch' || r.t === 'drain', r => r.w + 1.6);
     g.lineWidth = 7;
     for (const a of WATER) {
@@ -960,7 +983,7 @@ function tintMap(g) {
     }
   }
   // stubble, olive, fresh, middle and dark green
-  const kinds = ['#e89b27', '#7a6c1c', '#4e7a1c', '#3c621a', '#2a4818'];
+  const kinds = ['#cf9a3e', '#7a6c1c', '#4e7a1c', '#3c621a', '#2a4818'];
   FIELDS.forEach((img, k) => g.drawImage(solid(img, kinds[k]), 0, 0, img.width * 2, img.height * 2));
   return data(new Uint8Array(g.getImageData(0, 0, SW, SH).data.buffer));
 }
@@ -1057,8 +1080,8 @@ const WATER_MAT = new THREE.ShaderMaterial({
       sunDir: {value: new THREE.Vector3(-0.55, 0.72, 0.42).normalize()},
       sunColor: {value: new THREE.Color('#fff0d0')},
       skyColor: {value: new THREE.Color('#9cc8e0')},
-      deep: {value: new THREE.Color('#083a52')},
-      shallow: {value: new THREE.Color('#1f8088')},
+      deep: {value: new THREE.Color('#06324a')},
+      shallow: {value: new THREE.Color('#1a7078')},
     },
   ]),
   vertexShader: WATER_VERTEX,
@@ -1088,7 +1111,7 @@ function water() {
     }
   };
   for (const r of RIVERS) {
-    const reach = r.w / 2 + (r.w > 4 ? 12 : 8);
+    const reach = r.w / 2 + (r.w > 4 ? 6 : 5);
     const speed = r.w > 4 ? 0.9 : 0.6;
     for (let s = 0; s + 3 < r.pts.length; s += 2) {
       const [ax, ay, bx, by] = [r.pts[s], r.pts[s + 1], r.pts[s + 2], r.pts[s + 3]];

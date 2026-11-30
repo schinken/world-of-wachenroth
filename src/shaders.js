@@ -59,7 +59,9 @@ export const GROUND_MAIN = /* glsl */ `
   // roads are worn darker along their edges
   dirt *= 1.0 - 0.22 * (1.0 - smoothstep(0.3, 0.85, A.r)) * step(0.02, A.r);
   vec3 yard = dirt * vec3(1.08, 1.0, 0.9);
-  vec3 bank = mix(dirt * vec3(1.25, 1.15, 0.9), tile(tDirt, P / 3.1, k).rgb * vec3(1.4, 1.3, 1.05), 0.5);
+  // pale sand and pebbles along the water
+  vec3 sandy = tile(tDirt, P / 3.1, k).rgb;
+  vec3 bank = mix(sandy, vec3(lum(sandy)) * vec3(1.95, 1.7, 1.25), 0.75);
   // the furrows' direction, not blended between neighbouring fields
   float ang = texelFetch(tSplatB, ivec2(clamp(suv, 0.0, 1.0) * vec2(textureSize(tSplatB, 0) - 1)), 0).g * 3.14159;
   mat2 turn = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
@@ -144,8 +146,8 @@ void main() {
   vec3 nrm = normalize(vec3((a.x + b.x - 1.0) * 0.7, 1.0, (a.y + b.y - 1.0) * 0.7));
   vec3 v = normalize(cameraPosition - vPos);
   float fres = pow(1.0 - max(dot(nrm, v), 0.0), 3.0);
-  vec3 col = mix(shallow, deep, smoothstep(0.1, 1.8, vDepth));
-  col = mix(col, skyColor, 0.04 + fres * 0.45);
+  vec3 col = mix(shallow, deep, smoothstep(0.1, 1.3, vDepth));
+  col = mix(col, skyColor, 0.03 + fres * 0.35);
   // painted ripple lines where the two layers of waves meet
   float line = smoothstep(0.045, 0.0, abs(a.a - b.a));
   col += line * vec3(0.55, 0.7, 0.75) * 0.13;
