@@ -1065,7 +1065,8 @@ function planStroll(a) {
     s.taken = a;
     a.seat = s;
     a.model.seat = 0.48;
-    go(a, s.x, s.y, {hold: def.hold}, {...there, act: 'sit', hold: 'mug', face: s.face, seat: s, secs: 30 + rand() * 40});
+    // walk up behind the bench, then sit down on it
+    go(a, s.x - Math.sin(s.face) * 0.6, s.y - Math.cos(s.face) * 0.6, {hold: def.hold}, {...there, act: 'sit', hold: 'mug', face: s.face, seat: s, secs: 30 + rand() * 40});
     return;
   }
   const p = standAtPlace(name);
@@ -1587,7 +1588,7 @@ function say(a, text) {
   }
   a.bubble.textContent = text;
   a.sayT = 2.5 + text.length * 0.05;
-  if (a.dist < 20) {
+  if (a.dist < 10) {
     hud.log(`${a.def.name || a.def.title} sagt: ${text}`, 'say');
   }
 }
@@ -1635,7 +1636,7 @@ function chatter(a, dt, me) {
   if (a.dist < 18) {
     say(a, pick(def.says && rand() < 0.7 ? def.says : SAY[def.group] || SAY.villager));
   }
-  a.sayIn = 25 + rand() * 35;
+  a.sayIn = 40 + rand() * 40;
 }
 
 const ray = new THREE.Raycaster();
