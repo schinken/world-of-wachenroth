@@ -1,0 +1,248 @@
+/**
+ * @fileoverview Who lives in Wachenroth, what they want done, and the quest
+ * log. No drawing here, so tools/check.js can run it in Node.
+ */
+
+// Quest givers: where they stand (a place of the map), how they look, and
+// what they say when they have nothing for you.
+export const NPCS = [
+  {
+    id: 'flo',
+    name: 'Flo',
+    title: 'Häuptling von Wachenroth',
+    poi: 'townhall',
+    look: {shirt: '#2b2b2b', vest: '#7a1f1a', pants: '#3a2a1a', beard: '#3a2a1a', hair: '#2a1f18'},
+    chat: 'Wachenroth braucht Leute wie dich. Schau dich um, irgendwer hat immer was zu tun.',
+  },
+  {
+    id: 'metzger',
+    name: 'Metzger Schorsch',
+    title: 'Fleischer',
+    poi: 'butcher',
+    look: {shirt: '#f2f2ee', apron: true, fat: true, pants: '#3a2a1a', beard: '#8a5a30', hair: '#8a5a30'},
+    chat: 'A Bratwurscht geht immer. Komm später wieder.',
+  },
+  {
+    id: 'baeck',
+    name: 'Bäck Hannes',
+    title: 'Bäcker',
+    poi: 'bakery',
+    look: {shirt: '#ffffff', hat: 'toque', pants: '#d8d0c0', apron: true, hair: '#c8a060'},
+    chat: 'Der Ofen ist heiß, die Brezn sind gleich fertig.',
+  },
+  {
+    id: 'wirtin',
+    name: 'Wirtin Rosi',
+    title: 'Gasthaus',
+    poi: 'inn',
+    look: {shirt: '#f4efe0', dress: '#2f6a3a', apron: true, hair: '#7a3a1a'},
+    chat: 'Setz dich, ein Seidla geht aufs Haus. Aber nur eins!',
+  },
+  {
+    id: 'foerster',
+    name: 'Förster Gerch',
+    title: 'Förster',
+    poi: 'forest',
+    look: {shirt: '#4a6a3a', vest: '#3a4a2a', pants: '#4a3322', hat: '#3a5a2a', beard: '#6a6a6a', hair: '#6a6a6a'},
+    chat: 'Im Steigerwald ist es ruhig geworden. Fast zu ruhig.',
+  },
+];
+
+// The quests. A goal is killing (`kill`) or picking up (`collect`) n of
+// something, or just going to see somebody (`talk`).
+export const QUESTS = [
+  {
+    id: 'welcome',
+    title: 'Ein Fremder in Wachenroth',
+    giver: 'flo',
+    ender: 'metzger',
+    needs: [],
+    goal: {kind: 'talk', what: 'metzger', n: 1},
+    task: 'Sprich mit Metzger Schorsch in der Metzgerei.',
+    text:
+      'Na, wen ham mer denn da? Ein Ork in Wachenroth! Keine Sorge, hier wird jeder gebraucht. ' +
+      'Der Metzger Schorsch hat Ärger mit den Wildschweinen. Geh rüber zur Metzgerei, er wartet schon.',
+    done: 'Flo schickt dich? Endlich einer mit ordentlich Kraft in den Armen. Ich hab Arbeit für dich.',
+    xp: 80,
+  },
+  {
+    id: 'boars',
+    title: 'Wildschweinplage',
+    giver: 'metzger',
+    ender: 'metzger',
+    needs: ['welcome'],
+    goal: {kind: 'kill', what: 'boar', n: 10, label: 'Wildschweine erlegt'},
+    task: 'Erlege 10 Wildschweine auf den Wiesen südlich vom Dorf.',
+    text:
+      'Die Wildsäu wühlen uns die ganzen Wiesen südlich vom Dorf um, bis runter zum Weiher. ' +
+      'Und meine Bratwürste machen sich auch nicht von allein. Erleg mir zehn Stück, dann reden wir weiter.',
+    done:
+      'Zehn Stück! Das gibt Bratwürste bis zur Kerwa. Der Förster Gerch droben im Steigerwald ' +
+      'hat übrigens Ärger mit Wölfen. Schau mal bei ihm vorbei, ganz im Norden.',
+    xp: 300,
+  },
+  {
+    id: 'sheaves',
+    title: 'Ohne Mehl koa Brezn',
+    giver: 'baeck',
+    ender: 'baeck',
+    needs: [],
+    goal: {kind: 'collect', what: 'sheaf', n: 8, label: 'Weizengarben'},
+    task: 'Sammle 8 Weizengarben auf dem Acker westlich vom Dorf.',
+    text:
+      'Mir ist das Mehl ausgegangen, und der Laster vom Lagerhaus steckt irgendwo im Graben. ' +
+      'Auf dem Acker westlich vom Dorf liegen noch Weizengarben. Bring mir acht, sonst gibt’s morgen keine Brezn!',
+    done: 'Acht Garben, wunderbar! Morgen früh riecht das ganze Dorf nach frischen Brezn.',
+    xp: 250,
+  },
+  {
+    id: 'carp',
+    title: 'Aischgründer Karpfen',
+    giver: 'wirtin',
+    ender: 'wirtin',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'carp', n: 5, label: 'Karpfen gefangen'},
+    task: 'Fang 5 Karpfen im Weiher südlich vom Dorf.',
+    text:
+      'Ohne Karpfen ist ein fränkisches Wirtshaus kein Wirtshaus. Im Weiher südlich vom Dorf blubbert’s ordentlich. ' +
+      'Fang mir fünf, aber gib Acht auf die Wildsäu da unten!',
+    done: 'Prachtexemplare! Die kommen heut Abend gebacken auf den Tisch.',
+    xp: 250,
+  },
+  {
+    id: 'wolves',
+    title: 'Die Wölfe vom Steigerwald',
+    giver: 'foerster',
+    ender: 'foerster',
+    needs: ['boars'],
+    goal: {kind: 'kill', what: 'wolf', n: 6, label: 'Wölfe vertrieben'},
+    task: 'Vertreibe 6 Wölfe im Wald westlich vom Förster.',
+    text:
+      'Seit dem Sommer streunen Wölfe durch meinen Wald. Die Rehe sind weg, und die Pilzsammler trauen sich nicht mehr raus. ' +
+      'Westlich von hier treiben sie sich herum. Vertreib mir sechs von ihnen.',
+    done: 'Gut gemacht. Jetzt hört man wieder die Vögel. Aber das war noch nicht alles.',
+    xp: 400,
+  },
+  {
+    id: 'keiler',
+    title: 'Der Alte Keiler',
+    giver: 'foerster',
+    ender: 'flo',
+    needs: ['wolves'],
+    goal: {kind: 'kill', what: 'keiler', n: 1, label: 'Der Alte Keiler erlegt'},
+    task: 'Erlege den Alten Keiler im Wald hinter der Mühle, dann berichte Flo.',
+    text:
+      'Die Wölfe waren nicht das eigentliche Problem. Im Wald östlich vom Dorf, hinter der Mühle, haust der Alte Keiler. ' +
+      'Riesig ist er, und älter als ich. Bring ihn zur Strecke und erzähl Flo davon. Nimm dich in Acht!',
+    done:
+      'Den Alten Keiler? Allein? Respekt. Ab heute gehörst du zu Wachenroth. ' +
+      'Die Kerwa wird dieses Jahr dir zu Ehren gefeiert!',
+    xp: 800,
+  },
+];
+
+export const quest = id => QUESTS.find(q => q.id === id);
+
+/**
+ * An empty quest log: what is under way (with progress) and what is done.
+ * @return {!Object}
+ */
+export const newLog = () => ({active: {}, done: []});
+
+/**
+ * Whether a quest can be taken now.
+ * @param {!Object} log
+ * @param {!Object} q
+ * @return {boolean}
+ */
+export function canTake(log, q) {
+  return !(q.id in log.active) && !log.done.includes(q.id) && q.needs.every(id => log.done.includes(id));
+}
+
+/**
+ * Whether a quest under way can be handed in.
+ * @param {!Object} log
+ * @param {!Object} q
+ * @return {boolean}
+ */
+export function isReady(log, q) {
+  return q.id in log.active && (q.goal.kind === 'talk' || log.active[q.id] >= q.goal.n);
+}
+
+/**
+ * Takes a quest.
+ * @param {!Object} log
+ * @param {string} id
+ */
+export function accept(log, id) {
+  if (canTake(log, quest(id))) {
+    log.active[id] = 0;
+  }
+}
+
+/**
+ * Counts a kill or a find for every quest that wants it.
+ * @param {!Object} log
+ * @param {string} what
+ * @return {!Array<!Object>} The quests that moved on.
+ */
+export function credit(log, what) {
+  const moved = [];
+  for (const id of Object.keys(log.active)) {
+    const q = quest(id);
+    if (q.goal.what === what && q.goal.kind !== 'talk' && log.active[id] < q.goal.n) {
+      log.active[id]++;
+      moved.push(q);
+    }
+  }
+  return moved;
+}
+
+/**
+ * Hands in a quest.
+ * @param {!Object} log
+ * @param {string} id
+ * @return {boolean} Whether it was ready.
+ */
+export function finish(log, id) {
+  if (!isReady(log, quest(id))) {
+    return false;
+  }
+  delete log.active[id];
+  log.done.push(id);
+  return true;
+}
+
+/**
+ * What somebody has for you: quests to hand in, quests to take, and quests
+ * still under way that end with them.
+ * @param {!Object} log
+ * @param {string} npc
+ * @return {{ready: !Array, take: !Array, busy: !Array}}
+ */
+export function offers(log, npc) {
+  return {
+    ready: QUESTS.filter(q => q.ender === npc && isReady(log, q)),
+    take: QUESTS.filter(q => q.giver === npc && canTake(log, q)),
+    busy: QUESTS.filter(q => q.ender === npc && q.id in log.active && !isReady(log, q)),
+  };
+}
+
+/**
+ * The sign over somebody's head: a gold ? to hand in, a gold ! for a new
+ * quest, a grey ? while one is under way.
+ * @param {!Object} log
+ * @param {string} npc
+ * @return {string} 'ready', 'take', 'busy' or ''.
+ */
+export function mark(log, npc) {
+  const o = offers(log, npc);
+  return o.ready.length ? 'ready' : o.take.length ? 'take' : o.busy.length ? 'busy' : '';
+}
+
+/**
+ * Experience needed to go from one level to the next.
+ * @param {number} level
+ * @return {number}
+ */
+export const xpToLevel = level => 150 * level;
