@@ -316,7 +316,7 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     const a = grid[i][0];
     const c = grid[i + 1][0];
     const drop = H.roof === 'thatch' ? 0.45 : 0.3;
-    quadT(m, [a[0], a[1] - drop, a[2]], [c[0], c[1] - drop, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
+    quadT(H.cast || m, [a[0], a[1] - drop, a[2]], [c[0], c[1] - drop, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
   }
   const cells = [];
   for (let i = 0; i < nu; i++) {
@@ -329,7 +329,7 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
       // painted shadow low on the slope, light high up
       const lo = 0.7 + (0.25 * k) / nv;
       const hi = 0.7 + (0.25 * (k + 1)) / nv;
-      quadT(m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, [lo, lo, hi, hi]);
+      quadT(H.cast || m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, [lo, lo, hi, hi]);
     }
   }
   if (H.far) {
@@ -610,7 +610,7 @@ function flatRoof(m, b, q, R, H, r) {
     const tile = `hide${(r() * 8) | 0}`;
     const tint = lin(H.hides[(r() * H.hides.length) | 0], 0.85 + r() * 0.15);
     for (const [a, c, d] of cell) {
-      poly(m, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
+      poly(H.cast, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
     }
   });
   // far away in cells twice and four times as big
@@ -1795,6 +1795,7 @@ function building(L, b, r) {
   H.lit = L.low.lit;
   H.far = L.far;
   H.vfar = L.vfar;
+  H.cast = L.up.c;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
   const top = Math.max(base + 2.4, hi + b.h);
   const n = b.k === 't' ? Math.round((top - base) / 3.5) : clamp(Math.round((top - base) / 3), 1, 4);
@@ -2173,16 +2174,16 @@ export const CHUNKS = [];
  * The lists of a sub chunk.
  * @return {!Object}
  */
-const subLists = () => ({mid: list(), detail: list(), both: list(), wall: list(), far: list(), vfar: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
+const subLists = () => ({mid: list(), cast: list(), detail: list(), both: list(), wall: list(), far: list(), vfar: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
 
 /**
  * Where a building's parts go: big pieces and lit panes (w, lit) to every
- * distance, the bays of the walls (wall) near and far, roofs and beams (t)
- * near, small things (g, d) only close by.
- * @param {!Object} C Lists: mid, both, wall, detail.
+ * distance, the bays of the walls (wall) near and far, roof patches (c) and
+ * beams, posts and trim (t) near, small things (g, d) only close by.
+ * @param {!Object} C Lists: mid, cast, both, wall, detail.
  * @return {!Object}
  */
-const target = C => ({w: C.both, wall: C.wall, t: C.mid, g: C.detail, d: C.detail, lit: C.both});
+const target = C => ({w: C.both, wall: C.wall, c: C.cast, t: C.mid, g: C.detail, d: C.detail, lit: C.both});
 
 /**
  * Grows a box [x0, y0, x1, y1] round a building, with room to spare.
@@ -2215,6 +2216,25 @@ let MAT = null;
  * @return {!THREE.Object3D}
  */
 const meshOr = (lists, shadows = true) => meshOf(lists, MAT, shadows) || new THREE.Group();
+
+/**
+ * A mesh whose shadow comes only from its first lists, the walls and roof
+ * patches, and not from the beams, posts and trim after them.
+ * @param {!Array<!Object>} casting
+ * @param {!Array<!Object>} rest
+ * @return {!THREE.Object3D}
+ */
+function shadowFirst(casting, rest) {
+  const mesh = meshOr([...casting, ...rest]);
+  if (!mesh.isMesh) {
+    return mesh;
+  }
+  const n = casting.reduce((sum, m) => sum + m.n, 0);
+  const range = mesh.geometry.drawRange;
+  mesh.onBeforeShadow = () => (range.count = n);
+  mesh.onAfterShadow = () => (range.count = Infinity);
+  return mesh;
+}
 let smoke = null;
 let light = null;
 
@@ -2260,7 +2280,7 @@ export function build(scene) {
     const C = S.subs.get(j);
     const low = target(C);
     // the floors above of a house you can walk into hide while you are in
-    const up = b.enter ? {mid: list(), both: list(), wall: list(), detail: list()} : null;
+    const up = b.enter ? {mid: list(), cast: list(), both: list(), wall: list(), detail: list()} : null;
     const L = {low, up: up ? target(up) : low, far: C.far, vfar: C.vfar};
     building(L, b, r);
     fileHouse(b);
@@ -2282,7 +2302,7 @@ export function build(scene) {
     chunk.vfar.name = 'vfar';
     group.add(chunk.far, chunk.vfar);
     for (const C of subs) {
-      const sub = {mid: meshOr([C.mid, C.wall, C.both]), detail: meshOr([C.detail]), box: C.box, close: false};
+      const sub = {mid: shadowFirst([C.wall, C.both, C.cast], [C.mid]), detail: meshOr([C.detail]), box: C.box, close: false};
       sub.mid.visible = sub.detail.visible = false;
       sub.mid.name = 'mid';
       sub.detail.name = 'detail';
@@ -2294,8 +2314,8 @@ export function build(scene) {
   }
   for (const {b, up, S} of opens) {
     const inner = list();
-    furnish(target({mid: inner, both: inner, wall: inner, detail: inner}), b, r);
-    const o = {b, chunk: S.chunk, up: meshOr([up.mid, up.wall, up.both, up.detail]), inner: meshOr([inner]), hit: false};
+    furnish(target({mid: inner, cast: inner, both: inner, wall: inner, detail: inner}), b, r);
+    const o = {b, chunk: S.chunk, up: meshOr([up.mid, up.cast, up.wall, up.both, up.detail]), inner: meshOr([inner]), hit: false};
     o.up.visible = o.inner.visible = false;
     o.up.name = 'up';
     o.inner.name = 'inner';
