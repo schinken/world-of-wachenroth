@@ -570,7 +570,8 @@ function styleOf(b, r) {
     deco: pick(['cross', 'curved', 'mann', 'cross', 'plain'], r),
     win: pick(['winRed', 'winWood', 'winCross', 'winRed', 'winShut'], r),
     door: r() < 0.7 ? 'door' : 'doorHide',
-    winEvery: r() < 0.35 ? 1 : 2,
+    // which bays have windows, repeating from the corners inwards
+    wins: pick(['w-', 'ww-', 'w', 'w-', 'w--', 'ww--'], r),
     plaster: lin(pick(PLASTER, r)),
     stone: lin(pick(STONE, r)),
     planks: lin(pick(PLANKS, r)),
@@ -663,7 +664,7 @@ function styleOf(b, r) {
     H.ground = 'stone';
     H.upper = H.gable = 'fach';
     H.deco = pick(['mann', 'curved'], r);
-    H.winEvery = 1;
+    H.wins = pick(['ww-', 'w-'], r);
     H.jetty = 0.25;
     H.post = 'postIron';
     H.flowers = true;
@@ -826,7 +827,8 @@ function roleOf(H, b, j, nb, row, gable, door, barnDoor) {
   if (nb >= 3 && k === 0) {
     return 'end';
   }
-  return (k - (nb >= 3 ? 1 : 0)) % H.winEvery === 0 ? 'win' : 'wall';
+  const w = H.wins;
+  return w[(k - (nb >= 3 ? 1 : 0) + row) % w.length] === 'w' ? 'win' : 'wall';
 }
 
 /**
@@ -997,7 +999,7 @@ function windowFrame(H, fam, A, dir, nrm, off, c0, c1, z0, sh) {
       rod(H.d, p(sm + s, 0.1, zt + 0.08 - 0.15), p(sm + s, 0.1, zt + 0.08 + 0.15), 0.25, 0.25, 6, 'logRope');
     }
   }
-  if (!H.flowers || rough) {
+  if (!H.flowers || rough || (sm * 7.3) % 1 < 0.4) {
     return;
   }
   const ex = [dir[0] * hw, 0, dir[1] * hw];
@@ -1661,7 +1663,7 @@ function building(L, b, r) {
     R.rise = R.rad * 1.4 + 1;
     R.o = 0.4;
     H.round = true;
-    H.winEvery = 4;
+    H.wins = 'w---';
     H.bayW = 1.2;
     H.bands = r() < 0.5;
   }
@@ -1767,7 +1769,7 @@ function hut(b, R, H, r) {
   H.bayW = 1.4;
   H.post = 'log';
   H.bands = false;
-  H.winEvery = 3;
+  H.wins = 'w--';
   return ellipse(R, 10);
 }
 
