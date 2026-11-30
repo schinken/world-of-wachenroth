@@ -1,0 +1,1101 @@
+/**
+ * @fileoverview World of Wachenroth: the scene, the hero, the villagers, the
+ * beasts, fighting, quests and the game loop.
+ */
+
+import * as THREE from 'three';
+import {animate, makeBoar, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import * as hud from './hud.js';
+import * as Q from './quests.js';
+import * as world from './world.js';
+
+const {POI, W, H, groundAt, clamp} = world;
+const TAU = Math.PI * 2;
+
+// ------------------------------------------------------------------ scene
+
+const renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+document.getElementById('game').append(renderer.domElement);
+
+const scene = new THREE.Scene();
+const HAZE = new THREE.Color('#bcd4d8');
+scene.fog = new THREE.Fog(HAZE, 180, 820);
+scene.background = HAZE;
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2400);
+const sky = world.sky(HAZE);
+scene.add(sky);
+scene.add(new THREE.HemisphereLight('#d6ecff', '#6b5536', 1.4));
+const sun = new THREE.DirectionalLight('#ffe0b0', 2.6);
+// late afternoon, from the south-west
+const SUN = new THREE.Vector3(-0.55, 0.72, 0.42).normalize().multiplyScalar(220);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, {left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 500});
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.05;
+scene.add(sun, sun.target);
+world.build(scene);
+
+/** Fits the picture to the window. */
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+// ------------------------------------------------------------------- hero
+
+const SAVE = 'world-of-wachenroth';
+const me = {
+  name: 'Gromsch',
+  x: 0,
+  y: 0,
+  lift: 0, // height above the ground while jumping
+  climb: 0,
+  face: 0,
+  level: 1,
+  xp: 0,
+  hp: 105,
+  maxHp: 105,
+  rage: 0,
+  target: null,
+  auto: false,
+  swing: 0,
+  gcd: 0,
+  strikeCd: 0,
+  bandageCd: 0,
+  heal: 0, // health still to come from a bandage
+  calm: 99, // seconds since the last blow
+  cast: null,
+  dead: false,
+  speed: 0,
+  model: makeOrc(),
+};
+let log = Q.newLog();
+scene.add(me.model.root);
+
+const maxHp = level => 80 + 25 * level;
+const weapon = () => [8 + 3 * me.level, 12 + 4 * me.level];
+const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
+
+// ------------------------------------------------------------ villagers
+
+const npcs = Q.NPCS.map(d => {
+  const [x, y] = world.freeSpot(...POI[d.poi], 1.5);
+  const model = makeVillager(d.look);
+  scene.add(model.root);
+  const [bx, by] = world.freeSpot(x + 2.5, y + 1, 0.6);
+  scene.add(world.banner(bx, by));
+  const npc = {...d, x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
+  model.root.userData.owner = npc;
+  return npc;
+});
+
+// ----------------------------------------------------------------- beasts
+
+// Where the beasts live: centre, radius, how many.
+const DENS = [
+  {kind: 'boar', x: 1250, y: 1330, r: 150, n: 16},
+  {kind: 'wolf', x: 1620, y: 120, r: 100, n: 10},
+  {kind: 'keiler', x: 2040, y: 1070, r: 4, n: 1},
+];
+
+/**
+ * What a kind of beast is like at a level.
+ * @param {string} kind
+ * @param {number} level
+ * @return {!Object}
+ */
+function beastStats(kind, level) {
+  const elite = kind === 'keiler';
+  return {
+    name: kind === 'boar' ? 'Wildschwein' : kind === 'wolf' ? 'Steigerwaldwolf' : 'Der Alte Keiler',
+    maxHp: Math.round((40 + 22 * level) * (elite ? 2.5 : 1)),
+    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * (elite ? 1.2 : 1))),
+    aggro: kind === 'wolf' ? 13 : kind === 'keiler' ? 16 : 9,
+    run: kind === 'wolf' ? 7.2 : 6.4,
+    respawn: elite ? 60 : 25,
+    size: elite ? 1.6 : 0.8,
+    elite,
+  };
+}
+
+/**
+ * A free spot somewhere in a den.
+ * @param {!Object} den
+ * @return {!Array<number>}
+ */
+function inDen(den) {
+  for (let i = 0; i < 50; i++) {
+    const a = Math.random() * TAU;
+    const d = Math.sqrt(Math.random()) * den.r;
+    const x = den.x + Math.cos(a) * d;
+    const y = den.y + Math.sin(a) * d;
+    if (!world.blocked(x, y, 1)) {
+      return [x, y];
+    }
+  }
+  return world.freeSpot(den.x, den.y);
+}
+
+/**
+ * Puts a beast back into its den, alive and whole.
+ * @param {!Object} m
+ */
+function spawn(m) {
+  const [x, y] = inDen(m.den);
+  const levels = m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : [6, 6];
+  m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
+  Object.assign(m, beastStats(m.kind, m.level));
+  Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
+  Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1});
+  m.model.fallen = 0;
+  m.model.root.visible = true;
+  m.plate.querySelector('b').textContent = m.name;
+}
+
+const mobs = [];
+for (const den of DENS) {
+  for (let i = 0; i < den.n; i++) {
+    const model = den.kind === 'wolf' ? makeWolf() : makeBoar(den.kind === 'keiler');
+    const m = {kind: den.kind, den, model, face: Math.random() * TAU, speed: 0};
+    m.plate = hud.plate('', 'hostile');
+    model.root.userData.owner = m;
+    scene.add(model.root);
+    spawn(m);
+    mobs.push(m);
+  }
+}
+
+// ------------------------------------------------------- things to gather
+
+const ITEM_DENS = [
+  {what: 'sheaf', x: 955, y: 1040, r: 55, n: 12},
+  {what: 'carp', x: 1153, y: 1561, r: 0, n: 6},
+];
+
+/**
+ * A golden sheaf of wheat.
+ * @return {!THREE.Group}
+ */
+function sheaf() {
+  const g = new THREE.Group();
+  const straw = new THREE.MeshLambertMaterial({color: '#e0b84a', flatShading: true, emissive: '#3a2a00'});
+  for (let i = 0; i < 5; i++) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.3, 5), straw);
+    c.position.set(Math.cos(i * 1.3) * 0.15, 0.6, Math.sin(i * 1.3) * 0.15);
+    c.rotation.set(Math.sin(i) * 0.25, 0, Math.cos(i) * 0.25);
+    c.castShadow = true;
+    g.add(c);
+  }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 4, 8), new THREE.MeshLambertMaterial({color: '#8a4a20'}));
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.55;
+  g.add(band);
+  return g;
+}
+
+/**
+ * A ring of bubbles where the carp are.
+ * @return {!THREE.Group}
+ */
+function bubbles() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({color: '#ffffff', emissive: '#5a7a8a', flatShading: true});
+  for (let i = 0; i < 7; i++) {
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.12 + (i % 3) * 0.05, 0), mat);
+    b.position.set(Math.cos(i) * 0.6, 0.4, Math.sin(i * 1.7) * 0.6);
+    g.add(b);
+  }
+  return g;
+}
+
+const items = [];
+for (const den of ITEM_DENS) {
+  for (let i = 0; i < den.n; i++) {
+    let x;
+    let y;
+    if (den.what === 'carp') {
+      // spread over the pond
+      const a = (i / den.n) * TAU;
+      [x, y] = [den.x + Math.cos(a) * 18, den.y + Math.sin(a) * 9];
+    } else {
+      [x, y] = inDen(den);
+    }
+    const model = den.what === 'carp' ? bubbles() : sheaf();
+    const item = {what: den.what, x, y, model, away: 0, name: den.what === 'carp' ? 'Karpfenschwarm' : 'Weizengarbe'};
+    model.position.set(x, groundAt(x, y), y);
+    model.rotation.y = Math.random() * TAU;
+    model.userData.owner = item;
+    item.plate = hud.plate(item.name, 'item');
+    scene.add(model);
+    items.push(item);
+  }
+}
+const wanted = what => Object.keys(log.active).some(id => Q.quest(id).goal.what === what && !Q.isReady(log, Q.quest(id)));
+
+// ----------------------------------------------------------------- camera
+
+const view = {yaw: 0, pitch: 0.35, dist: 11};
+
+/** Puts the camera behind the hero and the sun's shadows around them. */
+function placeCamera() {
+  const head = new THREE.Vector3(me.x, groundAt(me.x, me.y) + me.lift + 2.2, me.y);
+  const back = Math.cos(view.pitch) * view.dist;
+  const pos = new THREE.Vector3(
+    head.x - Math.sin(view.yaw) * back,
+    head.y + Math.sin(view.pitch) * view.dist,
+    head.z - Math.cos(view.yaw) * back
+  );
+  pos.y = Math.max(pos.y, groundAt(pos.x, pos.z) + 0.8);
+  camera.position.copy(pos);
+  camera.lookAt(head);
+  sky.position.copy(pos);
+  sun.target.position.copy(head);
+  sun.position.copy(head).add(SUN);
+}
+
+/**
+ * Where a point of the world shows on the screen, or null when behind.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} up Height above the ground.
+ * @return {?Array<number>}
+ */
+function screenAt(x, y, up) {
+  const v = new THREE.Vector3(x, groundAt(x, y) + up, y).project(camera);
+  if (v.z > 1) {
+    return null;
+  }
+  return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+}
+
+// ------------------------------------------------------------------ input
+
+const keys = new Set();
+let drag = null;
+let mouseRun = false;
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') {
+    return;
+  }
+  keys.add(e.code);
+  if (!running) {
+    return;
+  }
+  switch (e.code) {
+    case 'Digit1':
+      attack();
+      break;
+    case 'Digit2':
+      heavyBlow();
+      break;
+    case 'Digit3':
+      bandage();
+      break;
+    case 'Tab':
+      e.preventDefault();
+      targetNearest();
+      break;
+    case 'KeyF':
+      interactNearest();
+      break;
+    case 'Escape':
+      if (!document.getElementById('dialog').hidden) {
+        hud.dialog(null);
+      } else {
+        select(null);
+      }
+      break;
+  }
+});
+addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('blur', () => keys.clear());
+const canvas = renderer.domElement;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  drag = {x: e.clientX, y: e.clientY, moved: 0, button: e.button};
+  canvas.setPointerCapture(e.pointerId);
+  mouseRun = e.buttons === 3;
+});
+canvas.addEventListener('pointermove', e => {
+  if (!drag) {
+    return;
+  }
+  const dx = e.clientX - drag.x;
+  const dy = e.clientY - drag.y;
+  drag.moved += Math.abs(dx) + Math.abs(dy);
+  drag.x = e.clientX;
+  drag.y = e.clientY;
+  view.yaw -= dx * 0.006;
+  view.pitch = clamp(view.pitch + dy * 0.005, -0.2, 1.35);
+  if (drag.button === 2) {
+    me.face = view.yaw;
+  }
+  mouseRun = e.buttons === 3;
+});
+canvas.addEventListener('pointerup', e => {
+  if (drag && drag.moved < 6) {
+    click(e.clientX, e.clientY, drag.button === 2);
+  }
+  drag = null;
+  mouseRun = false;
+});
+canvas.addEventListener('wheel', e => {
+  view.dist = clamp(view.dist * (e.deltaY > 0 ? 1.1 : 0.9), 4, 40);
+});
+
+const ray = new THREE.Raycaster();
+/**
+ * What was clicked: a beast, a villager or something to gather.
+ * @param {number} x
+ * @param {number} y
+ * @param {boolean} right Right click acts at once: attack, talk, gather.
+ */
+function click(x, y, right) {
+  ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
+  const roots = [...npcs, ...mobs.filter(m => !m.dead), ...items.filter(i => !i.away && wanted(i.what))].map(o =>
+    o.model.root || o.model
+  );
+  const hit = ray.intersectObjects(roots, true)[0];
+  let o = hit && hit.object;
+  while (o && !o.userData.owner) {
+    o = o.parent;
+  }
+  const owner = o && o.userData.owner;
+  if (!owner) {
+    if (!right) {
+      select(null);
+    }
+    return;
+  }
+  if (owner.what) {
+    gather(owner);
+    return;
+  }
+  select(owner);
+  if (owner.poi) {
+    talk(owner);
+  } else if (right) {
+    attack();
+  }
+}
+
+// -------------------------------------------------------------- targeting
+
+/**
+ * Picks a target, or none.
+ * @param {?Object} o
+ */
+function select(o) {
+  if (me.target !== o) {
+    me.auto = false;
+  }
+  me.target = o;
+}
+
+/** Targets the nearest living beast in front, as Tab does. */
+function targetNearest() {
+  let best = null;
+  let score = Infinity;
+  for (const m of mobs) {
+    const d = Math.hypot(m.x - me.x, m.y - me.y);
+    if (m.dead || d > 40 || m === me.target) {
+      continue;
+    }
+    const ahead = Math.cos(Math.atan2(m.x - me.x, m.y - me.y) - view.yaw);
+    const s = d * (2 - ahead);
+    if (s < score) {
+      score = s;
+      best = m;
+    }
+  }
+  if (best) {
+    select(best);
+  }
+}
+
+const reach = m => 2.4 + m.size;
+const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
+
+/** Starts swinging at the target. */
+function attack() {
+  if (!me.target || me.target.poi || me.target.dead) {
+    targetNearest();
+  }
+  if (!me.target || me.target.poi || me.target.dead) {
+    hud.warn('Kein Ziel', true);
+    return;
+  }
+  me.auto = true;
+}
+
+/** Wuchtschlag: a heavy blow for 20 rage. */
+function heavyBlow() {
+  const t = me.target;
+  if (me.dead || !t || t.poi || t.dead) {
+    hud.warn('Kein Ziel', true);
+    return;
+  }
+  if (me.gcd > 0 || me.strikeCd > 0) {
+    hud.warn('Noch nicht bereit', true);
+    return;
+  }
+  if (me.rage < 20) {
+    hud.warn('Nicht genug Wut', true);
+    return;
+  }
+  if (distTo(t) > reach(t)) {
+    hud.warn('Zu weit entfernt', true);
+    return;
+  }
+  me.rage -= 20;
+  me.gcd = 1.5;
+  me.strikeCd = 4;
+  me.auto = true;
+  strike(me.model);
+  hurt(t, Math.round(roll(weapon()) * 1.6 + 6), true);
+}
+
+/** Verband: heals 40 % over six seconds. */
+function bandage() {
+  if (me.dead || me.bandageCd > 0) {
+    hud.warn('Noch nicht bereit', true);
+    return;
+  }
+  me.bandageCd = 40;
+  me.heal = me.maxHp * 0.4;
+  hud.log('Du legst einen Verband an.', 'combat');
+}
+
+/**
+ * Hits a beast.
+ * @param {!Object} m
+ * @param {number} dmg
+ * @param {boolean=} special
+ */
+function hurt(m, dmg, special = false) {
+  if (m.dead || m.state === 'home') {
+    hud.warn('Ausgewichen');
+    return;
+  }
+  const crit = Math.random() < 0.1;
+  const n = crit ? dmg * 2 : dmg;
+  m.hp -= n;
+  m.state = 'fight';
+  me.calm = 0;
+  const at = screenAt(m.x, m.y, m.model.height);
+  if (at) {
+    hud.float(at[0], at[1], crit ? `${n}!` : `${n}`, crit || special ? 'crit' : 'hit');
+  }
+  if (m.hp <= 0) {
+    die(m);
+  }
+}
+
+/**
+ * A beast falls: experience, quest credit, and back to its den later.
+ * @param {!Object} m
+ */
+function die(m) {
+  m.dead = true;
+  m.state = 'dead';
+  m.hp = 0;
+  me.auto = false;
+  const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.elite ? 3 : 1));
+  hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
+  for (const q of Q.credit(log, m.kind)) {
+    progressed(q);
+  }
+  gainXp(gain);
+}
+
+/**
+ * Tells how far a quest has come.
+ * @param {!Object} q
+ */
+function progressed(q) {
+  const n = log.active[q.id];
+  hud.warn(`${q.goal.label}: ${n}/${q.goal.n}`);
+  if (n >= q.goal.n) {
+    hud.log(`${q.title} abgeschlossen. Zurück zu ${Q.NPCS.find(p => p.id === q.ender).name}!`, 'quest');
+  }
+  refresh();
+}
+
+/**
+ * Experience, and maybe a new level.
+ * @param {number} n
+ */
+function gainXp(n) {
+  if (!n) {
+    return;
+  }
+  me.xp += n;
+  const at = screenAt(me.x, me.y, 3);
+  if (at) {
+    hud.float(at[0], at[1] - 30, `+${n} EP`, 'xp');
+  }
+  while (me.xp >= Q.xpToLevel(me.level) && me.level < 20) {
+    me.xp -= Q.xpToLevel(me.level);
+    me.level++;
+    me.maxHp = maxHp(me.level);
+    me.hp = me.maxHp;
+    hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
+    hud.log(`Glückwunsch, du hast Stufe ${me.level} erreicht!`, 'quest');
+    glow = 1.2;
+  }
+  save();
+}
+
+/**
+ * A beast hits the hero.
+ * @param {!Object} m
+ */
+function hitMe(m) {
+  const dmg = roll(m.hit);
+  me.hp -= dmg;
+  me.rage = Math.min(100, me.rage + 5);
+  me.calm = 0;
+  me.cast = null;
+  strike(m.model);
+  const at = screenAt(me.x, me.y, 2.6);
+  if (at) {
+    hud.float(at[0], at[1], `-${dmg}`, 'hurt');
+  }
+  if (me.hp <= 0) {
+    me.hp = 0;
+    me.dead = true;
+    me.auto = false;
+    me.model.fallen = 1;
+    hud.dead(true);
+    for (const b of mobs) {
+      if (b.state === 'fight') {
+        b.state = 'home';
+      }
+    }
+  }
+}
+
+document.querySelector('#dead button').onclick = () => {
+  // back at the churchyard, a bit shaky
+  [me.x, me.y] = world.freeSpot(...POI.cemetery, 0.7);
+  me.dead = false;
+  me.hp = Math.round(me.maxHp * 0.6);
+  me.rage = 0;
+  me.model.fallen = 0;
+  hud.dead(false);
+  hud.log('Du erwachst am Friedhof.', 'system');
+};
+
+// ----------------------------------------------------------------- quests
+
+/**
+ * Talks to a villager: hand in, take or ask about a quest.
+ * @param {!Object} npc
+ */
+function talk(npc) {
+  if (distTo(npc) > 7) {
+    hud.warn('Zu weit entfernt', true);
+    return;
+  }
+  talking = npc;
+  const o = Q.offers(log, npc.id);
+  if (o.ready.length) {
+    const q = o.ready[0];
+    hud.dialog({
+      title: q.title,
+      text: q.done,
+      xp: q.xp,
+      buttons: [{label: 'Quest abschließen', act: () => handIn(npc, q)}],
+    });
+  } else if (o.take.length) {
+    const q = o.take[0];
+    hud.dialog({
+      title: q.title,
+      text: q.text,
+      goal: q.task,
+      xp: q.xp,
+      buttons: [{label: 'Annehmen', act: () => take(npc, q)}, {label: 'Ablehnen'}],
+    });
+  } else if (o.busy.length) {
+    const q = o.busy[0];
+    hud.dialog({title: q.title, text: `Und, wie läuft’s? ${q.task}`, buttons: [{label: 'Bin dran'}]});
+  } else {
+    hud.dialog({title: npc.name, text: npc.chat, buttons: [{label: 'Servus'}]});
+  }
+}
+let talking = null;
+
+/**
+ * Takes a quest. A talk quest to the same person ends at once.
+ * @param {!Object} npc
+ * @param {!Object} q
+ */
+function take(npc, q) {
+  Q.accept(log, q.id);
+  hud.log(`Quest angenommen: ${q.title}`, 'quest');
+  refresh();
+  hud.dialog(null);
+  save();
+}
+
+/**
+ * Hands a quest in, then shows what else the villager has.
+ * @param {!Object} npc
+ * @param {!Object} q
+ */
+function handIn(npc, q) {
+  if (!Q.finish(log, q.id)) {
+    return;
+  }
+  hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
+  gainXp(q.xp);
+  refresh();
+  if (Q.mark(log, npc.id) === 'take' || Q.mark(log, npc.id) === 'ready') {
+    talk(npc);
+  } else {
+    hud.dialog(null);
+  }
+  if (!Object.keys(log.active).length && log.done.length === Q.QUESTS.length) {
+    hud.banner('Held von Wachenroth', 'Alle Quests erledigt. Danke fürs Spielen!');
+  }
+}
+
+/** Redraws the quest tracker. */
+function refresh() {
+  hud.tracker(
+    Object.keys(log.active).map(id => {
+      const q = Q.quest(id);
+      const ready = Q.isReady(log, q);
+      const end = Q.NPCS.find(n => n.id === q.ender).name;
+      return {
+        title: q.title,
+        ready,
+        line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${log.active[id]}/${q.goal.n}`,
+      };
+    })
+  );
+}
+
+/**
+ * Starts gathering something, with a cast bar.
+ * @param {!Object} item
+ */
+function gather(item) {
+  if (!wanted(item.what) || item.away) {
+    return;
+  }
+  if (distTo(item) > (item.what === 'carp' ? 7 : 4)) {
+    hud.warn('Zu weit entfernt', true);
+    return;
+  }
+  me.cast = {item, t: 0, total: item.what === 'carp' ? 2.5 : 1.5, label: item.what === 'carp' ? 'Angeln' : 'Sammeln'};
+}
+
+/** F: talk to or gather whatever is closest. */
+function interactNearest() {
+  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what))]
+    .map(o => [o, distTo(o)])
+    .sort((a, b) => a[1] - b[1])[0];
+  if (!near || near[1] > 7) {
+    hud.warn('Niemand in der Nähe', true);
+    return;
+  }
+  if (near[0].what) {
+    gather(near[0]);
+  } else {
+    select(near[0]);
+    talk(near[0]);
+  }
+}
+
+// ------------------------------------------------------------ save & load
+
+/** Keeps the hero in the browser. */
+function save() {
+  try {
+    localStorage.setItem(SAVE, JSON.stringify({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log}));
+  } catch {
+    // private window: play on without saving
+  }
+}
+
+/**
+ * The saved hero, if any.
+ * @return {?Object}
+ */
+function load() {
+  try {
+    return JSON.parse(localStorage.getItem(SAVE));
+  } catch {
+    return null;
+  }
+}
+
+// ------------------------------------------------------------------- loop
+
+let running = false;
+let glow = 0;
+const ring = new THREE.Mesh(
+  new THREE.TorusGeometry(1, 0.08, 4, 24),
+  new THREE.MeshBasicMaterial({color: '#ffd24a', transparent: true})
+);
+ring.rotation.x = Math.PI / 2;
+scene.add(ring);
+
+/**
+ * Walks, jumps and bumps into things.
+ * @param {number} dt
+ */
+function moveHero(dt) {
+  if (me.dead) {
+    me.speed = 0;
+    return;
+  }
+  if (keys.has('ArrowLeft')) {
+    view.yaw += 2.2 * dt;
+  }
+  if (keys.has('ArrowRight')) {
+    view.yaw -= 2.2 * dt;
+  }
+  const ahead = (keys.has('KeyW') || keys.has('ArrowUp') || mouseRun ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
+  const side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  const fx = Math.sin(view.yaw);
+  const fy = Math.cos(view.yaw);
+  let dx = fx * ahead - fy * side;
+  let dy = fy * ahead + fx * side;
+  const len = Math.hypot(dx, dy);
+  me.speed = 0;
+  if (len > 0) {
+    me.cast = null;
+    const speed = ahead < 0 && !side ? 4.5 : 8;
+    dx /= len;
+    dy /= len;
+    me.face = ahead < 0 && !side ? view.yaw : Math.atan2(dx, dy);
+    [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, 0.6);
+    me.x = clamp(me.x, 15, W - 15);
+    me.y = clamp(me.y, 15, H - 15);
+    me.speed = speed;
+  } else if (me.target && me.auto && !me.target.dead) {
+    me.face = Math.atan2(me.target.x - me.x, me.target.y - me.y);
+  }
+  if (keys.has('Space') && me.lift === 0) {
+    me.climb = 7;
+  }
+  me.lift = Math.max(0, me.lift + me.climb * dt);
+  me.climb = me.lift > 0 ? me.climb - 20 * dt : 0;
+}
+
+/**
+ * Swings, rage, healing and gathering.
+ * @param {number} dt
+ */
+function fightHero(dt) {
+  me.swing -= dt;
+  me.gcd -= dt;
+  me.strikeCd -= dt;
+  me.bandageCd -= dt;
+  me.calm += dt;
+  if (me.dead) {
+    return;
+  }
+  if (me.heal > 0) {
+    const h = Math.min(me.heal, me.maxHp * 0.4 * (dt / 6));
+    me.heal -= h;
+    me.hp = Math.min(me.maxHp, me.hp + h);
+  }
+  if (me.calm > 5) {
+    me.hp = Math.min(me.maxHp, me.hp + me.maxHp * 0.05 * dt);
+    me.rage = Math.max(0, me.rage - 4 * dt);
+  }
+  const t = me.target;
+  if (me.auto && t && !t.dead && me.swing <= 0 && distTo(t) <= reach(t)) {
+    me.swing = 2.2;
+    me.rage = Math.min(100, me.rage + 9);
+    strike(me.model);
+    hurt(t, roll(weapon()));
+  }
+  if (me.cast) {
+    me.cast.t += dt;
+    if (me.cast.t >= me.cast.total) {
+      const it = me.cast.item;
+      me.cast = null;
+      if (wanted(it.what) && !it.away) {
+        it.away = 30;
+        for (const q of Q.credit(log, it.what)) {
+          progressed(q);
+        }
+        save();
+      }
+    }
+  }
+}
+
+/**
+ * The beasts: graze, notice the hero, chase, bite, give up and go home.
+ * @param {number} dt
+ */
+function moveBeasts(dt) {
+  for (const m of mobs) {
+    m.speed = 0;
+    const d = distTo(m);
+    if (m.dead) {
+      m.deadFor += dt;
+      m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
+      m.model.root.visible = m.deadFor < 10;
+      if (m.deadFor > m.respawn) {
+        if (me.target === m) {
+          select(null);
+        }
+        spawn(m);
+      }
+    } else if (m.state === 'idle') {
+      m.wait -= dt;
+      if (m.wait <= 0) {
+        const step = Math.hypot(m.tx - m.x, m.ty - m.y);
+        if (step < 0.5) {
+          const a = Math.random() * TAU;
+          m.tx = m.hx + Math.cos(a) * Math.random() * 14;
+          m.ty = m.hy + Math.sin(a) * Math.random() * 14;
+          m.wait = 2 + Math.random() * 5;
+        } else {
+          walk(m, m.tx, m.ty, 1.6, dt);
+        }
+      }
+      if (!me.dead && d < m.aggro && me.level <= m.level + 4) {
+        m.state = 'fight';
+        hud.log(`${m.name} greift dich an!`, 'combat');
+      }
+    } else if (m.state === 'fight') {
+      me.calm = Math.min(me.calm, 0);
+      if (me.dead || Math.hypot(m.x - m.hx, m.y - m.hy) > 55) {
+        m.state = 'home';
+      } else if (d > reach(m) - 0.4) {
+        walk(m, me.x, me.y, m.run, dt);
+        m.swing = Math.max(m.swing, 0.6);
+      } else {
+        m.face = Math.atan2(me.x - m.x, me.y - m.y);
+        m.swing -= dt;
+        if (m.swing <= 0) {
+          m.swing = 2;
+          hitMe(m);
+        }
+      }
+    } else if (m.state === 'home') {
+      m.hp = m.maxHp;
+      walk(m, m.hx, m.hy, 11, dt);
+      if (Math.hypot(m.x - m.hx, m.y - m.hy) < 1) {
+        m.state = 'idle';
+        m.tx = m.x;
+        m.ty = m.y;
+      }
+    }
+    const shown = d < 240;
+    m.model.root.visible = shown && (!m.dead || m.deadFor < 10);
+    if (shown) {
+      m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
+      m.model.root.rotation.y = m.face;
+      animate(m.model, dt, m.speed);
+    }
+  }
+}
+
+/**
+ * Walks a beast towards a point.
+ * @param {!Object} m
+ * @param {number} x
+ * @param {number} y
+ * @param {number} speed
+ * @param {number} dt
+ */
+function walk(m, x, y, speed, dt) {
+  const dx = x - m.x;
+  const dy = y - m.y;
+  const d = Math.hypot(dx, dy);
+  if (d < 0.05) {
+    return;
+  }
+  const s = Math.min(d, speed * dt);
+  m.x += (dx / d) * s;
+  m.y += (dy / d) * s;
+  m.face = Math.atan2(dx, dy);
+  m.speed = speed;
+}
+
+/**
+ * Name plates, unit frames, action bar, minimap.
+ * @param {number} now
+ */
+function drawHud(now) {
+  hud.frame('unit', {name: me.name, level: me.level, hp: me.hp, maxHp: me.maxHp, rage: me.rage, icon: '🪓'});
+  const t = me.target;
+  hud.frame(
+    'target',
+    t && {
+      name: t.name,
+      level: t.poi ? '' : t.level,
+      hp: t.poi ? 100 : t.hp,
+      maxHp: t.poi ? 100 : t.maxHp,
+      hostile: !t.poi,
+      elite: t.elite,
+      icon: t.poi ? '🧑' : t.kind === 'wolf' ? '🐺' : '🐗',
+    }
+  );
+  hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
+  const hasTarget = t && !t.poi && !t.dead;
+  hud.actions([
+    {left: 0, total: 1, ok: hasTarget, active: me.auto},
+    {left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20},
+    {left: me.bandageCd, total: 40, ok: me.hp < me.maxHp},
+  ]);
+  hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
+  for (const n of npcs) {
+    const d = distTo(n);
+    hud.place(n.plate, d < 70 ? screenAt(n.x, n.y, n.model.height) : null, {
+      mark: Q.mark(log, n.id),
+      selected: t === n,
+    });
+  }
+  for (const m of mobs) {
+    const d = distTo(m);
+    hud.place(m.plate, !m.dead && d < 45 ? screenAt(m.x, m.y, m.model.height * (m.elite ? 1.8 : 1)) : null, {
+      hp: m.hp / m.maxHp,
+      selected: t === m,
+    });
+    if (!m.dead) {
+      m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
+    }
+  }
+  for (const it of items) {
+    const show = !it.away && wanted(it.what);
+    it.model.visible = show;
+    hud.place(it.plate, show && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
+    it.model.rotation.y += 0.01;
+    it.model.position.y = groundAt(it.x, it.y) + (it.what === 'carp' ? 0.1 + Math.sin(now / 300) * 0.1 : 0);
+  }
+  hud.minimap(
+    me.x,
+    me.y,
+    me.face,
+    npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(log, n.id)}))
+  );
+}
+
+let last = performance.now();
+let saved = 0;
+/**
+ * One frame.
+ * @param {number} now
+ */
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (running) {
+    moveHero(dt);
+    fightHero(dt);
+    moveBeasts(dt);
+    for (const it of items) {
+      it.away = Math.max(0, it.away - dt);
+    }
+    for (const n of npcs) {
+      const d = distTo(n);
+      if (d < 12) {
+        n.face += Math.atan2(Math.sin(Math.atan2(me.x - n.x, me.y - n.y) - n.face), Math.cos(Math.atan2(me.x - n.x, me.y - n.y) - n.face)) * Math.min(1, dt * 4);
+      }
+      n.model.root.position.set(n.x, groundAt(n.x, n.y), n.y);
+      n.model.root.rotation.y = n.face;
+      animate(n.model, dt, 0);
+    }
+    if (talking && distTo(talking) > 9) {
+      hud.dialog(null);
+      talking = null;
+    }
+    me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
+    me.model.root.rotation.y = me.face;
+    animate(me.model, dt, me.speed);
+    glow = Math.max(0, glow - dt);
+    ring.visible = glow > 0;
+    ring.position.set(me.x, groundAt(me.x, me.y) + 0.3 + (1.2 - glow) * 2, me.y);
+    ring.scale.setScalar(1 + (1.2 - glow) * 2);
+    ring.material.opacity = glow;
+    placeCamera();
+    drawHud(now);
+    saved += dt;
+    if (saved > 5) {
+      saved = 0;
+      save();
+    }
+  }
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ start
+
+/**
+ * Leaves the title screen and puts the hero into the world.
+ * @param {boolean} fresh Start over instead of loading the saved hero.
+ */
+function start(fresh) {
+  const s = !fresh && load();
+  me.name = document.getElementById('name').value.trim().slice(0, 16) || 'Gromsch';
+  if (s) {
+    Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
+    log = s.log;
+  } else {
+    log = Q.newLog();
+    const flo = npcs.find(n => n.id === 'flo');
+    [me.x, me.y] = world.freeSpot(flo.x + 6, flo.y + 4, 0.7);
+    me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
+  }
+  view.yaw = me.face;
+  me.maxHp = me.hp = maxHp(me.level);
+  document.getElementById('title').hidden = true;
+  document.getElementById('hud').hidden = false;
+  running = true;
+  refresh();
+  save();
+  hud.banner('Wachenroth', 'Steigerwald');
+  hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
+  if (!s) {
+    hud.log('Flo hat Arbeit für dich: Rechtsklick auf ihn oder F drücken.', 'quest');
+  }
+}
+
+const saveGame = load();
+if (saveGame) {
+  document.getElementById('name').value = saveGame.name;
+  document.getElementById('play').textContent = `Weiterspielen (Stufe ${saveGame.level})`;
+  document.getElementById('fresh').hidden = false;
+}
+document.getElementById('play').onclick = () => start(false);
+document.getElementById('fresh').onclick = () => start(true);
+// a slow fly-over behind the title screen
+me.x = POI.church[0];
+me.y = POI.church[1];
+view.dist = 160;
+view.pitch = 0.45;
+(function titleCam() {
+  if (running) {
+    view.dist = 11;
+    view.pitch = 0.35;
+    return;
+  }
+  view.yaw += 0.0015;
+  placeCamera();
+  requestAnimationFrame(titleCam);
+})();
+requestAnimationFrame(frame);
+
+// for testing from the console
+window.wow = {me, mobs, npcs, items, view, get log() {
+  return log;
+}, start, Q, gainXp};

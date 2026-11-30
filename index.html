@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>World of Wachenroth</title>
+    <link rel="icon" href="data:," />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      :root {
+        --gold: #e8c060;
+        --gold-dark: #8a6a2a;
+        --panel: rgba(12, 8, 6, 0.78);
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #000;
+        font-family: Alegreya, Georgia, serif;
+        color: #f2e6c8;
+        user-select: none;
+      }
+      #game canvas {
+        display: block;
+      }
+      [hidden] {
+        display: none !important;
+      }
+
+      /* title */
+      #title {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.1), rgba(0, 0, 0, 0.75));
+      }
+      #title h1 {
+        margin: 0;
+        font-family: Cinzel, serif;
+        font-weight: 800;
+        font-size: clamp(40px, 8vw, 96px);
+        line-height: 0.95;
+        text-align: center;
+        background: linear-gradient(#fff3c0, #e8b040 55%, #8a4a10);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 4px 0 #2a1406) drop-shadow(0 0 24px rgba(255, 140, 20, 0.5));
+      }
+      #title h1 small {
+        display: block;
+        font-size: 0.32em;
+        letter-spacing: 0.4em;
+      }
+      #title p {
+        margin: 0 0 18px;
+        font-size: 20px;
+        color: #f0d8a0;
+        text-shadow: 0 2px 4px #000;
+      }
+      #title input {
+        font: 20px Alegreya, serif;
+        padding: 8px 12px;
+        width: 260px;
+        text-align: center;
+        background: rgba(0, 0, 0, 0.6);
+        border: 2px solid var(--gold-dark);
+        color: #fff;
+        border-radius: 4px;
+      }
+      button {
+        font-family: Cinzel, serif;
+        font-weight: 600;
+        font-size: 18px;
+        padding: 10px 28px;
+        color: #ffd870;
+        background: linear-gradient(#a8201a, #5a0c08);
+        border: 2px solid var(--gold);
+        border-radius: 5px;
+        cursor: pointer;
+        text-shadow: 0 1px 2px #000;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+      }
+      button:hover,
+      button:focus-visible {
+        background: linear-gradient(#c8302a, #7a1410);
+        outline: none;
+      }
+      button.plain {
+        background: none;
+        border: none;
+        box-shadow: none;
+        font-size: 14px;
+        color: #c8b080;
+      }
+      #title .keys {
+        position: absolute;
+        bottom: 20px;
+        font-size: 15px;
+        color: #c8b890;
+        text-align: center;
+        padding: 0 16px;
+      }
+
+      /* frames */
+      .frame {
+        position: fixed;
+        top: 14px;
+        left: 14px;
+        width: 250px;
+        padding: 8px 10px 8px 76px;
+        background: var(--panel);
+        border: 2px solid var(--gold-dark);
+        border-radius: 34px 8px 8px 34px;
+      }
+      #target {
+        left: 280px;
+      }
+      .frame .portrait {
+        position: absolute;
+        left: 4px;
+        top: 50%;
+        transform: translateY(-50%);
+        width: 62px;
+        height: 62px;
+        border-radius: 50%;
+        border: 3px solid var(--gold);
+        background: radial-gradient(#5a4030, #1a100a);
+        display: grid;
+        place-items: center;
+        font-size: 30px;
+      }
+      .frame.elite .portrait {
+        border-color: #ffd84a;
+        box-shadow: 0 0 12px #ffd84a;
+      }
+      .frame .lvl {
+        position: absolute;
+        left: 2px;
+        bottom: -2px;
+        min-width: 24px;
+        height: 24px;
+        padding: 0 4px;
+        border-radius: 12px;
+        background: #1a1008;
+        border: 2px solid var(--gold);
+        font: 700 13px/20px Alegreya, serif;
+        text-align: center;
+        color: #ffd870;
+      }
+      .frame .name {
+        font: 700 16px Alegreya, serif;
+        margin-bottom: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .frame.hostile .name {
+        color: #ff6a5a;
+      }
+      .bar {
+        position: relative;
+        height: 16px;
+        margin-top: 3px;
+        background: rgba(0, 0, 0, 0.7);
+        border: 1px solid #000;
+        border-radius: 2px;
+        overflow: hidden;
+      }
+      .bar i {
+        position: absolute;
+        inset: 0 auto 0 0;
+        background: linear-gradient(#5ce04a, #1a8a14);
+        transition: width 0.15s;
+      }
+      .bar.rage i {
+        background: linear-gradient(#ff4a3a, #8a0c08);
+      }
+      .bar span {
+        position: relative;
+        display: block;
+        font: 700 11px/16px Alegreya, serif;
+        text-align: center;
+        text-shadow: 0 1px 1px #000;
+      }
+
+      /* minimap */
+      #minimap {
+        position: fixed;
+        top: 12px;
+        right: 14px;
+        text-align: center;
+      }
+      #minimap .zone {
+        font: 600 14px Cinzel, serif;
+        color: #ffd870;
+        text-shadow: 0 1px 2px #000;
+        margin-bottom: 4px;
+      }
+      #minimap canvas {
+        width: 170px;
+        height: 170px;
+        border-radius: 50%;
+        border: 4px solid var(--gold-dark);
+        box-shadow: 0 0 0 2px #000, 0 4px 12px rgba(0, 0, 0, 0.6);
+      }
+
+      /* quest tracker */
+      #tracker {
+        position: fixed;
+        top: 230px;
+        right: 16px;
+        width: 250px;
+        text-shadow: 0 1px 2px #000, 0 0 4px #000;
+      }
+      #tracker h3 {
+        margin: 0 0 6px;
+        font: 600 15px Cinzel, serif;
+        color: #ffd870;
+      }
+      #tracker div {
+        margin-bottom: 8px;
+      }
+      #tracker b {
+        display: block;
+        color: #ffd200;
+        font-size: 15px;
+      }
+      #tracker span {
+        display: block;
+        padding-left: 10px;
+        font-size: 14px;
+      }
+      #tracker .ready span {
+        color: #8aff6a;
+      }
+
+      /* chat */
+      #chat {
+        position: fixed;
+        left: 14px;
+        bottom: 96px;
+        width: min(420px, 60vw);
+        max-height: 170px;
+        overflow-y: auto;
+        font-size: 14px;
+        text-shadow: 0 1px 2px #000;
+        scrollbar-width: none;
+      }
+      #chat .quest {
+        color: #ffd200;
+      }
+      #chat .xp {
+        color: #b0a0ff;
+      }
+      #chat .combat {
+        color: #ff9a7a;
+      }
+      #chat .system {
+        color: #ffe8a0;
+      }
+
+      /* action bar and xp */
+      #bar {
+        position: fixed;
+        left: 50%;
+        bottom: 22px;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 6px;
+        padding: 6px;
+        background: var(--panel);
+        border: 2px solid var(--gold-dark);
+        border-radius: 6px;
+      }
+      #bar div {
+        position: relative;
+        width: 52px;
+        height: 52px;
+        border: 2px solid #6a5a3a;
+        border-radius: 4px;
+        background: radial-gradient(#4a3a2a, #1a120a);
+        display: grid;
+        place-items: center;
+        font-size: 28px;
+        cursor: pointer;
+      }
+      #bar div::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: conic-gradient(rgba(0, 0, 0, 0.7) var(--cd, 0deg), transparent 0);
+      }
+      #bar div.off {
+        filter: grayscale(0.8) brightness(0.6);
+      }
+      #bar div.on {
+        border-color: #ffd84a;
+        box-shadow: 0 0 10px #ffd84a;
+      }
+      #bar kbd {
+        position: absolute;
+        top: 1px;
+        right: 4px;
+        font: 700 12px Alegreya, serif;
+        color: #fff;
+        text-shadow: 0 1px 1px #000;
+      }
+      #bar small {
+        position: absolute;
+        bottom: -18px;
+        font-size: 11px;
+        white-space: nowrap;
+        color: #e0d0a0;
+        text-shadow: 0 1px 1px #000;
+      }
+      #xp {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 14px;
+        margin: 0;
+        border-radius: 0;
+        border: 0;
+        border-top: 1px solid var(--gold-dark);
+      }
+      #xp i {
+        background: linear-gradient(#b06aff, #4a1a9a);
+      }
+      #xp span {
+        font-size: 10px;
+        line-height: 14px;
+      }
+
+      /* center texts */
+      #warn {
+        position: fixed;
+        top: 18%;
+        left: 0;
+        right: 0;
+        text-align: center;
+        font: 700 20px Alegreya, serif;
+        color: #ffd200;
+        text-shadow: 0 2px 3px #000;
+        opacity: 0;
+        transition: opacity 0.3s;
+        pointer-events: none;
+      }
+      #warn.show {
+        opacity: 1;
+      }
+      #warn.error {
+        color: #ff3a2a;
+      }
+      #banner {
+        position: fixed;
+        top: 24%;
+        left: 0;
+        right: 0;
+        text-align: center;
+        pointer-events: none;
+        opacity: 0;
+      }
+      #banner.show {
+        animation: banner 4.5s ease-out;
+      }
+      #banner b {
+        display: block;
+        font: 800 clamp(32px, 6vw, 64px) Cinzel, serif;
+        color: #ffd870;
+        text-shadow: 0 3px 0 #3a1a04, 0 0 20px rgba(255, 160, 40, 0.6);
+      }
+      #banner span {
+        font: 600 20px Cinzel, serif;
+        color: #f0e0b0;
+        text-shadow: 0 2px 3px #000;
+      }
+      @keyframes banner {
+        0% {
+          opacity: 0;
+          transform: scale(0.9);
+        }
+        12%,
+        70% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      /* name plates and floating combat text */
+      #plates {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+      .plate {
+        position: absolute;
+        left: 0;
+        top: 0;
+        text-align: center;
+        white-space: nowrap;
+        text-shadow: 0 1px 2px #000, 0 0 3px #000;
+      }
+      .plate b {
+        display: block;
+        font-size: 14px;
+      }
+      .plate small {
+        display: block;
+        font-size: 12px;
+        color: #d8e8c8;
+      }
+      .plate.npc b {
+        color: #7fdc4a;
+      }
+      .plate.hostile b {
+        color: #ff5a4a;
+      }
+      .plate.item b {
+        color: #ffe27a;
+      }
+      .plate.selected b {
+        text-decoration: underline;
+      }
+      .plate .hp {
+        display: none;
+        width: 90px;
+        height: 7px;
+        margin: 2px auto 0;
+        background: #000;
+        border: 1px solid #000;
+      }
+      .plate.hurt .hp,
+      .plate.selected.hostile .hp {
+        display: block;
+      }
+      .plate .hp i {
+        display: block;
+        height: 100%;
+        background: #d82a1a;
+      }
+      .plate .mark {
+        display: block;
+        font: 800 38px/1 Cinzel, serif;
+        font-style: normal;
+        -webkit-text-stroke: 2px #2a1a00;
+        color: #ffd200;
+      }
+      .plate[data-mark='take'] .mark::before {
+        content: '!';
+      }
+      .plate[data-mark='ready'] .mark::before {
+        content: '?';
+      }
+      .plate[data-mark='busy'] .mark::before {
+        content: '?';
+        color: #b0b0b0;
+      }
+      .float {
+        position: absolute;
+        font: 800 24px Alegreya, serif;
+        color: #fff;
+        text-shadow: 0 2px 2px #000;
+        animation: float 1.3s ease-out forwards;
+      }
+      .float.crit {
+        font-size: 34px;
+        color: #ffd200;
+      }
+      .float.hurt {
+        color: #ff3a2a;
+      }
+      .float.xp {
+        color: #c8a0ff;
+        font-size: 20px;
+      }
+      @keyframes float {
+        to {
+          transform: translateY(-70px);
+          opacity: 0;
+        }
+      }
+
+      /* quest dialog */
+      #dialog {
+        position: fixed;
+        left: 30px;
+        top: 130px;
+        width: min(400px, calc(100vw - 32px));
+        max-height: calc(100vh - 260px);
+        overflow-y: auto;
+        padding: 20px 24px;
+        color: #2a1a08;
+        background: linear-gradient(#efe0b8, #d9c08a);
+        border: 3px solid #6a4a1a;
+        border-radius: 6px;
+        box-shadow: inset 0 0 40px rgba(120, 80, 20, 0.4), 0 6px 20px rgba(0, 0, 0, 0.7);
+        user-select: text;
+      }
+      #dialog h2 {
+        margin: 0 0 10px;
+        font: 800 22px Cinzel, serif;
+        color: #3a1a04;
+      }
+      #dialog h3 {
+        margin: 14px 0 4px;
+        font: 600 16px Cinzel, serif;
+        color: #5a2a04;
+      }
+      #dialog p {
+        margin: 0;
+        font-size: 17px;
+        line-height: 1.35;
+      }
+      #dialog .buttons {
+        display: flex;
+        gap: 10px;
+        margin-top: 18px;
+        justify-content: flex-end;
+      }
+      #dialog button {
+        font-size: 15px;
+        padding: 7px 16px;
+      }
+
+      /* cast bar, death */
+      #cast {
+        position: fixed;
+        left: 50%;
+        bottom: 140px;
+        width: 260px;
+        height: 20px;
+        transform: translateX(-50%);
+        border: 2px solid var(--gold-dark);
+      }
+      #cast i {
+        background: linear-gradient(#ffd84a, #c07a10);
+      }
+      #cast span {
+        line-height: 18px;
+        font-size: 13px;
+      }
+      #dead {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        background: rgba(40, 40, 50, 0.55);
+        backdrop-filter: grayscale(1);
+        font: 800 36px Cinzel, serif;
+        color: #e8e0d0;
+        text-shadow: 0 2px 4px #000;
+      }
+      @media (max-width: 700px) {
+        #target {
+          left: 14px;
+          top: 96px;
+        }
+        #tracker,
+        #chat {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+
+    <div id="title">
+      <h1>World of<br />Wachenroth<small>Steigerwald</small></h1>
+      <p>Ein Ork kommt ins Dorf. Die Wildsäu sind gewarnt.</p>
+      <input id="name" maxlength="16" value="Gromsch" aria-label="Name deines Helden" />
+      <button id="play">Spielen</button>
+      <button id="fresh" class="plain" hidden>Neuen Helden beginnen</button>
+      <div class="keys">
+        WASD laufen · Maus ziehen: Kamera · Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln ·
+        1 2 3 Fähigkeiten · Tab: nächstes Ziel · F: reden/sammeln · Leertaste: springen
+      </div>
+    </div>
+
+    <div id="hud" hidden>
+      <div id="plates"></div>
+      <div id="unit" class="frame friendly">
+        <div class="portrait"></div>
+        <div class="lvl"></div>
+        <div class="name"></div>
+        <div class="bar hp"><i></i><span></span></div>
+        <div class="bar rage"><i></i><span></span></div>
+      </div>
+      <div id="target" class="frame" hidden>
+        <div class="portrait"></div>
+        <div class="lvl"></div>
+        <div class="name"></div>
+        <div class="bar hp"><i></i><span></span></div>
+        <div class="bar rage"><i></i><span></span></div>
+      </div>
+      <div id="minimap"><div class="zone">Wachenroth</div><canvas width="170" height="170"></canvas></div>
+      <div id="tracker"></div>
+      <div id="chat"></div>
+      <div id="warn"></div>
+      <div id="banner"></div>
+      <div id="cast" class="bar" hidden><i></i><span></span></div>
+      <div id="bar">
+        <div title="Angriff (1)" onclick="dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit1'}))">
+          ⚔️<kbd>1</kbd><small>Angriff</small>
+        </div>
+        <div title="Wuchtschlag: 20 Wut (2)" onclick="dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit2'}))">
+          🪓<kbd>2</kbd><small>Wuchtschlag</small>
+        </div>
+        <div title="Verband: heilt 40 % (3)" onclick="dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit3'}))">
+          🩹<kbd>3</kbd><small>Verband</small>
+        </div>
+      </div>
+      <div id="xp" class="bar"><i></i><span></span></div>
+      <div id="dialog" hidden></div>
+      <div id="dead" hidden>Du bist gestorben<button>Am Friedhof erwachen</button></div>
+    </div>
+
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>

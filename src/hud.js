@@ -1,0 +1,306 @@
+/**
+ * @fileoverview The screen around the world: unit frames, the action bar,
+ * the quest tracker, the minimap, name plates, combat text and dialogs.
+ */
+
+import {ground, onGround, PX} from './world.js';
+
+const $ = id => document.getElementById(id);
+
+/**
+ * Fills a unit frame: name, level, health and rage.
+ * @param {string} id 'unit' or 'target'
+ * @param {?Object} u name, level, hp, maxHp, rage (optional), kind
+ */
+export function frame(id, u) {
+  const el = $(id);
+  el.hidden = !u;
+  if (!u) {
+    return;
+  }
+  el.className = `frame ${u.hostile ? 'hostile' : 'friendly'} ${u.elite ? 'elite' : ''}`;
+  el.querySelector('.name').textContent = u.name;
+  el.querySelector('.lvl').textContent = u.elite ? `${u.level}+` : u.level;
+  el.querySelector('.portrait').textContent = u.icon;
+  bar(el.querySelector('.hp'), u.hp, u.maxHp);
+  const rage = el.querySelector('.rage');
+  rage.hidden = u.rage === undefined;
+  if (u.rage !== undefined) {
+    bar(rage, u.rage, 100);
+  }
+}
+
+/**
+ * Sets a bar's fill and number.
+ * @param {!Element} el
+ * @param {number} v
+ * @param {number} max
+ */
+function bar(el, v, max) {
+  el.firstElementChild.style.width = `${(100 * Math.max(0, v)) / max}%`;
+  el.lastElementChild.textContent = `${Math.max(0, Math.ceil(v))} / ${max}`;
+}
+
+/**
+ * The purple experience bar along the bottom.
+ * @param {number} xp
+ * @param {number} need
+ * @param {number} level
+ */
+export function xp(xp, need, level) {
+  bar($('xp'), xp, need);
+  $('xp').lastElementChild.textContent = `Stufe ${level} · ${xp} / ${need} EP`;
+}
+
+/**
+ * Shows the cooldowns and what can be used on the action bar.
+ * @param {!Array<{left: number, total: number, ok: boolean}>} slots
+ */
+export function actions(slots) {
+  slots.forEach((s, i) => {
+    const el = $('bar').children[i];
+    el.style.setProperty('--cd', s.left > 0 ? `${(360 * s.left) / s.total}deg` : '0deg');
+    el.classList.toggle('off', !s.ok);
+    el.classList.toggle('on', !!s.active);
+  });
+}
+
+/**
+ * A line in the chat box.
+ * @param {string} text
+ * @param {string=} kind 'quest', 'xp', 'combat', 'system'
+ */
+export function log(text, kind = 'system') {
+  const line = document.createElement('div');
+  line.className = kind;
+  line.textContent = text;
+  const chat = $('chat');
+  chat.append(line);
+  while (chat.children.length > 40) {
+    chat.firstChild.remove();
+  }
+  chat.scrollTop = chat.scrollHeight;
+}
+
+let warnTimer = 0;
+/**
+ * Yellow or red text in the middle of the screen, like "Zu weit entfernt".
+ * @param {string} text
+ * @param {boolean=} error
+ */
+export function warn(text, error = false) {
+  const el = $('warn');
+  el.textContent = text;
+  el.className = error ? 'error show' : 'show';
+  clearTimeout(warnTimer);
+  warnTimer = setTimeout(() => (el.className = ''), 2200);
+}
+
+/**
+ * Big golden words: a zone name or a new level.
+ * @param {string} text
+ * @param {string=} sub
+ */
+export function banner(text, sub = '') {
+  const el = $('banner');
+  el.innerHTML = '';
+  const big = document.createElement('b');
+  big.textContent = text;
+  const small = document.createElement('span');
+  small.textContent = sub;
+  el.append(big, small);
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+}
+
+/**
+ * A number or word that floats up from a spot on the screen.
+ * @param {number} x
+ * @param {number} y
+ * @param {string} text
+ * @param {string} kind 'hit', 'crit', 'hurt', 'heal', 'xp'
+ */
+export function float(x, y, text, kind) {
+  const el = document.createElement('div');
+  el.className = `float ${kind}`;
+  el.textContent = text;
+  el.style.left = `${x + (Math.random() - 0.5) * 40}px`;
+  el.style.top = `${y}px`;
+  $('plates').append(el);
+  setTimeout(() => el.remove(), 1300);
+}
+
+/**
+ * A name plate over somebody's head.
+ * @param {string} name
+ * @param {string} kind 'npc', 'hostile', 'item'
+ * @param {string=} title
+ * @return {!Element}
+ */
+export function plate(name, kind, title = '') {
+  const el = document.createElement('div');
+  el.className = `plate ${kind}`;
+  el.innerHTML = '<i class="mark"></i><b></b><small></small><div class="hp"><i></i></div>';
+  el.querySelector('b').textContent = name;
+  el.querySelector('small').textContent = title ? `<${title}>` : '';
+  $('plates').append(el);
+  return el;
+}
+
+/**
+ * Puts a name plate on the screen, or hides it.
+ * @param {!Element} el
+ * @param {?Array<number>} at Screen x, y, or null to hide.
+ * @param {!Object=} o mark ('take', 'ready', 'busy'), hp fraction, selected
+ */
+export function place(el, at, o = {}) {
+  if (!at) {
+    el.style.display = 'none';
+    return;
+  }
+  el.style.display = '';
+  el.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`;
+  el.dataset.mark = o.mark || '';
+  el.classList.toggle('selected', !!o.selected);
+  el.classList.toggle('hurt', o.hp !== undefined && o.hp < 1);
+  if (o.hp !== undefined) {
+    el.querySelector('.hp i').style.width = `${o.hp * 100}%`;
+  }
+}
+
+/**
+ * The quests under way, on the right side of the screen.
+ * @param {!Array<{title: string, line: string, ready: boolean}>} list
+ */
+export function tracker(list) {
+  const el = $('tracker');
+  el.innerHTML = list.length ? '<h3>Quests</h3>' : '';
+  for (const q of list) {
+    const box = document.createElement('div');
+    box.className = q.ready ? 'ready' : '';
+    const title = document.createElement('b');
+    title.textContent = q.title;
+    const line = document.createElement('span');
+    line.textContent = q.line;
+    box.append(title, line);
+    el.append(box);
+  }
+}
+
+/**
+ * The quest dialog on parchment.
+ * @param {?Object} d title, text, goal, xp and buttons [{label, act}], or
+ *     null to close
+ */
+export function dialog(d) {
+  const el = $('dialog');
+  el.hidden = !d;
+  if (!d) {
+    return;
+  }
+  el.innerHTML = '';
+  const h = document.createElement('h2');
+  h.textContent = d.title;
+  const p = document.createElement('p');
+  p.textContent = d.text;
+  el.append(h, p);
+  if (d.goal) {
+    const h3 = document.createElement('h3');
+    h3.textContent = 'Ziel';
+    const g = document.createElement('p');
+    g.textContent = d.goal;
+    el.append(h3, g);
+  }
+  if (d.xp) {
+    const h3 = document.createElement('h3');
+    h3.textContent = 'Belohnung';
+    const g = document.createElement('p');
+    g.textContent = `${d.xp} Erfahrung`;
+    el.append(h3, g);
+  }
+  const row = document.createElement('div');
+  row.className = 'buttons';
+  for (const b of d.buttons) {
+    const btn = document.createElement('button');
+    btn.textContent = b.label;
+    btn.onclick = () => (b.act ? b.act() : dialog(null));
+    row.append(btn);
+  }
+  el.append(row);
+  row.firstChild.focus();
+}
+
+/**
+ * The cast bar while gathering or bandaging.
+ * @param {?Object} c label, t (seconds done), total
+ */
+export function cast(c) {
+  const el = $('cast');
+  el.hidden = !c;
+  if (c) {
+    el.firstElementChild.style.width = `${(100 * c.t) / c.total}%`;
+    el.lastElementChild.textContent = c.label;
+  }
+}
+
+/**
+ * The death screen.
+ * @param {boolean} show
+ */
+export function dead(show) {
+  $('dead').hidden = !show;
+}
+
+const mini = $('minimap').querySelector('canvas');
+const mg = mini.getContext('2d');
+/**
+ * The round map in the corner: the painted ground around you, north up,
+ * with quest givers and your arrow.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} face Your heading, in the scene's turn.
+ * @param {!Array<{x: number, y: number, mark: string}>} pins
+ */
+export function minimap(x, y, face, pins) {
+  const size = mini.width;
+  const span = 260; // metres across
+  const [gx, gy] = onGround(x, y);
+  const s = span * PX;
+  mg.drawImage(ground, gx - s / 2, gy - s / 2, s, s, 0, 0, size, size);
+  const k = size / span;
+  mg.font = 'bold 18px Georgia, serif';
+  mg.textAlign = 'center';
+  mg.textBaseline = 'middle';
+  for (const p of pins) {
+    let px = size / 2 + (p.x - x) * k;
+    let py = size / 2 + (p.y - y) * k;
+    const d = Math.hypot(px - size / 2, py - size / 2);
+    const max = size / 2 - 10;
+    if (d > max) {
+      px = size / 2 + ((px - size / 2) * max) / d;
+      py = size / 2 + ((py - size / 2) * max) / d;
+    }
+    mg.lineWidth = 3;
+    mg.strokeStyle = '#000';
+    mg.fillStyle = p.mark === 'busy' ? '#b0b0b0' : p.mark ? '#ffd200' : '#7fdc4a';
+    const sign = p.mark === 'take' ? '!' : p.mark ? '?' : '•';
+    mg.strokeText(sign, px, py);
+    mg.fillText(sign, px, py);
+  }
+  mg.save();
+  mg.translate(size / 2, size / 2);
+  mg.rotate(-face + Math.PI);
+  mg.beginPath();
+  mg.moveTo(0, -9);
+  mg.lineTo(6, 7);
+  mg.lineTo(0, 3);
+  mg.lineTo(-6, 7);
+  mg.closePath();
+  mg.fillStyle = '#ffe27a';
+  mg.strokeStyle = '#000';
+  mg.lineWidth = 1.5;
+  mg.fill();
+  mg.stroke();
+  mg.restore();
+}
