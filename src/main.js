@@ -10,6 +10,7 @@ import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
 import * as music from './music.js';
+import * as volume from './volume.js';
 import * as worksYard from './works-yard.js';
 import * as village from './landmark-village.js';
 import * as vehicles from './vehicles.js';
@@ -553,9 +554,6 @@ addEventListener('keydown', e => {
     case 'Tab':
       e.preventDefault();
       targetNearest();
-      break;
-    case 'KeyM':
-      toggleMusic();
       break;
     case 'KeyG':
       hud.roster(inGuild() ? Q.GUILD : null);
@@ -1431,13 +1429,6 @@ function frame(now) {
 
 // ------------------------------------------------------------------ start
 
-/** Switches the music on or off and shows which. */
-function toggleMusic() {
-  const now = music.toggle();
-  document.getElementById('music').textContent = now ? '🔊' : '🔇';
-  hud.warn(now ? 'Musik an' : 'Musik aus');
-}
-
 /**
  * Leaves the title screen and puts the hero into the world.
  * @param {boolean} fresh Start over instead of loading the saved hero.
@@ -1462,8 +1453,7 @@ function start(fresh) {
   refresh();
   save();
   music.start();
-  document.getElementById('music').textContent = music.playing() ? '🔊' : '🔇';
-  document.getElementById('music').onclick = toggleMusic;
+  hud.volumePanel(volume.get, volume.set);
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
   if (!s) {

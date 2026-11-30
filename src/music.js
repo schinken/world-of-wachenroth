@@ -6,6 +6,8 @@
  * browser, so tools/check.js can test them.
  */
 
+import * as volume from './volume.js';
+
 // D dorian, as semitones above D
 const SCALE = [0, 2, 3, 5, 7, 9, 10];
 // Chords as scale degrees of their root (0 = D): a few progressions, each
@@ -23,7 +25,7 @@ const WILD = [
 const BEAT = 60 / 66; // seconds per beat
 const BEATS = 4;
 const D3 = 146.83;
-// How loud the music plays: quiet, under everything else.
+// How loud the music plays at full slider: quiet, under everything else.
 const VOLUME = 0.14;
 
 /**
@@ -111,37 +113,30 @@ export function bar(n, mood) {
 
 // ------------------------------------------------------------------ sound
 
-const KEY = 'wow-music';
 let ctx = null;
 let master = null;
 let wet = null;
-let on = true;
 let mood = 'village';
 let next = 0; // time of the next bar
 let count = 0; // bars played
 let timer = 0;
 
 /**
- * Whether the music is switched on.
- * @return {boolean}
+ * The audio context everything plays in, once start() made it.
+ * @return {?AudioContext}
  */
-export const playing = () => on;
+export const context = () => ctx;
 
 /**
  * Starts the music; call from a click, browsers only allow sound after one.
  */
 export function start() {
-  try {
-    on = localStorage.getItem(KEY) !== 'off';
-  } catch {
-    // no storage: music stays on
-  }
   if (ctx) {
     return;
   }
   ctx = new AudioContext();
   master = ctx.createGain();
-  master.gain.value = on ? VOLUME : 0;
+  master.gain.value = VOLUME * volume.get('music');
   master.connect(ctx.destination);
   // a soft hall: a convolver fed with decaying noise
   wet = ctx.createConvolver();
@@ -152,23 +147,11 @@ export function start() {
   next = ctx.currentTime + 0.3;
   timer = setInterval(schedule, 100);
   document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
-}
-
-/**
- * Turns the music on or off, and remembers it.
- * @return {boolean} Whether it is on now.
- */
-export function toggle() {
-  on = !on;
-  try {
-    localStorage.setItem(KEY, on ? 'on' : 'off');
-  } catch {
-    // not remembered then
-  }
-  if (master) {
-    master.gain.setTargetAtTime(on ? VOLUME : 0, ctx.currentTime, 0.4);
-  }
-  return on;
+  volume.listen((kind, v) => {
+    if (kind === 'music') {
+      master.gain.setTargetAtTime(VOLUME * v, ctx.currentTime, 0.1);
+    }
+  });
 }
 
 /**

@@ -382,3 +382,29 @@ export function roster(guild) {
   }
   el.hidden = false;
 }
+
+/**
+ * The speaker button by the minimap opens sliders for music, the world
+ * around and the effects. Neither keeps the keyboard, so Space still jumps.
+ * @param {function(string): number} get Level 0..1 of a kind.
+ * @param {function(string, number)} set
+ */
+export function volumePanel(get, set) {
+  const panel = $('volume');
+  const button = $('music');
+  const icon = () => (button.textContent = ['music', 'ambient', 'sfx'].some(k => get(k) > 0) ? '🔊' : '🔇');
+  for (const input of panel.querySelectorAll('input')) {
+    input.value = Math.round(get(input.dataset.kind) * 100);
+    input.addEventListener('input', () => {
+      set(input.dataset.kind, input.value / 100);
+      icon();
+    });
+    input.addEventListener('pointerup', () => input.blur());
+  }
+  button.addEventListener('mousedown', e => e.preventDefault());
+  button.addEventListener('click', () => {
+    panel.hidden = !panel.hidden;
+    button.blur();
+  });
+  icon();
+}
