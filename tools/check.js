@@ -46,3 +46,24 @@ for (const q of QUESTS) {
   assert.ok(NPCS.some(n => n.id === q.giver) && NPCS.some(n => n.id === q.ender), q.id);
 }
 console.log('quest chain ok');
+
+// the music: every note in D dorian, the flute in its range, drums only outside
+const {bar, freq} = await import('../src/music.js');
+const D = 146.83;
+const dorian = [0, 2, 3, 5, 7, 9, 10];
+for (let n = 0; n < 64; n++) {
+  for (const mood of ['village', 'wild']) {
+    const notes = bar(n, mood);
+    assert.ok(notes.some(x => x.voice === 'pad') && notes.some(x => x.voice === 'bass'), `bar ${n} has a chord`);
+    assert.equal(notes.some(x => x.voice === 'drum'), mood === 'wild', `drums in bar ${n} ${mood}`);
+    for (const x of notes) {
+      const semi = Math.round(12 * Math.log2(freq(x.step) / D));
+      assert.ok(dorian.includes(((semi % 12) + 12) % 12), `${x.voice} in key`);
+      assert.ok(x.beat >= 0 && x.beat < 4, `${x.voice} inside the bar`);
+      if (x.voice === 'flute') {
+        assert.ok(freq(x.step) > 400 && freq(x.step) < 1600, 'flute in range');
+      }
+    }
+  }
+}
+console.log('music ok');

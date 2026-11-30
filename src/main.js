@@ -9,6 +9,7 @@ import * as ambient from './ambient.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
+import * as music from './music.js';
 import * as worksYard from './works-yard.js';
 import * as village from './landmark-village.js';
 import * as vehicles from './vehicles.js';
@@ -552,6 +553,9 @@ addEventListener('keydown', e => {
     case 'Tab':
       e.preventDefault();
       targetNearest();
+      break;
+    case 'KeyM':
+      toggleMusic();
       break;
     case 'KeyG':
       hud.roster(inGuild() ? Q.GUILD : null);
@@ -1407,6 +1411,8 @@ function frame(now) {
     homes.update(me.x, me.y);
     village.update(me.x, me.y);
     murk.update(me.x, me.y);
+    // the village sounds warmer than the woods and fields around it
+    music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
     worksYard.update(dt);
     vehicles.update(dt);
     ambient.update(dt);
@@ -1424,6 +1430,13 @@ function frame(now) {
 }
 
 // ------------------------------------------------------------------ start
+
+/** Switches the music on or off and shows which. */
+function toggleMusic() {
+  const now = music.toggle();
+  document.getElementById('music').textContent = now ? '🔊' : '🔇';
+  hud.warn(now ? 'Musik an' : 'Musik aus');
+}
 
 /**
  * Leaves the title screen and puts the hero into the world.
@@ -1448,6 +1461,9 @@ function start(fresh) {
   running = true;
   refresh();
   save();
+  music.start();
+  document.getElementById('music').textContent = music.playing() ? '🔊' : '🔇';
+  document.getElementById('music').onclick = toggleMusic;
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
   if (!s) {
