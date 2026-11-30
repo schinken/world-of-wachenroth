@@ -60,12 +60,49 @@ export const T = {
   PALE: 38,
   RED_HIDE: 39,
   TUSK: 40,
+  CANVAS: 41,
+  LINEN: 42,
+  HAY_END: 43,
+  APPLES: 44,
+  FLOWERS: 45,
+  PUMPKIN: 46,
+  GRAIN: 47,
+  SIGNS: 48,
+  MARTERL: 49,
+  MILESTONE: 50,
+  ROOF_RED: 51,
+  PLASTER: 52,
+  OUTHOUSE: 53,
+  PENNANT: 54,
+  LOG_ENDS: 55,
+  SANDSTONE: 56,
+  WATER: 57,
+  WHEEL: 58,
+  DRYSTONE: 59,
+  NAMES_A: 60,
+  NAMES_B: 61,
+  LEAVES: 62,
+  KEG: 63,
 };
+
+// The shop names on NAMES_A and NAMES_B, four boards to a tile, top down.
+export const NAMES = [
+  'Metzgerei Braun',
+  'Wachenröther Bäck',
+  'Gasthaus Grüner Baum',
+  'Schwarzer Adler',
+  'Edeka Claudia',
+  "Mara's Marktschänke",
+  'Schwallclub',
+  'Wachenroth',
+];
 
 // Metres one repeat of a tile covers, by tile number.
 export const REP = [
   1.2, 1.6, 1.2, 1, 0.8, 2, 2.4, 1.6, 2.4, 0.4, 1, 2.5, 2.5, 0.8, 1, 1.2, 1, 1, 1.2, 1, 1, 1, 1, 1, 0.5, 1, 1, 1.2,
   0.5, 2, 2, 2.4, 2, 1, 6, 1.5, 1, 1, 1.2, 1.6, 1,
+  // the village tiles from CANVAS on
+  1.6, 1, 1, 0.6, 0.8, 1, 0.6, 1, 1, 1, 1.4, 2, 1, 1, 1, 1.6, 1.5, 1, 1.6, 1, 1, 0.8, 1,
 ];
 
 /**
@@ -1230,6 +1267,654 @@ function tusk(g) {
   });
 }
 
+// ------------------------------------------------------------- village
+
+/**
+ * Off-white canvas for wagon covers and tarps: seams, folds and stains.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function canvasCloth(g) {
+  cloth(g, '#e2d6b8', '#a8987a', '#fff8e6');
+  g.fillStyle = 'rgba(90,70,40,0.5)';
+  for (const y of [S / 3, (2 * S) / 3]) {
+    g.fillRect(0, y, S, 2);
+    g.fillStyle = 'rgba(255,250,235,0.5)';
+    g.fillRect(0, y + 2, S, 1);
+    g.fillStyle = 'rgba(90,70,40,0.5)';
+  }
+  wrap(g, 201, r => dabs(g, r, 14, 8, 26, ['#8a7048', '#6a5a40'], 0.12));
+}
+
+/**
+ * Plain white linen to tint: laundry, shirts, ribbons.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function linen(g) {
+  cloth(g, '#f4f0e6', '#c8c0b0', '#ffffff');
+}
+
+/**
+ * The end of a round bale: hay rolled up in a spiral.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function hayEnd(g) {
+  g.fillStyle = '#b08a38';
+  g.fillRect(0, 0, S, S);
+  const c = S / 2;
+  const r = rng(203);
+  g.lineCap = 'round';
+  for (let i = 0; i < 900; i++) {
+    const t = r() * 7 * TAU;
+    const rad = (t / (7 * TAU)) * (S / 2 - 4) + (r() - 0.5) * 6;
+    const a = t + (r() - 0.5) * 0.4;
+    const len = 0.15 + r() * 0.2;
+    g.strokeStyle = ['#d8b45a', '#c09840', '#f0d888', '#8a6a28', '#e8c870'][(r() * 5) | 0];
+    g.globalAlpha = 0.7;
+    g.lineWidth = 1.5 + r() * 2;
+    g.beginPath();
+    g.arc(c, c, Math.max(1, rad), a, a + len);
+    g.stroke();
+  }
+  // dark gaps between the turns
+  g.globalAlpha = 0.35;
+  g.strokeStyle = '#4a3410';
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let t = 0; t < 7 * TAU; t += 0.1) {
+    const rad = (t / (7 * TAU)) * (S / 2 - 4);
+    g.lineTo(c + Math.cos(t) * rad, c + Math.sin(t) * rad);
+  }
+  g.stroke();
+  g.globalAlpha = 1;
+}
+
+/**
+ * Apples packed tight, red and some green, with a gloss each.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function apples(g) {
+  g.fillStyle = '#3a1a0a';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 207, r => {
+    for (let i = 0; i < 70; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const s = 14 + r() * 6;
+      const red = r() < 0.8;
+      const grad = g.createRadialGradient(x - s * 0.3, y - s * 0.3, 1, x, y, s);
+      grad.addColorStop(0, red ? '#f06040' : '#c8e060');
+      grad.addColorStop(0.6, red ? '#b8201a' : '#7aa828');
+      grad.addColorStop(1, red ? '#5a0a08' : '#3a5a10');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(x, y, s, 0, TAU);
+      g.fill();
+      g.fillStyle = 'rgba(255,255,230,0.55)';
+      g.beginPath();
+      g.ellipse(x - s * 0.35, y - s * 0.4, s * 0.25, s * 0.15, -0.6, 0, TAU);
+      g.fill();
+    }
+  });
+}
+
+/**
+ * Leaves with blossoms of many colours, for flower boxes and pots.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function flowers(g) {
+  leaves(g);
+  wrap(g, 211, r => {
+    for (let i = 0; i < 46; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const col = ['#e8283a', '#f05a8a', '#ffffff', '#f0c020', '#c040c0', '#e83020'][(r() * 6) | 0];
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * TAU + r();
+        g.fillStyle = col;
+        g.beginPath();
+        g.ellipse(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 5, 3.5, a, 0, TAU);
+        g.fill();
+      }
+      g.fillStyle = '#f8e060';
+      g.beginPath();
+      g.arc(x, y, 2.5, 0, TAU);
+      g.fill();
+    }
+  });
+}
+
+/**
+ * Dense green leaves.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function leaves(g) {
+  g.fillStyle = '#2a4a18';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 213, r => {
+    for (let i = 0; i < 260; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const a = r() * TAU;
+      g.fillStyle = ['#3a6a20', '#4a8a28', '#2e5a1a', '#5a9a30', '#6aa83a'][(r() * 5) | 0];
+      g.beginPath();
+      g.ellipse(x, y, 9 + r() * 5, 4 + r() * 2, a, 0, TAU);
+      g.fill();
+    }
+  });
+}
+
+/**
+ * The skin of a pumpkin: orange ribs running top to bottom.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function pumpkin(g) {
+  const n = 4;
+  const w = S / n;
+  for (let k = 0; k < n; k++) {
+    const grad = g.createLinearGradient(k * w, 0, (k + 1) * w, 0);
+    grad.addColorStop(0, '#9a3a08');
+    grad.addColorStop(0.5, '#f08a20');
+    grad.addColorStop(1, '#a04008');
+    g.fillStyle = grad;
+    g.fillRect(k * w, 0, w, S);
+  }
+  wrap(g, 217, r => strokes(g, r, 60, 50, 2, Math.PI / 2, 0.1, ['#ffc060', '#7a2a04'], 0.25));
+}
+
+/**
+ * A heap of golden grain.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function grainHeap(g) {
+  g.fillStyle = '#b08a3a';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 219, r => {
+    for (let i = 0; i < 1400; i++) {
+      g.fillStyle = ['#e0b858', '#c89a40', '#f0d080', '#8a6428'][(r() * 4) | 0];
+      g.beginPath();
+      g.ellipse(r() * S, r() * S, 3, 1.8, r() * TAU, 0, TAU);
+      g.fill();
+    }
+  });
+}
+
+/**
+ * Four painted signs in a two by two grid: a mug of beer, a pretzel, a ham
+ * and a basket of goods.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function signs(g) {
+  const h = S / 2;
+  for (let k = 0; k < 4; k++) {
+    const x = (k % 2) * h;
+    const y = Math.floor(k / 2) * h;
+    g.save();
+    g.beginPath();
+    g.rect(x, y, h, h);
+    g.clip();
+    g.translate(x, y);
+    board(g, 221 + k, '#3a5a2a', '#1a2a10', '#6a8a4a');
+    g.strokeStyle = '#d8b050';
+    g.lineWidth = 4;
+    g.strokeRect(5, 5, h - 10, h - 10);
+    g.translate(h / 2, h / 2);
+    g.lineWidth = 3;
+    g.strokeStyle = '#2a1608';
+    if (k === 0) {
+      // a mug with foam
+      g.fillStyle = '#c88a30';
+      g.fillRect(-22, -14, 34, 40);
+      g.strokeRect(-22, -14, 34, 40);
+      g.beginPath();
+      g.arc(16, 6, 10, -Math.PI / 2, Math.PI / 2);
+      g.stroke();
+      g.fillStyle = '#fff8e8';
+      g.beginPath();
+      g.ellipse(-5, -16, 22, 9, 0, 0, TAU);
+      g.fill();
+    } else if (k === 1) {
+      // a pretzel
+      g.strokeStyle = '#3a1a08';
+      g.lineWidth = 13;
+      g.lineCap = 'round';
+      const pretzel = () => {
+        g.beginPath();
+        g.moveTo(-24, 22);
+        g.bezierCurveTo(-40, -10, -26, -32, -4, -22);
+        g.bezierCurveTo(10, -14, 12, 8, 0, 10);
+        g.bezierCurveTo(-12, 8, -10, -14, 4, -22);
+        g.bezierCurveTo(26, -32, 40, -10, 24, 22);
+        g.stroke();
+      };
+      pretzel();
+      g.strokeStyle = '#b8662a';
+      g.lineWidth = 9;
+      pretzel();
+      g.fillStyle = '#fff';
+      for (let i = 0; i < 8; i++) {
+        g.fillRect(-28 + i * 8, -18 + ((i * 7) % 11), 2, 2);
+      }
+    } else if (k === 2) {
+      // a ham
+      g.fillStyle = '#b8483a';
+      g.beginPath();
+      g.ellipse(-4, 4, 22, 18, -0.5, 0, TAU);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#f0d8c0';
+      g.fillRect(12, -22, 8, 22);
+      g.beginPath();
+      g.arc(16, -24, 7, 0, TAU);
+      g.fill();
+    } else {
+      // a basket with bread and apples
+      g.fillStyle = '#c8943a';
+      g.beginPath();
+      g.moveTo(-28, -2);
+      g.lineTo(28, -2);
+      g.lineTo(20, 26);
+      g.lineTo(-20, 26);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.beginPath();
+      g.arc(0, -2, 22, Math.PI, 0);
+      g.stroke();
+      g.fillStyle = '#c02a1a';
+      for (const ax of [-12, 2, 14]) {
+        g.beginPath();
+        g.arc(ax, -6, 8, 0, TAU);
+        g.fill();
+      }
+    }
+    g.restore();
+  }
+}
+
+/**
+ * Four name boards, one above the other: gold letters on dark green.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {!Array<string>} names
+ */
+function nameBoards(g, names) {
+  const h = S / 4;
+  names.forEach((name, k) => {
+    g.save();
+    g.beginPath();
+    g.rect(0, k * h, S, h);
+    g.clip();
+    g.translate(0, k * h);
+    board(g, 231 + k, '#2e4a26', '#14240c', '#5a7a44');
+    g.strokeStyle = '#c8a040';
+    g.lineWidth = 3;
+    g.strokeRect(4, 4, S - 8, h - 8);
+    let size = 30;
+    g.font = `bold ${size}px Georgia, 'Times New Roman', serif`;
+    while (g.measureText(name).width > S - 22 && size > 12) {
+      size--;
+      g.font = `bold ${size}px Georgia, 'Times New Roman', serif`;
+    }
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillStyle = '#1a0e04';
+    g.fillText(name, S / 2 + 1.5, h / 2 + 2.5);
+    g.fillStyle = '#f0cc60';
+    g.fillText(name, S / 2, h / 2 + 1);
+    g.restore();
+  });
+}
+
+/**
+ * A painted picture in a round-arched niche: the Virgin in blue with a
+ * golden halo, as on the wayside shrines of Franconia.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function marterl(g) {
+  g.fillStyle = '#d8c8a0';
+  g.fillRect(0, 0, S, S);
+  const c = S / 2;
+  // the niche
+  g.fillStyle = '#2a3a6a';
+  g.beginPath();
+  g.moveTo(40, S - 20);
+  g.lineTo(40, 90);
+  g.arc(c, 90, c - 40, Math.PI, 0);
+  g.lineTo(S - 40, S - 20);
+  g.closePath();
+  g.fill();
+  g.strokeStyle = '#8a6a3a';
+  g.lineWidth = 6;
+  g.stroke();
+  // halo, head, veil and gown
+  g.fillStyle = '#f0c840';
+  g.beginPath();
+  g.arc(c, 74, 24, 0, TAU);
+  g.fill();
+  g.fillStyle = '#f0d0b0';
+  g.beginPath();
+  g.arc(c, 78, 13, 0, TAU);
+  g.fill();
+  g.fillStyle = '#3a68c0';
+  g.beginPath();
+  g.moveTo(c, 60);
+  g.bezierCurveTo(c - 30, 70, c - 40, 160, c - 44, S - 26);
+  g.lineTo(c + 44, S - 26);
+  g.bezierCurveTo(c + 40, 160, c + 30, 70, c, 60);
+  g.fill();
+  g.fillStyle = '#c83a3a';
+  g.beginPath();
+  g.moveTo(c - 14, 96);
+  g.lineTo(c + 14, 96);
+  g.lineTo(c + 22, S - 26);
+  g.lineTo(c - 22, S - 26);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#f0d0b0';
+  g.beginPath();
+  g.arc(c, 78, 12, 0, TAU);
+  g.fill();
+  // stars round the arch
+  g.fillStyle = '#f0d060';
+  for (let k = 0; k < 7; k++) {
+    const a = Math.PI + (k / 6) * Math.PI;
+    g.beginPath();
+    g.arc(c + Math.cos(a) * 62, 90 + Math.sin(a) * 62, 3, 0, TAU);
+    g.fill();
+  }
+  sandstoneDabs(g, 241);
+}
+
+/**
+ * Weathering dabs over a sandstone picture.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {number} seed
+ */
+function sandstoneDabs(g, seed) {
+  wrap(g, seed, r => dabs(g, r, 60, 3, 12, ['#8a6a4a', '#5a4a3a', '#f0e0c0'], 0.12));
+}
+
+/**
+ * A milestone's face: the way and the hours carved in sandstone.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function milestone(g) {
+  sandstone(g);
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'bold 30px Georgia, serif';
+  for (const [text, y, size] of [['WACHEN-', 60, 30], ['ROTH', 96, 30], ['← 1 St.', 150, 34]]) {
+    g.font = `bold ${size}px Georgia, serif`;
+    g.fillStyle = 'rgba(255,240,210,0.6)';
+    g.fillText(text, S / 2 + 1.5, y + 1.5);
+    g.fillStyle = '#4a2e1a';
+    g.fillText(text, S / 2, y);
+  }
+}
+
+/**
+ * Franconian sandstone, yellow to red, in dressed blocks.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function sandstone(g) {
+  g.fillStyle = '#c8a070';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 243, r => {
+    dabs(g, r, 160, 5, 22, ['#d8b080', '#b88a5a', '#e0c090', '#c0784a', '#a87850'], 0.25, 0.6);
+    strokes(g, r, 80, 30, 1.2, 0.1, 0.4, ['#7a5030'], 0.2);
+  });
+  g.fillStyle = 'rgba(80,50,30,0.5)';
+  g.fillRect(0, S / 2 - 1, S, 3);
+  g.fillRect(S / 3, 0, 3, S / 2);
+  g.fillRect((2 * S) / 3, S / 2, 3, S / 2);
+}
+
+/**
+ * Rows of red clay tiles with round ends, each row shading the next.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function roofRed(g) {
+  g.fillStyle = '#5a1a0e';
+  g.fillRect(0, 0, S, S);
+  const rows = 7;
+  const h = S / rows;
+  const n = 7;
+  const w = S / n;
+  const r = rng(247);
+  for (let j = 0; j < rows; j++) {
+    for (let k = -1; k <= n; k++) {
+      const x = k * w + (j % 2 ? w / 2 : 0);
+      const y = j * h;
+      const grad = g.createLinearGradient(0, y, 0, y + h * 1.3);
+      const tone = ['#b8442a', '#a83a24', '#c8563a', '#9a3420'][(r() * 4) | 0];
+      grad.addColorStop(0, '#6a2012');
+      grad.addColorStop(0.3, tone);
+      grad.addColorStop(1, tone);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.moveTo(x + 2, y);
+      g.lineTo(x + w - 2, y);
+      g.lineTo(x + w - 2, y + h * 0.9);
+      g.arc(x + w / 2, y + h * 0.9, w / 2 - 2, 0, Math.PI);
+      g.closePath();
+      g.fill();
+      g.fillStyle = 'rgba(255,200,160,0.25)';
+      g.fillRect(x + 4, y + h * 0.4, 3, h * 0.6);
+    }
+  }
+}
+
+/**
+ * Whitewashed plaster with greying patches.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function plaster(g) {
+  g.fillStyle = '#ece4d4';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 251, r => {
+    dabs(g, r, 90, 8, 30, ['#d8ccb8', '#fffaf0', '#c8bca8'], 0.25);
+    dabs(g, r, 12, 4, 10, ['#8a7a68'], 0.15);
+  });
+}
+
+/**
+ * The plank door of an outhouse with a heart cut out.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function outhouseDoor(g) {
+  boards(g, 253, 4, ['#8a6a48', '#7a5c3e', '#94704c'], '#2e1e10', '#d8b488', 3);
+  const c = S / 2;
+  // two cross battens
+  for (const y of [100, S - 40]) {
+    g.fillStyle = '#6a4a2e';
+    g.fillRect(0, y, S, 22);
+    g.fillStyle = 'rgba(0,0,0,0.4)';
+    g.fillRect(0, y + 20, S, 3);
+  }
+  g.fillStyle = '#140a04';
+  g.beginPath();
+  g.moveTo(c, 76);
+  g.bezierCurveTo(c - 6, 60, c - 30, 58, c - 28, 44);
+  g.bezierCurveTo(c - 26, 30, c - 6, 30, c, 44);
+  g.bezierCurveTo(c + 6, 30, c + 26, 30, c + 28, 44);
+  g.bezierCurveTo(c + 30, 58, c + 6, 60, c, 76);
+  g.fill();
+}
+
+/**
+ * A pennant in the colours of Franconia: the red and white rake.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function pennant(g) {
+  g.fillStyle = '#c8241c';
+  g.fillRect(0, 0, S, S);
+  g.fillStyle = '#f4efe4';
+  g.beginPath();
+  g.moveTo(0, S * 0.55);
+  const n = 4;
+  for (let k = 0; k <= n; k++) {
+    const x = (k / n) * S;
+    g.lineTo(x, S * 0.35);
+    if (k < n) {
+      g.lineTo(x + S / n / 2, S * 0.6);
+    }
+  }
+  g.lineTo(S, S);
+  g.lineTo(0, S);
+  g.closePath();
+  g.fill();
+  g.fillStyle = '#d8b050';
+  g.fillRect(0, 0, S, 10);
+  cloth(g, 'rgba(0,0,0,0)', 'rgba(0,0,0,0.5)', 'rgba(255,255,255,0.4)');
+}
+
+/**
+ * The cut ends of split logs stacked tight.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function logEnds(g) {
+  g.fillStyle = '#2a1a0c';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 257, r => {
+    for (let i = 0; i < 34; i++) {
+      const x = r() * S;
+      const y = r() * S;
+      const s = 16 + r() * 10;
+      // a split log is a wedge of a round
+      const a0 = r() * TAU;
+      const a1 = a0 + (r() < 0.5 ? TAU : Math.PI * (0.6 + r() * 0.6));
+      g.fillStyle = '#5a3a1e';
+      g.beginPath();
+      g.moveTo(x, y);
+      g.arc(x, y, s, a0, a1);
+      g.closePath();
+      g.fill();
+      g.fillStyle = ['#d8a868', '#c89858', '#e0b878', '#b88848'][(r() * 4) | 0];
+      g.beginPath();
+      g.moveTo(x, y);
+      g.arc(x, y, s - 3, a0 + 0.05, a1 - 0.05);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = 'rgba(120,70,30,0.5)';
+      g.lineWidth = 1;
+      for (let k = 1; k < 4; k++) {
+        g.beginPath();
+        g.arc(x, y, (s - 3) * (k / 4), a0 + 0.1, a1 - 0.1);
+        g.stroke();
+      }
+    }
+  });
+}
+
+/**
+ * Dark still water with ripples and a pale sky glint.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function water(g) {
+  g.fillStyle = '#2a4a5a';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 261, r => {
+    dabs(g, r, 40, 10, 40, ['#3a6070', '#1e3846', '#4a7a88'], 0.3, 0.4);
+    strokes(g, r, 40, 30, 2, 0, 0.2, ['#a8d0d8'], 0.3);
+  });
+}
+
+/**
+ * A solid cart wheel: planks across a disc, an iron tyre, a hub with bolts.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function wheel(g) {
+  const c = S / 2;
+  g.save();
+  g.beginPath();
+  g.arc(c, c, c, 0, TAU);
+  g.clip();
+  boards(g, 263, 3, ['#8a5a32', '#7a4e2a', '#946238'], '#2e1a0a', '#d8a868', 4);
+  g.restore();
+  g.lineWidth = 16;
+  g.strokeStyle = '#3a3c42';
+  g.beginPath();
+  g.arc(c, c, c - 8, 0, TAU);
+  g.stroke();
+  g.lineWidth = 3;
+  g.strokeStyle = '#8a909a';
+  g.beginPath();
+  g.arc(c, c, c - 14, 0, TAU);
+  g.stroke();
+  // two iron straps across the planks
+  g.fillStyle = '#3a3c42';
+  g.fillRect(28, c - 50, S - 56, 10);
+  g.fillRect(28, c + 40, S - 56, 10);
+  g.fillStyle = '#4a4c52';
+  g.beginPath();
+  g.arc(c, c, 26, 0, TAU);
+  g.fill();
+  g.fillStyle = '#9aa0a8';
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU;
+    g.beginPath();
+    g.arc(c + Math.cos(a) * 17, c + Math.sin(a) * 17, 3, 0, TAU);
+    g.fill();
+  }
+  g.fillStyle = '#1a1a1e';
+  g.beginPath();
+  g.arc(c, c, 8, 0, TAU);
+  g.fill();
+}
+
+/**
+ * The side of a barrel once round: eight staves and two iron hoops.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function keg(g) {
+  boards(g, 271, 8, ['#8a5a30', '#9a6638', '#7e522c', '#a06e40'], '#3e2412', '#d8a868', 3);
+  for (const y of [0.12, 0.88]) {
+    g.fillStyle = '#34363c';
+    g.fillRect(0, S * y - 10, S, 20);
+    g.fillStyle = 'rgba(200,205,215,0.6)';
+    g.fillRect(0, S * y - 9, S, 3);
+    g.fillStyle = '#c8ccd4';
+    for (let x = 14; x < S; x += S / 8) {
+      g.beginPath();
+      g.arc(x, S * y, 2.5, 0, TAU);
+      g.fill();
+    }
+  }
+}
+
+/**
+ * A dry stone wall: rough field stones fitted without mortar.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function drystone(g) {
+  g.fillStyle = '#2e2a24';
+  g.fillRect(0, 0, S, S);
+  // drawn on its side: boxes turn a pattern to run along their longer side
+  g.translate(S / 2, S / 2);
+  g.rotate(Math.PI / 2);
+  g.translate(-S / 2, -S / 2);
+  wrap(g, 267, r => {
+    const rows = 6;
+    const h = S / rows;
+    for (let j = 0; j < rows; j++) {
+      let x = r() * -h;
+      while (x < S) {
+        const w = h * (0.8 + r() * 1.2);
+        const yy = j * h + (r() - 0.5) * 4;
+        g.fillStyle = ['#8a8478', '#9a9080', '#7a7468', '#a89c88', '#948a74'][(r() * 5) | 0];
+        g.beginPath();
+        g.ellipse(x + w / 2, yy + h / 2, w / 2 - 1.5, h / 2 - 1.5, (r() - 0.5) * 0.3, 0, TAU);
+        g.fill();
+        g.fillStyle = 'rgba(255,245,225,0.25)';
+        g.beginPath();
+        g.ellipse(x + w / 2, yy + h * 0.32, w * 0.35, h * 0.12, 0, 0, TAU);
+        g.fill();
+        x += w;
+      }
+    }
+    dabs(g, r, 30, 3, 9, ['#5a6a3a', '#7a8a4a'], 0.3);
+  });
+}
+
 /**
  * Paints one tile.
  * @param {!CanvasRenderingContext2D} g
@@ -1319,6 +2004,52 @@ function paint(g, t) {
       return tusk(g);
     case T.MOSS:
       return moss(g);
+    case T.CANVAS:
+      return canvasCloth(g);
+    case T.LINEN:
+      return linen(g);
+    case T.HAY_END:
+      return hayEnd(g);
+    case T.APPLES:
+      return apples(g);
+    case T.FLOWERS:
+      return flowers(g);
+    case T.PUMPKIN:
+      return pumpkin(g);
+    case T.GRAIN:
+      return grainHeap(g);
+    case T.SIGNS:
+      return signs(g);
+    case T.MARTERL:
+      return marterl(g);
+    case T.MILESTONE:
+      return milestone(g);
+    case T.ROOF_RED:
+      return roofRed(g);
+    case T.PLASTER:
+      return plaster(g);
+    case T.OUTHOUSE:
+      return outhouseDoor(g);
+    case T.PENNANT:
+      return pennant(g);
+    case T.LOG_ENDS:
+      return logEnds(g);
+    case T.SANDSTONE:
+      return sandstone(g);
+    case T.WATER:
+      return water(g);
+    case T.WHEEL:
+      return wheel(g);
+    case T.DRYSTONE:
+      return drystone(g);
+    case T.NAMES_A:
+      return nameBoards(g, NAMES.slice(0, 4));
+    case T.NAMES_B:
+      return nameBoards(g, NAMES.slice(4, 8));
+    case T.LEAVES:
+      return leaves(g);
+    case T.KEG:
+      return keg(g);
   }
 }
 
