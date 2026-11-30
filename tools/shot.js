@@ -5,7 +5,8 @@
 //     --js "<code>" --out a.png  [--js "<code>" --out b.png ...]
 //
 // Each --js runs in the page (async, `wow` is the game, `world` the world
-// module) after the game has started; the screenshot is taken 1.5 s later.
+// module) after the game has started; what it returns is printed. The
+// screenshot is taken 1.5 s later.
 // Page errors are printed.
 import {chromium} from 'playwright-core';
 import fs from 'node:fs';
@@ -64,7 +65,10 @@ if (!title && (await tab.$('#play'))) {
 await tab.waitForTimeout(1500);
 for (const s of shots) {
   if (s.js) {
-    await tab.evaluate(`(async () => { const world = await import('/src/world.js'); ${s.js} })()`);
+    const v = await tab.evaluate(`(async () => { const world = await import('/src/world.js'); ${s.js} })()`);
+    if (v !== undefined) {
+      console.log(JSON.stringify(v));
+    }
   }
   await tab.waitForTimeout(1500);
   await tab.screenshot({path: path.resolve(s.out)});
