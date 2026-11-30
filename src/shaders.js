@@ -124,9 +124,9 @@ float slabRand(vec2 c) {
 }
 
 // Flagstones laid in rows east to west, each row shifted, each slab its own
-// shade and hue, its rim worn round; the joints fade out where they would
-// flicker.
-vec3 flagstones(vec2 P, vec3 earth, float mottle) {
+// shade and hue, its rim worn round; the joints (filled with gap) fade out
+// where they would flicker.
+vec3 flagstones(vec2 P, vec3 gap, float mottle) {
   vec2 size = vec2(1.2, 0.85);
   vec2 q = P / size;
   q.x += slabRand(vec2(floor(q.y), 3.0));
@@ -144,7 +144,7 @@ vec3 flagstones(vec2 P, vec3 earth, float mottle) {
   vec3 hue = mix(vec3(0.3, 0.27, 0.22), vec3(0.33, 0.27, 0.19), h2);
   hue = mix(hue, vec3(0.24, 0.25, 0.24), step(0.8, h2));
   vec3 stone = hue * (0.82 + 0.3 * h) * mottle * (1.0 + lit) * rim;
-  return mix(earth * 0.55, stone, joint);
+  return mix(gap, stone, joint);
 }
 `;
 
@@ -224,7 +224,7 @@ export const GROUND_MAIN = /* glsl */ `
     dirt *= 1.0 - 0.22 * (1.0 - smoothstep(0.3, 0.85, A.r)) * step(0.02, A.r);
     // earth ways: two wheel ruts; tracks keep a strip of grass between them
     float rut = smoothstep(0.17, 0.0, abs(side - mix(0.5, 0.48, track) - (n3.w - 0.5) * 0.1)) * (1.0 - pave);
-    dirt *= 1.0 - 0.3 * rut * (0.6 + 0.4 * n3.x);
+    dirt *= 1.0 - 0.38 * rut * (0.6 + 0.4 * n3.x);
     float hump = track * smoothstep(0.3, 0.12, side + (n3.y - 0.5) * 0.25);
     dirt = mix(dirt, grass * 0.95, hump);
     // puddles in the ruts and the hollows
@@ -244,7 +244,8 @@ export const GROUND_MAIN = /* glsl */ `
     }
     if (square > 0.01) {
       // the town square: big flagstones, none of them missing
-      vec3 flag = flagstones(P, earth, 0.85 + 0.3 * n3.x + (lum(earth) - 0.3) * 0.5);
+      vec3 gap = mix(earth * 0.55, grass * 0.7, smoothstep(0.62, 0.8, n3.y));
+      vec3 flag = flagstones(P, gap, 0.85 + 0.3 * n3.x + (lum(earth) - 0.3) * 0.5);
       dirt = mix(dirt, flag, square);
       yard = mix(yard, flag, square);
       wet *= 1.0 - square;
@@ -318,16 +319,18 @@ export const GROUND_MAIN = /* glsl */ `
 
   // puddles: dark water that mirrors the sky at a glance
   wet *= smoothstep(0.3, 0.7, wDirt) * (1.0 - smoothstep(0.1, 0.3, slope));
-  float pool = smoothstep(0.35, 0.6, wet);
-  col *= 1.0 - 0.3 * wet;
-  col = mix(col, col * 0.55, pool);
+  float pool = smoothstep(0.45, 0.55, wet);
+  // wet mud round the water, a bright line where it meets it
+  col *= 1.0 - 0.35 * wet;
+  col = mix(col, col * 0.3 + vec3(0.02, 0.025, 0.03), pool);
+  col += vec3(0.05, 0.045, 0.04) * smoothstep(0.4, 0.48, wet) * smoothstep(0.58, 0.5, wet);
   #ifdef USE_FOG
     vec3 skyTint = fogColor;
   #else
     vec3 skyTint = vec3(0.6, 0.7, 0.8);
   #endif
   float fres = pow(1.0 - clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0), 2.0);
-  totalEmissiveRadiance += skyTint * pool * (0.02 + 0.2 * fres);
+  totalEmissiveRadiance += skyTint * pool * (0.03 + 0.3 * fres);
 
   // big soft patches of light and shade, as a painter would lay them
   col *= 0.86 + 0.28 * n1.z;
