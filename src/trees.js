@@ -323,7 +323,46 @@ function sow(p, step, chance, r, fn) {
  * @return {boolean}
  */
 function free(x, y, room) {
-  return !paved(x, y) && !wetAt(x, y) && !nearHouse(x, y, room);
+  return !paved(x, y) && !wetAt(x, y) && !houseAt(x, y, room);
+}
+
+// The footprints of the buildings by buckets of 32 m, to tell exactly
+// whether a tree would stand in one.
+const BUCKET = 32;
+const FOOTPRINTS = new Map();
+for (const b of MAP.buildings) {
+  const [x0, y0, x1, y1] = bounds(b.p);
+  for (let j = Math.floor(y0 / BUCKET); j <= Math.floor(y1 / BUCKET); j++) {
+    for (let i = Math.floor(x0 / BUCKET); i <= Math.floor(x1 / BUCKET); i++) {
+      const k = cellKey(i, j);
+      FOOTPRINTS.has(k) || FOOTPRINTS.set(k, []);
+      FOOTPRINTS.get(k).push({p: b.p, box: [x0, y0, x1, y1]});
+    }
+  }
+}
+
+/**
+ * Whether a house stands within a distance of a point: the world's coarse
+ * check first, then the building footprints.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @return {boolean}
+ */
+function houseAt(x, y, r) {
+  if (!nearHouse(x, y, r)) {
+    return false;
+  }
+  for (let j = Math.floor((y - r) / BUCKET); j <= Math.floor((y + r) / BUCKET); j++) {
+    for (let i = Math.floor((x - r) / BUCKET); i <= Math.floor((x + r) / BUCKET); i++) {
+      const list = FOOTPRINTS.get(cellKey(i, j)) || [];
+      // within the box grown by r; right in the footprint when r is small
+      if (list.some(({p, box}) => x > box[0] - r && x < box[2] + r && y > box[1] - r && y < box[3] + r && (r > 0.5 || pip(x, y, p)))) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -336,7 +375,7 @@ function trees(beds) {
   const t = MAP.trees;
   for (let i = 0; i < t.length; i += 3) {
     const [x, y] = [t[i], t[i + 1]];
-    if (nearHouse(x, y, 1)) {
+    if (houseAt(x, y, 0.5)) {
       continue;
     }
     const land = landAt(x, y);
