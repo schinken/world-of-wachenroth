@@ -44,6 +44,7 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 // soft painted shadows, never black
 sun.shadow.intensity = 0.7;
+sun.shadow.radius = 4;
 scene.add(sun, sun.target);
 world.build(scene);
 houses.build(scene);
