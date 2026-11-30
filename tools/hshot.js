@@ -29,8 +29,13 @@ await tab.goto(`http://127.0.0.1:${server.address().port}/tools/houses.html`);
 await tab.waitForFunction(() => window.look, null, {timeout: 40000});
 for (const arg of process.argv.slice(2)) {
   const [view, out] = arg.split('=');
-  const v = view.split(',').map(Number);
-  await tab.evaluate(v => window.look(v[0], v[1], v[2], v[3], v[4], v.length > 5 ? [v[5], v[6]] : undefined), v);
+  const v = view.split(',').map(x => (isNaN(x) ? x : Number(x)));
+  if (typeof v[0] === 'string') {
+    // "tent,2,yaw,pitch,dist": the third tent
+    await tab.evaluate(v => window.lookAt(...v), v);
+  } else {
+    await tab.evaluate(v => window.look(v[0], v[1], v[2], v[3], v[4], v.length > 5 ? [v[5], v[6]] : undefined), v);
+  }
   console.log('drawn', await tab.evaluate(() => JSON.stringify(window.renderer.info.render)));
   await tab.screenshot({path: path.resolve(out)});
   console.log('saved', out);

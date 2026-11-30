@@ -9,6 +9,8 @@
   import * as THREE from 'three';
   import * as world from '../src/world.js';
   import * as houses from '../src/houses.js';
+  import * as map from '../map.js';
+  window.map = map;
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
@@ -44,6 +46,13 @@
     sun.position.copy(head).add(SUN);
     houses.update(...(hero || [x, y]));
     renderer.render(scene, camera);
+  };
+  // frames the n-th building of a look ('tent', 'hut') or any index
+  window.lookAt = (what, n, yaw, pitch, dist) => {
+    const {MAP} = window.map;
+    const list = typeof what === 'string' ? MAP.buildings.filter(b => b.look === what) : [MAP.buildings[what]];
+    const b = list[n % list.length];
+    window.look((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, yaw, pitch, dist);
   };
   window.look(1440, 900);
   window.wow = {};

@@ -1625,8 +1625,30 @@ function building(L, b, r) {
     H.bayW = 1.2;
     H.bands = r() < 0.5;
   }
+  if (b.k === 'o' && b.a < 45 && q.length <= 6 && r() < 0.6) {
+    // small open shelters become tents of pale hide, with a totem in front
+    q = ellipse(R, 10);
+    R = roofFrame(b, q, top, r);
+    Object.assign(H, {hut: true, roof: 'hide', hides: pick([HIDES.w, HIDES.l, HIDES.w], r), tent: true});
+    b.look = 'tent';
+    H.hide = pick(H.hides, r);
+    R.type = 'cone';
+    R.o = 0.5;
+    R.e = R.top = lo + 0.1;
+    R.ru = (R.u1 - R.u0) / 2;
+    R.rv = (R.v1 - R.v0) / 2;
+    R.rad = Math.max(R.ru, R.rv);
+    R.rise = clamp(R.rad * 2.4, 4, 9);
+    b.top = R.e + R.rise + 1.5;
+    roof(L.up.t, b, q, R, H, r);
+    const [x, y] = q[(r() * q.length) | 0];
+    const out = norm2(x - R.cx, y - R.cy);
+    totem(H.d, x + out[0] * 1.6, y + out[1] * 1.6, r);
+    return;
+  }
   if (!b.enter && 'hdy'.includes(b.k) && b.a < 70 && q.length <= 6 && r() < 0.45) {
     q = hut(b, R, H, r);
+    b.look = 'hut';
     R = roofFrame(b, q, top, r);
     R.type = 'cone';
     R.o = 0.8;
@@ -1723,6 +1745,40 @@ function ellipse(R, n) {
     area += ax * by - bx * ay;
   }
   return area < 0 ? q.reverse() : q;
+}
+
+/**
+ * A carved totem pole: painted blocks with faces, wings and horns on top.
+ * @param {!Object} m
+ * @param {number} x
+ * @param {number} y
+ * @param {function(): number} r
+ */
+function totem(m, x, y, r) {
+  const g = groundAt(x, y) - 0.2;
+  const a = r() * TAU;
+  const d = [Math.cos(a), 0, Math.sin(a)];
+  const n = [-Math.sin(a), 0, Math.cos(a)];
+  const colours = ['#c84a2a', '#e8d8b0', '#3a8a8a', '#2a2020', '#d8a040'];
+  let z = g;
+  for (let k = 0; k < 4; k++) {
+    const h = 0.6 + r() * 0.3;
+    const w = 0.32 - k * 0.02;
+    box(m, [x, z + h / 2, y], d.map(v => v * w), [0, h / 2, 0], n.map(v => v * w), 'woodLight', lin(colours[(k + ((r() * 5) | 0)) % 5]), 'woodLight');
+    // a face: eyes and a mouth in dark wood
+    for (const s of [-1, 1]) {
+      box(m, [x + d[0] * s * w * 0.45 + n[0] * w, z + h * 0.65, y + d[2] * s * w * 0.45 + n[2] * w], d.map(v => v * 0.07), [0, 0.05, 0], n.map(v => v * 0.04), 'dark');
+    }
+    box(m, [x + n[0] * w, z + h * 0.3, y + n[2] * w], d.map(v => v * w * 0.6), [0, 0.04, 0], n.map(v => v * 0.04), 'dark');
+    z += h;
+  }
+  // spread wings and a pair of horns
+  for (const s of [-1, 1]) {
+    const root = [x + d[0] * s * 0.3, z - 0.3, y + d[2] * s * 0.3];
+    const tip = [x + d[0] * s * 1.4, z + 0.3, y + d[2] * s * 1.4];
+    box(m, [(root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2, (root[2] + tip[2]) / 2], [(tip[0] - root[0]) / 2, (tip[1] - root[1]) / 2, (tip[2] - root[2]) / 2], [0, 0.18, 0], n.map(v => v * 0.05), 'woodLight', lin(colours[s > 0 ? 0 : 2]));
+    curve(m, [x + d[0] * s * 0.15, z, y + d[2] * s * 0.15], [x + d[0] * s * 0.7, z + 0.2, y + d[2] * s * 0.7], [x + d[0] * s * 0.5, z + 0.8, y + d[2] * s * 0.5], 0.14, 'bone', 4);
+  }
 }
 
 /**

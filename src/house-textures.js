@@ -1490,7 +1490,8 @@ function woodTile(s, name, base, kind = 'beam') {
   if (kind === 'log' || kind === 'rope') {
     // bark in strips with pale wood where it peeled
     strokes(s, [x, y, w, h], 260, 40, 6, Math.PI / 2, [shade(base, 0.6), shade(base, 0.8), shade(base, 0.5)], 0.6);
-    dabs(s, [x, y, w, h], 18, 6, 16, [shade('#c8a070', 1)], 0.6);
+    // pale wood where strips of bark peeled off
+    strokes(s, [x, y, w, h], 10, 50, 5, Math.PI / 2, [shade('#b89060', 1)], 0.5);
   }
   if (kind === 'beam') {
     // adze marks
