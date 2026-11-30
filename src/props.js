@@ -1442,15 +1442,34 @@ function weaponRack(b, seed) {
       sweep(b, [topP, [topP[0], topP[1] + 0.4, topP[2] - lean * 0.4]], [0.06, 0.002], 4, T.IRON);
       lashing(b, topP, 0.035, 0.1);
     } else {
-      // an axe head: a broad blade to one side
-      const d = new THREE.Vector3(topP[0] - foot[0], topP[1] - foot[1], topP[2] - foot[2]).normalize();
-      const y = topP[1] - 0.25;
-      const z = topP[2] + 0.1;
-      face(b, [[x, y - 0.12, z], [x + 0.42, y - 0.28, z + 0.05], [x + 0.46, y + 0.26, z - 0.08], [x, y + 0.14, z - 0.06]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON);
-      box(b, at(x, y - 0.14, z - 0.03, 0, 1, Math.atan2(d.z, d.y)), 0.08, 0.3, 0.08, T.LEATHER);
+      // an axe head: a crescent blade to one side of the haft
+      axeHead(b, [topP[0], topP[1] - 0.22, topP[2] + 0.08], 0.42);
     }
   }
   shieldAt(b, at(1.25, 0.9, 0.1, Math.PI / 2), 0.45);
+}
+
+/**
+ * A crescent axe blade in the x-y plane, its back at a point, its edge
+ * towards +x.
+ * @param {!Object} b
+ * @param {!Array<number>} p
+ * @param {number} s Size.
+ */
+function axeHead(b, p, s) {
+  const n = 6;
+  const edge = [];
+  for (let k = 0; k <= n; k++) {
+    const a = (k / n - 0.5) * 2.2;
+    edge.push([p[0] + Math.cos(a) * s * 0.9, p[1] + Math.sin(a) * s * 0.75, p[2]]);
+  }
+  for (let k = 0; k < n; k++) {
+    const t0 = k / n;
+    const t1 = (k + 1) / n;
+    const back = (t) => [p[0] + s * 0.12, p[1] + (t - 0.5) * s * 0.35, p[2]];
+    face(b, [back(t0), edge[k], edge[k + 1], back(t1)], [[0.1, t0], [0.9, t0], [0.9, t1], [0.1, t1]], T.IRON);
+  }
+  box(b, at(p[0] + 0.04, p[1] - s * 0.22, p[2]), 0.12, s * 0.44, 0.1, T.IRON);
 }
 
 /**
@@ -3279,7 +3298,7 @@ function fences(r) {
  */
 function yards(r) {
   for (const b of MAP.buildings) {
-    if (r() > 0.55) {
+    if (r() > 0.75) {
       continue;
     }
     const i = 2 * Math.floor((r() * b.p.length) / 2);
@@ -3322,7 +3341,9 @@ function yards(r) {
     const y = my + ny * 1.6;
     if (free(x, y, 1, 0.3)) {
       const what = r();
-      if (what < 0.15) {
+      if (what < 0.05) {
+        place('weaponRack', Math.floor(r() * 2), x, y, along(ex, ey));
+      } else if (what < 0.17) {
         place('woodpile', Math.floor(r() * 3), x, y, along(ex, ey));
       } else if (what < 0.55) {
         place('pile', Math.floor(r() * 6), x, y, r() * TAU, 0.9 + r() * 0.2);
