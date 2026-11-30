@@ -52,7 +52,7 @@ const SLATE_14 = lin('#70747e');
 
 /** The landmarks as built: meshes to show and hide, walk-in data. */
 export const HOMES = [];
-let TILES = null;
+export let TILES = null;
 // The garage of no14, claimed with it.
 let GARAGE = null;
 const eye = new THREE.Vector3(0, -999, 0);
@@ -291,7 +291,13 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
   const out = D(F, dv, -du);
   const plain = (s0, s1) => s1 - s0 > 0.01 && face(m, [at(s0, z0), at(s1, z0), at(s1, z1), at(s0, z1)], out, 'plaster', 2, 2, tint, shade, at(0, z0));
   let s = 0;
-  for (const [b0, b1, tile] of list) {
+  // in order along the wall, or the plaster between would run over windows
+  for (const [r0, r1, tile] of [...list].sort((p, q) => p[0] - q[0])) {
+    const b0 = Math.max(r0, s);
+    const b1 = Math.min(r1, len);
+    if (b1 - b0 < 0.3) {
+      continue; // a bay that would not fit
+    }
     plain(s, b0);
     if (tile) {
       const pts = [at(b0, z0), at(b1, z0), at(b1, z1), at(b0, z1)];
@@ -304,7 +310,8 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
       const ez = [out[0] * 0.07, 0, out[2] * 0.07];
       for (const [t, h, k] of [[0.245, 0.05, 0.95], [0.875, 0.045, 1]]) {
         const c = at(mid, z0 + (z1 - z0) * t);
-        boxH(m, [c[0] + ez[0], c[1], c[2] + ez[2]], ex.map(v => v * k), [0, h, 0], ez, 'sand', WHITE, 1);
+        // its back stays 5 cm off the window, or the two would flicker
+        boxH(m, [c[0] + ez[0] * 1.7, c[1], c[2] + ez[2] * 1.7], ex.map(v => v * k), [0, h, 0], ez, 'sand', WHITE, 1);
       }
     }
     s = b1;
@@ -582,7 +589,7 @@ function passage(K, F, tint, sh) {
   face(m, [P(F, 0.25, 0.25, h), P(F, u, 0.25, h), P(F, u, v, h), P(F, 0.25, v, h)], DOWN, 'beam', 1.2, 0.6, WHITE, 0.45);
   // sandstone frames round both openings
   for (const [a, c, n] of [[s[0], s[1], [0, -1]], [w[1], w[0], [-1, 0]]]) {
-    const pt = (k, z) => (n[1] ? P(F, k, -0.05, z) : P(F, -0.05, k, z));
+    const pt = (k, z) => (n[1] ? P(F, k, -0.02, z) : P(F, -0.02, k, z));
     const along = (hw) => (n[1] ? D(F, hw, 0) : D(F, 0, hw));
     const outw = D(F, n[0] * 0.07, n[1] * 0.07);
     for (const k of [a, c]) {
@@ -678,7 +685,7 @@ function sandstone(K, F) {
     // corner pilasters, a metre wide on each face, storey by storey
     for (const k of [0.5, len - 0.5]) {
       for (const [z0, z1, m] of [[0.6, TH_G1, K.low], [TH_U0, TH_U1, K.up]]) {
-        boxH(m, mid(k, 0.08, (z0 + z1) / 2), along(0.5), [0, (z1 - z0) / 2, 0], outw(0.1), 'sand', WHITE, 1.2);
+        boxH(m, mid(k, 0.05, (z0 + z1) / 2), along(0.5), [0, (z1 - z0) / 2, 0], outw(0.1), 'sand', WHITE, 1.2);
       }
     }
   }
