@@ -42,8 +42,8 @@
       const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: '#a8865a'}));
       ground.receiveShadow = true;
       scene.add(ground);
-      const list = props.lineup(scene);
-      document.getElementById('names').textContent = list.map(([n, x]) => `${n}@${Math.round(x)}`).join(' ');
+      const list = props.lineup(scene, location.search.includes('low'));
+      document.getElementById('names').textContent = list.map(([n, x, , t]) => `${n}@${Math.round(x)}:${t}`).join(' ');
       const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2000);
       window.list = list;
       window.scene = scene;
