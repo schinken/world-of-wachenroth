@@ -61,7 +61,7 @@
       scene.add(ground);
       const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
 
-      const LINEUP = ['orc', ...NPCS.map(n => n.id), 'boar', 'keiler', 'wolf'];
+      const LINEUP = ['orc', ...NPCS.map(n => n.id), 'boar', 'keiler', 'wolf', 'deer', 'sheep', 'rabbit', 'frog', 'crow'];
       let shown = [];
 
       /**
@@ -74,6 +74,7 @@
         if (name === 'boar') return actors.makeBoar(false);
         if (name === 'keiler') return actors.makeBoar(true);
         if (name === 'wolf') return actors.makeWolf();
+        if (['rabbit', 'crow', 'frog', 'deer', 'sheep'].includes(name)) return actors.makeCritter(name);
         return actors.makeVillager(NPCS.find(n => n.id === name).look);
       }
 
