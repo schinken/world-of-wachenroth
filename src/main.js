@@ -47,10 +47,17 @@ sun.shadow.normalBias = 0.05;
 sun.shadow.intensity = 0.7;
 sun.shadow.radius = 4;
 scene.add(sun, sun.target);
-world.build(scene);
-houses.build(scene);
-trees.build(scene);
-buildProps(scene);
+// Each part tags what it adds, so tools/count.js can count per part.
+for (const [part, build] of [
+  ['world', world.build],
+  ['houses', houses.build],
+  ['trees', trees.build],
+  ['props', buildProps],
+]) {
+  const before = scene.children.length;
+  build(scene);
+  scene.children.slice(before).forEach(o => (o.userData.part = part));
+}
 
 /** Fits the picture to the window. */
 function resize() {
@@ -340,6 +347,7 @@ function placeCamera() {
       break;
     }
   }
+  houses.clampCamera(head, pos);
   pos.y = Math.max(pos.y, groundAt(pos.x, pos.z) + 0.8);
   camera.position.copy(pos);
   // too close to see past: look through your own head
@@ -1191,6 +1199,6 @@ view.pitch = 0.45;
 requestAnimationFrame(frame);
 
 // for testing from the console
-window.wow = {me, mobs, npcs, items, view, get log() {
+window.wow = {renderer, scene, camera, me, mobs, npcs, items, view, get log() {
   return log;
 }, start, Q, gainXp};
