@@ -71,6 +71,9 @@ export function aim(at, dir = [0, 1, 0], spin = 0, scale = 1) {
  * @param {number} v 0..1 up.
  */
 function pushUv(k, tile, u, v) {
+  // stay a little inside the tile so neighbours do not bleed in
+  u = 0.02 + u * 0.96;
+  v = 0.02 + v * 0.96;
   k.uv.push((tile[0] + u * tile[2]) / k.size, 1 - (tile[1] + (1 - v) * tile[3]) / k.size);
 }
 
