@@ -585,30 +585,75 @@ function terrain() {
   geo.computeVertexNormals();
   const tex = new THREE.CanvasTexture(ground);
   tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshLambertMaterial({map: tex, vertexColors: true, flatShading: true})
-  );
+  tex.anisotropy = 16;
+  const mat = new THREE.MeshLambertMaterial({map: tex, vertexColors: true, flatShading: true});
+  const detail = new THREE.CanvasTexture(brushwork());
+  detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
+  detail.anisotropy = 16;
+  // the ground picture is blurry up close: lay tiled brush strokes over it
+  mat.onBeforeCompile = shader => {
+    shader.uniforms.detail = {value: detail};
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'varying vec2 vSpot;\nvoid main() {\nvSpot = position.xz / 7.0;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('void main() {', 'uniform sampler2D detail;\nvarying vec2 vSpot;\nvoid main() {')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= texture2D(detail, vSpot).rgb * texture2D(detail, vSpot * 0.23 + 0.5).rgb * 4.0;');
+  };
+  const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   return mesh;
 }
 
+/**
+ * A seamless tile of light and dark brush strokes around mid grey, to
+ * multiply the ground with.
+ * @return {!HTMLCanvasElement}
+ */
+function brushwork() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const r = rng(21);
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, 256, 256);
+  g.lineCap = 'round';
+  for (let i = 0; i < 1400; i++) {
+    const x = r() * 256;
+    const y = r() * 256;
+    const a = -Math.PI / 2 + (r() - 0.5) * 1.2;
+    const len = 4 + r() * 12;
+    const v = r() < 0.5 ? 60 + r() * 40 : 150 + r() * 50;
+    g.strokeStyle = `rgba(${v},${v},${v},0.35)`;
+    g.lineWidth = 1 + r() * 2.5;
+    for (const ox of [-256, 0, 256]) {
+      for (const oy of [-256, 0, 256]) {
+        g.beginPath();
+        g.moveTo(x + ox, y + oy);
+        g.lineTo(x + ox + Math.cos(a) * len, y + oy + Math.sin(a) * len);
+        g.stroke();
+      }
+    }
+  }
+  return c;
+}
+
 // ------------------------------------------------------------------ houses
 
-const WALLS = ['#b98b5e', '#c49a6c', '#a87b52', '#d0ab7a', '#c2925f', '#b07850', '#cfa676'];
-const BARNS = ['#7a5434', '#6b4a2e', '#85603c', '#8e6a44'];
-const STONE = ['#8a7f73', '#7d7368', '#958a7c'];
-// Roof colours as read off the aerial photo, made bolder.
-const ROOF = {
-  r: '#a8322a',
-  o: '#c0602e',
-  d: '#5a3436',
-  g: '#6e6a78',
-  b: '#7a4a2a',
-  l: '#c9a35a',
-  w: '#cdbb92',
+// Earthen walls, red-brown and ochre, as in a dusty steppe town.
+const WALLS = ['#a0603c', '#b07048', '#8e5434', '#b8804e', '#9a6a44', '#c08a58'];
+const BARNS = ['#6b4a2e', '#5e3f26', '#7a5434', '#85603c'];
+const STONE = ['#7a6a5c', '#6e6052', '#857565'];
+// Roofs are stitched hides. The colour read off the aerial photo picks the
+// kind: rust-red, dark leather or sun-bleached tan.
+const HIDES = {
+  r: ['#9a3a24', '#a8502e', '#8a3020', '#b0603a'],
+  o: ['#a8502e', '#b8683a', '#9a4a2a', '#c07a44'],
+  d: ['#5a3a2a', '#6a4a34', '#4a3226', '#74503a'],
+  g: ['#6a5040', '#5a4436', '#7a5e48', '#4e3c30'],
+  tan: ['#b8834e', '#a8703e', '#c49260', '#9a5e34', '#d0a070'],
 };
+const IRON = '#3a3a40';
+const BONE = '#e6d8b8';
 const WOOD = '#4a2f1c';
 
 /**
@@ -744,8 +789,103 @@ function longest(p) {
 }
 
 /**
+ * Adds an iron or bone spike: a four-sided point.
+ * @param {!Object} m
+ * @param {!Array<number>} at Where it stands.
+ * @param {number} h
+ * @param {number} w
+ * @param {!THREE.Color} c
+ */
+function spike(m, at, h, w, c) {
+  const [x, y, z] = at;
+  const tip = [x, y + h, z];
+  const ring = [
+    [x - w, y, z - w],
+    [x + w, y, z - w],
+    [x + w, y, z + w],
+    [x - w, y, z + w],
+  ];
+  const dark = c.clone().multiplyScalar(0.7);
+  for (let i = 0; i < 4; i++) {
+    tri(m, ring[i], ring[(i + 1) % 4], tip, i % 2 ? c : dark, i % 2 ? c : dark, c);
+  }
+}
+
+/**
+ * Adds a curved bone tusk.
+ * @param {!Object} m
+ * @param {function(number, number, number): !Array<number>} at Roof frame.
+ * @param {number} u Where it starts along the ridge.
+ * @param {number} v And across.
+ * @param {number} z And how high.
+ * @param {number} out Which way along the ridge it curls (+1 or -1).
+ * @param {number} size
+ */
+function tusk(m, at, u, v, z, out, size) {
+  const bone = tone(BONE);
+  let prev = at(u, v, z);
+  for (let k = 1; k <= 5; k++) {
+    const t = k / 5;
+    const next = at(u + out * size * 1.6 * t, v * (1 + t * 0.4), z + size * 1.8 * Math.sin(t * 1.9));
+    beam(m, prev, next, size * 0.3 * (1.1 - t * 0.85), bone);
+    prev = next;
+  }
+}
+
+/**
+ * Adds one slope of hide stretched over poles: patches of different hides,
+ * sagging between the poles, with a ragged lower edge.
+ * @param {!Object} m
+ * @param {!Array<number>} a0 Eave, first end.
+ * @param {!Array<number>} a1 Eave, other end.
+ * @param {!Array<number>} b1 Ridge, other end.
+ * @param {!Array<number>} b0 Ridge, first end.
+ * @param {!Array<string>} hides
+ * @param {function(): number} r
+ * @param {boolean} poles Whether poles show through.
+ */
+function slope(m, a0, a1, b1, b0, hides, r, poles) {
+  const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const len = Math.hypot(a1[0] - a0[0], a1[2] - a0[2]);
+  const nu = Math.max(1, Math.round(len / 1.6));
+  const nv = 3;
+  const grid = [];
+  for (let i = 0; i <= nu; i++) {
+    const s = i / nu;
+    const rib = i % 2 === 0 || i === nu;
+    const row = [];
+    for (let k = 0; k <= nv; k++) {
+      const t = k / nv;
+      const p = lerp(lerp(a0, a1, s), lerp(b0, b1, s), t);
+      if (k === 0) {
+        p[1] -= r() * 0.35;
+      } else if (k < nv) {
+        p[1] -= Math.sin(Math.PI * t) * (rib ? 0.12 : 0.32);
+      }
+      row.push(p);
+    }
+    grid.push(row);
+  }
+  const wood = tone(WOOD);
+  for (let i = 0; i < nu; i++) {
+    for (let k = 0; k < nv; k++) {
+      const c = tone(hides[(r() * hides.length) | 0], (k ? 1 : 0.78) * (0.9 + r() * 0.2));
+      quad(m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], c);
+    }
+    if (poles && i % 2 === 0) {
+      // the pole under the hide pokes out past the eave
+      const foot = grid[i][0];
+      const head = grid[i][nv];
+      const past = lerp(head, foot, 1.25);
+      beam(m, [head[0], head[1] + 0.08, head[2]], past, 0.16, wood);
+    }
+  }
+}
+
+/**
  * Adds the roof of a building over the box that holds its outline, turned
- * along the ridge.
+ * along the ridge: hides over poles, iron spikes on the ridge, crossed poles
+ * and bone tusks at the gables.
  * @param {!Object} m
  * @param {!Object} b
  * @param {function(): number} r
@@ -753,10 +893,9 @@ function longest(p) {
  * @param {!THREE.Color} wall
  */
 function roof(m, b, r, top, wall) {
-  const color = tone(ROOF[b.c] || '#8a4a2e', 0.85 + r() * 0.3);
-  const eave = color.clone().multiplyScalar(0.6);
+  const hides = HIDES[b.c] || HIDES.tan;
   if (b.k !== 't' && b.k !== 's' && (!b.r || b.r === 'f')) {
-    flat(m, b.p, top, color.multiplyScalar(0.75));
+    flat(m, b.p, top, hides, r);
     return;
   }
   const a = b.dir !== undefined ? (b.dir * Math.PI) / 180 : longest(b.p);
@@ -785,9 +924,10 @@ function roof(m, b, r, top, wall) {
   }
   const at = (u, v, z) => [cx + u * ux - v * uy, z, cy + u * uy + v * ux];
   const jit = () => (r() - 0.5) * 0.35;
-  const o = b.k === 't' || b.k === 's' ? 0.3 : 0.7;
+  const tower = b.k === 't' || b.k === 's';
+  const o = tower ? 0.4 : 0.9;
   const half = (v1 - v0) / 2;
-  const e = top - 0.3;
+  const e = top - 0.4;
   const E = [
     at(u0 - o, v0 - o, e + jit()),
     at(u1 + o, v0 - o, e + jit()),
@@ -796,60 +936,87 @@ function roof(m, b, r, top, wall) {
   ];
   const vm = (v0 + v1) / 2;
   const um = (u0 + u1) / 2;
-  if (b.k === 't' || b.k === 's') {
-    // a spire: sharp, four-sided
-    const tip = at(um, vm, top + Math.max(b.t || 0, 3) * 1.15);
+  const iron = tone(IRON);
+  if (tower) {
+    // a tall hide spire with an iron point
+    const h = Math.max(b.t || 0, 3) * 1.2;
+    const tip = at(um, vm, top + h);
     for (let i = 0; i < 4; i++) {
-      tri(m, E[i], E[(i + 1) % 4], tip, eave, eave, color);
+      slope(m, E[i], E[(i + 1) % 4], tip, tip, hides, r, true);
     }
+    spike(m, [tip[0], tip[1] - 0.3, tip[2]], 2.2, 0.25, iron);
     return;
   }
-  const rise = clamp(Math.max(b.t || 0, half * 0.9), 1.2, 9);
-  let r0 = (u0 - o + (b.r === 'p' ? half + o : 0));
-  let r1 = (u1 + o - (b.r === 'p' ? half + o : 0));
+  const rise = clamp(Math.max(b.t || 0, half * 1.05), 1.5, 10);
+  const hip = b.r === 'p';
+  let r0 = u0 - o + (hip ? half + o : 0);
+  let r1 = u1 + o - (hip ? half + o : 0);
   if (r0 > r1) {
     r0 = r1 = um;
   }
   const R0 = at(r0, vm, top + rise + jit());
   const R1 = at(r1, vm, top + rise + jit());
-  quad(m, E[0], E[1], R1, R0, eave, eave, color, color);
-  quad(m, E[3], E[2], R1, R0, eave, eave, color, color);
-  if (b.r === 'p') {
-    tri(m, E[0], E[3], R0, eave, eave, color);
-    tri(m, E[1], E[2], R1, eave, eave, color);
+  const big = (u1 - u0) * (v1 - v0) > 60;
+  slope(m, E[0], E[1], R1, R0, hides, r, true);
+  slope(m, E[2], E[3], R0, R1, hides, r, true);
+  if (hip) {
+    slope(m, E[3], E[0], R0, R0, hides, r, false);
+    slope(m, E[1], E[2], R1, R1, hides, r, false);
   } else {
-    // gable walls, and crossed horns at both ends of the ridge
     tri(m, at(u0, v0, top), at(u0, v1, top), at(u0, vm, top + rise - 0.2), wall);
     tri(m, at(u1, v0, top), at(u1, v1, top), at(u1, vm, top + rise - 0.2), wall);
-    const wood = tone(WOOD);
-    if (b.k === 'h' || b.k === 'y' || b.k === 'd' || b.k === 'c') {
-      for (const [ru, side] of [
-        [u0 - o, -1],
-        [u1 + o, 1],
-      ]) {
-        const base = at(ru, vm, top + rise - 0.3);
-        beam(m, base, at(ru + side * 0.4, vm - 0.9, top + rise + 1.3), 0.18, wood);
-        beam(m, base, at(ru + side * 0.4, vm + 0.9, top + rise + 1.3), 0.18, wood);
+  }
+  const wood = tone(WOOD);
+  beam(m, [R0[0], R0[1] + 0.05, R0[2]], [R1[0], R1[1] + 0.05, R1[2]], 0.34, wood);
+  // crossed poles far past both ends of the ridge
+  for (const [R, ru, side] of [
+    [R0, r0, -1],
+    [R1, r1, 1],
+  ]) {
+    for (const s of [-1, 1]) {
+      beam(m, at(ru - side * 0.3, vm + s * 0.9, R[1] - 1.1), at(ru + side * 0.5, vm - s * 1.1, R[1] + 1.8), 0.2, wood);
+    }
+    if (big && b.k !== 'y' && b.k !== 'd' && r() < 0.7) {
+      for (const s of [-1, 1]) {
+        tusk(m, at, ru, vm + s * 0.7, R[1] - 0.9, side, 1 + r() * 0.6);
       }
     }
   }
-  beam(m, [R0[0], R0[1] + 0.05, R0[2]], [R1[0], R1[1] + 0.05, R1[2]], 0.3, tone(WOOD));
+  // iron spikes along the ridge
+  const ridge = Math.hypot(R1[0] - R0[0], R1[2] - R0[2]);
+  const count = Math.floor(ridge / 2.2);
+  for (let k = 1; k <= count; k++) {
+    const t = k / (count + 1);
+    const p = [R0[0] + (R1[0] - R0[0]) * t, R0[1] + (R1[1] - R0[1]) * t + 0.1, R0[2] + (R1[2] - R0[2]) * t];
+    spike(m, p, 0.7 + r() * 0.4, 0.14, iron);
+  }
 }
 
 /**
- * Adds a flat roof over an outline.
+ * Adds a flat roof of patched hides, with a spiked post at every corner.
  * @param {!Object} m
  * @param {!Array<number>} p
  * @param {number} top
- * @param {!THREE.Color} color
+ * @param {!Array<string>} hides
+ * @param {function(): number} r
  */
-function flat(m, p, top, color) {
+function flat(m, p, top, hides, r) {
   const contour = [];
   for (let i = 0; i < p.length; i += 2) {
     contour.push(new THREE.Vector2(p[i], p[i + 1]));
   }
   for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(contour, [])) {
-    tri(m, [p[2 * a], top, p[2 * a + 1]], [p[2 * b], top, p[2 * b + 1]], [p[2 * c], top, p[2 * c + 1]], color);
+    const col = tone(hides[(r() * hides.length) | 0], 0.7 + r() * 0.15);
+    tri(m, [p[2 * a], top, p[2 * a + 1]], [p[2 * b], top, p[2 * b + 1]], [p[2 * c], top, p[2 * c + 1]], col);
+  }
+  if (p.length > 16) {
+    return;
+  }
+  const wood = tone(WOOD);
+  const iron = tone(IRON);
+  for (let i = 0; i < p.length; i += 2) {
+    beam(m, [p[i], top - 0.5, p[i + 1]], [p[i], top + 1, p[i + 1]], 0.22, wood);
+    spike(m, [p[i], top + 1, p[i + 1]], 0.7, 0.13, iron);
   }
 }
 

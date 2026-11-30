@@ -117,8 +117,8 @@ function beastStats(kind, level) {
   const elite = kind === 'keiler';
   return {
     name: kind === 'boar' ? 'Wildschwein' : kind === 'wolf' ? 'Steigerwaldwolf' : 'Der Alte Keiler',
-    maxHp: Math.round((40 + 22 * level) * (elite ? 2.5 : 1)),
-    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * (elite ? 1.2 : 1))),
+    maxHp: Math.round((40 + 22 * level) * (elite ? 3.5 : 1)),
+    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * (elite ? 1.5 : 1))),
     aggro: kind === 'wolf' ? 13 : kind === 'keiler' ? 16 : 9,
     run: kind === 'wolf' ? 7.2 : 6.4,
     respawn: elite ? 60 : 25,
