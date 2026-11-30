@@ -523,18 +523,50 @@ function mapAtF(F, u, v) {
  * @param {string} wallHex
  * @param {string} roofTile
  * @param {string} roofHex
+ * @param {string=} wallTile
  */
-function shed(s, b, r, wallHex, roofTile, roofHex) {
+function shed(s, b, r, wallHex, roofTile, roofHex, wallTile = 'plaster') {
   const q = outline(b.p);
   const [lo, hi] = groundRange(q);
   const h = Math.max(2.2, b.h || 2.5);
   const z = hi + h;
   for (let i = 0; i < q.length; i++) {
-    wall(s.main, q[i], q[(i + 1) % q.length], lo - 0.3, z, z, 2.4, z - lo + 0.3, () => 'plaster', lin(wallHex));
+    wall(s.main, q[i], q[(i + 1) % q.length], lo - 0.3, z, z, 2.4, z - lo + 0.3, () => wallTile, lin(wallHex));
+  }
+  for (const [x, y] of q) {
+    bar(s.main, [x, groundAt(x, y) - 0.2, y], [x, z + 0.1, y], 0.22, 'woodDark');
   }
   flat(s.main, q, z, roofTile, roofHex, r, 2.4, 0.85);
   own(s, b, z);
 }
+
+/**
+ * A stone plinth round the foot of an outline, up to a height.
+ * @param {!Object} m
+ * @param {!Array<!Array<number>>} q
+ * @param {number} z
+ * @param {string} hex
+ */
+function plinth(m, q, z, hex) {
+  for (let i = 0; i < q.length; i++) {
+    const E = edge(q, i);
+    const n = Math.max(1, Math.round(E.len / 2.5));
+    for (let k = 0; k < n; k++) {
+      const s0 = (E.len * k) / n;
+      const s1 = (E.len * (k + 1)) / n;
+      const g0 = groundAt(...xyOf(along(E, s0, 0.08, 0))) - 0.3;
+      const g1 = groundAt(...xyOf(along(E, s1, 0.08, 0))) - 0.3;
+      quadT(m, along(E, s0, 0.08, g0), along(E, s1, 0.08, g1), along(E, s1, 0.08, z), along(E, s0, 0.08, z), 'stone', lin(hex), 0.9, [0, 0, 1, Math.min(1, (z - Math.min(g0, g1)) / 1.2)]);
+    }
+  }
+}
+
+/**
+ * A scene point as a map point.
+ * @param {!Array<number>} p
+ * @return {!Array<number>}
+ */
+const xyOf = p => [p[0], p[2]];
 
 // -------------------------------------------------------------- Kita
 
@@ -548,7 +580,7 @@ const KIGA_GABLES = [
   [1422.05, 744.2, 7.6, 7.4, 90],
 ];
 const KIGA_YELLOW = '#f2d68a';
-const SHINGLE = '#9a6440';
+const SHINGLE = '#7a4a32';
 
 /**
  * Kita Villa Kunterbunt: a yellow bungalow (walls 3.2 m) under a flat roof
@@ -588,11 +620,15 @@ function buildKiga(s, r) {
     }
     if (i === front) {
       const mid = ((dc + 0.5) * E.len) / cols;
-      sign(s.main, along(E, mid, 0.55, z + 0.32), E.n, 5.2, 0.65, 'signKiga', 0.1);
+      sign(s.main, along(E, mid, 0.55, z + 0.3), E.n, 6.4, 0.8, 'signKiga', 0.1);
       keepDoor([E.A[0] + E.d[0] * mid, E.A[1] + E.d[1] * mid], E.n);
       bugHotel(s.detail, onGround(E, mid - 3.2, 2.2), Math.atan2(E.n[1], E.n[0]), r);
       bunting(s.detail, along(E, 0.5, 0.5, z + 0.1), along(E, E.len - 0.5, 0.5, z + 0.1), 0.8);
     }
+  }
+  plinth(s.main, q, base + 0.45, '#c8beb0');
+  for (const [x, y] of q) {
+    bar(s.main, [x, groundAt(x, y) - 0.2, y], [x, z + 0.1, y], 0.32, 'woodDark');
   }
   flat(s.main, q, z + 0.7, 'roofSheet', '#6a625a', r, 4, 0.8);
   for (const [cx, cy, len, wid, deg] of KIGA_GABLES) {
@@ -614,7 +650,7 @@ function buildKiga(s, r) {
   block(s.main, 1431.5, 754.8, z, 0.4, 1.8, 0.4, 0, 'brick');
   own(s, b, z + 2.8);
   for (const o of buildingsAt(KIGA_MORE)) {
-    shed(s, o, r, '#c87a50', 'planks', '#8a6a48');
+    shed(s, o, r, '#c89868', 'planks', '#8a6a48', 'planks');
   }
   playground(s, r);
 }
@@ -842,7 +878,7 @@ function playHut(s, x, y, r) {
 
 // ------------------------------------------------------------- the hall
 
-const HALL_RED = '#9a3c2c';
+const HALL_RED = '#8a3a2c';
 
 /**
  * The Ebrachtalhalle: a big hall (LoD2: ridge 11 m, eaves 6 m, about 26 m
@@ -870,7 +906,8 @@ function buildHall(s, r) {
   const half = Math.max(vm - all[1], all[3] - vm);
   const mainExt = [all[0], vm - half, uEnd, vm + half];
   // the foyer: a lower gable beyond the end of the main roof
-  const fExt = [uEnd, all[1] + 4.5, all[2], all[3] - 6];
+  const fq = q.map(([x, y]) => local(F, x, y)).filter(([u]) => u > uEnd + 0.5);
+  const fExt = [uEnd, Math.min(...fq.map(p => p[1])), all[2], Math.max(...fq.map(p => p[1]))];
   const fvm = (fExt[1] + fExt[3]) / 2;
   const fe = base + 4.2;
   const fRise = 2.4;

@@ -214,8 +214,12 @@ export function wall(m, A, B, z0, zA, zB, bayW, bayH, pick, tint = WHITE, out = 
       const h0 = Math.min(hi, t0);
       const h1 = Math.min(hi, t1);
       // the foot reaches into the ground where the land falls away
-      const f0 = k ? lo : Math.min(lo, groundAt(...mapXY(P(s0, 0))) - 0.3);
-      const f1 = k ? lo : Math.min(lo, groundAt(...mapXY(P(s1, 0))) - 0.3);
+      const foot = s => {
+        const g = groundAt(...mapXY(P(s, 0))) - 0.3;
+        return k || lo - g > 3 ? lo : Math.min(lo, g);
+      };
+      const f0 = foot(s0);
+      const f1 = foot(s1);
       poly(
         m,
         [P(s0, f0), P(s1, f1), P(s1, h1), P(s0, h0)],
@@ -298,7 +302,7 @@ export function slope(m, a0, a1, b1, b0, tile, hex, r, cell = 3, sag = 0) {
     for (let k = 0; k < nv; k++) {
       const lo = 0.78 + (0.2 * k) / nv;
       const hi = 0.78 + (0.2 * (k + 1)) / nv;
-      quadT(m, P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), tile, vary(hex, r, 0.14), [lo, lo, hi, hi]);
+      quadT(m, P(i, k), P(i + 1, k), P(i + 1, k + 1), P(i, k + 1), tile, vary(hex, r, tile === 'hide' ? 0.3 : 0.14), [lo, lo, hi, hi]);
     }
   }
 }
@@ -426,28 +430,29 @@ export function block(m, x, y, z, hx, hy, hz, a, tile, tint = WHITE, top = tile)
  * @param {number=} a Turns the stretch.
  */
 export function heap(m, x, y, rad, h, hex, r, stretch = 1, a = 0) {
-  const n = 12;
-  const rings = 4;
+  const n = 16;
+  const rings = 5;
   const g = groundAt(x, y) - 0.3;
-  const wob = Array.from({length: n}, () => 0.85 + r() * 0.3);
+  const wob = Array.from({length: n}, () => 0.93 + r() * 0.14);
   const c = Math.cos(a);
   const s = Math.sin(a);
   const P = (k, j) => {
     const f = j / rings;
     // a rounded cone: steep sides, a soft top
-    const rr = rad * (1 - f) * (j === rings ? 0 : wob[k % n] * (0.95 + 0.1 * Math.sin(k * 2.3 + j)));
+    const rr = rad * (1 - f) * (j === rings ? 0 : wob[k % n] * (0.97 + 0.06 * Math.sin(k * 2.3 + j)));
     const ang = (k / n) * TAU;
     const lx = Math.cos(ang) * rr * stretch;
     const ly = Math.sin(ang) * rr;
     const px = x + lx * c - ly * s;
     const py = y + lx * s + ly * c;
-    return [px, (j ? g : Math.min(g, groundAt(px, py) - 0.2)) + h * (1 - (1 - f) ** 1.6), py];
+    // a cone with a rounded top: the slope eases off towards the crest
+    return [px, (j ? g : Math.min(g, groundAt(px, py) - 0.2)) + h * Math.sin((f * Math.PI) / 2) ** 0.8, py];
   };
   const tint = lin(hex);
   for (let j = 0; j < rings; j++) {
     for (let k = 0; k < n; k++) {
-      const lo = 0.75 + 0.06 * j;
-      const hi = 0.75 + 0.06 * (j + 1);
+      const lo = 0.8 + 0.04 * j;
+      const hi = 0.8 + 0.04 * (j + 1);
       const t0 = j / rings;
       const t1 = (j + 1) / rings;
       if (j === rings - 1) {

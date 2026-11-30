@@ -318,6 +318,34 @@ function concrete() {
   done();
 }
 
+/** The concrete of a yard to tint: smooth, joints on two edges, cracks, oil. */
+function yardConcrete() {
+  const b = place('yardConc', 256, 256);
+  const [x, y, w, h] = b;
+  P.g.fillStyle = '#d8d6d0';
+  P.g.fillRect(...b);
+  dabs(b, 220, 6, 30, ['#e2e0da', '#cecbc4', '#d4d2cc'], 0.35);
+  dabs(b, 600, 0.6, 1.6, ['#9a968e', '#b0aca4'], 0.5);
+  dabs(b, 3, 10, 26, ['#5a5650'], 0.12);
+  P.g.fillStyle = 'rgba(90,86,80,0.55)';
+  P.g.fillRect(x, y, w, 2);
+  P.g.fillRect(x, y, 2, h);
+  for (let i = 0; i < 2; i++) {
+    const cx = x + P.r() * w;
+    const cy = y + P.r() * h;
+    P.g.strokeStyle = 'rgba(100,96,90,0.5)';
+    P.g.lineWidth = 1.2;
+    P.g.beginPath();
+    P.g.moveTo(cx, cy);
+    for (let k = 0; k < 6; k++) {
+      P.g.lineTo(cx + (P.r() - 0.5) * 60 + k * 8, cy + (P.r() - 0.5) * 60);
+    }
+    P.g.stroke();
+  }
+  mask(b, true);
+  done();
+}
+
 /** Corrugated iron sheets to tint, riveted at top and bottom, rust running. */
 function corrugated() {
   const b = place('corr', 256, 256);
@@ -558,8 +586,9 @@ function heap() {
   const b = place('heap', 256, 256);
   P.g.fillStyle = '#d8d4cc';
   P.g.fillRect(...b);
-  dabs(b, 900, 1.5, 5, ['#f4f0e8', '#b8b4ac', '#a8a49c', '#ffffff', '#c8c4bc'], 0.7);
-  strokes(b, 120, 30, 2, 1.5, ['#9a968e', '#f0ece4'], 0.3);
+  dabs(b, 260, 6, 22, ['#e4e0d8', '#ccc8c0', '#f0ece4'], 0.35);
+  dabs(b, 1400, 0.8, 2.4, ['#f8f4ec', '#b0aca4', '#9a968e', '#ffffff'], 0.6);
+  strokes(b, 60, 40, 3, 0.1, ['#b8b4ac', '#f4f0e8'], 0.25);
   mask(b, true);
   done();
 }
@@ -762,7 +791,7 @@ function kigaSign() {
   [...text].forEach((ch, i) => {
     const cw = P.g.measureText(ch).width * k;
     if (ch !== ' ') {
-      letters(ch, at + cw / 2, y + h / 2 + 4 + (i % 2 ? -5 : 5), 92, colors[i % colors.length], '#3a2a1a');
+      letters(ch, at + cw / 2, y + h / 2 + 4 + (i % 2 ? -5 : 5), 92 * k, colors[i % colors.length], '#3a2a1a');
     }
     at += cw;
     P.g.font = `800 92px ${FONT}, Georgia, serif`;
@@ -806,10 +835,11 @@ function whiteWindow(name, kids) {
   const b = place(name, 256, 256);
   const [x, y] = b;
   plasterIn(b);
-  const wx = x + 36;
-  const wy = y + 40;
-  const ww = 184;
-  const wh = 170;
+  // a window 1.4 m wide from 0.9 m to 2.4 m in a bay 2.4 m by 3.2 m
+  const wx = x + 50;
+  const wy = y + 64;
+  const ww = 156;
+  const wh = 118;
   P.g.fillStyle = 'rgba(40,30,20,0.35)';
   P.g.fillRect(wx - 4, wy - 2, ww + 12, wh + 14);
   bevel(wx - 8, wy - 8, ww + 16, wh + 16, '#f4f4f0', 4);
@@ -858,17 +888,17 @@ function glassDoor() {
   const b = place('doorGlass', 256, 256);
   const [x, y] = b;
   plasterIn(b);
-  bevel(x + 40, y + 20, 176, 236, '#f0f0ec', 5);
+  bevel(x + 40, y + 72, 176, 184, '#f0f0ec', 5);
   for (const px of [x + 52, x + 132]) {
-    const grad = P.g.createLinearGradient(px, y + 32, px + 72, y + 256);
+    const grad = P.g.createLinearGradient(px, y + 84, px + 72, y + 256);
     grad.addColorStop(0, '#7a9ab0');
     grad.addColorStop(1, '#22303e');
     P.g.fillStyle = grad;
-    P.g.fillRect(px, y + 32, 72, 224);
+    P.g.fillRect(px, y + 84, 72, 172);
     P.g.fillStyle = '#c0c0b8';
-    P.g.fillRect(px + (px > x + 100 ? 6 : 58), y + 140, 8, 40);
+    P.g.fillRect(px + (px > x + 100 ? 6 : 58), y + 160, 8, 36);
   }
-  mask([x + 40, y + 20, 176, 236], false);
+  mask([x + 40, y + 72, 176, 184], false);
   done();
 }
 
@@ -930,6 +960,106 @@ function timberBay(name, win) {
   done();
 }
 
+/**
+ * A row of goods standing on a shelf line: jars with lids, boxes, bottles
+ * or fruit heaped in baskets.
+ * @param {number} x
+ * @param {number} base The shelf line.
+ * @param {number} w
+ * @param {string} kind
+ */
+function goodsRow(x, base, w, kind) {
+  const {g, r} = P;
+  const colors = ['#d83a2a', '#f0c030', '#3a7ad0', '#4ab04a', '#f08a2a', '#e8e0d0', '#8a3a2a', '#2a8a8a'];
+  const lit = (px, py, pw, ph) => {
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    g.fillRect(px + pw * 0.15, py + 2, Math.max(2, pw * 0.15), ph - 4);
+  };
+  for (let px = x; px < x + w - 18;) {
+    const c = colors[(r() * colors.length) | 0];
+    switch (kind) {
+      case 'jars': {
+        const jw = 16 + r() * 6;
+        const jh = 22 + r() * 8;
+        g.fillStyle = c;
+        g.beginPath();
+        g.roundRect(px, base - jh, jw, jh, 5);
+        g.fill();
+        g.fillStyle = '#f4ecd8';
+        g.fillRect(px + 2, base - jh * 0.65, jw - 4, jh * 0.35);
+        g.fillStyle = '#c8a040';
+        g.fillRect(px + 1, base - jh - 4, jw - 2, 5);
+        lit(px, base - jh, jw, jh);
+        px += jw + 3;
+        break;
+      }
+      case 'bottles': {
+        const bw = 11 + r() * 4;
+        const bh = 30 + r() * 12;
+        g.fillStyle = c === '#e8e0d0' ? '#3a6a3a' : c;
+        g.fillRect(px, base - bh * 0.7, bw, bh * 0.7);
+        g.beginPath();
+        g.moveTo(px, base - bh * 0.7);
+        g.lineTo(px + bw * 0.35, base - bh * 0.85);
+        g.lineTo(px + bw * 0.35, base - bh);
+        g.lineTo(px + bw * 0.65, base - bh);
+        g.lineTo(px + bw * 0.65, base - bh * 0.85);
+        g.lineTo(px + bw, base - bh * 0.7);
+        g.fill();
+        g.fillStyle = '#f4ecd8';
+        g.fillRect(px + 1, base - bh * 0.5, bw - 2, bh * 0.2);
+        lit(px, base - bh * 0.7, bw, bh * 0.7);
+        px += bw + 2;
+        break;
+      }
+      case 'boxes': {
+        const bw = 20 + r() * 14;
+        const bh = 26 + r() * 14;
+        bevel(px, base - bh, bw, bh, c, 2);
+        g.fillStyle = 'rgba(255,250,230,0.8)';
+        g.beginPath();
+        g.arc(px + bw / 2, base - bh * 0.55, bw * 0.22, 0, TAU);
+        g.fill();
+        px += bw + 2;
+        break;
+      }
+      default: {
+        // a basket heaped with fruit
+        const bw = 38 + r() * 10;
+        const fc = [['#d8302a', '#e85a2a', '#f0c030'], ['#5aa83a', '#8ac850'], ['#f08a2a', '#e86a1a'], ['#e8d040', '#f0e060']][(r() * 4) | 0];
+        for (let k = 0; k < 9; k++) {
+          const fx = px + 6 + (k % 4) * (bw - 12) / 3 + (k > 3 ? 4 : 0);
+          const fy = base - 14 - (k > 3 ? 8 : 0) - (k > 7 ? 7 : 0);
+          g.fillStyle = fc[k % fc.length];
+          g.beginPath();
+          g.arc(fx, fy, 6.5, 0, TAU);
+          g.fill();
+          g.fillStyle = 'rgba(255,255,255,0.45)';
+          g.beginPath();
+          g.arc(fx - 2, fy - 2, 2, 0, TAU);
+          g.fill();
+        }
+        g.fillStyle = '#9a6a3a';
+        g.beginPath();
+        g.moveTo(px, base - 14);
+        g.lineTo(px + bw, base - 14);
+        g.lineTo(px + bw - 5, base);
+        g.lineTo(px + 5, base);
+        g.fill();
+        g.strokeStyle = '#5a3a1a';
+        g.lineWidth = 2;
+        for (let k = 1; k < 4; k++) {
+          g.beginPath();
+          g.moveTo(px + (bw * k) / 4, base - 14);
+          g.lineTo(px + (bw * k) / 4, base);
+          g.stroke();
+        }
+        px += bw + 4;
+      }
+    }
+  }
+}
+
 /** A shop window full of goods in a dark wooden frame. */
 function shopWindow() {
   const b = place('shopWin', 512, 256);
@@ -947,18 +1077,11 @@ function shopWindow() {
   warm.addColorStop(1, 'rgba(120,70,30,0.2)');
   P.g.fillStyle = warm;
   P.g.fillRect(gx, gy, gw, gh);
-  const colors = ['#d83a2a', '#f0c030', '#3a7ad0', '#4ab04a', '#f08a2a', '#e8e0d0', '#8a3a2a'];
-  for (let row = 0; row < 3; row++) {
-    const sy = gy + 18 + row * 58;
+  for (const [row, kind] of [[0, 'jars'], [1, 'boxes'], [2, 'fruit']]) {
+    const sy = gy + 52 + row * 60;
     P.g.fillStyle = '#6a4a2a';
-    P.g.fillRect(gx, sy + 40, gw, 7);
-    for (let px = gx + 6; px < gx + gw - 20; px += 16 + P.r() * 12) {
-      const tall = 18 + P.r() * 22;
-      P.g.fillStyle = colors[(P.r() * colors.length) | 0];
-      P.g.fillRect(px, sy + 40 - tall, 12 + P.r() * 8, tall);
-      P.g.fillStyle = 'rgba(255,255,255,0.4)';
-      P.g.fillRect(px + 2, sy + 42 - tall, 3, tall - 4);
-    }
+    P.g.fillRect(gx, sy, gw, 7);
+    goodsRow(gx + 4, sy, gw - 8, kind);
   }
   // reflections and mullion
   P.g.fillStyle = 'rgba(255,255,255,0.18)';
@@ -995,8 +1118,15 @@ function shopDoor() {
     P.g.fillRect(px + (px > x + 100 ? 8 : 86), y + 120, 8, 50);
   }
   // opening hours plate: open day and night
-  bevel(x + 36, y + 60, 76, 40, '#f2d23e', 3);
-  letters('24h', x + 74, y + 81, 26, '#1f4fa8', '#f8f0c0');
+  P.g.fillStyle = '#1f4fa8';
+  P.g.beginPath();
+  P.g.arc(x + 74, y + 80, 30, 0, TAU);
+  P.g.fill();
+  P.g.fillStyle = '#f2d23e';
+  P.g.beginPath();
+  P.g.arc(x + 74, y + 80, 25, 0, TAU);
+  P.g.fill();
+  letters('24', x + 74, y + 82, 30, '#1f4fa8', '#f8f0c0');
   mask(b, false);
   done();
 }
@@ -1296,29 +1426,13 @@ function shelf() {
   const b = place('shelf', 256, 256);
   const [x, y, w] = b;
   grain([x, y, w, 256], '#6a4a2a');
-  const colors = ['#d83a2a', '#f0c030', '#3a7ad0', '#4ab04a', '#f08a2a', '#e8e0d0', '#8a3a2a', '#2a8a8a'];
-  for (let row = 0; row < 4; row++) {
+  ['bottles', 'jars', 'boxes', 'fruit'].forEach((kind, row) => {
     const sy = y + 6 + row * 62;
     P.g.fillStyle = '#2a1a10';
     P.g.fillRect(x + 6, sy, w - 12, 48);
-    for (let px = x + 10; px < x + w - 24;) {
-      const cw = 12 + P.r() * 16;
-      const tall = 22 + P.r() * 24;
-      const c = colors[(P.r() * colors.length) | 0];
-      P.g.fillStyle = c;
-      if (P.r() < 0.4) {
-        // a bottle
-        P.g.fillRect(px + cw * 0.3, sy + 48 - tall, cw * 0.4, 8);
-        P.g.fillRect(px, sy + 56 - tall, cw, tall - 8);
-      } else {
-        P.g.fillRect(px, sy + 48 - tall, cw, tall);
-      }
-      P.g.fillStyle = 'rgba(255,255,255,0.35)';
-      P.g.fillRect(px + 2, sy + 50 - tall, 3, tall - 6);
-      px += cw + 3;
-    }
+    goodsRow(x + 10, sy + 48, w - 20, kind);
     bevel(x + 4, sy + 48, w - 8, 12, '#8a6a42', 3);
-  }
+  });
   mask(b, false);
   done();
 }
@@ -1421,7 +1535,7 @@ export function paintVillage() {
   board('signMM', 512, 128, 'MeinMarkt24', '#1f4fa8', '#f2d23e', '#0a1a3a', false);
   shopWindow();
   logoR();
-  for (const f of [concrete, corrugated, roofSheet, gate, ironPlates, heap, gravel, slab, blocks, plasterTile, glassDoor, shopDoor, shingles, slates, hide, paving, shelf]) {
+  for (const f of [concrete, yardConcrete, corrugated, roofSheet, gate, ironPlates, heap, gravel, slab, blocks, plasterTile, glassDoor, shopDoor, shingles, slates, hide, paving, shelf]) {
     f();
   }
   whiteWindow('winWhite', false);

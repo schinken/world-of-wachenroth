@@ -14,8 +14,8 @@
  */
 
 import {MAP} from '../map.js';
-import {WHITE, drum, lin, poly, quadT, rod, uvIn} from './house-mesh.js';
-import {at, bar, block, extent, flat, frame, gable, gableZ, groundRange, heap, local, outline, pairs, sign, TAU, vary, wall} from './village-kit.js';
+import {GLOW, WHITE, drum, lin, poly, quadT, rod, uvIn} from './house-mesh.js';
+import {at, bar, block, cover, extent, flat, frame, gable, gableZ, groundRange, heap, local, outline, pairs, sign, TAU, vary, wall} from './village-kit.js';
 import {fileTrunk, groundAt, pip} from './world.js';
 
 // Röckelein's blue, the white of its halls, the grey of the concrete.
@@ -90,6 +90,13 @@ const HEAPS = [
   [1262, 1100, 7, 3.0, '#d8c088', 1.3, -0.4],
   [1266, 1136, 6.5, 2.6, '#e8e4dc', 1.1, 0.2],
 ];
+// Concrete aprons over the busiest yards: by the long hall, round the tower,
+// west of the long hall.
+const APRONS = [
+  [[1365, 1127], [1500, 1145.5], [1496, 1182], [1361, 1164]],
+  [[1497, 1146], [1545, 1141], [1552, 1252], [1496, 1254]],
+  [[1288, 1100], [1363, 1110], [1361, 1164], [1286, 1160]],
+];
 const BUNKER = {x: 1462, y: 1166, w: 6.4, d: 7, n: 4, colors: ['#e0c080', '#a8a49c', '#ece8e0', '#c89060']};
 
 /**
@@ -136,6 +143,9 @@ export function buildWorks(s, ctx) {
   }
   bunker(s, r);
   stockyard(s, r);
+  for (const q of APRONS) {
+    cover(s.ground, q, 'yardConc', '#c4c2bc', r, 5, 0.06);
+  }
   const yard = MAP.areas.find(a => a.k === 'ind' && pip(1385, 1155, a.p));
   return yard ? [pairs(yard.p)] : [];
 }
@@ -187,9 +197,31 @@ function hall(s, b, w, r, ctx) {
     // the blue band under the eaves, following the top of the wall
     band(s.main, A, B, top(...A), top(...B), big ? 1.0 : 0.6);
   }
-  // blue iron at the corners
-  for (const [x, y] of q) {
-    bar(s.main, [x, groundAt(x, y) - 0.2, y], [x, top(x, y) + 0.05, y], 0.4, 'iron', lin(BLUE));
+  // blue iron at the corners and pilasters along the walls, gate lamps and
+  // a pipe along the big walls
+  for (let i = 0; i < q.length; i++) {
+    const A = q[i];
+    const B = q[(i + 1) % q.length];
+    const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const d = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
+    const n = [d[1], -d[0]];
+    const P = (t, out, z) => [A[0] + d[0] * t + n[0] * out, z, A[1] + d[1] * t + n[1] * out];
+    const np = Math.max(1, Math.round(len / 6));
+    for (let k = 0; k < np; k++) {
+      const t = (len * k) / np;
+      const [x, , y] = P(t, 0, 0);
+      bar(s.main, [x, groundAt(x, y) - 0.2, y], [x, top(x, y) + 0.05, y], k ? 0.3 : 0.45, 'iron', lin(BLUE));
+      if (k) {
+        block(s.detail, x + n[0] * 0.12, y + n[1] * 0.12, groundAt(x, y) - 0.1, 0.3, 0.35, 0.2, Math.atan2(d[1], d[0]), 'ironBand');
+      }
+    }
+    if (big && len > 14) {
+      const nc = Math.max(1, Math.round(len / 3));
+      for (let c = 1; c < nc - 1; c += 4) {
+        lamp(s.detail, P(((c + 0.5) * len) / nc, 0.1, base + 4.9), n);
+      }
+      bar(s.detail, P(0.3, 0.25, base + 3.4), P(len - 0.3, 0.25, base + 3.4), 0.22, 'iron', lin('#7a726a'), 6);
+    }
   }
   const roofHex = ROOF[b.c] || ROOF.l;
   if (gabled) {
@@ -227,6 +259,20 @@ function hall(s, b, w, r, ctx) {
     sign(s.main, along(E, mid - Math.min(16, E.len - 4) / 2 - 2.2, 0.15, e - 2.2), E.n, 3, 3, 'logoR', 0.16);
   }
   ctx.own(b, gabled ? e + rise : e + 0.5);
+}
+
+/**
+ * A lamp on an iron bracket over a gate, its glass glowing.
+ * @param {!Object} m
+ * @param {!Array<number>} p At the wall.
+ * @param {!Array<number>} n Outward map normal.
+ */
+function lamp(m, p, n) {
+  const q = [p[0] + n[0] * 0.8, p[1] - 0.1, p[2] + n[1] * 0.8];
+  bar(m, [p[0], p[1] + 0.25, p[2]], [q[0], q[1] + 0.25, q[2]], 0.08, 'dark');
+  rod(m, [q[0], q[1] - 0.25, q[2]], [q[0], q[1] + 0.2, q[2]], 0.5, 0.15, 6, 'iron', lin('#3a3c44'));
+  rod(m, [q[0], q[1] - 0.35, q[2]], [q[0], q[1] - 0.22, q[2]], 0.3, 0.3, 6, 'white', lin('#ffd080'), 1, 0);
+  quadT(m, [q[0] - 0.15, q[1] - 0.36, q[2]], [q[0] + 0.15, q[1] - 0.36, q[2]], [q[0] + 0.15, q[1] - 0.36, q[2] + 0.15], [q[0] - 0.15, q[1] - 0.36, q[2] + 0.15], 'white', lin('#ffc860'), GLOW);
 }
 
 /**
@@ -545,11 +591,12 @@ function gantry(s, G, r) {
     for (let k = 0; k <= n; k++) {
       const x = ax + ((bx - ax) * k) / n;
       const y = ay + ((by - ay) * k) / n;
-      bar(s.main, [x, groundAt(x, y) - 0.3, y], [x, top - 0.6, y], 0.6, 'conc', lin('#d0ccc4'));
-      block(s.detail, x, y, top - 1.2, 0.5, 0.3, 0.5, Math.atan2(by - ay, bx - ax), 'conc', lin('#c8c4bc'));
+      bar(s.main, [x, groundAt(x, y) - 0.3, y], [x, top - 0.7, y], 0.7, 'conc', lin('#d0ccc4'));
+      block(s.detail, x, y, top - 1.3, 0.55, 0.3, 0.55, Math.atan2(by - ay, bx - ax), 'conc', lin('#c8c4bc'));
       fileTrunk(x, y, 0.45);
     }
-    bar(s.main, [ax, top - 0.3, ay], [bx, top - 0.3, by], 0.7, 'iron', lin('#5a5c62'));
+    bar(s.main, [ax, top - 0.35, ay], [bx, top - 0.35, by], 0.75, 'conc', lin('#c4c0b8'));
+    bar(s.detail, [ax, top + 0.08, ay], [bx, top + 0.08, by], 0.14, 'iron', lin('#4a4440'));
   }
   // the bridge, halfway along
   const t = 0.55;
@@ -588,13 +635,13 @@ function bunker(s, r) {
   const P = (u, v) => [x + u * c - v * sn, y + u * sn + v * c];
   for (let k = 0; k <= n; k++) {
     const [px, py] = P(k * w, d / 2);
-    block(s.main, px, py, groundAt(px, py) - 0.3, 0.25, 1.8, d / 2, a, 'conc', lin('#d4d0c8'));
+    block(s.main, px, py, groundAt(px, py) - 0.3, 0.3, 1.45, d / 2, a, 'conc', lin('#d4d0c8'));
   }
-  const [bx, by] = P((n * w) / 2, d + 0.25);
-  block(s.main, bx, by, groundAt(bx, by) - 0.3, (n * w) / 2 + 0.25, 1.8, 0.25, a, 'conc', lin('#d4d0c8'));
+  const [bx, by] = P((n * w) / 2, d + 0.3);
+  block(s.main, bx, by, groundAt(bx, by) - 0.3, (n * w) / 2 + 0.3, 1.45, 0.3, a, 'conc', lin('#d4d0c8'));
   for (let k = 0; k < n; k++) {
-    const [hx, hy] = P(k * w + w / 2, d * 0.6);
-    heap(s.main, hx, hy, w * 0.55, 2.6, colors[k], r, 1, 0);
+    const [hx, hy] = P(k * w + w / 2, d * 0.55);
+    heap(s.main, hx, hy, w * 0.62, 3.4, colors[k], r, 1.15, a + Math.PI / 2);
     fileTrunk(hx, hy, w * 0.4);
   }
 }
