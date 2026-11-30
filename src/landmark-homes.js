@@ -1715,7 +1715,12 @@ export function build(scene) {
       b.enter = name;
       b.open = true;
       const inner = list();
+      // furnish() frames the doorway outside in dark timber; set back into
+      // the reveal, the frame stays inside and the portal shows
+      const door = b.door;
+      b.door = {...door, A: [door.A[0] - door.nrm[0] * 0.32, door.A[1] - door.nrm[1] * 0.32]};
       furnish({w: inner, t: inner, g: inner}, b, r);
+      b.door = door;
       H.inside = meshOr([inner], theirs);
       H.inside.visible = false;
       group.add(H.inside);
