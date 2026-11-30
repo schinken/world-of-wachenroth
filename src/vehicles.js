@@ -1041,6 +1041,12 @@ function populate() {
   parkTrain('tractor:1', 'hay', POI.farmyard[0], POI.farmyard[1], 0);
   parkTrain('tractor:2', 'hay', POI.muehle[0] + 6, POI.muehle[1] + 6, 0);
   park('trailer:empty', POI.farmyard[0] + 12, POI.farmyard[1] + 8, 1);
+  // Bernhard's garage, the filling station and the car wash
+  for (const [poi, k, n] of [['garage', 6, 3], ['fuel', 2, 2], ['carwash', 4, 1]]) {
+    for (let i = 0; i < n; i++) {
+      park(`buggy:${(k + i * 3) % CAR_COLORS.length}`, POI[poi][0] + (i - 1) * 4, POI[poi][1] + 4, (i * 2.1) % TAU, 16);
+    }
+  }
   // dwarf cars in Flo's estate and about the village
   drives(r, POI.hq[0], POI.hq[1], 70, 4);
   drives(r, 1500, 900, 220, 6);
