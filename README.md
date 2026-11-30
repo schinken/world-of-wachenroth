@@ -9,12 +9,18 @@ The game speaks German.
 
 ## Play
 
+**In the browser:** https://schinken.github.io/world-of-wachenroth/
+
+Locally:
+
 ```sh
+npm install
 npm run serve   # python3 -m http.server 8790
 ```
 
-Open http://localhost:8790. No build step: three.js comes from a CDN through an
-import map.
+Open http://localhost:8790. While developing there is no build step: three.js
+comes from a CDN through an import map. `npm run build` bundles the game and
+three.js into `_site/`, which GitHub Pages serves after every push to master.
 
 | Key              | Does                                  |
 | ---------------- | ------------------------------------- |
