@@ -1450,7 +1450,9 @@ function paintBoar(old) {
   // legs: hoof at the bottom
   const L = BT.leg;
   fill(g, L, [old ? '#2a201a' : '#6a4a30', old ? '#1a1410' : '#3a2818']);
-  strokes(g, L, hairs, 80, 14, 2, 0, 0.3, rand);
+  g.globalAlpha = 0.3;
+  strokes(g, L, hairs, 60, 12, 2, 0, 0.3, rand);
+  g.globalAlpha = 1;
   fill(g, [L[0], L[1] + L[3] * 0.82, L[2], L[3] * 0.18], ['#3a3430', '#141210']);
   line(g, [[L[0] + L[2] / 2, L[1] + L[3] * 0.84], [L[0] + L[2] / 2, L[1] + L[3]]], '#000000', 3, 0.8);
   // bristle crest
@@ -1674,7 +1676,7 @@ function paintWolf() {
   strokes(g, JW, hairs, 160, 10, 2, 0, 0.5, rand);
   g.globalAlpha = 1;
   const L = WT.leg;
-  fill(g, L, ['#4a4844', '#7a766e', '#9a948a']);
+  fill(g, L, ['#7e7a72', '#8a8680', '#a29c90', '#6a6660']);
   g.globalAlpha = 0.4;
   strokes(g, L, hairs, 90, 12, 2, 0, 0.3, rand);
   g.globalAlpha = 1;
