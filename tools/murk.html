@@ -1,0 +1,26 @@
+<!doctype html>
+<!-- The painted atlas of Murk (src/murk-paint.js), with the tile names. -->
+<meta charset="utf-8" />
+<script type="importmap">
+  {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+</script>
+<style>body{margin:0;background:#333}canvas{display:block;width:1024px;height:1024px}</style>
+<script type="module">
+  import {paintMurk} from '../src/murk-paint.js';
+  const {canvas, tile} = paintMurk();
+  const out = document.createElement('canvas');
+  out.width = out.height = 2048;
+  const g = out.getContext('2d');
+  g.drawImage(canvas, 0, 0);
+  g.font = 'bold 22px sans-serif';
+  for (const [name, [x0, y0, x1]] of Object.entries(tile)) {
+    g.strokeStyle = '#ff00ff';
+    g.strokeRect(x0 * 2048, y0 * 2048, (x1 - x0) * 2048, 4);
+    g.fillStyle = '#000';
+    g.fillText(name, x0 * 2048 + 5, y0 * 2048 + 25);
+    g.fillStyle = '#ff0';
+    g.fillText(name, x0 * 2048 + 4, y0 * 2048 + 24);
+  }
+  document.body.append(out);
+  window.wow = {tile};
+</script>
