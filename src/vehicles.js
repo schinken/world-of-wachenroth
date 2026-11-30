@@ -32,6 +32,9 @@ let BATCH = null;
 const GEOS = new Map();
 // Built models by name.
 const MODELS = new Map();
+// Whoever else the drivers stop for: anything with x and y, e.g. villagers
+// walking about (ambient.js may push them here). The hero is always one.
+export const BLOCKERS = [];
 // Circles taken by parked machines and quest givers: x, y, r.
 const TAKEN = [];
 let clock = 0;
@@ -251,7 +254,8 @@ function fits(x, y, a, m) {
  * @return {!Object}
  */
 function make(name, x, y, a) {
-  const v = {name, m: spec(name), x, y, a, dist: 0, steer: 0, speed: 0, lod: 0, body: -1, ids: [], puff: hash(Math.round(x), Math.round(y))};
+  const puff = hash(Math.round(x), Math.round(y));
+  const v = {name, m: spec(name), x, y, a, dist: 0, steer: 0, speed: 0, lod: 0, body: -1, ids: [], puff, warm: puff < 0.4};
   VEHICLES.push(v);
   return v;
 }
@@ -713,6 +717,9 @@ function obstacle(v) {
   if (me) {
     test(me.x, me.y, 0.6);
   }
+  for (const o of BLOCKERS) {
+    test(o.x, o.y, 0.5);
+  }
   for (const o of VEHICLES) {
     if (o !== v && o !== v.tow && o.route) {
       test(o.x, o.y, o.m.wid / 2);
@@ -929,6 +936,7 @@ function populate() {
   park('dumper', wx + 25, wy + 6, 0.3);
   park('mixer', dx - 8, dy - 6, Math.PI);
   park('trailer:gravel', wx + 40, wy + 2, 0);
+  park('dumper', dx - 20, dy + 14, 2.6);
   park('digger', POI.gumbrecht[0] + 6, POI.gumbrecht[1] + 6, 0.5);
   park('lorry', POI.drinks[0], POI.drinks[1] + 8, 0);
   // the brigade's pump wagon in front of the station, nose to the road
@@ -945,6 +953,7 @@ function populate() {
   // the drivers
   drive(make('buggy:3', 1505, 985, 0), TOWN_ROADS, 5.5, 260);
   drive(make('buggy:0', 1740, 520, 0), TOWN_ROADS, 5, 160);
+  drive(make('buggy:5', 1250, 860, 0), TOWN_ROADS, 5, 200);
   const tractor = make('tractor', 1600, 1180, 0);
   drive(tractor, FIELD_ROADS, 3.6, 300);
   tractor.tow = make('trailer:hay', tractor.x, tractor.y, tractor.a);
@@ -987,7 +996,8 @@ export function update(dt) {
       pose(v.tow);
     }
     // smoke from the stacks, more while driving
-    v.puff -= dt * (v.speed > 0.2 ? 2.6 : v.route ? 1.2 : 0.4);
+    // only some of the parked ones are kept warm
+    v.puff -= dt * (v.speed > 0.2 ? 2.6 : v.route ? 1.2 : v.warm ? 0.4 : 0);
     if (v.puff < 0 && v.m.stacks.length && v.lod === 0) {
       v.puff = 1;
       puffOut(v, v.speed > 0.2 ? 1.2 : 0.8);
