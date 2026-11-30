@@ -758,11 +758,17 @@ function paintGround() {
       stroke(g, road.p, '#5d5650', 4);
     } else if (SMALL_WAYS.includes(road.t)) {
       stroke(g, road.p, '#735434', road.w * 0.9);
+    } else if (paved(road, road.p[0], road.p[1], []) > 0.5) {
+      // cobbles
+      stroke(g, road.p, '#6a5e4c', road.w + 2);
+      stroke(g, road.p, '#a89c86', road.w);
     } else {
       stroke(g, road.p, '#6a4e30', road.w + 2);
       stroke(g, road.p, '#a8865a', road.w);
     }
   }
+  g.fillStyle = '#b4aa96';
+  g.fill(outline(SQUARE));
   g.save();
   const rim = new Path2D();
   rim.rect(...all);
@@ -1049,18 +1055,6 @@ function wayField() {
       }
     }
   });
-  // the square is paved all over
-  const c = document.createElement('canvas');
-  c.width = SW;
-  c.height = SH;
-  const g = c.getContext('2d', {willReadFrequently: true});
-  const sq = layer(g, g => g.fill(outline(SQUARE)));
-  for (let k = 0; k < sq.length; k++) {
-    if (sq[k] > 127 && best[k] > 2) {
-      kind[k] = 255;
-      across[k] = 128;
-    }
-  }
   return {across, kind};
 }
 

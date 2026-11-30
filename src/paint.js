@@ -640,7 +640,7 @@ export function cobbles() {
   const big = tileNoise(N, 3, 3, 22);
   const wx = tileNoise(N, 7, 2, 23);
   const wy = tileNoise(N, 7, 2, 24);
-  const palette = ['#9a907e', '#a89a80', '#8a8274', '#b0a288', '#968670', '#7e7a70', '#a4947a', '#8e8068'].map(rgb);
+  const palette = ['#9a8c78', '#a8957a', '#8c7f70', '#ab9a7e', '#94826a', '#857d72', '#a08c70', '#8e7a62'].map(rgb);
   const gap = rgb('#5a4330');
   const out = new Uint8Array(N * N * 4);
   for (let y = 0; y < N; y++) {

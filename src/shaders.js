@@ -122,20 +122,26 @@ float slabRand(vec2 c) {
 }
 
 // Flagstones laid in rows east to west, each row shifted, each slab its own
-// shade; the joints fade out where they would flicker.
+// shade and hue, its rim worn round; the joints fade out where they would
+// flicker.
 vec3 flagstones(vec2 P, vec3 earth, float mottle) {
-  vec2 size = vec2(1.15, 0.8);
+  vec2 size = vec2(1.2, 0.85);
   vec2 q = P / size;
   q.x += slabRand(vec2(floor(q.y), 3.0));
   vec2 cell = floor(q);
   vec2 f = fract(q);
   float h = slabRand(cell);
+  float h2 = slabRand(cell + 17.0);
   vec2 e = min(f, 1.0 - f) * size;
   float aa = length(dPx) + length(dPy);
-  float joint = mix(smoothstep(0.02, 0.03 + aa, min(e.x, e.y)), 0.85, smoothstep(0.05, 0.15, aa));
-  // lit along the top left edges, shaded along the others
-  float lit = smoothstep(0.12, 0.03, f.y * size.y) * 0.12 - smoothstep(0.12, 0.03, (1.0 - f.y) * size.y) * 0.1;
-  vec3 stone = vec3(0.3, 0.28, 0.24) * (0.82 + 0.3 * h) * mottle * (1.0 + lit);
+  float edge = min(e.x, e.y);
+  float joint = mix(smoothstep(0.025, 0.04 + aa, edge), 0.85, smoothstep(0.05, 0.15, aa));
+  // lit along the north edge, shaded along the south, darker towards the rim
+  float lit = smoothstep(0.14, 0.03, f.y * size.y) * 0.14 - smoothstep(0.14, 0.03, (1.0 - f.y) * size.y) * 0.12;
+  float rim = mix(0.86, 1.0, smoothstep(0.03, 0.2 + aa, edge));
+  vec3 hue = mix(vec3(0.3, 0.28, 0.24), vec3(0.32, 0.27, 0.2), h2);
+  hue = mix(hue, vec3(0.24, 0.25, 0.24), step(0.8, h2));
+  vec3 stone = hue * (0.82 + 0.3 * h) * mottle * (1.0 + lit) * rim;
   return mix(earth * 0.55, stone, joint);
 }
 `;
@@ -220,7 +226,9 @@ export const GROUND_MAIN = /* glsl */ `
     float hump = track * smoothstep(0.3, 0.12, side + (n3.y - 0.5) * 0.25);
     dirt = mix(dirt, grass * 0.95, hump);
     // puddles in the ruts and the hollows
-    wet = (1.0 - pave) * smoothstep(0.76, 0.82, n2.w * 0.75 + n3.z * 0.2 + rut * 0.2 + max(0.0, -hol) * 0.4) * (1.0 - hump);
+    float pond = n2.w * 0.6 + n3.z * 0.4;
+    wet = max(rut * smoothstep(0.6, 0.7, pond), smoothstep(0.78, 0.84, pond + max(0.0, -hol) * 0.4));
+    wet *= (1.0 - pave) * (1.0 - hump);
     if (pave > 0.01) {
       // cobbles; in the village kerbstones line them, elsewhere they wear
       // away at the edges and in patches
@@ -317,7 +325,7 @@ export const GROUND_MAIN = /* glsl */ `
     vec3 skyTint = vec3(0.6, 0.7, 0.8);
   #endif
   float fres = pow(1.0 - clamp(normalize(cameraPosition - vWorld).y, 0.0, 1.0), 2.0);
-  totalEmissiveRadiance += skyTint * pool * (0.03 + 0.25 * fres);
+  totalEmissiveRadiance += skyTint * pool * (0.02 + 0.2 * fres);
 
   // big soft patches of light and shade, as a painter would lay them
   col *= 0.86 + 0.28 * n1.z;
