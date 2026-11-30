@@ -29,7 +29,7 @@ export const CELLS = {
   rope: [2, 3, 1],
   mushroom: [2, 3, 2],
   lily: [2, 3, 3],
-  twigs: [3, 3, 0],
+  bigleaf: [3, 3, 0],
   reed: [3, 3, 1],
   thorn: [3, 3, 2],
   hay: [3, 3, 3],
@@ -296,40 +296,64 @@ function firBough(g) {
 }
 
 /**
- * Bare, crooked twigs growing up from the bottom middle of a cell.
+ * One big jungle leaf, stem at the bottom middle and tip at the top: a
+ * broad paddle with a pale midrib, side veins and a torn edge.
  * @param {!CanvasRenderingContext2D} g
  */
-function twigs(g) {
+function bigLeaf(g) {
   const r = rng(77);
-  g.save();
-  g.lineCap = 'round';
-  /**
-   * @param {number} x
-   * @param {number} y
-   * @param {number} a
-   * @param {number} len
-   * @param {number} w
-   * @param {number} depth
-   */
-  function branch(x, y, a, len, w, depth) {
-    const x1 = x + Math.cos(a) * len;
-    const y1 = y + Math.sin(a) * len;
-    g.strokeStyle = depth > 3 ? '#6a5a4a' : '#4a3a2e';
-    g.lineWidth = w;
+  const outline = (w) => {
     g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo((x + x1) / 2 + (r() - 0.5) * len * 0.4, (y + y1) / 2 + (r() - 0.5) * len * 0.3, x1, y1);
-    g.stroke();
-    if (depth >= 6) {
-      return;
-    }
-    const n = depth < 2 ? 3 : 2;
-    for (let i = 0; i < n; i++) {
-      branch(x1, y1, a + (r() - 0.5) * 1.5, len * (0.62 + r() * 0.2), w * 0.66, depth + 1);
+    g.moveTo(256, 500);
+    g.bezierCurveTo(256 - w, 380, 256 - w * 1.05, 120, 256, 14);
+    g.bezierCurveTo(256 + w * 1.05, 120, 256 + w, 380, 256, 500);
+  };
+  const grd = g.createLinearGradient(80, 0, 430, 0);
+  grd.addColorStop(0, '#2e6a1e');
+  grd.addColorStop(0.48, '#5aa02c');
+  grd.addColorStop(0.52, '#4a8c26');
+  grd.addColorStop(1, '#2a5a1a');
+  outline(230);
+  g.fillStyle = grd;
+  g.fill();
+  // light on the upper half, side veins, a torn notch or two
+  g.save();
+  outline(230);
+  g.clip();
+  const shine = g.createLinearGradient(0, 40, 0, 480);
+  shine.addColorStop(0, 'rgba(220,240,120,0.45)');
+  shine.addColorStop(1, 'rgba(0,30,0,0.35)');
+  g.fillStyle = shine;
+  g.fillRect(0, 0, CELL, CELL);
+  for (let k = 0; k < 16; k++) {
+    const y = 470 - k * 28;
+    for (const side of [-1, 1]) {
+      g.strokeStyle = 'rgba(200,230,120,0.5)';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(256, y);
+      g.quadraticCurveTo(256 + side * 90, y - 30, 256 + side * 240, y - 70);
+      g.stroke();
     }
   }
-  branch(CELL / 2, CELL - 10, -Math.PI / 2, 120, 20, 0);
+  g.globalCompositeOperation = 'destination-out';
+  for (let k = 0; k < 3; k++) {
+    const y = 120 + r() * 300;
+    const side = k % 2 ? 1 : -1;
+    g.beginPath();
+    g.moveTo(256 + side * 30, y);
+    g.lineTo(256 + side * 260, y - 40);
+    g.lineTo(256 + side * 260, y - 12);
+    g.closePath();
+    g.fill();
+  }
   g.restore();
+  g.strokeStyle = '#c8dc8a';
+  g.lineWidth = 7;
+  g.beginPath();
+  g.moveTo(256, 505);
+  g.lineTo(256, 30);
+  g.stroke();
 }
 
 /**
@@ -946,7 +970,7 @@ export function paintAtlas() {
   inCell(g, 'rope', rope);
   inCell(g, 'mushroom', mushrooms);
   inCell(g, 'lily', lilies);
-  inCell(g, 'twigs', twigs);
+  inCell(g, 'bigleaf', bigLeaf);
   inCell(g, 'reed', reeds);
   inCell(g, 'thorn', thorns);
   return c;

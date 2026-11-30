@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {plantMaterial, shapeOf} from './tree-shapes.js';
-import {H, W, cellKey, fileTrunk, groundAt, hash, nearHouse, rng} from './world.js';
+import {H, W, cellKey, fileTrunk, groundAt, hash, nearHouse, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
 // Detailed shapes within this distance of the camera, a few cards beyond.
@@ -501,7 +501,7 @@ function scatter(group, kind, list) {
 
 // ------------------------------------------------------------ ground cover
 
-const COVER_KINDS = ['grass', 'flowers', 'hay', 'fern', 'mushroom', 'reed', 'lily'];
+const COVER_KINDS = ['grass', 'flowers', 'hay', 'fern', 'jungle', 'mushroom', 'reed', 'lily'];
 const COVER_STEP = 1.5;
 
 /**
@@ -514,22 +514,27 @@ const COVER_STEP = 1.5;
 function coverAt(x, y, p) {
   const wet = wetAt(x, y);
   if (wet === 2) {
-    // lilies only near the bank
-    const deep = wetAt(x + 6, y) + wetAt(x - 6, y) + wetAt(x, y + 6) + wetAt(x, y - 6) === 8;
-    return p < 0.08 && !deep ? ['lily', 1.4 + p * 10] : null;
+    // lilies on ponds, near the bank
+    const deep = wetAt(x + 9, y) + wetAt(x - 9, y) + wetAt(x, y + 9) + wetAt(x, y - 9) === 8;
+    const off = wetAt(x + 3, y) + wetAt(x - 3, y) + wetAt(x, y + 3) + wetAt(x, y - 3) < 8;
+    if (p > 0.16 || deep || off) {
+      return null;
+    }
+    return ['lily', 1 + p * 5];
   }
   if (paved(x, y)) {
     return null;
   }
   if (wet === 1) {
-    return p < 0.35 ? ['reed', 1.1 + p] : null;
+    if (p < 0.35) return ['reed', 1.1 + p];
+    return p < 0.42 ? ['jungle', 1.2 + p * 2] : null;
   }
   switch (landAt(x, y)) {
     case 'forest':
       if (p < 0.3) return ['fern', 1.2 + p * 6];
       if (p < 0.4) return ['grass', 0.6 + p];
       if (p < 0.43) return ['mushroom', 0.4 + p * 2];
-      return null;
+      return p < 0.45 ? ['jungle', 1.2 + p * 2] : null;
     case 'meadow':
     case 'park':
     case 'orchard':
@@ -548,6 +553,38 @@ function coverAt(x, y, p) {
   }
   if (p < 0.12) return ['grass', 0.5 + p];
   return p < 0.15 ? ['hay', 0.5 + p] : null;
+}
+
+// Ponds and their water level, as the land draws them.
+const PONDS = MAP.areas
+  .filter(a => a.k === 'water')
+  .map(a => {
+    let lo = Infinity;
+    for (let i = 0; i < a.p.length; i += 2) {
+      lo = Math.min(lo, groundAt(a.p[i], a.p[i + 1]));
+    }
+    return {p: a.p, level: lo + 0.35};
+  });
+
+/**
+ * The pond at a point, if any.
+ * @param {number} x
+ * @param {number} y
+ * @return {?Object} p (outline) and level.
+ */
+function pondAt(x, y) {
+  return PONDS.find(a => pip(x, y, a.p)) || null;
+}
+
+/**
+ * The height of the water surface at a point in a pond or river.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function waterAt(x, y) {
+  const pond = pondAt(x, y);
+  return Math.max(pond ? pond.level + 0.02 : -Infinity, groundAt(x, y) + 0.06);
 }
 
 /**
@@ -595,7 +632,7 @@ function cover(group) {
         }
         const [kind, size] = what;
         const mesh = meshes[COVER_KINDS.indexOf(kind)];
-        const z = groundAt(x, y) + (kind === 'lily' ? 0.12 : -0.05);
+        const z = kind === 'lily' ? waterAt(x, y) : groundAt(x, y) - 0.05;
         q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, hash(i, j) * TAU);
         m4.compose(p.set(x, z, y), q, s.set(size, size * (0.8 + hash(j, i) * 0.4), size));
         mesh.setMatrixAt(mesh.count, m4);

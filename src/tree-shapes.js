@@ -144,10 +144,11 @@ function ribbon(m, spine, half, cell, o) {
   const [u0, v0, u1, v1] = cellUV(cell);
   const [ua, ub] = o.flip ? [u1, u0] : [u0, u1];
   const n = spine.length;
-  const face = o.solid ? ZERO : new THREE.Vector3().crossVectors(spine[n - 1].clone().sub(spine[0]), half).normalize();
   const rows = [];
   for (let i = 0; i < n; i++) {
     const f = i / (n - 1);
+    const along = spine[Math.min(i + 1, n - 1)].clone().sub(spine[Math.max(i - 1, 0)]);
+    const face = o.solid ? ZERO : new THREE.Vector3().crossVectors(along, half).normalize();
     const row = [];
     for (const [k, u] of [
       [-1, ua],
@@ -494,6 +495,30 @@ function bush(cell, seed) {
 }
 
 /**
+ * A jungle plant: big paddle leaves arching out of the ground.
+ * @param {number} seed
+ * @return {!THREE.BufferGeometry}
+ */
+function jungle(seed) {
+  const r = rng(seed);
+  const m = newShape();
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + r() * 0.6;
+    const out = v3(Math.cos(a), 0, Math.sin(a));
+    const tall = i % 2 ? 0.8 : 0.55;
+    const reach = 0.55 + r() * 0.3;
+    const at = (f, h) => out.clone().multiplyScalar(reach * f).add(v3(0, tall * h, 0));
+    const spine = [at(0.05, 0.25), at(0.35, 0.85), at(0.7, 1), at(1, 0.7)];
+    // a bare stalk up to the leaf
+    tube(m, [v3(0, 0, 0), spine[0]], [0.012, 0.01], {sides: 3, reps: 1, bark: 'pale', span: 0.1, ao0: 0.5, ao1: 0.7});
+    // the leaf faces up and out, a little cupped
+    ribbon(m, spine, v3(-out.z, 0, out.x).multiplyScalar(0.2), 'bigleaf', {normal: out.clone().multiplyScalar(0.4), lift: 1, ao: [0.45, 1.05, 0, 0.9], sway: [0, 0.6], widths: [0.1, 0.9, 1, 0.45]});
+  }
+  return geometryOf(m);
+}
+
+/**
  * A fern: arching fronds round a centre.
  * @param {number} seed
  * @return {!THREE.BufferGeometry}
@@ -813,6 +838,7 @@ export const KINDS = [
   'stump',
   'log',
   'fern',
+  'jungle',
   'grass',
   'flowers',
   'hay',
@@ -866,6 +892,8 @@ export function shapeOf(kind, far) {
       return fallen(19, far);
     case 'fern':
       return fern(13);
+    case 'jungle':
+      return jungle(22);
     case 'grass':
       return crossed('grass', 3, 0.6);
     case 'flowers':
@@ -937,7 +965,7 @@ uniform float uNear;`
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vEdge;')
       // cards seen edge-on wear away from their edges
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.15, 0.55, vEdge);')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.1, 0.45, vEdge);')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace(
         '#include <lights_lambert_pars_fragment>',
