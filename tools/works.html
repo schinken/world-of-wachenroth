@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- The atlas of Röckelein's works (src/works-paint.js) -->
+<meta charset="utf-8" />
+<script type="importmap">
+  {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+</script>
+<style>body{margin:0;background:#888}canvas{width:2048px;height:2048px;display:block}</style>
+<script type="module">
+  import {paintWorks} from '../src/works-paint.js';
+  const t0 = performance.now();
+  const a = paintWorks();
+  console.log('painted in', Math.round(performance.now() - t0), 'ms, tiles', Object.keys(a.tile).length);
+  document.body.append(a.canvas);
+  window.done = true;
+</script>
