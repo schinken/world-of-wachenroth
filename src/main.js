@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import {animate, lod, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as houses from './houses.js';
 import * as hud from './hud.js';
 import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
@@ -262,6 +262,28 @@ for (const den of CRITTER_DENS) {
   }
 }
 
+// Beyond this many metres from the hero, beasts, critters and villagers are
+// not drawn at all.
+const SHOW = 150;
+
+/**
+ * Shows a model only near the hero, and cheaper the further it is from the
+ * camera.
+ * @param {!Object} model
+ * @param {number} x
+ * @param {number} y
+ * @param {number} d From the hero.
+ * @return {boolean} Whether it shows.
+ */
+function seen(model, x, y, d) {
+  const show = d < SHOW;
+  model.root.visible = show;
+  if (show) {
+    lod(model, Math.hypot(x - camera.position.x, y - camera.position.z));
+  }
+  return show;
+}
+
 /**
  * Critters wander about their den and run off when the hero comes close.
  * @param {number} dt
@@ -269,9 +291,7 @@ for (const den of CRITTER_DENS) {
 function moveCritters(dt) {
   for (const c of critters) {
     const d = distTo(c);
-    const shown = d < 150;
-    c.model.root.visible = shown;
-    if (!shown) {
+    if (!seen(c.model, c.x, c.y, d)) {
       continue;
     }
     c.speed = 0;
@@ -994,9 +1014,8 @@ function moveBeasts(dt) {
         m.ty = m.y;
       }
     }
-    const shown = d < 240;
-    m.model.root.visible = shown && (!m.dead || m.deadFor < 10);
-    if (shown) {
+    if (seen(m.model, m.x, m.y, d)) {
+      m.model.root.visible = !m.dead || m.deadFor < 10;
       m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
       m.model.root.rotation.y = m.face;
       animate(m.model, dt, m.speed);
@@ -1104,6 +1123,9 @@ function frame(now) {
     }
     for (const n of npcs) {
       const d = distTo(n);
+      if (!seen(n.model, n.x, n.y, d)) {
+        continue;
+      }
       if (d < 12) {
         n.face += Math.atan2(Math.sin(Math.atan2(me.x - n.x, me.y - n.y) - n.face), Math.cos(Math.atan2(me.x - n.x, me.y - n.y) - n.face)) * Math.min(1, dt * 4);
       }

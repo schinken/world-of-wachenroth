@@ -11,15 +11,32 @@ import {aim, blob, bone, canvas, edges, fill, finish, horn, kit, line, loft, mot
 
 const built = new Map();
 
+// How much of its drawn detail each kind of model keeps (see kit() in
+// actor-kit.js): close up, and as the cheap stand-in seen from afar.
+const DETAIL = {
+  orc: [0.65, 0.35],
+  human: [0.6, 0.3],
+  boar: [0.5, 0.3],
+  keiler: [0.55, 0.3],
+  wolf: [0.6, 0.3],
+  critter: [0.5, 0.3],
+};
+
 /**
- * Builds a model's mesh once and keeps it for the next one of its kind.
+ * Builds a model's meshes and paint once and keeps them for the next one of
+ * its kind.
  * @param {string} key
- * @param {function(): !Object} make Returns {geo, bones, material}.
- * @return {!Object}
+ * @param {function(number): !Object} build Returns {geo, bones} at a detail.
+ * @param {function(): !THREE.Material} paint
+ * @param {!Array<number>} detail Near and far, from DETAIL.
+ * @return {!Object} geo, far, bones, material
  */
-function once(key, make) {
+function once(key, build, paint, detail) {
   if (!built.has(key)) {
-    built.set(key, make());
+    const made = build(detail[0]);
+    made.far = build(detail[1]).geo;
+    made.material = paint();
+    built.set(key, made);
   }
   return built.get(key);
 }
@@ -47,7 +64,7 @@ function rig(kind, made, height, radius) {
   const {mesh, bones} = skinned(made, made.material, radius);
   root.add(mesh);
   return {
-    kind, root, mesh, b: bones, height,
+    kind, root, mesh, b: bones, height, near: made.geo, far: made.far, lazy: 0, skipped: 0,
     fallen: 0, fall: 0,
     time: Math.random() * 10, phase: 0, move: 0, run: 0,
     hit: 9, hitKind: 0, look: 0, lookTo: 0, lookIn: 2, graze: 0,
@@ -390,8 +407,8 @@ function paintOrc() {
  * Builds the orc's mesh.
  * @return {!Object}
  */
-function buildOrc() {
-  const k = kit(1024);
+function buildOrc(detail) {
+  const k = kit(1024, detail);
   const J = ORC;
   bipedBones(k, J);
   // torso: barrel chest, hunched back, thick neck
@@ -614,9 +631,7 @@ function buildOrc() {
     const pts = blade.map(([x, y]) => [x * s, y]);
     slab(k, pts, 0.035, {tile: OT.blade, bone: 'handR', bulge: 0.02, matrix: aim(head0, dir, Math.PI / 2)});
   }
-  const made = finish(k);
-  made.material = paintMat(paintOrc());
-  return made;
+  return finish(k);
 }
 
 /**
@@ -625,7 +640,7 @@ function buildOrc() {
  * @return {!Object}
  */
 export function makeOrc() {
-  return rig('orc', once('orc', buildOrc), 2.6, 2.4);
+  return rig('orc', once('orc', buildOrc, () => paintMat(paintOrc()), DETAIL.orc), 2.6, 2.4);
 }
 
 // -------------------------------------------------------------- villagers
@@ -892,8 +907,8 @@ function paintVillager(look, seed) {
  * @param {!Object} look
  * @return {!Object}
  */
-function buildVillager(look) {
-  const k = kit(512);
+function buildVillager(look, detail) {
+  const k = kit(512, detail);
   const J = HUMAN;
   bipedBones(k, J);
   const fat = look.fat ? 1 : 0;
@@ -1169,9 +1184,7 @@ function buildVillager(look) {
       }
     );
   }
-  const made = finish(k);
-  made.material = paintMat(paintVillager(look, Math.round(new THREE.Color(look.shirt || '#888').getHex() / 997)));
-  return made;
+  return finish(k);
 }
 
 /**
@@ -1182,7 +1195,12 @@ function buildVillager(look) {
  * @return {!Object}
  */
 export function makeVillager(look) {
-  const m = rig('human', once(JSON.stringify(look), () => buildVillager(look)), 2.2, 2);
+  const m = rig('human', once(
+    JSON.stringify(look),
+    detail => buildVillager(look, detail),
+    () => paintMat(paintVillager(look, Math.round(new THREE.Color(look.shirt || '#888').getHex() / 997))),
+    DETAIL.human
+  ), 2.2, 2);
   m.idle = look.dress ? 'hips' : '';
   m.gestureIn = 2 + Math.random() * 8;
   return m;
@@ -1391,8 +1409,8 @@ function paintBoar(old) {
  * @param {boolean} old
  * @return {!Object}
  */
-function buildBoar(old) {
-  const k = kit(512);
+function buildBoar(old, detail) {
+  const k = kit(512, detail);
   const J = BOAR;
   quadBones(k, J);
   const body = [
@@ -1492,9 +1510,7 @@ function buildBoar(old) {
     ],
     {seg: 6, tile: BT.tail}
   );
-  const made = finish(k);
-  made.material = paintMat(paintBoar(old));
-  return made;
+  return finish(k);
 }
 
 /**
@@ -1505,7 +1521,12 @@ function buildBoar(old) {
  */
 export function makeBoar(old) {
   // main.js puts the old one's name plate at 1.8 times the height
-  const m = rig('boar', once(old ? 'keiler' : 'boar', () => buildBoar(old)), old ? 1.85 : 1.5, 1.6);
+  const m = rig('boar', once(
+    old ? 'keiler' : 'boar',
+    detail => buildBoar(old, detail),
+    () => paintMat(paintBoar(old)),
+    old ? DETAIL.keiler : DETAIL.boar
+  ), old ? 1.85 : 1.5, 1.6);
   m.stride = 1.1;
   m.halfWidth = 0.34;
   if (old) {
@@ -1607,8 +1628,8 @@ function paintWolf() {
  * Builds the wolf: lean, long-legged, a shaggy ruff, a bushy tail.
  * @return {!Object}
  */
-function buildWolf() {
-  const k = kit(512);
+function buildWolf(detail) {
+  const k = kit(512, detail);
   const J = WOLF;
   quadBones(k, J);
   const body = [
@@ -1710,9 +1731,7 @@ function buildWolf() {
       },
     }
   );
-  const made = finish(k);
-  made.material = paintMat(paintWolf());
-  return made;
+  return finish(k);
 }
 
 /**
@@ -1720,7 +1739,7 @@ function buildWolf() {
  * @return {!Object}
  */
 export function makeWolf() {
-  const m = rig('wolf', once('wolf', buildWolf), 1.8, 1.6);
+  const m = rig('wolf', once('wolf', buildWolf, () => paintMat(paintWolf()), DETAIL.wolf), 1.8, 1.6);
   m.stride = 1.4;
   m.halfWidth = 0.22;
   return m;
@@ -1865,17 +1884,6 @@ function crittersPaint() {
 }
 
 /**
- * Finishes a critter's mesh with the shared material.
- * @param {!Object} k
- * @return {!Object}
- */
-function critterDone(k) {
-  const made = finish(k);
-  made.material = crittersPaint();
-  return made;
-}
-
-/**
  * Lofts a body lying along z from a table of rings: z, y, side, top,
  * bottom radius, bone.
  * @param {!Object} k
@@ -1907,8 +1915,8 @@ const RABBIT = {
  * Builds a wild rabbit.
  * @return {!Object}
  */
-function buildRabbit() {
-  const k = kit(512);
+function buildRabbit(detail) {
+  const k = kit(512, detail);
   quadBones(k, RABBIT);
   bodyAlongZ(
     k,
@@ -1944,7 +1952,7 @@ function buildRabbit() {
   }
   loft(k, [{at: [0, 0.14, -0.13], r: 0.03}, {at: [0, 0.15, -0.16], r: 0.025}], {seg: 8, tile: CT.white, bone: 'tail', dome: 0.8});
   quadLegs(k, RABBIT, CT.rabbitLeg, [0.015, 0.012, 0.016, 0.022, 0.03], 0.025);
-  return critterDone(k);
+  return finish(k);
 }
 
 const FROG = {
@@ -1964,8 +1972,8 @@ const FROG = {
  * Builds a pond frog.
  * @return {!Object}
  */
-function buildFrog() {
-  const k = kit(512);
+function buildFrog(detail) {
+  const k = kit(512, detail);
   quadBones(k, FROG);
   bodyAlongZ(
     k,
@@ -1988,7 +1996,7 @@ function buildFrog() {
     });
   }
   quadLegs(k, FROG, CT.frogLeg, [0.012, 0.01, 0.012, 0.015, 0.02], 0.02);
-  return critterDone(k);
+  return finish(k);
 }
 
 const DEER = {
@@ -2008,8 +2016,8 @@ const DEER = {
  * Builds a roe buck with small antlers.
  * @return {!Object}
  */
-function buildDeer() {
-  const k = kit(512);
+function buildDeer(detail) {
+  const k = kit(512, detail);
   quadBones(k, DEER);
   bodyAlongZ(
     k,
@@ -2060,7 +2068,7 @@ function buildDeer() {
   }
   loft(k, [{at: DEER.tail, r: 0.04}, {at: DEER.tail2, r: 0.03}], {seg: 6, tile: CT.white, bone: 'tail', dome: 0.6});
   quadLegs(k, DEER, CT.deerLeg, [0.025, 0.022, 0.032, 0.05, 0.08], 0.02);
-  return critterDone(k);
+  return finish(k);
 }
 
 const SHEEP = {
@@ -2080,8 +2088,8 @@ const SHEEP = {
  * Builds a woolly sheep with a black face.
  * @return {!Object}
  */
-function buildSheep() {
-  const k = kit(512);
+function buildSheep(detail) {
+  const k = kit(512, detail);
   quadBones(k, SHEEP);
   bodyAlongZ(
     k,
@@ -2130,7 +2138,7 @@ function buildSheep() {
     );
   }
   quadLegs(k, SHEEP, CT.sheepLeg, [0.03, 0.025, 0.03, 0.04, 0.06], 0.01);
-  return critterDone(k);
+  return finish(k);
 }
 
 const CROW = {
@@ -2144,8 +2152,8 @@ const CROW = {
  * Builds a crow with wings that fold along the body.
  * @return {!Object}
  */
-function buildCrow() {
-  const k = kit(512);
+function buildCrow(detail) {
+  const k = kit(512, detail);
   bone(k, 'root', null, [0, 0, 0]);
   bone(k, 'body', 'root', CROW.body);
   bone(k, 'neck', 'body', CROW.neck);
@@ -2199,7 +2207,7 @@ function buildCrow() {
       {seg: 5, tile: CT.crowLeg, bone: 'leg' + sd}
     );
   }
-  return critterDone(k);
+  return finish(k);
 }
 
 /**
@@ -2213,15 +2221,15 @@ function buildCrow() {
 export function makeCritter(kind) {
   switch (kind) {
     case 'rabbit':
-      return Object.assign(rig('rabbit', once('rabbit', buildRabbit), 0.6, 0.4), {stride: 0.5, halfWidth: 0.07});
+      return Object.assign(rig('rabbit', once('rabbit', buildRabbit, crittersPaint, DETAIL.critter), 0.6, 0.4), {stride: 0.5, halfWidth: 0.07});
     case 'frog':
-      return Object.assign(rig('frog', once('frog', buildFrog), 0.4, 0.2), {stride: 0.3, halfWidth: 0.04});
+      return Object.assign(rig('frog', once('frog', buildFrog, crittersPaint, DETAIL.critter), 0.4, 0.2), {stride: 0.3, halfWidth: 0.04});
     case 'deer':
-      return Object.assign(rig('deer', once('deer', buildDeer), 1.9, 1.6), {stride: 1.5, halfWidth: 0.16});
+      return Object.assign(rig('deer', once('deer', buildDeer, crittersPaint, DETAIL.critter), 1.9, 1.6), {stride: 1.5, halfWidth: 0.16});
     case 'sheep':
-      return Object.assign(rig('sheep', once('sheep', buildSheep), 1.3, 1.4), {stride: 1.0, halfWidth: 0.3});
+      return Object.assign(rig('sheep', once('sheep', buildSheep, crittersPaint, DETAIL.critter), 1.3, 1.4), {stride: 1.0, halfWidth: 0.3});
     case 'crow':
-      return Object.assign(rig('crow', once('crow', buildCrow), 0.7, 4), {stride: 0.25, air: 0});
+      return Object.assign(rig('crow', once('crow', buildCrow, crittersPaint, DETAIL.critter), 0.7, 4), {stride: 0.25, air: 0});
   }
   throw new Error(`no critter ${kind}`);
 }
@@ -2580,6 +2588,16 @@ function animateBird(m, dt, speed) {
  * @param {number} speed Metres per second.
  */
 export function animate(m, dt, speed) {
+  if (m.lazy) {
+    // seen from afar: pose every few frames, catching up on the time missed
+    m.owed = (m.owed || 0) + dt;
+    if (++m.skipped < m.lazy) {
+      return;
+    }
+    dt = m.owed;
+    m.owed = 0;
+    m.skipped = 0;
+  }
   switch (m.kind) {
     case 'orc':
     case 'human':
@@ -2599,6 +2617,21 @@ export function animate(m, dt, speed) {
       animateBird(m, dt, speed);
       return;
   }
+}
+
+// Beyond this many metres a model shows its cheap mesh and is posed less often.
+export const FAR = 60;
+
+/**
+ * Picks a model's level of detail by its distance from the camera.
+ * @param {!Object} m
+ * @param {number} d metres
+ */
+export function lod(m, d) {
+  const far = d > FAR;
+  m.mesh.geometry = far ? m.far : m.near;
+  // every 2nd frame from 60 m, every 4th from 120 m
+  m.lazy = far ? (d > FAR * 2 ? 4 : 2) : 0;
 }
 
 /**
