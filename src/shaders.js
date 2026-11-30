@@ -51,7 +51,12 @@ export const GROUND_MAIN = /* glsl */ `
   // dry steppe grass towards the mountains
   float dry = smoothstep(260.0, -40.0, inner + (n1.y - 0.5) * 260.0);
   grass = mix(grass, grass * vec3(1.45, 1.12, 0.5) + vec3(0.06, 0.03, 0.0), dry);
+  // ochre and deep green patches, as in a painted meadow
+  grass = mix(grass, grass * vec3(1.25, 1.08, 0.62), smoothstep(0.55, 0.8, n1.w) * 0.6);
+  grass = mix(grass, grass * vec3(0.8, 0.95, 0.85), smoothstep(0.45, 0.2, n1.w) * 0.5);
   vec3 dirt = tile(tDirt, P / 6.5, k).rgb;
+  // roads are worn darker along their edges
+  dirt *= 1.0 - 0.22 * (1.0 - smoothstep(0.3, 0.85, A.r)) * step(0.02, A.r);
   vec3 yard = dirt * vec3(1.08, 1.0, 0.9);
   vec3 bank = mix(dirt * vec3(1.25, 1.15, 0.9), tile(tDirt, P / 3.1, k).rgb * vec3(1.4, 1.3, 1.05), 0.5);
   // the furrows' direction, not blended between neighbouring fields
@@ -174,8 +179,8 @@ uniform sampler2D tNoise;
 varying vec3 vDir;
 
 float clouds(vec2 uv) {
-  return texture2D(tNoise, uv * 0.11).r * 0.5 + texture2D(tNoise, uv * 0.27).g * 0.3
-       + texture2D(tNoise, uv * 0.7).b * 0.14 + texture2D(tNoise, uv * 1.7).a * 0.06;
+  return texture2D(tNoise, uv * 0.028).r * 0.62 + texture2D(tNoise, uv * 0.085).g * 0.26
+       + texture2D(tNoise, uv * 0.3).b * 0.12;
 }
 
 void main() {
@@ -187,16 +192,18 @@ void main() {
   col = mix(col, glow, exp(-up * 9.0) * (0.55 + 0.45 * s));
   col += sunColor * (pow(s, 6.0) * 0.18 + pow(s, 60.0) * 0.35 + smoothstep(0.9993, 0.9997, s) * 2.0);
   if (d.y > 0.0) {
-    vec2 uv = d.xz / (d.y + 0.08) + vec2(time * 0.012, time * 0.005);
+    vec2 uv = d.xz / (d.y + 0.1) + vec2(time * 0.01, time * 0.004);
     float c = clouds(uv);
-    float c2 = clouds(uv + sunDir.xz * 0.12);
-    float cov = smoothstep(0.5, 0.74, c);
-    float lit = clamp((c - c2) * 5.0 + 0.55, 0.0, 1.0);
-    vec3 shade = mix(vec3(0.62, 0.64, 0.74), horizon * 0.95, 0.35);
-    vec3 cloud = mix(shade, vec3(1.0, 0.96, 0.9), lit);
-    cloud = mix(cloud, glow, exp(-up * 6.0) * 0.6);
+    float c2 = clouds(uv + sunDir.xz * 0.35);
+    float cov = smoothstep(0.5, 0.66, c);
+    // thick clouds are grey underneath, their edges towards the sun bright
+    float dens = smoothstep(0.56, 0.8, c);
+    float lit = clamp((c - c2) * 6.0 + 0.6, 0.0, 1.0);
+    vec3 shade = mix(vec3(0.58, 0.6, 0.72), horizon, 0.3);
+    vec3 cloud = mix(shade, vec3(1.0, 0.97, 0.92), lit) * (1.0 - dens * 0.18);
+    cloud = mix(cloud, glow, exp(-up * 5.0) * 0.55);
     cloud += sunColor * pow(s, 10.0) * 0.4;
-    col = mix(col, cloud, cov * smoothstep(0.0, 0.25, d.y) * 0.92);
+    col = mix(col, cloud, cov * smoothstep(0.0, 0.2, d.y) * 0.95);
   }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>

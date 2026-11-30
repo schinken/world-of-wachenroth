@@ -960,7 +960,7 @@ function tintMap(g) {
     }
   }
   // stubble, olive, fresh, middle and dark green
-  const kinds = ['#c49a48', '#9a9c50', '#72a44a', '#5e9040', '#4a7836'];
+  const kinds = ['#e89b27', '#746c17', '#3e8711', '#2a640f', '#17420a'];
   FIELDS.forEach((img, k) => g.drawImage(solid(img, kinds[k]), 0, 0, img.width * 2, img.height * 2));
   return data(new Uint8Array(g.getImageData(0, 0, SW, SH).data.buffer));
 }

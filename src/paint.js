@@ -377,9 +377,9 @@ function repeat(c) {
 export function grass() {
   const [c, g] = sheet();
   const r = rng(11);
-  mottle(g, '#3b6420', '#66912f', 5, 1);
-  blots(g, r, 260, 30, 90, ['34,60,18', '120,150,50', '70,100,30'], 0.35);
-  clumps(g, r, 2600, ['#26461a', '#365f20', '#4b7a27', '#689a34', '#8fb64c'], 34);
+  mottle(g, '#3b5619', '#61762a', 5, 1);
+  blots(g, r, 260, 30, 90, ['40,56,18', '130,140,50', '80,96,30'], 0.35);
+  clumps(g, r, 2600, ['#2c4214', '#3e561b', '#546d24', '#6f8a30', '#94a948'], 34);
   grit(g, r, 500, ['#c8d070', '#e6dc8a', '#8fb04a'], 3);
   return repeat(c);
 }
@@ -391,12 +391,12 @@ export function grass() {
 export function dirt() {
   const [c, g] = sheet();
   const r = rng(12);
-  mottle(g, '#7a5634', '#a7804f', 6, 2);
-  blots(g, r, 200, 30, 110, ['80,54,30', '180,146,100', '120,86,52'], 0.35);
+  mottle(g, '#7a4c30', '#a37050', 6, 2);
+  blots(g, r, 200, 30, 110, ['90,52,30', '176,128,90', '120,76,48'], 0.35);
   cracks(g, r, 40, 140, 'rgba(60,38,20,0.5)', 2.5);
   grit(g, r, 22000, ['#5c3e22', '#6e4c2c', '#b89468', '#c9a77a', '#4a321c'], 2);
-  pebbles(g, r, 260, 4, 11, ['#8c7c68', '#a08a6c', '#776656', '#b09a7a', '#8a6a4a']);
-  pebbles(g, r, 40, 12, 22, ['#8a7a66', '#9c8466', '#7a6a58']);
+  pebbles(g, r, 220, 2.5, 7, ['#8c7468', '#a0866c', '#776056', '#a88e78', '#8a6450']);
+  pebbles(g, r, 18, 8, 13, ['#8a7266', '#9c7c66', '#7a6458']);
   return repeat(c);
 }
 
@@ -519,7 +519,7 @@ export function crops() {
       tufts.push([x, (i + 0.6) * gap + (r() - 0.5) * gap * 0.3]);
     }
   }
-  const layers = ['#6e6e5e', '#9c9c86', '#c8c8ae', '#f0f0dc'];
+  const layers = ['#5c5c54', '#86867c', '#acaca0', '#d2d2c6'];
   layers.forEach((color, layer) => {
     p.fillStyle = color;
     const rr = rng(40 + layer);
