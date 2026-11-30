@@ -846,26 +846,22 @@ function layer(g, draw) {
  * @return {!Uint8Array}
  */
 function soften(px, r) {
-  const tmp = new Float32Array(px.length);
   const n = 2 * r + 1;
-  for (let y = 0; y < SH; y++) {
-    let sum = 0;
-    for (let x = -r; x < SW + r; x++) {
-      sum += px[y * SW + clamp(x + r, 0, SW - 1)] - (x - r - 1 >= -r ? px[y * SW + clamp(x - r - 1, 0, SW - 1)] : 0);
-      if (x >= 0 && x < SW) {
-        tmp[y * SW + x] = sum / n;
+  const tmp = new Float32Array(px.length);
+  const pass = (len, lines, at, read, write) => {
+    for (let l = 0; l < lines; l++) {
+      let sum = 0;
+      for (let k = -r; k <= r; k++) {
+        sum += read(at(l, clamp(k, 0, len - 1)));
+      }
+      for (let k = 0; k < len; k++) {
+        write(at(l, k), sum / n);
+        sum += read(at(l, Math.min(len - 1, k + r + 1))) - read(at(l, Math.max(0, k - r)));
       }
     }
-  }
-  for (let x = 0; x < SW; x++) {
-    let sum = 0;
-    for (let y = -r; y < SH + r; y++) {
-      sum += tmp[clamp(y + r, 0, SH - 1) * SW + x] - (y - r - 1 >= -r ? tmp[clamp(y - r - 1, 0, SH - 1) * SW + x] : 0);
-      if (y >= 0 && y < SH) {
-        px[y * SW + x] = sum / n;
-      }
-    }
-  }
+  };
+  pass(SW, SH, (y, x) => y * SW + x, i => px[i], (i, v) => (tmp[i] = v));
+  pass(SH, SW, (x, y) => y * SW + x, i => tmp[i], (i, v) => (px[i] = v));
   return px;
 }
 
@@ -912,7 +908,7 @@ function splatMaps() {
       g.stroke(p);
       g.fill(p);
     }
-    for (const a of MAP.areas.filter(a => ['ind', 'com', 'dump', 'yard'].includes(a.k))) {
+    for (const a of MAP.areas.filter(a => ['dump', 'yard'].includes(a.k))) {
       g.fill(outline(a.p));
     }
   }), 2);
