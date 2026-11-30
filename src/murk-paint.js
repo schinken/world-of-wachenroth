@@ -914,13 +914,15 @@ function murkSign() {
   P.g.scale(Math.min(1, 640 / tw), 1);
   P.g.fillStyle = 'rgba(40,40,40,0.3)';
   P.g.fillText('MURK', 10, 12);
-  P.g.fillStyle = shade(FRAME, 0.7);
-  for (let k = 5; k > 0; k--) {
+  P.g.fillStyle = TEAL;
+  for (let k = 7; k > 0; k--) {
     P.g.fillText('MURK', k, k);
   }
+  // brushed steel letters as on the real wall, their sides in teal
   const face = P.g.createLinearGradient(0, -150, 0, 0);
-  face.addColorStop(0, '#3ad0e0');
-  face.addColorStop(1, TEAL);
+  face.addColorStop(0, '#f4f6f8');
+  face.addColorStop(0.5, '#b8c2c6');
+  face.addColorStop(1, '#8a969c');
   P.g.fillStyle = face;
   P.g.fillText('MURK', 0, 0);
   P.g.restore();
