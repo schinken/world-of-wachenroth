@@ -1060,6 +1060,7 @@ function frame(now) {
       save();
     }
   }
+  world.update(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
