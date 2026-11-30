@@ -343,8 +343,8 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
       past[1] -= 0.1;
       const mid = col[nv >> 1];
       const head = col[nv];
-      rod(H.d, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78, DOWN);
-      rod(H.d, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78, DOWN);
+      rod(m, past, [mid[0], mid[1] + 0.14, mid[2]], 0.2, 0.2, 3, H.ribTile, WHITE, 1, Math.PI / 6, DOWN);
+      rod(m, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.2, 0.2, 3, H.ribTile, WHITE, 1, Math.PI / 6, DOWN);
     }
   }
   return grid;
@@ -497,7 +497,7 @@ function roof(m, b, q, R, H, r) {
       for (let u = R.u0 + 0.3; u < R.u1; u += 0.9) {
         // under the roof, which sags by up to 0.3 at the edge
         const z = e - 0.5;
-        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.16, 0.16, 4, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9, 0, UP);
+        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.18, 0.18, 3, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9, -Math.PI / 6, UP);
       }
     }
   }
@@ -506,7 +506,7 @@ function roof(m, b, q, R, H, r) {
     for (const c of E) {
       const [u, v] = local(R, c[0], c[2]);
       const out = norm2(u - R.um, v - R.vm);
-      curve(H.d, [c[0], c[1] - 0.2, c[2]], at(R, u + out[0] * 1.1, v + out[1] * 1.1, c[1] - 0.1), at(R, u + out[0] * 0.9, v + out[1] * 0.9, c[1] + 1.3), 0.26, 'bone', 5);
+      curve(m, [c[0], c[1] - 0.2, c[2]], at(R, u + out[0] * 1.1, v + out[1] * 1.1, c[1] - 0.1), at(R, u + out[0] * 0.9, v + out[1] * 0.9, c[1] + 1.3), 0.26, 'bone', 5);
     }
   }
   // an ox skull high on each gable
@@ -520,7 +520,7 @@ function roof(m, b, q, R, H, r) {
   // the ridge: a thick log
   const lift = 0.3;
   pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile, 1, DOWN);
-  crest(H.d, R, R0, R1, H, r);
+  crest(m, R, R0, R1, H, r);
   // crossed horns of poles past both ends of the ridge
   if (H.horns) {
     for (const [ru, side, Rz] of [[R.r0, -1, R0[1]], [R.r1, 1, R1[1]]]) {
@@ -968,7 +968,7 @@ function walls(L, b, q, R, H, F, front, r) {
       const fam = row.gable ? H.gable : row.k === 0 ? H.ground : H.upper;
       const out = row.k === 0 ? L.low : L.up;
       if (b.enter) {
-        H.d = out.t;
+        H.d = out.d;
       }
       const tint = tintOf(H, fam);
       for (let j = 0; j < nb; j++) {
@@ -1011,7 +1011,7 @@ function walls(L, b, q, R, H, F, front, r) {
         const zl = row.z0 + F.sh * 0.84;
         const q0 = [A[0] + nrm[0] * (off + 0.16), zl, A[1] + nrm[1] * (off + 0.16)];
         const q1 = [A[0] + dir[0] * len + nrm[0] * (off + 0.16), zl, A[1] + dir[1] * len + nrm[1] * (off + 0.16)];
-        pole(H.d, q0, q1, 0.3, 'logRope', 1, back);
+        pole(out.t, q0, q1, 0.3, 'logRope', 1, back);
         for (let s = 0.8; s < len - 0.5; s += 2.2) {
           const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zl, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
           box(H.d, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron', WHITE, 'iron', back);
@@ -1022,7 +1022,7 @@ function walls(L, b, q, R, H, F, front, r) {
         for (let s = 0.5; s < len - 0.3; s += 0.9) {
           const x = A[0] + dir[0] * s;
           const y = A[1] + dir[1] * s;
-          beam(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 'woodDark', 1, UP);
+          rod(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 0.2, 3, 'woodDark', WHITE, 1, -Math.PI / 6, UP);
         }
       }
     }
@@ -1334,7 +1334,7 @@ function doorway(L, b, H, F, r) {
       const foot = onWall(D, sm + s * hw, out, groundAt(...[0, 1].map(k => D.A[k] + D.dir[k] * (sm + s * hw) + D.nrm[k] * out)) - 0.2);
       const head = onWall(D, sm + s * hw, out, zTop - 0.3);
       pole(m, foot, [head[0], head[1] + 0.5, head[2]], 0.16, H.ribTile);
-      spike(m, [head[0], head[1] + 0.5, head[2]], [0, 1, 0], 0.4, 0.14, 'iron');
+      spike(L.low.d, [head[0], head[1] + 0.5, head[2]], [0, 1, 0], 0.4, 0.14, 'iron');
     }
     const tile = `hide${(r() * 8) | 0}`;
     const tint = lin(pick(H.hides, r));
@@ -1348,7 +1348,7 @@ function doorway(L, b, H, F, r) {
       for (const s of [-1, 1]) {
         for (const o of [0.35, 2]) {
           const f = onWall(D, sm + s * (hw - 0.05), o, 0);
-          pole(m, [f[0], groundAt(f[0], f[2]) - 0.3, f[2]], [f[0], zp, f[2]], 0.18, 'log');
+          pole(L.low.d, [f[0], groundAt(f[0], f[2]) - 0.3, f[2]], [f[0], zp, f[2]], 0.18, 'log');
         }
       }
       beam(m, onWall(D, sm - hw, 2.05, zp - 0.12), onWall(D, sm + hw, 2.05, zp - 0.12), 0.16, 'wood');
@@ -1358,8 +1358,8 @@ function doorway(L, b, H, F, r) {
   for (const s of H.fancy < 0.7 || b.enter ? [-1, 1] : []) {
     const p = onWall(D, sm + s * (w / 2 + 0.35), 0.15, F.base + 2.1);
     const tip = onWall(D, sm + s * (w / 2 + 0.35), 0.5, F.base + 2.25);
-    beam(m, p, tip, 0.06, 'iron');
-    rod(m, [tip[0], tip[1] - 0.3, tip[2]], [tip[0], tip[1] + 0.2, tip[2]], 0.08, 0.16, 5, 'woodDark');
+    beam(L.low.d, p, tip, 0.06, 'iron');
+    rod(L.low.d, [tip[0], tip[1] - 0.3, tip[2]], [tip[0], tip[1] + 0.2, tip[2]], 0.08, 0.16, 5, 'woodDark');
     flame(L.low.g, [tip[0], tip[1] + 0.2, tip[2]], 0.18);
   }
   // a boar skull over the door, or tusks arching over it
@@ -1370,7 +1370,7 @@ function doorway(L, b, H, F, r) {
     }
   }
   if (H.fancy > 0.3 && zTop + 0.8 < F.base + F.sh * F.n) {
-    skull(m, onWall(D, sm, 0.2, zTop + 0.25), D, 0.55);
+    skull(L.low.d, onWall(D, sm, 0.2, zTop + 0.25), D, 0.55);
   }
 }
 
@@ -1420,7 +1420,7 @@ function trimmings(L, b, q, R, H, F, r) {
     box(L.up.t, [foot[0], h + 0.08, foot[2]], ex.map(v => v * 1.25), [0, 0.1, 0], ez.map(v => v * 1.25), 'rock', H.stone);
     quadT(L.up.t, [foot[0] - ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 + ez[2] * 0.7], [foot[0] - ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 + ez[2] * 0.7], 'dark');
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      spike(L.up.t, [foot[0] + (ex[0] * sx + ez[0] * sz) * 1.1, h + 0.15, foot[2] + (ex[2] * sx + ez[2] * sz) * 1.1], [sx * ex[0] / size * 0.3 + sz * ez[0] / size * 0.3, 0.9, sx * ex[2] / size * 0.3 + sz * ez[2] / size * 0.3], 0.5, 0.1);
+      spike(L.up.d, [foot[0] + (ex[0] * sx + ez[0] * sz) * 1.1, h + 0.15, foot[2] + (ex[2] * sx + ez[2] * sz) * 1.1], [sx * ex[0] / size * 0.3 + sz * ez[0] / size * 0.3, 0.9, sx * ex[2] / size * 0.3 + sz * ez[2] / size * 0.3], 0.5, 0.1);
     }
     CHIMNEYS.push([foot[0], h + 0.3, foot[2]]);
   }
@@ -1729,7 +1729,7 @@ function building(L, b, r) {
     hi = Math.max(hi, g);
   }
   const H = styleOf(b, r);
-  H.d = b.enter ? L.up.t : L.low.d;
+  H.d = L.up.d;
   H.lit = L.low.lit;
   H.far = L.far;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
@@ -1935,8 +1935,9 @@ function watchtower(L, b, R, lo, r) {
       const p = [a[0] + ((c[0] - a[0]) * s) / len, deck, a[2] + ((c[2] - a[2]) * s) / len];
       const out = norm2(p[0] - mid[0], p[2] - mid[2]);
       const t = [p[0] + out[0] * 0.2, deck + 1.2 + (s * 3.7) % 0.35, p[2] + out[1] * 0.2];
-      pole(m, p, t, 0.14, 'wood');
-      spike(m, t, [out[0] * 0.2, 0.98, out[1] * 0.2], 0.3, 0.14, 'woodLight');
+      // a sharpened stake, one long point
+      const tip = [t[0] + out[0] * 0.06, t[1] + 0.3, t[2] + out[1] * 0.06];
+      rod(m, p, tip, 0.14, 0, 4, 'wood');
     }
   }
   // a ladder up one side
@@ -1947,12 +1948,12 @@ function watchtower(L, b, R, lo, r) {
   const side = norm2(lb[0] - la[0], lb[2] - la[2]);
   const g = groundAt(lm[0] + out[0] * 1.2, lm[2] + out[1] * 1.2);
   for (const s of [-0.3, 0.3]) {
-    pole(m, [lm[0] + out[0] * 1.2 + side[0] * s, g - 0.2, lm[2] + out[1] * 1.2 + side[1] * s], [lm[0] + out[0] * 0.3 + side[0] * s, deck + 0.8, lm[2] + out[1] * 0.3 + side[1] * s], 0.08, 'wood');
+    pole(L.low.d, [lm[0] + out[0] * 1.2 + side[0] * s, g - 0.2, lm[2] + out[1] * 1.2 + side[1] * s], [lm[0] + out[0] * 0.3 + side[0] * s, deck + 0.8, lm[2] + out[1] * 0.3 + side[1] * s], 0.08, 'wood');
   }
   for (let z = g + 0.3; z < deck; z += 0.4) {
     const f = (z - g + 0.2) / (deck + 1 - g);
     const o = 1.2 - 0.9 * f;
-    beam(m, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
+    beam(L.low.d, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
   }
   // a flared roof of red hide on the legs
   const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, far: L.far, horns: false};
@@ -2085,32 +2086,58 @@ function buildingAt(x, y) {
   return best;
 }
 
-// Houses are merged into square chunks with a near and a far version each.
-const CHUNK = 120;
-// The near version shows within NEAR metres of the hero, the far one
-// beyond; HYST keeps a chunk from flipping back and forth at the edge.
-const NEAR = 150;
-const HYST = 20;
+// Houses are merged into chunks of SUPER metres, each cut into sub chunks of
+// SUB metres. Far away a chunk is one coarse mesh. Within NEAR metres its
+// sub chunks show full walls and roofs, and within DETAIL metres also the
+// small things: clutter, window frames, rafter ends, torches. HYST keeps a
+// chunk from flipping back and forth at the edge.
+const SUPER = 120;
+const SUB = 60;
+const NEAR = 130;
+const DETAIL = 45;
+const HYST = 15;
 // Insides show only this close to their house.
 const INSIDE = 45;
 
-/** Chunks: {near, far: meshes, x0, y0, x1, y1, close}. */
+/** Chunks: {far: mesh, box, close, subs: [{mid, detail: meshes, box}]}. */
 const CHUNKS = [];
 
 /**
- * The lists of a chunk: near only, far only, and both near and far.
+ * The lists of a sub chunk.
  * @return {!Object}
  */
-const chunkLists = () => ({near: list(), far: list(), both: list(), ups: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity});
+const subLists = () => ({mid: list(), detail: list(), both: list(), far: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
 
 /**
- * Where a building's parts go: walls and lit panes (w, lit) near and far,
- * the rest (t, g, d) only near; far versions go to far.
- * @param {!Object} near
+ * Where a building's parts go: walls and lit panes (w, lit) to every
+ * distance, walls and roofs (t) near, small things (g, d) only close by.
+ * @param {!Object} mid
  * @param {!Object} both
+ * @param {!Object} detail
  * @return {!Object}
  */
-const target = (near, both) => ({w: both, t: near, g: near, d: near, lit: both});
+const target = (mid, both, detail) => ({w: both, t: mid, g: detail, d: detail, lit: both});
+
+/**
+ * Grows a box [x0, y0, x1, y1] round a building, with room to spare.
+ * @param {!Array<number>} box
+ * @param {!Object} b
+ */
+function grow(box, b) {
+  box[0] = Math.min(box[0], b.x0 - 5);
+  box[1] = Math.min(box[1], b.y0 - 5);
+  box[2] = Math.max(box[2], b.x1 + 5);
+  box[3] = Math.max(box[3], b.y1 + 5);
+}
+
+/**
+ * How far a point is from a box.
+ * @param {!Array<number>} box
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+const away = (box, x, y) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
 
 let MAT = null;
 let smoke = null;
@@ -2132,7 +2159,7 @@ export function build(scene) {
     }
   }
   const r = rng(11);
-  const chunks = new Map();
+  const supers = new Map();
   const opens = [];
   const group = new THREE.Group();
   for (const b of MAP.buildings) {
@@ -2144,42 +2171,48 @@ export function build(scene) {
       b.y0 = Math.min(b.y0, b.p[i + 1]);
       b.y1 = Math.max(b.y1, b.p[i + 1]);
     }
-    const k = Math.floor((b.x0 + b.x1) / 2 / CHUNK) * 1000 + Math.floor((b.y0 + b.y1) / 2 / CHUNK);
-    if (!chunks.has(k)) {
-      chunks.set(k, chunkLists());
+    const cx = (b.x0 + b.x1) / 2;
+    const cy = (b.y0 + b.y1) / 2;
+    const k = Math.floor(cx / SUPER) * 1000 + Math.floor(cy / SUPER);
+    if (!supers.has(k)) {
+      supers.set(k, {subs: new Map(), ups: [], box: [Infinity, Infinity, -Infinity, -Infinity]});
     }
-    const C = chunks.get(k);
-    const low = target(C.near, C.both);
+    const S = supers.get(k);
+    const j = Math.floor(cx / SUB) * 1000 + Math.floor(cy / SUB);
+    if (!S.subs.has(j)) {
+      S.subs.set(j, subLists());
+    }
+    const C = S.subs.get(j);
+    const low = target(C.mid, C.both, C.detail);
     // the floors above of a house you can walk into hide while you are in
-    const up = b.enter ? {near: list(), both: list()} : null;
-    const L = {low, up: up ? target(up.near, up.both) : low, far: C.far};
+    const up = b.enter ? {mid: list(), both: list(), detail: list()} : null;
+    const L = {low, up: up ? target(up.mid, up.both, up.detail) : low, far: C.far};
     building(L, b, r);
     fileHouse(b);
-    C.x0 = Math.min(C.x0, b.x0 - 5);
-    C.y0 = Math.min(C.y0, b.y0 - 5);
-    C.x1 = Math.max(C.x1, b.x1 + 5);
-    C.y1 = Math.max(C.y1, b.y1 + 5);
+    grow(S.box, b);
+    grow(C.box, b);
     if (up) {
-      C.ups.push(up);
-      opens.push({b, up, C});
+      S.ups.push(up);
+      opens.push({b, up, S});
     }
   }
-  for (const C of chunks.values()) {
-    const chunk = {
-      near: meshOf([C.near, C.both], MAT),
-      far: meshOf([C.far, C.both, ...C.ups.map(up => up.both)], MAT, false),
-      x0: C.x0, y0: C.y0, x1: C.x1, y1: C.y1, close: false,
-    };
-    chunk.far.visible = true;
-    chunk.near.visible = false;
-    group.add(chunk.near, chunk.far);
+  for (const S of supers.values()) {
+    const subs = [...S.subs.values()];
+    const chunk = {far: meshOf([...subs.flatMap(C => [C.far, C.both]), ...S.ups.map(up => up.both)], MAT, false), box: S.box, close: false, subs: []};
+    group.add(chunk.far);
+    for (const C of subs) {
+      const sub = {mid: meshOf([C.mid, C.both], MAT), detail: meshOf([C.detail], MAT) || new THREE.Group(), box: C.box, close: false};
+      sub.mid.visible = sub.detail.visible = false;
+      group.add(sub.mid, sub.detail);
+      chunk.subs.push(sub);
+    }
     CHUNKS.push(chunk);
-    C.chunk = chunk;
+    S.chunk = chunk;
   }
-  for (const {b, up, C} of opens) {
+  for (const {b, up, S} of opens) {
     const inner = list();
-    furnish(target(inner, inner), b, r);
-    const o = {b, chunk: C.chunk, up: meshOf([up.near, up.both], MAT), inner: meshOf([inner], MAT), hit: false};
+    furnish(target(inner, inner, inner), b, r);
+    const o = {b, chunk: S.chunk, up: meshOf([up.mid, up.both, up.detail], MAT), inner: meshOf([inner], MAT), hit: false};
     o.up.visible = o.inner.visible = false;
     group.add(o.up, o.inner);
     OPEN.push(o);
@@ -2191,13 +2224,15 @@ export function build(scene) {
   scene.add(light);
   // learn where the camera is, to lift the roof when it slips into a house
   smoke.onBeforeRender = (renderer, scene, camera) => eye.copy(camera.position);
-  let near = 0;
-  let far = 0;
+  const tris = {far: 0, mid: 0, detail: 0};
   for (const c of CHUNKS) {
-    near += c.near.geometry.attributes.position.count / 3;
-    far += c.far.geometry.attributes.position.count / 3;
+    tris.far += c.far.geometry.attributes.position.count / 3;
+    for (const sub of c.subs) {
+      tris.mid += sub.mid.geometry.attributes.position.count / 3;
+      tris.detail += sub.detail.geometry ? sub.detail.geometry.attributes.position.count / 3 : 0;
+    }
   }
-  console.log(`houses: ${CHUNKS.length} chunks, ${near} triangles near, ${far} far`);
+  console.log(`houses: ${CHUNKS.length} chunks, triangles ${JSON.stringify(tris)}`);
 }
 
 /**
@@ -2250,10 +2285,13 @@ export function update(x, y) {
   clock += Math.min(0.1, (now - last) / 1000);
   last = now;
   for (const c of CHUNKS) {
-    const d = Math.hypot(Math.max(c.x0 - x, 0, x - c.x1), Math.max(c.y0 - y, 0, y - c.y1));
-    c.close = d < NEAR + (c.close ? HYST : 0);
-    c.near.visible = c.close;
+    c.close = away(c.box, x, y) < NEAR + (c.close ? HYST : 0);
     c.far.visible = !c.close;
+    for (const sub of c.subs) {
+      sub.close = c.close && away(sub.box, x, y) < DETAIL + (sub.close ? HYST : 0);
+      sub.mid.visible = c.close;
+      sub.detail.visible = sub.close;
+    }
   }
   let inside = null;
   for (const o of OPEN) {
@@ -2261,7 +2299,7 @@ export function update(x, y) {
     o.hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
       (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < roofZ(b.R, eye.x, eye.z) + 0.4 && pip(eye.x, eye.z, b.p));
     o.up.visible = o.chunk.close && !o.hit;
-    o.inner.visible = Math.hypot(Math.max(b.x0 - x, 0, x - b.x1), Math.max(b.y0 - y, 0, y - b.y1)) < INSIDE;
+    o.inner.visible = away([b.x0, b.y0, b.x1, b.y1], x, y) < INSIDE;
     if (o.hit) {
       inside = b;
     }

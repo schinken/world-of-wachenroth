@@ -88,6 +88,13 @@ export function uvIn(tile, s, t) {
  * @param {number|!Array<number>} a Shade, one or one per corner.
  */
 export function poly(m, pts, uvs, c, a) {
+  if (window.TRACE) {
+    const st = new Error().stack.split('\n');
+    const fr = st.slice(2).filter(l => !/quadT/.test(l)).slice(0, 3).map(l => l.trim().split(' ')[1]).join('<');
+    const T = (window.TRIS = window.TRIS || {});
+    const key = (m.tag || '?') + ' ' + fr;
+    T[key] = (T[key] || 0) + pts.length - 2;
+  }
   for (let i = 1; i + 1 < pts.length; i++) {
     for (const k of [0, i, i + 1]) {
       vert(m, pts[k], uvs[k], c, typeof a === 'number' ? a : a[k]);
