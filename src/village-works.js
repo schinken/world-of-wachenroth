@@ -42,6 +42,8 @@ const CONC = '#d8d2c6';
 export const WORKS = [
   {at: [1380.5, 1114.8], kind: 'hall', roof: 'mem', hex: '#f4f4f0', lights: 'lantern', n: 4, sign: [1430, 1090]},
   {at: [1302.5, 1192.5], kind: 'hall', roof: 'fc', hex: '#8e9296', lights: 'rows', spans: 3, wall: '#ece0c6', logo: [1200, 1200]},
+  // inside the west hall's outline too: after it, so it finds its own
+  {at: [1281.5, 1186.9], kind: 'silohouse'},
   {at: [1337.2, 1190], kind: 'open'},
   {at: [1377.2, 1205], kind: 'hall', roof: 'fc', hex: '#94989a', lights: 'rows', spans: 2, light: [0, 0.24], wall: '#f0e6d0'},
   {at: [1491, 1240], kind: 'tower'},
@@ -187,6 +189,10 @@ export function buildWorks(s, ctx) {
         break;
       case 'cabin':
         cabin(p, b, ctx);
+        break;
+      case 'silohouse':
+        plantBlock(p, outline(b.p), 13.2, r, -0.3);
+        ctx.own(b, groundRange(outline(b.p))[1] + 20);
         break;
       case 'office':
         office(p, b, w, r, ctx);
@@ -1147,11 +1153,12 @@ function signOn(m, E, s, z, w, h, tile) {
  * @param {!Array<!Array<number>>} q
  * @param {number} h
  * @param {function(): number} r
+ * @param {number=} from Where its walls start, over the ground.
  */
-function plantBlock(p, q, h, r) {
+function plantBlock(p, q, h, r, from = 7.4) {
   const [, hi] = groundRange(q);
   const z = hi + h;
-  const z0 = hi + 7.4;
+  const z0 = hi + from;
   farShell(q, z0, () => z, CREAM, 'tclad');
   flat(FAR, q, z - 0.3, 'gravel', '#b4ab98', r, 12, 0.95);
   for (let i = 0; i < q.length; i++) {
@@ -1532,8 +1539,8 @@ function wheel(m, c, rad) {
  */
 function roofSilo(p, x, y, rad, h) {
   const g = groundAt(x, y);
-  drumStack(p.main, [x, g + 9, y], rad, h - 10.4, '#c8ccd0');
-  for (let z = g + 11; z < g + h - 2; z += 3) {
+  drumStack(p.main, [x, g + 12.6, y], rad, h - 14, '#c8ccd0');
+  for (let z = g + 14; z < g + h - 2; z += 3) {
     drum(p.detail, [x, z, y], rad + 0.06, rad + 0.06, 0.35, 12, 'ironBand', WHITE, null, 3);
   }
   rod(p.main, [x, g + h - 1.4, y], [x, g + h - 0.2, y], rad * 2, 0.8, 12, 'iron', lin('#8a8e96'));
