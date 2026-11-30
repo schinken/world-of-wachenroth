@@ -4,3 +4,4 @@ node_modules/
 shots/
 ref/
 _site/
+server/target/
