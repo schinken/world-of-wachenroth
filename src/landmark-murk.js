@@ -384,8 +384,9 @@ function island(s, u0, v0, u1, v1, r) {
  */
 function bush(m, p, rad, h, hex, r) {
   const tint = vary(hex, r, 0.2);
-  drum(m, [p[0], p[1] - 0.1, p[2]], rad * 0.7, rad, h * 0.45, 7, 'leaves', tint);
-  drum(m, [p[0], p[1] + h * 0.35, p[2]], rad, rad * 0.45, h * 0.65, 7, 'leaves', tint, 'leaves');
+  const a = r() * Math.PI * 2;
+  ball(m, [p[0], p[1] + h * 0.45, p[2]], rad, tint);
+  ball(m, [p[0] + Math.cos(a) * rad * 0.6, p[1] + h * 0.35, p[2] + Math.sin(a) * rad * 0.6], rad * 0.7, vary(hex, r, 0.3));
 }
 
 /**
@@ -883,11 +884,11 @@ function storeDress(s, L, r) {
     const v0 = u0 > 20 ? 34.15 : 18.35;
     pave(s.ground, u0, v0, u1, v0 + 0.9, 'mulch', '#ffffff', r, 2.5, 0.9, 0.1);
     kerb(s.detail, [u0, v0 + 0.95], [u1, v0 + 0.95], 0.2);
-    for (let u = u0 + 0.8; u < u1 - 0.5; u += 1.6 + r()) {
+    for (let u = u0 + 0.7; u < u1 - 0.5; u += 1.2 + r() * 0.6) {
       if (ORIELS.some(([ou, ov]) => Math.abs(ou - u) < 1.5 && Math.abs(ov - v0) < 1) || Math.abs(u + 25.67) < 2.2) {
         continue;
       }
-      bush(s.detail, PG(u, v0 + 0.45), 0.4 + r() * 0.15, 0.7 + r() * 0.4, r() < 0.3 ? '#7a9a3a' : '#4a7a2a', r);
+      bush(s.detail, PG(u, v0 + 0.45), 0.5 + r() * 0.2, 0.8 + r() * 0.5, r() < 0.3 ? '#a8c060' : '#80b048', r);
     }
   }
   for (const [u, v] of [[-9.2, 23.4], [2.6, 23.4], [16.2, 21.6]]) {
@@ -1000,8 +1001,8 @@ function terrace(s, r) {
   }
   for (const u of [25.6, 49.8]) {
     cube(s.detail, u, 37.2, G(u, 37.2) - 0.1, 0.4, 1.0, 0.6, all('wood', 'mulch'));
-    bush(s.detail, PG(u, 36.7, 0.5), 0.35, 0.8, '#3a7a2a', r);
-    bush(s.detail, PG(u, 37.7, 0.5), 0.35, 0.7, '#5a8a2a', r);
+    bush(s.detail, PG(u, 36.7, 0.5), 0.35, 0.8, '#78a840', r);
+    bush(s.detail, PG(u, 37.7, 0.5), 0.35, 0.7, '#98c050', r);
     fileTrunk(...M(u, 37.2), 0.6);
   }
   const bp = [37.5, 34.9];
@@ -1072,7 +1073,7 @@ function furnish(s, L, r) {
   pave(s.floor, -37.3, BACK_V + 0.1, 38.6, 18.2, 'planks', '#e8c8a0', r, 3, 3, 0.04);
   pave(s.floor, 38.6, -7.3, 50.75, 18.2, 'planks', '#e8c8a0', r, 3, 3, 0.04);
   pave(s.floor, 25.05, 18.2, 50.75, 33.95, 'floor', '#ffffff', r, 3, 3, 0.04);
-  pave(s.floor, 17.1, 18.2, 25.05, 26.2, 'floor', '#ffffff', r, 3, 3, 0.04);
+  flat(s.floor, CORNER.map(p => M(...p)), (x, y) => groundAt(x, y) + 0.08, 'floor', '#ffffff', r, 3, 0.95);
   pave(s.floor, -7.45, 18.2, 0.95, 22.6, 'paveGrey', '#e0dcd4', r, 2.9, 2.2, 0.04);
   // rugs: the way in, Trachten, the bridal corner
   for (const [u0, v0, u1, v1] of [[-5.75, 1, -0.75, 17.6], [-8, -11.2, 6, -3.5], [-36.5, -11.2, -28.5, -4.5], [39.5, -6.5, 50, 0.5]]) {
@@ -1614,7 +1615,7 @@ function cafe(s, r) {
   }
   cube(m, 38.3, 24.6, G(38.3, 24.6), 2.5, 0.3, 0.5, all('woodLight', 'mulch'), lin('#d8c8b0'));
   for (let k = 0; k < 5; k++) {
-    bush(m, PG(36.4 + k * 0.95, 24.6, 0.5), 0.3, 0.9, '#5a9a3a', r);
+    bush(m, PG(36.4 + k * 0.95, 24.6, 0.5), 0.3, 0.9, '#88b848', r);
   }
   for (const u of [36, 38.3, 40.6]) {
     fileTrunk(...M(u, 24.6), 0.5);
@@ -2063,12 +2064,12 @@ const BLOCKS = [
  */
 function buildPark(s, r) {
   // the asphalt: cut where bays, islands, the terrace and others lie
-  const holes = [...BLOCKS.map(([u0, u1, v0, v1]) => [u0, v0, u1, v1]), ...NOPAVE, [22, 84.5, 53, 98], [24.9, 18, 51, 39.5], [16.5, 18, 25, 26.5]];
+  const holes = [...BLOCKS.map(([u0, u1, v0, v1]) => [u0, v0, u1, v1]), ...NOPAVE, [22, 84.5, 53, 98], [24.9, 18, 51, 39.5], [16.5, 18, 25, 28]];
   cover(s.ground, -62.5, 24.5, 52.5, 97.5, holes, 'asphalt', r);
   // the lane along the front west of the bays, walks to the porches
   pave(s.ground, -62.5, 18.4, -37.5, 24.5, 'asphalt', '#ffffff', r, 2.5, 3.05, 0.05);
   pave(s.ground, -9.5, 22.8, 2.5, 24.5, 'paveGrey', '#d8d4cc', r, 2.5, 1.7, 0.06);
-  pave(s.ground, 16.5, 19.4, 24.5, 24.5, 'paveGrey', '#d8d4cc', r, 2.5, 2.55, 0.06);
+  flat(s.ground, [[16.5, 19.4], [17.08, 19.4], [17.08, 20.23], [22.65, 25.88], [24.9, 26.3], [24.9, 28], [16.5, 28]].map(p => M(...p)), (x, y) => groundAt(x, y) + 0.06, 'paveGrey', '#d8d4cc', r, 2.5, 0.95);
   pave(s.ground, -9.5, 18.4, -7.6, 22.8, 'paveGrey', '#d8d4cc', r, 1.9, 2.2, 0.06);
   pave(s.ground, 1.1, 18.4, 2.5, 22.8, 'paveGrey', '#d8d4cc', r, 1.4, 2.2, 0.06);
   pave(s.ground, 24.9, 34.1, 25, 35.05, 'paveGrey', '#d8d4cc', r, 2.5, 1, 0.06);
