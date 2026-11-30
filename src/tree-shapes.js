@@ -845,10 +845,17 @@ function softLight(frag) {
   );
 }
 
-// Width of the bands where full plants dissolve into cards, and cards into
-// billboards or nothing.
-export const BAND_NEAR = 10;
-export const BAND_FAR = 30;
+// Seconds a full plant takes to dissolve into its cards, or back.
+export const FADE = 0.6;
+// Width of the band where cards dissolve into billboards, or into nothing.
+const BAND = 30;
+
+// How much of a full plant shows, from when it turned and whether into the
+// full plant.
+const FULL = `float full(vec2 turned) {
+  float t = clamp((uTime - turned.x) / ${FADE.toFixed(2)}, 0.0, 1.0);
+  return turned.y > 0.5 ? t : 1.0 - t;
+}`;
 
 // A fixed noise per pixel, for dissolving one shape into another: where it
 // is below the share left of a shape, the pixel stays.
@@ -857,15 +864,15 @@ const DITHER = 'fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0
 /**
  * The material all plants share: the painted atlas, cut out where it is
  * clear, lit on both sides alike and swaying in the wind. Full plants
- * dissolve away over the last metres of their ring round the eye; ground
- * cover shrinks into the ground instead; the bake modes paint the colour or
- * the facing of a plant for its far picture.
+ * dissolve into their cards and back over FADE seconds, from the time in
+ * their attribute fade (when, and whether into the full plant); ground
+ * cover shrinks into the ground towards its reach; the bake modes paint the
+ * colour or the facing of a plant for its far picture.
  * @param {string} mode 'near', 'cover', 'bake-color' or 'bake-normal'.
- * @param {number=} reach Where full plants or ground cover are gone.
- * @param {!Object=} eye A uniform: the camera's x and z.
+ * @param {number=} reach Where ground cover is gone.
  * @return {!THREE.Material}
  */
-export function plantMaterial(mode, reach = 0, eye = {value: new THREE.Vector2()}) {
+export function plantMaterial(mode, reach = 0) {
   atlas ||= atlasTexture();
   const mat = new THREE.MeshLambertMaterial({map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, fog: !mode.startsWith('bake')});
   mat.onBeforeCompile = shader => {
@@ -875,7 +882,6 @@ export function plantMaterial(mode, reach = 0, eye = {value: new THREE.Vector2()
       },
     };
     shader.uniforms.uNear = {value: reach};
-    shader.uniforms.uEye = eye;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -886,7 +892,7 @@ varying float vEdge;
 varying float vKeep;
 uniform float uTime;
 uniform float uNear;
-uniform vec2 uEye;`
+${mode === 'near' ? `attribute vec2 fade;\n${FULL}` : ''}`
       )
       .replace(
         '#include <begin_vertex>',
@@ -918,16 +924,15 @@ uniform vec2 uEye;`
 }
 
 /**
- * The shader lines that fade plants by distance: full plants dissolve over
- * the band at the end of their ring, and are folded away beyond it; ground
- * cover shrinks.
+ * The shader lines that fade plants: full plants dissolve over time and
+ * fold away once gone; ground cover shrinks by distance.
  * @param {string} mode
  * @return {string}
  */
 function fadeCode(mode) {
   switch (mode) {
     case 'near':
-      return `vKeep = clamp((uNear - distance(root.xz, uEye)) / ${BAND_NEAR.toFixed(1)}, 0.0, 1.0);
+      return `vKeep = full(fade);
   if (vKeep <= 0.0) transformed = vec3(0.0);`;
     case 'cover':
       return 'transformed *= smoothstep(uNear, uNear * 0.75, distance(root.xz, cameraPosition.xz));';
@@ -1092,29 +1097,37 @@ export function cardShape(flat) {
 /**
  * Sizes the far cards to their pictures in a vertex shader. The upright
  * card turns to the camera, round the upright, and shows the two baked sides
- * nearest the view, dithered into each other; from behind a side shows
- * mirrored, as its outline is. The flat card shows the top. They dissolve in
- * over a band before imp.y from the eye, where the full plant ends (for
- * billboards: the cards), and out over a band before imp.z; outside they
- * fold away. Shadows come from cards all the way in, for the full plants
- * too.
+ * nearest the view, blended into each other; from behind a side shows
+ * mirrored, as its outline is. The flat card shows the top. Cards (imp:
+ * kind, when the full plant turned and whether into it, reach) dissolve
+ * in as the full plant dissolves out, and out over a band before their
+ * reach; billboards (imp: kind, where the cards end) dissolve in over that
+ * band. Out of sight they fold away. Shadows come from cards all the way in,
+ * for the full plants too.
  * @param {!Object} shader
  * @param {!Object} bake
  * @param {!Object} eye
- * @param {number} band Width of the band dissolving in.
+ * @param {boolean} billboard
  * @param {boolean=} shadow
  */
-function cardVertex(shader, bake, eye, band, shadow = false) {
+function cardVertex(shader, bake, eye, billboard, shadow = false) {
   const n = bake.boxes.length;
   shader.uniforms.uBox = {value: bake.boxes.map(b => new THREE.Vector4(...b))};
   shader.uniforms.uGrid = {value: new THREE.Vector2(bake.cols, bake.rows)};
   shader.uniforms.uEye = eye;
+  shader.uniforms.uTime = {
+    get value() {
+      return performance.now() / 1000;
+    },
+  };
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
       `#include <common>
-attribute vec3 imp;
+attribute vec4 imp;
 attribute float card;
+uniform float uTime;
+${FULL}
 varying vec3 vRight;
 varying vec2 vFade;
 varying vec2 vUvB;
@@ -1162,7 +1175,7 @@ vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
 {
   vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   float d = distance(root.xz, uEye);
-  vFade = clamp(vec2(d - imp.y + ${band.toFixed(1)}, imp.z - d) / vec2(${band.toFixed(1)}, ${BAND_FAR.toFixed(1)}), 0.0, 1.0);
+  vFade = ${billboard ? `vec2(clamp((d - imp.y) / ${BAND.toFixed(1)} + 1.0, 0.0, 1.0), 1.0)` : `vec2(1.0 - full(imp.yz), clamp((imp.w - d) / ${BAND.toFixed(1)}, 0.0, 1.0))`};
   if (${shadow ? '' : 'vFade.x <= 0.0 ||'} vFade.y <= 0.0) transformed = vec3(0.0);
 }`
     );
@@ -1175,16 +1188,16 @@ vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
  * material for their shadows.
  * @param {!Object} bake From bakeImpostors.
  * @param {!Object} eye A uniform: the camera's x and z.
- * @param {number} band Width of the band where they dissolve in.
+ * @param {boolean} billboard For billboards, else cards.
  * @return {!Array<!THREE.Material>} The material and its shadow material.
  */
-export function impostorMaterials(bake, eye, band) {
+export function impostorMaterials(bake, eye, billboard) {
   // the tint comes per plant, the light is in the picture
   const mat = new THREE.MeshLambertMaterial({map: bake.color, alphaTest: 0.5, side: THREE.DoubleSide});
   // near cards a little sharper than the mipmaps would pick
-  const bias = band === BAND_NEAR ? '0.7' : '1.0';
+  const bias = billboard ? '1.0' : '0.7';
   mat.onBeforeCompile = shader => {
-    cardVertex(shader, bake, eye, band);
+    cardVertex(shader, bake, eye, billboard);
     shader.uniforms.uNormals = {value: bake.normal};
     shader.fragmentShader = softLight(shader.fragmentShader)
       .replace(
@@ -1197,18 +1210,14 @@ varying vec2 vUvB;
 varying vec2 vMirror;
 varying float vBlend;`
       )
-      // one of the two sides, dithered; cards seen edge-on wear away from
-      // their edges; the dissolve is the full plant's turned round, so the
-      // two fill each pixel once
+      // the two sides blended; cards seen edge-on wear away from their
+      // edges; the dissolve is the full plant's turned round, so the two
+      // fill each pixel once
       .replace(
         '#include <map_fragment>',
-        `bool second = ${DITHER.replace('gl_FragCoord.xy', 'gl_FragCoord.yx + 17.0')} < vBlend;
-vec2 cardUv = second ? vUvB : vMapUv;
-// the slopes of one picture, as the dither between two would pick a mipmap
-// far too small
-vec2 dx = dFdx(vMapUv) * ${bias};
+        `vec2 dx = dFdx(vMapUv) * ${bias};
 vec2 dy = dFdy(vMapUv) * ${bias};
-diffuseColor *= textureGrad(map, cardUv, dx, dy);
+diffuseColor *= mix(textureGrad(map, vMapUv, dx, dy), textureGrad(map, vUvB, dx, dy), vBlend);
 diffuseColor.a *= smoothstep(0.1, 0.45, abs(dot(normalize(vNormal), normalize(vViewPosition))));
 float dither = ${DITHER};
 if (1.0 - dither > vFade.x || dither >= vFade.y) discard;`
@@ -1219,15 +1228,16 @@ if (1.0 - dither > vFade.x || dither >= vFade.y) discard;`
         `float faceDirection = gl_FrontFacing ? 1.0 : -1.0;
 vec3 F = normalize(vNormal);
 vec3 R = normalize(vRight);
-vec3 baked = textureGrad(uNormals, cardUv, dx, dy).xyz * 2.0 - 1.0;
-baked.x *= second ? vMirror.y : vMirror.x;
+vec3 bakedA = textureGrad(uNormals, vMapUv, dx, dy).xyz * 2.0 - 1.0;
+vec3 bakedB = textureGrad(uNormals, vUvB, dx, dy).xyz * 2.0 - 1.0;
+vec3 baked = mix(bakedA * vec3(vMirror.x, 1.0, 1.0), bakedB * vec3(vMirror.y, 1.0, 1.0), vBlend);
 vec3 normal = normalize(R * baked.x + cross(F, R) * baked.y + F * baked.z * faceDirection);
 vec3 nonPerturbedNormal = normal;`
       );
   };
-  mat.customProgramCacheKey = () => `plant-cards-${band}`;
+  mat.customProgramCacheKey = () => (billboard ? 'plant-billboards' : 'plant-cards');
   const depth = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: bake.color, alphaTest: 0.5});
-  depth.onBeforeCompile = shader => cardVertex(shader, bake, eye, band, true);
-  depth.customProgramCacheKey = () => `plant-cards-depth-${band}`;
+  depth.onBeforeCompile = shader => cardVertex(shader, bake, eye, billboard, true);
+  depth.customProgramCacheKey = () => (billboard ? 'plant-billboards-depth' : 'plant-cards-depth');
   return [mat, depth];
 }

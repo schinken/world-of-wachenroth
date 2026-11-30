@@ -40,7 +40,7 @@ export async function view(name) {
   const key = m => m.material.customProgramCacheKey?.();
   const veg = await cost(() => true);
   const split = {};
-  for (const k of ['plant-near', 'plant-cards-10', 'plant-cards-30', 'plant-cover']) {
+  for (const k of ['plant-near', 'plant-cards', 'plant-billboards', 'plant-cover']) {
     split[k.slice(6)] = await cost(m => key(m) === k);
   }
   await wait(300);

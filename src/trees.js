@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {BAND_FAR, BAND_NEAR, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from './tree-shapes.js';
+import {FADE, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from './tree-shapes.js';
 import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearHouse} from './world.js';
 
 const TAU = Math.PI * 2;
@@ -588,18 +588,20 @@ function placements(list, o = new THREE.Vector3()) {
 }
 
 /**
- * Plants round the camera in one mesh, refilled with those in a ring round
- * it: from lo to hi, per plant.
+ * Plants round the camera in one mesh, refilled with those within hi of it,
+ * per plant. With a ring, the set holds full plants: those that cross the
+ * ring turn into cards or back over FADE seconds, the time of the turn and
+ * the side kept per plant and handed to the shader (attribute fade), and to
+ * the cards too, through link.
  * @param {!THREE.Group} group
  * @param {!THREE.BufferGeometry} geo
  * @param {!THREE.Material} mat
  * @param {!Array<!Array<number>>} list
- * @param {!Float32Array} lo
  * @param {!Float32Array} hi
- * @param {?Float32Array=} imp Kind and fold distances per plant, for cards.
+ * @param {number=} ring
  * @return {!Object}
  */
-function ringSet(group, geo, mat, list, lo, hi, imp = null) {
+function ringSet(group, geo, mat, list, hi, ring = 0) {
   const {mats, cols} = placements(list);
   const cells = new Map();
   list.forEach(([x, y], i) => {
@@ -609,92 +611,140 @@ function ringSet(group, geo, mat, list, lo, hi, imp = null) {
   });
   const mesh = new THREE.InstancedMesh(geo, mat, list.length);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
-  if (imp) {
-    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(imp.length), 3));
-  }
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   mesh.count = 0;
   mesh.visible = false;
   group.add(mesh);
-  return {mesh, list, mats, cols, imp, cells, lo, hi, reach: hi.reduce((a, b) => Math.max(a, b), 0)};
+  const set = {mesh, list, mats, cols, cells, hi, reach: hi.reduce((a, b) => Math.max(a, b), 0), ring, extra: null, link: null};
+  if (ring) {
+    set.extra = new Float32Array(list.length * 2).fill(-1e9);
+    set.shown = [];
+    geo.setAttribute('fade', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2));
+  }
+  return set;
 }
 
 /**
- * Refills a ring set with the plants in its ring round a point.
+ * Refills a ring set with the plants round a point.
  * @param {!Object} set From ringSet.
  * @param {number} cx
  * @param {number} cy
+ * @param {number} now Seconds, as the shaders count them; -1e9 turns at
+ *     once.
  */
-function refill(set, cx, cy) {
-  const {mesh, list, mats, cols, imp, cells, lo, hi, reach} = set;
+function refill(set, cx, cy, now) {
+  const {mesh, list, mats, cols, cells, hi, reach, ring, extra} = set;
   const m = mesh.instanceMatrix.array;
   const c = mesh.instanceColor.array;
-  const attrs = [mesh.instanceMatrix, mesh.instanceColor];
-  const im = imp && mesh.geometry.attributes.imp;
-  if (im) {
-    attrs.push(im);
-  }
+  const name = ring ? 'fade' : 'imp';
+  const attr = extra && mesh.geometry.attributes[name];
+  const size = attr ? attr.itemSize : 0;
+  const before = new Set(set.shown);
+  const shown = [];
   let n = 0;
   for (let j = Math.floor((cy - reach) / CELL); j <= Math.floor((cy + reach) / CELL); j++) {
     for (let i = Math.floor((cx - reach) / CELL); i <= Math.floor((cx + reach) / CELL); i++) {
       for (const k of cells.get(cellKey(i, j)) || []) {
         const d = Math.hypot(list[k][0] - cx, list[k][1] - cy);
-        if (d < lo[k] || d >= hi[k]) {
+        if (d >= hi[k]) {
           continue;
+        }
+        if (ring) {
+          before.delete(k);
+          turn(set, k, d < ring, now);
+          // gone into cards a while ago
+          if (!extra[k * 2 + 1] && now - extra[k * 2] >= FADE) {
+            continue;
+          }
+          shown.push(k);
         }
         m.set(mats.subarray(k * 16, k * 16 + 16), n * 16);
         c.set(cols.subarray(k * 3, k * 3 + 3), n * 3);
-        if (im) {
-          im.array.set(imp.subarray(k * 3, k * 3 + 3), n * 3);
+        if (attr) {
+          attr.array.set(extra.subarray(k * size, k * size + size), n * size);
         }
         n++;
       }
     }
   }
+  // full plants left far behind at a jump turn into cards at once
+  for (const k of before) {
+    turn(set, k, false, -1e9);
+  }
+  set.shown = shown;
   mesh.count = n;
   mesh.visible = n > 0;
-  for (const a of attrs) {
-    a.clearUpdateRanges();
-    a.addUpdateRange(0, n * a.itemSize);
-    a.needsUpdate = true;
+  for (const a of [mesh.instanceMatrix, mesh.instanceColor, attr]) {
+    if (a) {
+      a.clearUpdateRanges();
+      a.addUpdateRange(0, n * a.itemSize);
+      a.needsUpdate = true;
+    }
+  }
+}
+
+/**
+ * Turns a full plant into cards or back, if it is not that already: notes
+ * when, for its full shape and for its cards.
+ * @param {!Object} set
+ * @param {number} k
+ * @param {boolean} inside
+ * @param {number} now
+ */
+function turn(set, k, inside, now) {
+  const {extra, link} = set;
+  if (Boolean(extra[k * 2 + 1]) === inside) {
+    return;
+  }
+  extra[k * 2] = now;
+  extra[k * 2 + 1] = inside ? 1 : 0;
+  if (link) {
+    link.data.set([now, inside ? 1 : 0], (link.offset + k) * 4 + 1);
   }
 }
 
 /**
  * The plants of every kind, in rings round the camera: full shapes near,
  * cards with baked pictures beyond, and trees as billboards to the horizon,
- * which stand still in big chunks. Each dissolves into the next over a band;
- * the rings are filled a step wider than the bands, as the camera may move
- * a step before they are refilled. The cards reach in to the camera, unseen,
- * to cast the shadows of the full plants too.
+ * which stand still in big chunks. Full plants and cards turn into each
+ * other over a moment; cards dissolve into billboards over a band. The rings
+ * are filled a step wider, as the camera may move a step before they are
+ * refilled. The cards reach in to the camera, unseen, to cast the shadows
+ * of the full plants too.
  * @param {!THREE.Group} group
  * @param {!Map<string, !Array<!Array<number>>>} beds
- * @return {!Array<!Object>} The ring sets, to refill.
+ * @return {!Array<!Object>} The ring sets, to refill in order.
  */
 function rings(group, beds) {
-  const sets = [];
+  const near = new Map();
   for (const [kind, list] of beds) {
-    const lo = new Float32Array(list.length);
-    const set = ringSet(group, shape(kind), material('near', ring(kind)), list, lo, lo.map(() => ring(kind) + STEP));
+    const set = ringSet(group, shape(kind), material('near', 0), list, new Float32Array(list.length).fill(ring(kind) + STEP), ring(kind));
     // the cards cast the shadows of plants that have cards
     set.mesh.castShadow = !cardReach(kind);
-    sets.push(set);
+    near.set(kind, set);
   }
   const kinds = [...beds.keys()].filter(kind => cardReach(kind) > 0);
   const t0 = performance.now();
   const bake = bakeImpostors(kinds, shape);
   window.bakeMs = Math.round(performance.now() - t0);
-  // the cards, all kinds in one ring
+  // the cards, all kinds in one ring: kind, when the full plant turned, and
+  // whether into the full plant, and how far they reach
   const all = kinds.flatMap((kind, k) => beds.get(kind).map(it => [it, k, kind]));
-  const [mat, depth] = impostorMaterials(bake, EYE, BAND_NEAR);
-  const imp = new Float32Array(all.flatMap(([, k, kind]) => [k, ring(kind), cardReach(kind)]));
-  const lo = new Float32Array(all.length);
-  const set = ringSet(group, cardShape(true), mat, all.map(a => a[0]), lo, new Float32Array(all.map(a => cardReach(a[2]) + STEP)), imp);
-  set.mesh.customDepthMaterial = depth;
-  sets.push(set);
-  // the billboards, folded away within the cards' reach
-  const [board] = impostorMaterials(bake, EYE, BAND_FAR);
+  const imp = new Float32Array(all.flatMap(([, k, kind]) => [k, -1e9, 0, cardReach(kind)]));
+  let offset = 0;
+  for (const kind of kinds) {
+    near.get(kind).link = {data: imp, offset};
+    offset += beds.get(kind).length;
+  }
+  const [mat, depth] = impostorMaterials(bake, EYE, false);
+  const geo = cardShape(true);
+  geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(imp.length), 4));
+  const cards = ringSet(group, geo, mat, all.map(a => a[0]), new Float32Array(all.map(a => cardReach(a[2]) + STEP)));
+  cards.extra = imp;
+  cards.mesh.customDepthMaterial = depth;
+  // the billboards, dissolving in where the cards end
+  const [board] = impostorMaterials(bake, EYE, true);
   const far = all.filter(a => lasts(a[2]));
   const chunks = new Map();
   for (const a of far) {
@@ -706,7 +756,7 @@ function rings(group, beds) {
     const o = centreOf(items[0][0], FAR_CHUNK);
     const {mats, cols} = placements(items.map(a => a[0]), o);
     const geo = cardShape(false);
-    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, kind]) => [k, cardReach(kind), 1e6])), 3));
+    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, kind]) => [k, cardReach(kind), 0, 0])), 4));
     const mesh = new THREE.InstancedMesh(geo, board, items.length);
     mesh.instanceMatrix.array.set(mats);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(cols, 3);
@@ -714,7 +764,7 @@ function rings(group, beds) {
     mesh.computeBoundingSphere();
     group.add(mesh);
   }
-  return sets;
+  return [...near.values(), cards];
 }
 
 /**
@@ -899,7 +949,7 @@ export function build(scene) {
   function around(x, z) {
     [lx, ly] = [x, z];
     for (const set of sets) {
-      refill(set, x, z);
+      refill(set, x, z, performance.now() / 1000);
     }
     refillCover(x, z);
   }
