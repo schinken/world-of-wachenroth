@@ -1,6 +1,6 @@
 // Runs tools/bench.js in a headless Chrome without the 60 fps cap and prints
 // frame times per view.
-//   node tools/bench-run.js [--size 1920x1080] [--ratio 1.5] [--js code] [views...]
+//   node tools/bench-run.js [--size 1920x1080] [--ratio 1.5] [--scale 2] [--js code] [views...]
 // --js runs code in the page first (async; `bench` is tools/bench.js) and
 // prints what it returns.
 import {chromium} from 'playwright-core';
@@ -12,11 +12,13 @@ const root = path.resolve(import.meta.dirname, '..');
 const args = process.argv.slice(2);
 let size = [1920, 1080];
 let ratio = 0;
+let scale = 1;
 const views = [];
 const code = [];
 for (let i = 0; i < args.length; i++) {
   if (args[i] === '--size') size = args[++i].split('x').map(Number);
   else if (args[i] === '--ratio') ratio = Number(args[++i]);
+  else if (args[i] === '--scale') scale = Number(args[++i]);
   else if (args[i] === '--js') code.push(args[++i]);
   else views.push(args[i]);
 }
@@ -37,7 +39,7 @@ const browser = await chromium.launch({
   channel: 'chrome',
   args: ['--ignore-gpu-blocklist', '--disable-gpu-vsync', '--disable-frame-rate-limit'],
 });
-const tab = await browser.newPage({viewport: {width: size[0], height: size[1]}});
+const tab = await browser.newPage({viewport: {width: size[0], height: size[1]}, deviceScaleFactor: scale});
 tab.on('pageerror', e => console.log('PAGE ERROR:', e.message));
 await tab.goto(`http://127.0.0.1:${server.address().port}/index.html${process.env.Q || ''}`);
 await tab.evaluate(() => localStorage.clear());
