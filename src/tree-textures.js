@@ -180,11 +180,11 @@ function foliage(g, pal, o) {
   const cx = CELL / 2;
   const cy = CELL / 2;
   const squash = o.squash || 1;
-  const lobes = [[0, 0.08, 0.42]];
+  const lobes = [[0, 0.04, 0.3]];
   for (let i = 0; i < o.lobes; i++) {
     const a = (i / o.lobes) * TAU + r() * 0.6;
     const d = o.spread * (0.75 + r() * 0.25);
-    lobes.push([Math.cos(a) * d, Math.sin(a) * d * squash, 0.2 + r() * 0.1]);
+    lobes.push([Math.cos(a) * d, Math.sin(a) * d * squash, 0.12 + r() * 0.08]);
   }
   // dark leaves fill each lobe, brighter ones gather towards its top
   const passes = 5;
@@ -204,6 +204,10 @@ function foliage(g, pal, o) {
         }
         x += cx + lx * CELL;
         y += cy + ly * CELL;
+        // keep clear of the cell's edge, so no leaf is cut straight
+        if (Math.hypot(x - cx, y - cy) > 232 - o.size) {
+          continue;
+        }
         const t = p / (passes - 1);
         const len = o.size * (0.75 + r() * 0.5) * (1 - t * 0.2);
         const ang = Math.atan2(y - cy - ly * CELL, x - cx - lx * CELL) + (r() - 0.5) * 1.6;
@@ -231,59 +235,59 @@ function foliage(g, pal, o) {
 }
 
 /**
- * A wedge of drooping fir boughs, the trunk end at the top middle of the cell
- * and the ragged tips along the bottom.
+ * One fir bough seen from above: a twig from the bottom middle to the top
+ * with side twigs, all thick with needles, lit on its left.
  * @param {!CanvasRenderingContext2D} g
  */
-function firSkirt(g) {
+function firBough(g) {
   const r = rng(41);
-  const pal = ['#173f2a', '#1f5634', '#2a6e3e', '#38884a', '#5aa45a', '#9ccc78'];
-  const boughs = 11;
+  const pal = ['#0e2e24', '#163f2e', '#1f5636', '#2c6c40', '#478a4e', '#86b86a'];
+  const twigs = [];
+  // the main twig, then side twigs that slant towards the tip
+  twigs.push([256, 500, 256, 24, 1]);
+  for (let k = 0; k < 9; k++) {
+    const t = 0.12 + k * 0.09;
+    const y = 500 - t * 476;
+    const len = 210 * Math.sin(Math.min(1, (1 - t) * 1.5 + 0.15) * Math.PI * 0.5) * (1 - t * 0.5);
+    for (const side of [-1, 1]) {
+      twigs.push([256, y, 256 + side * len * 0.85, y - len * 0.55 + r() * 20, 0.6]);
+    }
+  }
+  g.lineCap = 'round';
   for (let pass = 0; pass < 4; pass++) {
-    for (let b = 0; b < boughs; b++) {
-      const f = (b + 0.5) / boughs;
-      // from near the trunk out and down to the hem
-      const x0 = CELL / 2 + (f - 0.5) * 60;
-      const y0 = 18;
-      const x1 = 14 + f * (CELL - 28) + (r() - 0.5) * 20;
-      const y1 = CELL - 26 - r() * 50 - Math.abs(f - 0.5) * 30;
-      const steps = 30;
+    for (const [x0, y0, x1, y1, w] of twigs) {
+      const len = Math.hypot(x1 - x0, y1 - y0);
+      const steps = Math.ceil(len / 7);
+      const dir = Math.atan2(y1 - y0, x1 - x0);
       for (let s = 0; s <= steps; s++) {
         const t = s / steps;
-        // the bough sags under its own weight
         const x = x0 + (x1 - x0) * t;
-        const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 18;
-        const dx = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0);
-        const dy = (y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
-        const wide = (pass === 0 ? 70 : 52) * (0.35 + 0.65 * Math.sin(Math.min(1, t * 1.3) * Math.PI * 0.5)) * (1 - t * 0.55);
-        const n = pass === 0 ? 16 : 8;
+        const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 8;
+        const reach = (pass === 0 ? 40 : 32) * w * (1 - t * 0.45) + 10;
+        const n = pass === 0 ? 5 : 3;
         for (let k = 0; k < n; k++) {
           const side = r() < 0.5 ? -1 : 1;
-          const along = r() * 6;
-          // needles slant towards the tip and hang down
-          const ang = Math.atan2(dy, dx) + side * (0.6 + r() * 0.5) + 0.35;
-          const len = wide * (0.5 + r() * 0.5);
-          const lit = pass === 0 ? 0 : pass / 3 - (side > 0 ? 0.35 : 0) + (1 - t) * -0.15 + r() * 0.15;
-          if (pass > 1 && lit < 0.35) {
+          const ang = dir + side * (0.7 + r() * 0.5);
+          // the left and upper needles catch the light
+          const lit = pass === 0 ? r() * 0.2 : 0.25 + pass * 0.18 + (Math.cos(ang) < 0 ? 0.15 : -0.1) + r() * 0.2;
+          if (pass > 1 && r() < 0.45) {
             continue;
           }
-          g.strokeStyle = ramp(pal, pass === 0 ? r() * 0.25 : 0.2 + lit * 0.8, 0.15, r);
-          g.lineWidth = 2.2 + r() * 1.6;
+          const l = reach * (0.55 + r() * 0.45);
+          g.strokeStyle = ramp(pal, lit, 0.14, r);
+          g.lineWidth = 3 + r() * 2.5;
           g.beginPath();
-          const sx = x + dx * along;
-          const sy = y + dy * along;
-          g.moveTo(sx, sy);
-          g.quadraticCurveTo(sx + Math.cos(ang) * len * 0.6, sy + Math.sin(ang) * len * 0.6, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len + len * 0.25);
+          g.moveTo(x, y);
+          g.lineTo(x + Math.cos(ang) * l, y + Math.sin(ang) * l);
           g.stroke();
         }
       }
       if (pass === 1) {
-        // the twig itself
-        g.strokeStyle = '#3a2416';
-        g.lineWidth = 3;
+        g.strokeStyle = '#4a2a18';
+        g.lineWidth = 5 * w;
         g.beginPath();
         g.moveTo(x0, y0);
-        g.quadraticCurveTo((x0 + x1) / 2, (y0 + y1) / 2 + 18, x1, y1);
+        g.lineTo(x1, y1);
         g.stroke();
       }
     }
@@ -365,9 +369,10 @@ function fern(g) {
  * @param {!CanvasRenderingContext2D} g
  * @param {!Array<string>} pal
  * @param {number} seed
- * @param {!Array<string>=} blooms Flower colours.
+ * @param {?Array<string>=} blooms Flower colours.
+ * @param {boolean=} seeds Ears of seed on the tallest blades.
  */
-function grass(g, pal, seed, blooms) {
+function grass(g, pal, seed, blooms, seeds) {
   const r = rng(seed);
   const n = 90;
   for (let i = 0; i < n; i++) {
@@ -387,6 +392,16 @@ function grass(g, pal, seed, blooms) {
     g.quadraticCurveTo(bx + lean * 0.3, by - h * 0.6, bx + lean, by - h);
     g.quadraticCurveTo(bx + lean * 0.3 + w * 0.3, by - h * 0.55, bx + w / 2, by);
     g.fill();
+    if (seeds && i % 6 === 0) {
+      // an ear of seeds, like wheat
+      const ang = Math.atan2(-h, lean) + Math.PI / 2;
+      for (let k = 0; k < 7; k++) {
+        const t = 1 - k * 0.035;
+        const ex = bx + lean * t;
+        const ey = by - h * t - 18;
+        leaf(g, ex, ey, 22, 9, ang - Math.PI / 2 + (k % 2 ? 0.5 : -0.5) - Math.PI, ramp(pal, 0.8 + (k % 2) * 0.15, 0.1, r));
+      }
+    }
   }
   if (!blooms) {
     return;
@@ -860,22 +875,22 @@ function palmFrond(g) {
 export function paintAtlas() {
   const c = document.createElement('canvas');
   c.width = c.height = SIZE;
-  const g = c.getContext('2d');
-  bark(g, 'oak', {base: '#98694a', dark: '#4a2e1e', light: '#dcaa78', warm: '#b07a4a', ridges: 8, wave: 14, cracks: 40, knots: 1, seed: 1});
-  bark(g, 'pine', {base: '#9c5436', dark: '#3e1e14', light: '#d88c5c', warm: '#b0663c', plates: true, knots: 2, seed: 2});
-  bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 10, wave: 10, cracks: 30, knots: 1, seed: 3});
-  bark(g, 'log', {base: '#a87c52', dark: '#4a3220', light: '#e4b882', warm: '#b8854e', ridges: 6, wave: 6, cracks: 12, knots: 0, seed: 4});
-  inCell(g, 'leaf', g => foliage(g, ['#2a5a1c', '#3a7222', '#4f8e28', '#6eaa2e', '#9ccc3c', '#d4ec6c'], {lobes: 7, spread: 0.24, size: 38, seed: 11}));
-  inCell(g, 'lime', g => foliage(g, ['#3a6a1e', '#4e8424', '#6ca22e', '#8ebe3a', '#bcdc50', '#f0f290'], {lobes: 6, spread: 0.25, size: 32, seed: 12}));
-  inCell(g, 'autumn', g => foliage(g, ['#7a3014', '#a2401a', '#cc5c1e', '#e8862a', '#f6b83c', '#ffe27a'], {lobes: 7, spread: 0.24, size: 36, seed: 13}));
-  inCell(g, 'steppe', g => foliage(g, ['#4c5420', '#646e26', '#808a2c', '#a4a838', '#c8c454', '#ece28a'], {lobes: 9, spread: 0.2, size: 22, squash: 0.5, wide: 0.5, seed: 14, density: 1.6}));
+  const g = c.getContext('2d', {willReadFrequently: true});
+  bark(g, 'oak', {base: '#b47a44', dark: '#6a3c1e', light: '#f2c27e', warm: '#c8864a', ridges: 9, wave: 7, cracks: 25, knots: 0, seed: 1});
+  bark(g, 'pine', {base: '#9c5436', dark: '#3e1e14', light: '#d88c5c', warm: '#b0663c', plates: true, knots: 0, seed: 2});
+  bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 10, wave: 10, cracks: 30, knots: 0, seed: 3});
+  bark(g, 'log', {base: '#b49c7c', dark: '#6a5442', light: '#ecdcbc', warm: '#c4a682', ridges: 6, wave: 6, cracks: 12, knots: 0, seed: 4});
+  inCell(g, 'leaf', g => foliage(g, ['#34481a', '#4a6620', '#668a26', '#8eaa2e', '#c6bc3a', '#f0dc78'], {lobes: 11, spread: 0.23, size: 22, seed: 11, density: 1.6}));
+  inCell(g, 'lime', g => foliage(g, ['#2e5a1c', '#447a22', '#62982a', '#8cba36', '#bcd84a', '#eef08a'], {lobes: 10, spread: 0.23, size: 22, seed: 12, density: 1.6}));
+  inCell(g, 'autumn', g => foliage(g, ['#7a3014', '#a2401a', '#cc5c1e', '#e8862a', '#f6b83c', '#ffe27a'], {lobes: 10, spread: 0.23, size: 22, seed: 13, density: 1.6}));
+  inCell(g, 'steppe', g => foliage(g, ['#3e4418', '#5a6020', '#7a7c28', '#9e9632', '#c4b448', '#e8d880'], {lobes: 9, spread: 0.2, size: 22, squash: 0.5, wide: 0.5, seed: 14, density: 1.6}));
   inCell(g, 'bush', g => foliage(g, ['#1e4a1a', '#2a5e1e', '#3c7a24', '#56962c', '#80b63a', '#b6d862'], {lobes: 8, spread: 0.24, size: 30, seed: 15, fruit: 14, fruitColor: '#b8203a'}));
-  inCell(g, 'fir', firSkirt);
+  inCell(g, 'fir', firBough);
   inCell(g, 'palm', palmFrond);
   inCell(g, 'fern', fern);
   inCell(g, 'grass', g => grass(g, ['#2a4a14', '#4a7a1e', '#78a82a', '#a8c840', '#dce27a'], 21));
   inCell(g, 'flowers', g => grass(g, ['#2a4a14', '#4a7a1e', '#6a9a26', '#94bc38', '#c8d868'], 22, ['#f4f0e8', '#e8c838', '#c03a6a', '#8a5ad0']));
-  inCell(g, 'hay', g => grass(g, ['#6a5420', '#8a7028', '#b0923a', '#d0b458', '#f0dc90'], 23));
+  inCell(g, 'hay', g => grass(g, ['#8a6a2a', '#a88838', '#c8a848', '#e2c662', '#f8e8a0'], 23, null, true));
   inCell(g, 'wood', wood);
   inCell(g, 'rope', rope);
   inCell(g, 'mushroom', mushrooms);

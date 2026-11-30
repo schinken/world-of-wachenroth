@@ -10,6 +10,7 @@ import {atlasTexture, barkUV, cellUV, rng} from './tree-textures.js';
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
+const ZERO = new THREE.Vector3();
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
 /**
@@ -17,7 +18,7 @@ const v3 = (x, y, z) => new THREE.Vector3(x, y, z);
  * @return {!Object}
  */
 function newShape() {
-  return {pos: [], nor: [], uv: [], col: [], sway: [], idx: []};
+  return {pos: [], nor: [], uv: [], col: [], sway: [], face: [], idx: []};
 }
 
 /**
@@ -29,9 +30,12 @@ function newShape() {
  * @param {number} v
  * @param {number} ao Light reaching it, 0..1.
  * @param {number} sway How much the wind moves it.
+ * @param {!THREE.Vector3=} face The plane of a leaf card, to fade it out
+ *     when seen edge-on; none for solid parts.
  * @return {number}
  */
-function vert(m, p, n, u, v, ao, sway) {
+function vert(m, p, n, u, v, ao, sway, face = ZERO) {
+  m.face.push(face.x, face.y, face.z);
   m.pos.push(p.x, p.y, p.z);
   m.nor.push(n.x, n.y, n.z);
   m.uv.push(u, v);
@@ -52,6 +56,7 @@ function geometryOf(m) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(m.uv, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
   geo.setAttribute('sway', new THREE.Float32BufferAttribute(m.sway, 1));
+  geo.setAttribute('face', new THREE.Float32BufferAttribute(m.face, 3));
   geo.setIndex(m.idx);
   geo.computeBoundingSphere();
   return geo;
@@ -69,11 +74,14 @@ function geometryOf(m) {
 function tube(m, pts, rads, o) {
   const [u0, b0, u1, b1] = barkUV(o.bark);
   const n = pts.length;
-  const sides = o.sides;
   let total = 0;
   for (let i = 1; i < n; i++) {
     total += pts[i].distanceTo(pts[i - 1]);
   }
+  // repeat the strip round thick trunks so the bark keeps its proportions
+  const mean = rads.reduce((a, b) => a + b, 0) / n;
+  const reps = o.reps || Math.max(1, Math.round((TAU * mean * (o.span || 1) * 1024) / total / 256));
+  const sides = Math.ceil(o.sides / reps) * reps;
   let len = 0;
   let side = null;
   const rings = [];
@@ -99,16 +107,23 @@ function tube(m, pts, rads, o) {
       }
       const ao = (o.ao0 ?? 0.55) + ((o.ao1 ?? 1) - (o.ao0 ?? 0.55)) * f;
       const sway = (o.sway0 || 0) + ((o.sway1 || 0) - (o.sway0 || 0)) * f;
-      ring.push(vert(m, p.clone().addScaledVector(dir, rad), dir, u0 + ((u1 - u0) * s) / sides, v, ao, sway));
+      const at = p.clone().addScaledVector(dir, rad);
+      const u = (s * reps) / sides;
+      const whole = Math.floor(u + 1e-6);
+      const right = vert(m, at, dir, s === sides ? u1 : u0 + (u1 - u0) * (u - whole), v, ao, sway);
+      // where the strip starts over, the quad before needs its own corner
+      const seam = s > 0 && s < sides && Math.abs(u - whole) < 1e-6;
+      const left = seam ? vert(m, at, dir, u1, v, ao, sway) : right;
+      ring.push([left, right]);
     }
     rings.push(ring);
   }
   for (let i = 1; i < n; i++) {
     for (let s = 0; s < sides; s++) {
-      const a = rings[i - 1][s];
-      const b = rings[i - 1][s + 1];
-      const c = rings[i][s];
-      const d = rings[i][s + 1];
+      const a = rings[i - 1][s][1];
+      const b = rings[i - 1][s + 1][0];
+      const c = rings[i][s][1];
+      const d = rings[i][s + 1][0];
       m.idx.push(a, b, d, a, d, c);
     }
   }
@@ -129,6 +144,7 @@ function ribbon(m, spine, half, cell, o) {
   const [u0, v0, u1, v1] = cellUV(cell);
   const [ua, ub] = o.flip ? [u1, u0] : [u0, u1];
   const n = spine.length;
+  const face = o.solid ? ZERO : new THREE.Vector3().crossVectors(spine[n - 1].clone().sub(spine[0]), half).normalize();
   const rows = [];
   for (let i = 0; i < n; i++) {
     const f = i / (n - 1);
@@ -148,7 +164,7 @@ function ribbon(m, spine, half, cell, o) {
       const [a0, a1, y0, y1] = o.ao || [0.6, 1, 0, 1];
       const ao = a0 + (a1 - a0) * Math.min(1, Math.max(0, (p.y - y0) / (y1 - y0)));
       const [s0, s1] = o.sway || [1, 1];
-      row.push(vert(m, p, nor, u, v0 + (v1 - v0) * f, ao, s0 + (s1 - s0) * f));
+      row.push(vert(m, p, nor, u, v0 + (v1 - v0) * f, ao, s0 + (s1 - s0) * f, face));
     }
     rows.push(row);
   }
@@ -216,15 +232,16 @@ function ballPoints(n, r) {
  */
 function clump(m, c, rad, cards, cell, crown, ao, r, squash = 0.85) {
   for (const d of ballPoints(cards, r)) {
-    const at = c.clone().add(v3(d.x * rad * 0.55, d.y * rad * 0.5 * squash, d.z * rad * 0.55));
-    const facing = d.clone().add(v3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.9));
-    card(m, at, facing, rad * (0.62 + r() * 0.18), (r() - 0.5) * 0.8, cell, {center: crown, lift: 1.1, ao, sway: [1, 1]});
+    const at = c.clone().add(v3(d.x * rad * 0.6, d.y * rad * 0.5 * squash, d.z * rad * 0.6));
+    const facing = d.clone().add(v3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(0.5));
+    card(m, at, facing, rad * (0.7 + r() * 0.2), (r() - 0.5) * 1.2, cell, {center: crown, lift: 1.1, ao, sway: [1, 1]});
   }
 }
 
 /**
- * A broadleaf tree, oak or lime: a fat twisted trunk on flared roots, three
- * or four limbs and a crown of leaf clumps.
+ * A broadleaf tree, oak or lime, as in the old forests: a short, fat,
+ * leaning trunk on flared roots that splits low into thick limbs, under a
+ * wide, ragged crown of overlapping leaf masses.
  * @param {string} cell Leaves.
  * @param {number} seed
  * @param {boolean} far
@@ -234,94 +251,97 @@ function clump(m, c, rad, cards, cell, crown, ao, r, squash = 0.85) {
 function broadleaf(cell, seed, far, tall = 1) {
   const r = rng(seed);
   const m = newShape();
-  const top = 0.38 + r() * 0.06;
-  const lean = v3(r() - 0.5, 0, r() - 0.5).multiplyScalar(0.08);
+  const fork = 0.26 + r() * 0.06;
+  const lean = v3(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(0.06);
   const trunk = [];
   const rads = [];
-  const rings = far ? 3 : 6;
+  const rings = far ? 2 : 5;
   for (let i = 0; i < rings; i++) {
     const f = i / (rings - 1);
-    trunk.push(v3(lean.x * f * f + Math.sin(f * 4 + seed) * 0.012, -0.06 + f * (top + 0.06), lean.z * f * f + Math.cos(f * 3 + seed) * 0.012));
-    rads.push(0.075 * (1.35 - f * 0.55));
+    trunk.push(v3(lean.x * f + Math.sin(f * 4 + seed) * 0.01, -0.06 + f * (fork + (far ? 0.2 : 0.06)), lean.z * f + Math.cos(f * 3 + seed) * 0.01));
+    rads.push(0.068 * (1.3 - f * (far ? 0.7 : 0.4)));
   }
-  tube(m, trunk, rads, {sides: far ? 5 : 9, bark: 'oak', twist: far ? 0 : 0.16, lobes: 5, lobeDepth: far ? 0.6 : 1.3, lobeRings: far ? 1 : 3, ao0: 0.6, ao1: 0.85, sway1: 0.05});
-  const crown = v3(lean.x, 0.66 * tall, lean.z);
-  const rad = 0.3;
-  const ao = [0.62, 1.08, crown.y - rad * tall, crown.y + rad * tall];
-  const limbs = far ? 0 : 3 + (r() < 0.5 ? 1 : 0);
-  const ends = [];
-  for (let i = 0; i < 4; i++) {
-    const a = (i / 4) * TAU + r() * 0.8;
-    ends.push(v3(lean.x + Math.cos(a) * 0.27, (0.55 + r() * 0.12) * tall, lean.z + Math.sin(a) * 0.27));
-  }
-  for (let i = 0; i < limbs; i++) {
-    const s = trunk[rings - 1];
-    const e = ends[i];
-    const mid = s.clone().lerp(e, 0.5).add(v3(0, 0.03, 0));
-    tube(m, [s.clone().add(v3(0, -0.03, 0)), mid, e], [0.04, 0.026, 0.012], {sides: 5, bark: 'oak', v0: 0.3, span: 0.4, ao0: 0.6, ao1: 0.75, sway0: 0.05, sway1: 0.4});
-  }
+  tube(m, trunk, rads, {sides: far ? 4 : 10, reps: far ? 1 : 0, bark: 'oak', twist: far ? 0 : 0.12, lobes: 5, lobeDepth: far ? 0.6 : 1.4, lobeRings: far ? 1 : 3, ao0: 0.65, ao1: 0.9, span: 0.6, sway1: 0.03});
+  const base = trunk[rings - 1];
+  const crown = v3(lean.x * 2, 0.64 * tall, lean.z * 2);
+  const ao = [0.6, 1.08, crown.y - 0.3 * tall, crown.y + 0.32 * tall];
   if (far) {
     // three crossed cards and one on top
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI + r() * 0.3;
-      card(m, crown, v3(Math.cos(a), 0, Math.sin(a)), rad * 1.15, 0, cell, {center: crown.clone().add(v3(0, -0.4, 0)), lift: 0.2, ao, sway: [0.5, 0.5]});
+      card(m, crown, v3(Math.cos(a), 0, Math.sin(a)), 0.5, 0, cell, {center: crown.clone().add(v3(0, -0.4, 0)), lift: 0.3, ao, sway: [0.5, 0.5], aspect: 0.75 * tall});
     }
-    card(m, crown.clone().add(v3(0, rad * 0.2, 0)), v3(0, 1, 0.3), rad * 1.0, 0, cell, {center: crown, lift: 0.5, ao, sway: [0.5, 0.5]});
+    card(m, crown.clone().add(v3(0, 0.08, 0)), v3(0, 1, 0.3), 0.45, 0, cell, {center: crown, lift: 0.6, ao, sway: [0.5, 0.5]});
     return geometryOf(m);
   }
-  clump(m, crown.clone().add(v3(0, 0.04, 0)), rad * 1.05, 9, cell, crown, ao, r, tall);
+  // round the trunk off between the limbs
+  tube(m, [base, base.clone().add(v3(0, 0.12, 0))], [rads[rings - 1], rads[rings - 1] * 0.25], {sides: far ? 5 : 10, bark: 'oak', v0: 0.6, span: 0.06, ao0: 0.9, ao1: 0.7});
+  // thick limbs fork from the trunk and each carries a leaf mass
+  const limbs = 3;
+  const ends = [];
+  for (let i = 0; i < limbs; i++) {
+    const a = (i / limbs) * TAU + r() * 0.9;
+    const d = 0.24 + r() * 0.08;
+    ends.push(v3(crown.x + Math.cos(a) * d, (0.5 + r() * 0.12) * tall, crown.z + Math.sin(a) * d));
+  }
   for (const e of ends) {
-    clump(m, e.clone().add(v3(0, 0.03, 0)), rad * 0.72, 5, cell, crown, ao, r, tall);
+    const s = trunk[rings - 3].clone();
+    const mid = base.clone().lerp(e, 0.4).add(v3(0, 0.04, 0));
+    tube(m, [s, base.clone().lerp(e, 0.1), mid, e], [rads[rings - 3] * 0.7, rads[rings - 1] * 0.78, 0.036, 0.014], {sides: 6, bark: 'oak', v0: 0.3, span: 0.5, ao0: 0.82, ao1: 0.75, sway0: 0.03, sway1: 0.3});
+  }
+  clump(m, crown.clone().add(v3(0, 0.1 * tall, 0)), 0.34, 12, cell, crown, ao, r, tall);
+  for (const e of ends) {
+    clump(m, e.clone().add(v3(0, 0.04, 0)), 0.3, 9, cell, crown, ao, r, tall);
   }
   return geometryOf(m);
 }
 
 /**
- * A fir: a straight red trunk in tiers of drooping bough skirts.
+ * A fir: a straight red trunk carrying tiers of drooping boughs, long below
+ * and short at the top.
  * @param {number} seed
  * @param {boolean} far
- * @param {number=} slim Under 1 the tiers are narrower.
+ * @param {number=} slim Under 1 the boughs are shorter.
  * @return {!THREE.BufferGeometry}
  */
 function fir(seed, far, slim = 1) {
   const r = rng(seed);
   const m = newShape();
-  tube(m, [v3(0, -0.05, 0), v3(0, 0.3, 0), v3(0, 0.95, 0)], [0.05, 0.035, 0.008], {sides: far ? 4 : 7, bark: 'pine', lobes: 4, lobeDepth: 0.9, lobeRings: 1, ao0: 0.45, ao1: 0.9});
-  const tiers = far ? 3 : 7;
-  const around = far ? 4 : 6;
+  tube(m, far ? [v3(0, -0.05, 0), v3(0, 0.97, 0)] : [v3(0, -0.05, 0), v3(0, 0.3, 0), v3(0, 0.97, 0)], far ? [0.04, 0.006] : [0.045, 0.032, 0.006], {sides: far ? 3 : 7, bark: 'pine', lobes: 4, lobeDepth: 0.9, lobeRings: 1, ao0: 0.45, ao1: 0.9});
+  const tiers = far ? 4 : 8;
+  const around = far ? 5 : 6;
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1);
-    const y = 0.28 + t * 0.62 + (far ? 0.03 : 0);
-    const R = (0.4 * (1 - t) + 0.1) * slim * (far ? 1.1 : 1);
-    const drop = R * 1.05 + 0.03;
+    const y = 0.26 + t * 0.66;
+    const R = (0.42 * (1 - t) + 0.09) * slim * (0.9 + r() * 0.2);
+    const ao = [0.55 + t * 0.25, 1.05, y - R, y + 0.02];
     for (let k = 0; k < around; k++) {
-      const a = ((k + (i % 2) * 0.5) / around) * TAU + (r() - 0.5) * 0.4;
+      const a = ((k + (i % 2) * 0.5) / around) * TAU + (r() - 0.5) * 0.5;
       const out = v3(Math.cos(a), 0, Math.sin(a));
-      const top = v3(0, y + 0.02, 0).addScaledVector(out, -0.02);
-      const hem = v3(0, y - drop, 0).addScaledVector(out, R * (0.9 + r() * 0.2));
-      const half = v3(-out.z, 0, out.x).multiplyScalar(((TAU * R) / around) * 0.85);
-      const ao = [0.5 + t * 0.2, 1.05, y - drop, y];
-      // the hem at the picture's bottom, the trunk end at its top
-      ribbon(m, [hem, top.clone().lerp(hem, 0.45).add(v3(0, drop * 0.12, 0)), top], half, 'fir', {
-        normal: out.clone().multiplyScalar(0.8),
-        lift: 0.75,
+      const side = v3(-out.z, 0, out.x);
+      // out a little upwards, then hanging down at the tip
+      const lift = 0.1 + r() * 0.08;
+      const p0 = v3(0, y, 0);
+      const p1 = v3(0, y + R * lift, 0).addScaledVector(out, R * 0.5);
+      const p2 = v3(0, y - R * (0.38 + r() * 0.12), 0).addScaledVector(out, R);
+      const spine = far ? [p0, p2] : [p0, p1, p2];
+      // the bough is a little tilted, so its top faces the sky
+      const half = side.clone().multiplyScalar(R * (far ? 0.7 : 0.55)).add(v3(0, -R * 0.08, 0));
+      ribbon(m, spine, half, 'fir', {
+        normal: out.clone().multiplyScalar(0.6),
+        lift: 0.9,
         ao,
-        sway: [0.6 * (1 - t * 0.5), 0.1],
-        widths: [1, 0.75, 0.25],
+        sway: [0.05, 0.6],
+        widths: far ? [0.5, 1] : [0.45, 1, 0.9],
       });
     }
-  }
-  // the tip
-  for (let k = 0; k < 2; k++) {
-    const a = k * Math.PI * 0.5;
-    ribbon(m, [v3(0, 0.82, 0), v3(0, 1.02, 0)], v3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(0.09 * slim), 'fir', {normal: v3(Math.cos(a), 0.3, Math.sin(a)), lift: 0.6, ao: [0.8, 1.05, 0.82, 1], sway: [0.2, 0.4]});
   }
   return geometryOf(m);
 }
 
 /**
- * A steppe tree of the dry plains: a thin crooked trunk forking into limbs
- * under one wide, flat umbrella of leaves.
+ * A steppe tree of the dry plains: a twisting trunk forking into limbs that
+ * reach out sideways, carrying flat, layered umbrellas of leaves.
  * @param {string} cell
  * @param {number} seed
  * @param {boolean} far
@@ -330,37 +350,39 @@ function fir(seed, far, slim = 1) {
 function steppe(cell, seed, far) {
   const r = rng(seed);
   const m = newShape();
-  const bend = v3(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(0.1);
-  const fork = v3(bend.x, 0.4, bend.z);
-  tube(m, [v3(0, -0.05, 0), v3(bend.x * 0.1, 0.12, bend.z * 0.1), v3(bend.x * 0.7, 0.28, bend.z * 0.7), fork], [0.045, 0.032, 0.028, 0.024], {sides: far ? 4 : 7, bark: 'pale', twist: 0.3, lobes: 3, lobeDepth: 1.4, lobeRings: 2, ao0: 0.5, ao1: 0.85});
-  const roof = v3(bend.x * 0.5, 0.78, bend.z * 0.5);
-  const R = 0.5;
-  {
-    for (let i = 0; i < (far ? 2 : 4); i++) {
-      const a = (i / 4) * TAU + r() * 0.8;
-      const end = roof.clone().add(v3(Math.cos(a) * R * 0.55, -0.06 - r() * 0.04, Math.sin(a) * R * 0.55));
-      const mid = fork.clone().lerp(end, 0.5).add(v3(0, 0.05, 0));
-      tube(m, [fork.clone().add(v3(0, -0.02, 0)), mid, end], [0.022, 0.014, 0.007], {sides: far ? 3 : 4, bark: 'pale', v0: 0.2, span: 0.4, ao0: 0.6, ao1: 0.7, sway1: 0.3});
+  const bend = v3(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(0.12);
+  const fork = v3(bend.x, 0.36, bend.z);
+  tube(m, [v3(0, -0.05, 0), v3(bend.x * 0.1, 0.1, bend.z * 0.1), v3(bend.x * 0.6, 0.24, bend.z * 0.6), fork], [0.065, 0.045, 0.04, 0.034], {sides: far ? 4 : 8, bark: 'pale', twist: 0.35, lobes: 4, lobeDepth: 1.5, lobeRings: 2, ao0: 0.55, ao1: 0.85});
+  // two or three umbrellas at different heights
+  const roofs = [];
+  const n = 3;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + r() * 0.7;
+    const d = i === 0 ? 0.08 : 0.26 + r() * 0.1;
+    roofs.push([v3(fork.x + Math.cos(a) * d, i === 0 ? 0.82 : 0.62 + r() * 0.1, fork.z + Math.sin(a) * d), i === 0 ? 0.34 : 0.27 + r() * 0.06]);
+  }
+  for (const [c] of roofs) {
+    const mid = fork.clone().lerp(c, 0.5).add(v3(0, -0.02, 0));
+    tube(m, [fork.clone().add(v3(0, -0.06, 0)), mid, c.clone().add(v3(0, -0.03, 0))], [0.03, 0.02, 0.008], {sides: far ? 3 : 5, bark: 'pale', twist: 0.3, v0: 0.2, span: 0.4, ao0: 0.7, ao1: 0.75, sway1: 0.3});
+  }
+  for (const [c, R] of roofs) {
+    const ao = [0.5, 1.05, c.y - 0.08, c.y + 0.04];
+    const tops = far ? 1 : 3;
+    for (let i = 0; i < tops; i++) {
+      const a = (i / tops) * TAU + r();
+      const at = c.clone().add(v3(Math.cos(a) * R * 0.3 * Math.min(i, 1), 0.02, Math.sin(a) * R * 0.3 * Math.min(i, 1)));
+      card(m, at, v3((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3), R * 0.8, r() * TAU, cell, {normal: UP, lift: 0, ao: [1, 1, 0, 1], sway: [1, 1], aspect: 2});
     }
-  }
-  const ao = [0.5, 1.05, roof.y - 0.1, roof.y + 0.05];
-  // the flat top, in overlapping cards
-  const tops = far ? 3 : 6;
-  for (let i = 0; i < tops; i++) {
-    const a = (i / tops) * TAU + r() * 0.5;
-    const d = i === 0 ? 0 : R * 0.45;
-    const c = roof.clone().add(v3(Math.cos(a) * d, 0.02 + r() * 0.03, Math.sin(a) * d));
-    card(m, c, v3((r() - 0.5) * 0.2, 1, (r() - 0.5) * 0.2), R * 0.6, r() * TAU, cell, {normal: UP, lift: 0, ao: [1, 1, 0, 1], sway: [1, 1], aspect: 2});
-  }
-  // a hanging rim all round, so the roof reads from the side
-  const rim = far ? 4 : 9;
-  for (let k = 0; k < rim; k++) {
-    const b = (k / rim) * TAU + r() * 0.3;
-    const out = v3(Math.cos(b), 0, Math.sin(b));
-    const half = v3(-out.z, 0, out.x).multiplyScalar(R * 0.5);
-    const inner = roof.clone().addScaledVector(out, R * 0.35).add(v3(0, 0.07, 0));
-    const outer = roof.clone().addScaledVector(out, R * (0.95 + r() * 0.15)).add(v3(0, -0.06 - r() * 0.04, 0));
-    ribbon(m, [outer, inner], half, cell, {normal: out.clone().multiplyScalar(0.6), lift: 0.8, ao, sway: [1, 1]});
+    // a ragged rim hanging all round, so the umbrella reads from the side
+    const rim = far ? 4 : 7;
+    for (let k = 0; k < rim; k++) {
+      const b = (k / rim) * TAU + r() * 0.4;
+      const out = v3(Math.cos(b), 0, Math.sin(b));
+      const half = v3(-out.z, 0, out.x).multiplyScalar(R * 0.62);
+      const inner = c.clone().addScaledVector(out, R * 0.3).add(v3(0, 0.075, 0));
+      const outer = c.clone().addScaledVector(out, R * (1 + r() * 0.15)).add(v3(0, -0.07, 0));
+      ribbon(m, [outer, inner], half, cell, {normal: out.clone().multiplyScalar(0.5), lift: 0.9, ao, sway: [1, 1]});
+    }
   }
   return geometryOf(m);
 }
@@ -611,7 +633,7 @@ function crossed(cell, cards, sway) {
  */
 function lily() {
   const m = newShape();
-  card(m, v3(0, 0.02, 0), UP, 0.5, 0, 'lily', {normal: UP, lift: 0, ao: [1, 1, 0, 1], sway: [0.3, 0.3]});
+  card(m, v3(0, 0.02, 0), UP, 0.5, 0, 'lily', {normal: UP, lift: 0, ao: [1, 1, 0, 1], sway: [0.3, 0.3], solid: true});
   return geometryOf(m);
 }
 
@@ -634,11 +656,18 @@ function palisade(seed, far) {
     const h = 1.6 + r() * 0.5 + (i % 2) * 0.15;
     const lean = v3((r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08);
     const top = v3(x + lean.x, h, lean.z);
-    tube(m, [v3(x, -0.4, 0), v3(x + lean.x * 0.5, h * 0.5, lean.z * 0.5), top], [rad, rad * 0.97, rad * 0.93], {sides: far ? 4 : 7, bark: i % 3 ? 'log' : 'oak', twist: 0.2, v0: r() * 0.4, span: 0.55, ao0: 0.55, ao1: 1});
+    if (far) {
+      flatLog(m, v3(x, -0.4, 0), top, rad, 0.45);
+      continue;
+    }
+    tube(m, [v3(x, -0.4, 0), v3(x + lean.x * 0.5, h * 0.5, lean.z * 0.5), top], [rad, rad * 0.97, rad * 0.93], {sides: far ? 4 : 7, bark: 'log', twist: 0.2, v0: r() * 0.4, span: 0.55, ao0: 0.55, ao1: 1});
     point(m, top, rad * 0.93, 0.38 + r() * 0.15, far ? 4 : 7, v3((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06));
     if (i % 2 === 0) {
       bands.push([x, rad]);
     }
+  }
+  if (far) {
+    return geometryOf(m);
   }
   // rails on the inner side
   for (const y of [0.55, 1.3]) {
@@ -655,10 +684,34 @@ function palisade(seed, far) {
         const a = (k / 5) * TAU;
         pts.push(v3(x + Math.cos(a) * (rad + 0.025), y + Math.sin(a * 2) * 0.02, -0.09 + Math.sin(a) * 0.27));
       }
-      ropeTube(m, pts, 0.028);
+      ropeTube(m, pts, 0.04);
     }
   }
   return geometryOf(m);
+}
+
+/**
+ * A sharpened log seen from far: one flat, pointed board facing out of the
+ * palisade.
+ * @param {!Object} m
+ * @param {!THREE.Vector3} foot
+ * @param {!THREE.Vector3} top Where the point starts.
+ * @param {number} rad
+ * @param {number} tip Length of the point.
+ */
+function flatLog(m, foot, top, rad, tip) {
+  const [u0, v0, u1, v1] = barkUV('log');
+  const n = v3(0, 0.25, 1).normalize();
+  const vt = v0 + (v1 - v0) * 0.5;
+  const a = vert(m, foot.clone().add(v3(-rad, 0, 0)), n, u0, v0, 0.6, 0);
+  const b = vert(m, foot.clone().add(v3(rad, 0, 0)), n, u0 + (u1 - u0) * 0.5, v0, 0.6, 0);
+  const c = vert(m, top.clone().add(v3(rad, 0, 0)), n, u0 + (u1 - u0) * 0.5, vt, 1, 0);
+  const d = vert(m, top.clone().add(v3(-rad, 0, 0)), n, u0, vt, 1, 0);
+  const [w0, w1, w2, w3] = cellUV('wood');
+  const e = vert(m, top.clone().add(v3(-rad, 0, 0)), n, w0, w1, 1, 0);
+  const f = vert(m, top.clone().add(v3(rad, 0, 0)), n, w2, w1, 1, 0);
+  const g = vert(m, top.clone().add(v3(0, tip, 0)), n, (w0 + w2) / 2, w3, 1, 0);
+  m.idx.push(a, b, c, a, c, d, e, f, g);
 }
 
 /**
@@ -670,7 +723,7 @@ function palisade(seed, far) {
 function ropeTube(m, pts, rad) {
   const [u0, v0, u1, v1] = cellUV('rope');
   const start = m.pos.length / 3;
-  tube(m, pts, pts.map(() => rad), {sides: 3, bark: 'log', ao0: 0.8, ao1: 0.8});
+  tube(m, pts, pts.map(() => rad), {sides: 3, reps: 1, bark: 'log', ao0: 0.8, ao1: 0.8});
   // swap the bark coordinates for the rope picture
   for (let i = start; i < m.pos.length / 3; i++) {
     const k = i - start;
@@ -793,6 +846,8 @@ export function plantMaterial(mode, near) {
         '#include <common>',
         `#include <common>
 attribute float sway;
+attribute vec3 face;
+varying float vEdge;
 uniform float uTime;
 uniform float uNear;`
       )
@@ -803,6 +858,12 @@ uniform float uNear;`
   vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   float d = distance(root.xz, cameraPosition.xz);
   ${foldCode(mode)}
+  vEdge = 1.0;
+  if (dot(face, face) > 0.0) {
+    vec3 fw = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * face);
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vEdge = abs(dot(fw, normalize(cameraPosition - wp.xyz)));
+  }
   float ph = root.x * 0.11 + root.z * 0.07;
   transformed.x += sway * 0.012 * sin(uTime * 1.7 + ph);
   transformed.z += sway * 0.010 * sin(uTime * 1.3 + ph * 1.3);
@@ -810,6 +871,9 @@ uniform float uNear;`
       );
     // both faces of a card share one normal, and light wraps softly round
     shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vEdge;')
+      // cards seen edge-on wear away from their edges
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.08, 0.42, vEdge);')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace(
         '#include <lights_lambert_pars_fragment>',

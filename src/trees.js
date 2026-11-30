@@ -265,7 +265,7 @@ function girth(kind) {
     case 'bramble':
       return 1;
   }
-  return 0.85;
+  return 0.8;
 }
 
 /**
@@ -339,7 +339,7 @@ function trees(beds) {
   for (const a of MAP.areas) {
     switch (a.k) {
       case 'forest':
-        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r), x, y, 13 + r() * 12, r));
+        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r), x, y, 12 + r() * 9, r));
         sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.6 ? 'shrub' : 'bush', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
         sow(a.p, 30, 0.3, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, 'stump', x, y, 1.2 + r() * 0.8, 1 + r() * 0.6, r));
         sow(a.p, 34, 0.3, r, (x, y) => woods(x, y) && free(x, y, 3) && plant(beds, 'log', x, y, 4 + r() * 3, 4 + r() * 3, r));
@@ -642,6 +642,7 @@ export function build(scene) {
   }
   cover(group);
   scene.add(group);
+  // for the shot tool: plants, near and far triangles per kind, build time
   window.plantStats = {ms: Math.round(performance.now() - t0), kinds: stats};
   window.plants = group;
 }
