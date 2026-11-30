@@ -7,4 +7,4 @@ node tools/shot.js \
   --js "$(v forest)" --out shots/$p-forest.png \
   --js "$(v meadow)" --out shots/$p-meadow.png \
   --js "$(v street)" --out shots/$p-street.png \
-  --js "$(v above)" --out shots/$p-above.png 2>&1 | grep -v 404
+  --js "$(v above)" --out shots/$p-above.png 2>&1 | grep -v "Failed to load resource"

@@ -22,7 +22,7 @@
       // ?atlas shows the painted atlas instead. Move the camera with
       // view(x, y, z, lookX, lookY, lookZ).
       import * as THREE from 'three';
-      import {KINDS, bakeImpostors, impostorMaterials, impostorShape, plantMaterial, shapeOf} from '../src/tree-shapes.js';
+      import {KINDS, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from '../src/tree-shapes.js';
       import {paintAtlas} from '../src/tree-textures.js';
 
       if (location.search.includes('atlas')) {
@@ -57,7 +57,7 @@
         const FAR = KINDS.filter(k => !['stump', 'log', 'fern', 'jungle', 'grass', 'flowers', 'hay', 'mushroom', 'reed', 'lily'].includes(k));
         const shapes = new Map(KINDS.map(k => [k, shapeOf(k)]));
         const bake = (window.bake = bakeImpostors(FAR, k => shapes.get(k)));
-        const [imp, impDepth] = impostorMaterials(bake, {value: new THREE.Vector2(0, 0)});
+        const [imp, impDepth] = impostorMaterials(bake, {value: new THREE.Vector2(0, 0)}, 10);
         let x = -KINDS.length * 7;
         window.at = {};
         const m4 = (px, pz, s) => new THREE.Matrix4().compose(new THREE.Vector3(px, 0, pz), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
@@ -70,7 +70,7 @@
           scene.add(mesh);
           const k = FAR.indexOf(kind);
           if (k >= 0) {
-            const geo = impostorShape();
+            const geo = cardShape(true);
             geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array([k, 0, 1e6]), 3));
             const card = new THREE.InstancedMesh(geo, imp, 1);
             card.setMatrixAt(0, m4(x, -30, s));

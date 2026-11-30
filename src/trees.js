@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {bakeImpostors, billboardShape, impostorMaterials, impostorShape, plantMaterial, shapeOf} from './tree-shapes.js';
+import {BAND_FAR, BAND_NEAR, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from './tree-shapes.js';
 import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearHouse} from './world.js';
 
 const TAU = Math.PI * 2;
@@ -687,14 +687,14 @@ function rings(group, beds) {
   window.bakeMs = Math.round(performance.now() - t0);
   // the cards, all kinds in one ring
   const all = kinds.flatMap((kind, k) => beds.get(kind).map(it => [it, k, kind]));
-  const [mat, depth] = impostorMaterials(bake, EYE);
+  const [mat, depth] = impostorMaterials(bake, EYE, BAND_NEAR);
   const imp = new Float32Array(all.flatMap(([, k, kind]) => [k, ring(kind), cardReach(kind)]));
   const lo = new Float32Array(all.length);
-  const set = ringSet(group, impostorShape(), mat, all.map(a => a[0]), lo, new Float32Array(all.map(a => cardReach(a[2]) + STEP)), imp);
+  const set = ringSet(group, cardShape(true), mat, all.map(a => a[0]), lo, new Float32Array(all.map(a => cardReach(a[2]) + STEP)), imp);
   set.mesh.customDepthMaterial = depth;
   sets.push(set);
   // the billboards, folded away within the cards' reach
-  const [board] = impostorMaterials(bake, EYE, true);
+  const [board] = impostorMaterials(bake, EYE, BAND_FAR);
   const far = all.filter(a => lasts(a[2]));
   const chunks = new Map();
   for (const a of far) {
@@ -705,7 +705,7 @@ function rings(group, beds) {
   for (const items of chunks.values()) {
     const o = centreOf(items[0][0], FAR_CHUNK);
     const {mats, cols} = placements(items.map(a => a[0]), o);
-    const geo = billboardShape();
+    const geo = cardShape(false);
     geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, kind]) => [k, cardReach(kind), 1e6])), 3));
     const mesh = new THREE.InstancedMesh(geo, board, items.length);
     mesh.instanceMatrix.array.set(mats);

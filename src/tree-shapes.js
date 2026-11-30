@@ -909,7 +909,7 @@ uniform vec2 uEye;`
     shader.fragmentShader = softLight(shader.fragmentShader)
       .replace('#include <common>', '#include <common>\nvarying float vEdge;\nvarying float vKeep;')
       // cards seen edge-on wear away from their edges
-      .replace('#include <map_fragment>', `#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.1, 0.45, vEdge);\nif (${DITHER} >= vKeep) discard;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${mode.startsWith('bake') ? '' : 'diffuseColor.a *= smoothstep(0.1, 0.45, vEdge);'}\nif (${DITHER} >= vKeep) discard;`)
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${bakeCode(mode)}`);
   };
@@ -955,6 +955,8 @@ function bakeCode(mode) {
 const TILE = 256;
 const COLS = 8;
 const VIEWS = 3;
+// The sides are painted from a little above, as plants are mostly seen.
+const ELEV = 0.2;
 
 /**
  * Paints each kind from the front, the side and above into two atlases,
@@ -962,9 +964,9 @@ const VIEWS = 3;
  * thrown away afterwards. Far plants are cards showing these pictures.
  * @param {!Array<string>} kinds
  * @param {function(string): !THREE.BufferGeometry} shape
- * @return {!Object} color and normal textures; boxes: per kind half the
- *     width across x and across z, the bottom and the top; tops: per kind the
- *     height of the top card, as a share of the box.
+ * @return {!Object} color and normal textures; boxes: per kind the half
+ *     width of the pictures, their bottom and top, and the height of the
+ *     card seen from above as a share of that.
  */
 export function bakeImpostors(kinds, shape) {
   const rows = Math.ceil((kinds.length * VIEWS) / COLS);
@@ -973,7 +975,7 @@ export function bakeImpostors(kinds, shape) {
   const scene = new THREE.Scene();
   const cam = new THREE.OrthographicCamera();
   const boxes = kinds.map(kind => boxOf(shape(kind)));
-  const out = {boxes: boxes.map(b => b.slice(0, 4)), tops: boxes.map(b => b[4]), cols: COLS, rows};
+  const out = {boxes, cols: COLS, rows};
   for (const pass of ['color', 'normal']) {
     const rt = new THREE.WebGLRenderTarget(w, h, {colorSpace: pass === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace});
     rt.scissorTest = true;
@@ -984,12 +986,11 @@ export function bakeImpostors(kinds, shape) {
       const mesh = new THREE.InstancedMesh(shape(kind), mat, 1);
       mesh.frustumCulled = false;
       scene.add(mesh);
-      const [bx, bz, y0, y1] = boxes[k];
       for (let view = 0; view < VIEWS; view++) {
         const t = k * VIEWS + view;
         rt.viewport.set((t % COLS) * TILE, Math.floor(t / COLS) * TILE, TILE, TILE);
         rt.scissor.copy(rt.viewport);
-        aim(cam, view, bx, bz, y0, y1);
+        aim(cam, view, boxes[k]);
         renderer.setRenderTarget(rt);
         renderer.clear();
         renderer.render(scene, cam);
@@ -999,7 +1000,7 @@ export function bakeImpostors(kinds, shape) {
     const px = new Uint8Array(w * h * 4);
     renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
     const tex = new THREE.DataTexture(px, w, h);
-    tex.mipmaps = mipmapsOf(px, w, h, pass === 'color' ? 1.3 : 1);
+    tex.mipmaps = mipmapsOf(px, w, h, pass === 'color' ? 1.2 : 1);
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearMipmapLinearFilter;
     tex.magFilter = THREE.LinearFilter;
@@ -1015,117 +1016,97 @@ export function bakeImpostors(kinds, shape) {
 }
 
 /**
- * Points the bake camera at a shape: from the front (looking down -z), the
- * side (down -x) or above (down -y, with -z up in the picture).
+ * Points the bake camera at a shape: from the front (looking along -z), the
+ * side (along -x), both a little from above, or from above (down -y, with -z
+ * up in the picture). The upright card stands from y0 to y1, so the slant
+ * squeezes the picture into its height times the cosine.
  * @param {!THREE.OrthographicCamera} cam
  * @param {number} view
- * @param {number} bx
- * @param {number} bz
- * @param {number} y0
- * @param {number} y1
+ * @param {!Array<number>} box From boxOf.
  */
-function aim(cam, view, bx, bz, y0, y1) {
+function aim(cam, view, [half, y0, y1]) {
   const top = view === 2;
-  const half = view === 1 ? bz : bx;
-  Object.assign(cam, {left: -half, right: half, bottom: top ? -bz : y0, top: top ? bz : y1, near: 0.01, far: 20});
+  const c = Math.cos(ELEV);
+  Object.assign(cam, {left: -half, right: half, bottom: top ? -half : y0 * c, top: top ? half : y1 * c, near: 0.01, far: 20});
   cam.up.set(0, top ? 0 : 1, top ? -1 : 0);
-  cam.position.set(view === 1 ? 10 : 0, top ? 10 : 0, view === 0 ? 10 : 0);
+  const out = 10 * c;
+  cam.position.set(view === 1 ? out : 0, top ? 10 : 10 * Math.sin(ELEV), view === 0 ? out : 0);
   cam.lookAt(0, 0, 0);
   cam.updateProjectionMatrix();
 }
 
 /**
- * The box a shape fills, a little grown: half its width across x and
- * across z, its bottom and its top; and where it is widest, as a share of
+ * The box a shape fills, a little grown: how far it reaches out from its
+ * upright, its bottom and its top; and where it is widest, as a share of
  * its height, for the card seen from above.
  * @param {!THREE.BufferGeometry} geo
  * @return {!Array<number>}
  */
 function boxOf(geo) {
   const p = geo.attributes.position.array;
-  let [bx, bz, y0, y1, wide, at] = [0, 0, Infinity, -Infinity, 0, 0];
+  let [wide, y0, y1, at] = [0, Infinity, -Infinity, 0];
   for (let i = 0; i < p.length; i += 3) {
-    bx = Math.max(bx, Math.abs(p[i]));
-    bz = Math.max(bz, Math.abs(p[i + 2]));
     y0 = Math.min(y0, p[i + 1]);
     y1 = Math.max(y1, p[i + 1]);
-    if (p[i] ** 2 + p[i + 2] ** 2 > wide) {
-      [wide, at] = [p[i] ** 2 + p[i + 2] ** 2, p[i + 1]];
+    if (Math.hypot(p[i], p[i + 2]) > wide) {
+      [wide, at] = [Math.hypot(p[i], p[i + 2]), p[i + 1]];
     }
   }
-  const m = (y1 - y0) * 0.03;
-  return [bx + m, bz + m, y0 - m, y1 + m, (at - y0 + m) / (y1 - y0 + 2 * m)];
+  // seen from a little above, what reaches out to the camera shows lower
+  // and what reaches away higher
+  const m = (y1 - y0) * 0.03 + wide * Math.tan(ELEV);
+  return [wide + m, y0 - m, y1 + m, (at - y0 + m) / (y1 - y0 + 2 * m)];
 }
 
 /**
- * Three cards, a unit in size: one across x facing z, one across z facing
- * x, one lying flat; the shader sizes them to the pictures of each plant.
- * Each card knows its right, which is the picture's right.
+ * The cards of a far plant, a unit in size: one upright that the shader
+ * turns to the camera, and for near cards one lying flat, seen from above.
+ * @param {boolean} flat With the card seen from above.
  * @return {!THREE.BufferGeometry}
  */
-export function impostorShape() {
-  const m = {pos: [], nor: [], uv: [], card: [], right: [], idx: []};
-  const cards = [
-    // corner from u, v; facing; right
-    [(s, t) => [s, t, 0], [0, 0, 1], [1, 0, 0]],
-    [(s, t) => [0, t, -s], [1, 0, 0], [0, 0, -1]],
-    [(s, t) => [s, 0, -t], [0, 1, 0], [1, 0, 0]],
-  ];
-  cards.forEach(([corner, facing, right], card) => {
-    const base = m.pos.length / 3;
+export function cardShape(flat) {
+  const pos = [];
+  const uv = [];
+  const card = [];
+  const idx = [];
+  for (const top of flat ? [false, true] : [false]) {
+    const base = pos.length / 3;
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-      m.pos.push(...corner(u * 2 - 1, card === 2 ? v * 2 - 1 : v));
-      m.nor.push(...facing);
-      m.right.push(...right);
-      m.uv.push(u, v);
-      m.card.push(card);
+      pos.push(u * 2 - 1, top ? 0 : v, top ? 1 - v * 2 : 0);
+      uv.push(u, v);
+      card.push(top ? 1 : 0);
     }
-    m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-  });
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.nor, 3));
-  geo.setAttribute('right', new THREE.Float32BufferAttribute(m.right, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(m.uv, 2));
-  geo.setAttribute('card', new THREE.Float32BufferAttribute(m.card, 1));
-  geo.setIndex(m.idx);
-  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.3);
-  return geo;
-}
-
-/**
- * One upright card, a unit in size, that the shader turns to the camera.
- * @return {!THREE.BufferGeometry}
- */
-export function billboardShape() {
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   // a normal, or three shades it flat; the shader sets its own
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-  geo.setAttribute('card', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1));
-  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((v, i) => (i % 3 === 2 ? 1 : 0)), 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('card', new THREE.Float32BufferAttribute(card, 1));
+  geo.setIndex(idx);
   geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.3);
   return geo;
 }
 
 /**
- * Sizes the far cards to their pictures in a vertex shader and points them
- * at the pictures. They dissolve in over a band before imp.y from the eye,
- * where the full plant (for billboards: the cards) ends, and out over a band
- * before imp.z; outside they fold away. A billboard turns its one card to
- * the camera, round the upright, and shows the front picture. Shadows
- * come from cards all the way in, for the full plants too.
+ * Sizes the far cards to their pictures in a vertex shader. The upright
+ * card turns to the camera, round the upright, and shows the two baked sides
+ * nearest the view, dithered into each other; from behind a side shows
+ * mirrored, as its outline is. The flat card shows the top. They dissolve in
+ * over a band before imp.y from the eye, where the full plant ends (for
+ * billboards: the cards), and out over a band before imp.z; outside they
+ * fold away. Shadows come from cards all the way in, for the full plants
+ * too.
  * @param {!Object} shader
  * @param {!Object} bake
  * @param {!Object} eye
- * @param {boolean} billboard
+ * @param {number} band Width of the band dissolving in.
  * @param {boolean=} shadow
  */
-function cardVertex(shader, bake, eye, billboard, shadow = false) {
+function cardVertex(shader, bake, eye, band, shadow = false) {
   const n = bake.boxes.length;
   shader.uniforms.uBox = {value: bake.boxes.map(b => new THREE.Vector4(...b))};
-  shader.uniforms.uTop = {value: bake.tops};
   shader.uniforms.uGrid = {value: new THREE.Vector2(bake.cols, bake.rows)};
   shader.uniforms.uEye = eye;
   shader.vertexShader = shader.vertexShader
@@ -1134,36 +1115,54 @@ function cardVertex(shader, bake, eye, billboard, shadow = false) {
       `#include <common>
 attribute vec3 imp;
 attribute float card;
-${billboard ? '' : 'attribute vec3 right;'}
 varying vec3 vRight;
+varying vec2 vFade;
+varying vec2 vUvB;
+varying vec2 vMirror;
+varying float vBlend;
 uniform vec4 uBox[${n}];
-uniform float uTop[${n}];
 uniform vec2 uGrid;
 uniform vec2 uEye;
-varying vec2 vFade;`
+// towards the camera, round the upright, in the plant's own frame
+vec2 toEye() {
+  vec3 eye = (inverse(modelMatrix * instanceMatrix) * vec4(cameraPosition, 1.0)).xyz;
+  return normalize(eye.xz + vec2(0.0, 1e-4));
+}
+// where a picture lies in the atlas: side 0 to 3 round the plant (2 and 3
+// the first two mirrored), 4 from above
+vec2 tileUv(float kind, float side, vec2 uv) {
+  float view = side > 3.5 ? 2.0 : mod(side, 2.0);
+  float tile = kind * ${VIEWS}.0 + view;
+  uv.x = side > 1.5 && side < 3.5 ? 1.0 - uv.x : uv.x;
+  return (vec2(mod(tile, uGrid.x), floor(tile / uGrid.x)) + uv) / uGrid;
+}`
     )
     .replace(
       '#include <beginnormal_vertex>',
-      billboard
-        ? `// towards the camera, in the plant's own frame
-vec3 eye = (inverse(modelMatrix * instanceMatrix) * vec4(cameraPosition, 1.0)).xyz;
-vec3 objectNormal = normalize(vec3(eye.x, 0.0, eye.z) + vec3(0.0, 0.0, 1e-4));
-vec3 right = vec3(objectNormal.z, 0.0, -objectNormal.x);`
-        : '#include <beginnormal_vertex>'
+      'vec3 objectNormal = card > 0.5 ? vec3(0.0, 1.0, 0.0) : vec3(toEye().x, 0.0, toEye().y);'
     )
     .replace(
       '#include <begin_vertex>',
-      `int kind = int(imp.x + 0.5);
-vec4 box = uBox[kind];
-vec3 transformed = vec3(position.x * box.x, mix(box.z, box.w, card > 1.5 ? uTop[kind] : position.y), position.z * box.y);
-${billboard ? 'transformed = right * position.x * box.x + vec3(0.0, transformed.y, 0.0);' : ''}
-float tile = imp.x * ${VIEWS}.0 + card;
-vMapUv = (vec2(mod(tile, uGrid.x), floor(tile / uGrid.x)) + uv) / uGrid;
+      `vec4 box = uBox[int(imp.x + 0.5)];
+bool lying = card > 0.5;
+vec2 eye = toEye();
+vec3 right = lying ? vec3(1.0, 0.0, 0.0) : vec3(eye.y, 0.0, -eye.x);
+// the baked sides nearest the view
+float side = atan(eye.x, eye.y) / 1.5707963;
+float sideA = mod(floor(side + 0.5), 4.0);
+float sideB = mod(floor(side + 0.5) + (fract(side + 0.5) > 0.5 ? 1.0 : -1.0), 4.0);
+vBlend = lying ? 0.0 : 0.5 * smoothstep(0.3, 0.5, abs(fract(side + 0.5) - 0.5));
+vec3 transformed = lying
+  ? vec3(position.x * box.x, mix(box.y, box.z, box.w), position.z * box.x)
+  : right * position.x * box.x + vec3(0.0, mix(box.y, box.z, position.y), 0.0);
+vMapUv = tileUv(imp.x, lying ? 4.0 : sideA, uv);
+vUvB = tileUv(imp.x, lying ? 4.0 : sideB, uv);
+vMirror = vec2(sideA > 1.5 && !lying ? -1.0 : 1.0, sideB > 1.5 && !lying ? -1.0 : 1.0);
 vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
 {
   vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
   float d = distance(root.xz, uEye);
-  vFade = clamp(vec2(d - imp.y + ${(billboard ? BAND_FAR : BAND_NEAR).toFixed(1)}, imp.z - d) / vec2(${(billboard ? BAND_FAR : BAND_NEAR).toFixed(1)}, ${BAND_FAR.toFixed(1)}), 0.0, 1.0);
+  vFade = clamp(vec2(d - imp.y + ${band.toFixed(1)}, imp.z - d) / vec2(${band.toFixed(1)}, ${BAND_FAR.toFixed(1)}), 0.0, 1.0);
   if (${shadow ? '' : 'vFade.x <= 0.0 ||'} vFade.y <= 0.0) transformed = vec3(0.0);
 }`
     );
@@ -1176,24 +1175,40 @@ vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
  * material for their shadows.
  * @param {!Object} bake From bakeImpostors.
  * @param {!Object} eye A uniform: the camera's x and z.
- * @param {boolean=} billboard For billboardShape instead of impostorShape.
+ * @param {number} band Width of the band where they dissolve in.
  * @return {!Array<!THREE.Material>} The material and its shadow material.
  */
-export function impostorMaterials(bake, eye, billboard = false) {
+export function impostorMaterials(bake, eye, band) {
   // the tint comes per plant, the light is in the picture
   const mat = new THREE.MeshLambertMaterial({map: bake.color, alphaTest: 0.5, side: THREE.DoubleSide});
-  // cards stand near, so a little sharper than the mipmaps would pick
-  const bias = billboard ? '0.0' : '-0.5';
+  // near cards a little sharper than the mipmaps would pick
+  const bias = band === BAND_NEAR ? '0.7' : '1.0';
   mat.onBeforeCompile = shader => {
-    cardVertex(shader, bake, eye, billboard);
+    cardVertex(shader, bake, eye, band);
     shader.uniforms.uNormals = {value: bake.normal};
     shader.fragmentShader = softLight(shader.fragmentShader)
-      .replace('#include <common>', '#include <common>\nuniform sampler2D uNormals;\nvarying vec3 vRight;\nvarying vec2 vFade;')
-      // cards seen edge-on wear away from their edges; the dissolve is the
-      // full plant's turned round, so the two fill each pixel once
+      .replace(
+        '#include <common>',
+        `#include <common>
+uniform sampler2D uNormals;
+varying vec3 vRight;
+varying vec2 vFade;
+varying vec2 vUvB;
+varying vec2 vMirror;
+varying float vBlend;`
+      )
+      // one of the two sides, dithered; cards seen edge-on wear away from
+      // their edges; the dissolve is the full plant's turned round, so the
+      // two fill each pixel once
       .replace(
         '#include <map_fragment>',
-        `${THREE.ShaderChunk.map_fragment.replace('texture2D( map, vMapUv )', `texture2D( map, vMapUv, ${bias} )`)}
+        `bool second = ${DITHER.replace('gl_FragCoord.xy', 'gl_FragCoord.yx + 17.0')} < vBlend;
+vec2 cardUv = second ? vUvB : vMapUv;
+// the slopes of one picture, as the dither between two would pick a mipmap
+// far too small
+vec2 dx = dFdx(vMapUv) * ${bias};
+vec2 dy = dFdy(vMapUv) * ${bias};
+diffuseColor *= textureGrad(map, cardUv, dx, dy);
 diffuseColor.a *= smoothstep(0.1, 0.45, abs(dot(normalize(vNormal), normalize(vViewPosition))));
 float dither = ${DITHER};
 if (1.0 - dither > vFade.x || dither >= vFade.y) discard;`
@@ -1204,14 +1219,15 @@ if (1.0 - dither > vFade.x || dither >= vFade.y) discard;`
         `float faceDirection = gl_FrontFacing ? 1.0 : -1.0;
 vec3 F = normalize(vNormal);
 vec3 R = normalize(vRight);
-vec3 baked = texture2D(uNormals, vMapUv, ${bias}).xyz * 2.0 - 1.0;
+vec3 baked = textureGrad(uNormals, cardUv, dx, dy).xyz * 2.0 - 1.0;
+baked.x *= second ? vMirror.y : vMirror.x;
 vec3 normal = normalize(R * baked.x + cross(F, R) * baked.y + F * baked.z * faceDirection);
 vec3 nonPerturbedNormal = normal;`
       );
   };
-  mat.customProgramCacheKey = () => (billboard ? 'plant-billboard' : 'plant-impostor');
+  mat.customProgramCacheKey = () => `plant-cards-${band}`;
   const depth = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: bake.color, alphaTest: 0.5});
-  depth.onBeforeCompile = shader => cardVertex(shader, bake, eye, billboard, true);
-  depth.customProgramCacheKey = () => (billboard ? 'plant-billboard-depth' : 'plant-impostor-depth');
+  depth.onBeforeCompile = shader => cardVertex(shader, bake, eye, band, true);
+  depth.customProgramCacheKey = () => `plant-cards-depth-${band}`;
   return [mat, depth];
 }
