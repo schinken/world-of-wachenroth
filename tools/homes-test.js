@@ -1,0 +1,33 @@
+// Run in the game page (tools/shot.js --js "$(cat tools/homes-test.js)"):
+// walks the hero from outside each walk-in landmark through its door, checks
+// that a camera behind a hero inside stays inside, and that the ground in
+// front of every door is free.
+const homes = await import('/src/landmark-homes.js');
+const THREE = await import('three');
+const out = [];
+for (const H of homes.HOMES.filter(H => H.walk)) {
+  const b = H.b;
+  const D = b.door;
+  const sm = (D.s0 + D.s1) / 2;
+  const mx = D.A[0] + D.dir[0] * sm;
+  const my = D.A[1] + D.dir[1] * sm;
+  let [x, y] = [mx + D.nrm[0] * 2, my + D.nrm[1] * 2];
+  for (let k = 0; k < 60; k++) {
+    [x, y] = world.pushOut(x - D.nrm[0] * 0.1, y - D.nrm[1] * 0.1, 0.6);
+  }
+  const inside = world.pip(x, y, b.p);
+  // the camera 30 m behind a hero in the middle, through the back wall
+  const cx = (b.x0 + b.x1) / 2;
+  const cy = (b.y0 + b.y1) / 2;
+  const g = world.groundAt(cx, cy);
+  const head = new THREE.Vector3(cx, g + 2.2, cy);
+  const pos = new THREE.Vector3(cx - D.nrm[0] * 30, g + 3, cy - D.nrm[1] * 30);
+  homes.update(cx, cy);
+  homes.clampCamera(head, pos);
+  const cam = world.pip(pos.x, pos.z, b.p);
+  out.push(`${H.name}: ${inside ? 'inside' : 'BLOCKED'} (${x.toFixed(1)}, ${y.toFixed(1)}), camera ${cam ? 'stays in' : 'LEFT'}`);
+}
+for (const [x, y, r] of homes.DOORS) {
+  out.push(`door ground (${x.toFixed(1)}, ${y.toFixed(1)}): ${world.blocked(x, y, 0.6) ? 'BLOCKED' : 'free'}`);
+}
+out.forEach(line => console.error(line));
