@@ -28,9 +28,10 @@ document.getElementById('game').append(renderer.domElement);
 const scene = new THREE.Scene();
 // a blue-violet haze, so far mountains fade like in a painting
 const HAZE = new THREE.Color('#aab6cc');
-scene.fog = new THREE.Fog(HAZE, 160, 760);
+// far enough to see the mountains all round the valley, blue in the haze
+scene.fog = new THREE.Fog(HAZE, 200, 1500);
 scene.background = HAZE;
-const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 950);
+const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2100);
 const sky = world.sky(HAZE);
 scene.add(sky);
 scene.add(new THREE.HemisphereLight('#cfdcff', '#7a5a3a', 1.25));

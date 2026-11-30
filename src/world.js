@@ -1274,7 +1274,7 @@ const SKY_UNIFORMS = {
 export function sky(haze) {
   SKY_UNIFORMS.horizon.value = haze;
   return new THREE.Mesh(
-    new THREE.SphereGeometry(900, 32, 16),
+    new THREE.SphereGeometry(2000, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
       depthWrite: false,
