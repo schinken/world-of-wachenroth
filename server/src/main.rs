@@ -16,6 +16,7 @@ use futures_util::{SinkExt, StreamExt};
 use serde_json::json;
 use std::{
     env,
+    io::IsTerminal,
     net::SocketAddr,
     str::FromStr,
     sync::{Arc, Mutex},
@@ -56,6 +57,7 @@ async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .with_target(false)
+        .with_ansi(std::io::stdout().is_terminal())
         .init();
     let port: u16 = env_or("PORT", 7777);
     let max_players: usize = env_or("MAX_PLAYERS", 50);
