@@ -352,7 +352,8 @@ function alongWalls(ctx) {
       if (!ctx.used.every(([ux, uy, ur]) => Math.hypot(x - ux, y - uy) > ur + 0.7)) {
         continue;
       }
-      const kind = kinds[next++ % kinds.length];
+      const kind = next < kinds.length ? kinds[next] : ['barrels', 'crates', 'shelf', 'chest'][next % 4];
+      next++;
       ctx.used.push([x, y, 0.8]);
       const frame = {x, y, dir, inward, g: groundAt(x, y)};
       wallThing(ctx, kind, frame);
@@ -478,14 +479,14 @@ function wallThing(ctx, kind, f) {
       break;
     case 'oven': {
       // a clay oven with a glowing mouth
-      drum(t, P(0, 0.4, 0), 0.95, 0.9, 0.5, 9, 'stone', lin('#d8b8a0'));
+      drum(t, P(0, 0.4, 0), 0.95, 0.9, 0.5, 9, 'rock', lin('#d8b8a0'));
       drum(t, P(0, 0.4, 0.5), 0.9, 0.2, 1, 9, 'white', lin('#c89070'), 'dark');
       flame(m.g, P(0, 1.3, 0.5), 0.12);
       solid(ctx, ...pt(P(0, 0.4, 0)));
       break;
     }
     case 'altar':
-      box(t, P(0, 0.5, 0.5), E(1.1, 0), [0, 0.5, 0], E(0, 0.45), 'stone', lin('#d8d0d0'));
+      box(t, P(0, 0.5, 0.5), E(1.1, 0), [0, 0.5, 0], E(0, 0.45), 'rock', lin('#d8d0d0'));
       for (const s of [-0.8, -0.3, 0.3, 0.8]) {
         drum(t, P(s, 0.5, 1), 0.05, 0.05, 0.25, 6, 'white', lin('#f0e8d0'));
         flame(m.g, P(s, 0.5, 1.25), 0.04);
@@ -551,7 +552,7 @@ function firePit(ctx, p) {
     const s = 0.22 + r() * 0.08;
     const ex = [Math.cos(a + 1.6) * s, 0, Math.sin(a + 1.6) * s];
     const ez = [Math.cos(a) * s * 0.8, 0, Math.sin(a) * s * 0.8];
-    box(t, [p[0] + Math.cos(a) * 0.9, g + s * 0.5, p[1] + Math.sin(a) * 0.9], ex, [0, s * 0.7, 0], ez, 'stone', lin('#c8c0c0'));
+    box(t, [p[0] + Math.cos(a) * 0.9, g + s * 0.5, p[1] + Math.sin(a) * 0.9], ex, [0, s * 0.7, 0], ez, 'rock', lin('#c8c0c0'));
   }
   // ashes
   const ring = [];

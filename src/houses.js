@@ -25,8 +25,8 @@ const PLANKS = ['#b08860', '#a07050', '#c09870', '#a86848', '#98887a', '#b89068'
 const LOGS = ['#c0a080', '#b09070', '#a88868', '#c8a888'];
 // Hides by the roof colour seen from the air.
 const HIDES = {
-  r: ['#b83c28', '#a83224', '#c04a30', '#983020'],
-  o: ['#c8643a', '#b85834', '#d07444', '#b04a2c'],
+  r: ['#984434', '#8c3c2e', '#a0503c', '#843a2c'],
+  o: ['#b8643c', '#a85a38', '#c07048', '#a05030'],
   d: ['#8a5a40', '#7a4a34', '#966a4c', '#6a4430'],
   b: ['#7a5038', '#6a4430', '#8a6048', '#5a3a2a'],
   g: ['#a08870', '#8a7462', '#b09a80', '#94806a'],
@@ -309,7 +309,7 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     for (let k = 0; k < nv; k++) {
       const tile = hide ? `hide${(r() * 8) | 0}` : H.roof;
       const base = hide && r() < 0.18 ? pick(H.hides, r) : H.hide;
-      const tint = lin(hide ? base : H.roofTint, 0.9 + r() * 0.16);
+      const tint = lin(hide ? base : H.roof === 'scales' ? H.hide : H.roofTint, 0.9 + r() * 0.16);
       // painted shadow low on the slope, light high up
       const lo = 0.7 + (0.25 * k) / nv;
       const hi = 0.7 + (0.25 * (k + 1)) / nv;
@@ -317,10 +317,10 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     }
   }
   if (ribs) {
-    for (let i = 0; i <= nu; i++) {
+    for (let i = 0; i <= nu; i += nu > 3 ? 2 : 1) {
       const col = grid[i];
       // a rib over the hide, poking out past the eave
-      const past = lerp(col[nv], col[0], 1.2);
+      const past = lerp(col[nv], col[0], 1.07);
       past[1] -= 0.1;
       const mid = col[nv >> 1];
       const head = col[nv];
@@ -458,9 +458,9 @@ function crest(m, R, R0, R1, H, r) {
         break;
       case 'stakes': {
         const s = k % 2 ? 1 : -1;
-        const tip = [p[0] + across[0] * s * 0.5, p[1] + 1 + r() * 0.3, p[2] + across[2] * s * 0.5];
-        pole(m, [p[0] - across[0] * s * 0.3, p[1] - 0.5, p[2] - across[2] * s * 0.3], tip, 0.14, 'bleached');
-        spike(m, tip, [across[0] * s * 0.45, 0.89, across[2] * s * 0.45], 0.35, 0.13, 'bleached');
+        const tip = [p[0] + across[0] * s * 0.25, p[1] + 1 + r() * 0.3, p[2] + across[2] * s * 0.25];
+        pole(m, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], tip, 0.16, 'wood');
+        spike(m, tip, [across[0] * s * 0.24, 0.97, across[2] * s * 0.24], 0.4, 0.15, 'woodLight');
         break;
       }
       case 'tusks':
@@ -541,7 +541,7 @@ function styleOf(b, r) {
     hide: '',
     roof: 'hide',
     roofTint: pick(THATCH, r),
-    ribTile: pick(['log', 'logDark', 'bleached'], r),
+    ribTile: pick(['log', 'logDark', 'logDark', 'wood'], r),
     crest: pick(['spikes', 'stakes', 'spikes', 'tusks'], r),
     horns: true,
     tusks: false,
@@ -565,6 +565,7 @@ function styleOf(b, r) {
         H.post = 'logDark';
       }
       H.tusks = r() < 0.25;
+      H.roof = r() < 0.3 ? 'scales' : 'hide';
       break;
     }
     case 'y':
@@ -581,15 +582,18 @@ function styleOf(b, r) {
       H.post = 'log';
       break;
     case 'o':
+      // open shelters as pale hide pavilions on poles
       H.ground = H.upper = H.gable = 'none';
-      H.roof = pick(['thatch', 'hide', 'shingles'], r);
+      H.roof = pick(['thatch', 'hide', 'hide'], r);
+      H.hides = pick([HIDES.w, HIDES.l, HIDES.r], r);
       H.crest = 'none';
       H.horns = r() < 0.4;
       break;
     case 'c':
-      H.ground = H.upper = 'stone';
-      H.gable = 'fach';
+      H.ground = H.upper = H.gable = 'stone';
+      H.roof = 'scales';
       H.deco = 'cross';
+      H.slits = true;
       H.hides = HIDES.r;
       H.crest = 'spikes';
       H.tusks = true;
@@ -599,6 +603,7 @@ function styleOf(b, r) {
     case 's':
       H.ground = H.upper = H.gable = b.k === 't' ? 'stone' : 'logs';
       H.roof = b.k === 't' ? 'iron' : 'hide';
+      H.slits = true;
       H.bayW = 2.2;
       break;
     default:
@@ -637,13 +642,13 @@ function bayTile(H, fam, role) {
           return H.deco;
       }
     case 'adobe':
-      return role === 'door' ? H.door : role === 'win' || role === 'gableWin' ? 'adobeWin' : 'adobe';
+      return role === 'door' ? (H.door === 'door' ? 'doorAdobe' : H.door) : role === 'win' || role === 'gableWin' ? 'adobeWin' : 'adobe';
     case 'logs':
-      return role === 'door' ? 'door' : role === 'win' || role === 'gableWin' ? 'logsWin' : 'logs';
+      return role === 'door' ? 'doorLogs' : role === 'win' || role === 'gableWin' ? 'logsWin' : 'logs';
     case 'planks':
-      return role === 'door' ? 'door' : role === 'win' || role === 'gableWin' ? 'planksWin' : 'planks';
+      return role === 'door' ? 'doorPlanks' : role === 'win' || role === 'gableWin' ? 'planksWin' : 'planks';
     default:
-      return role === 'door' ? 'door' : role === 'win' || role === 'gableWin' ? 'stoneWin' : 'stone';
+      return role === 'door' ? 'doorStone' : role === 'win' || role === 'gableWin' ? (H.slits ? 'stoneSlit' : 'stoneWin') : 'stone';
   }
 }
 
@@ -1031,7 +1036,7 @@ function doorway(L, b, H, F, r) {
   // a stone step up to the door
   if (!big) {
     const top = Math.max(F.base, g + 0.1);
-    box(m, onWall(D, sm, 0.55, (top + g - 0.4) / 2), [D.dir[0] * w * 0.42, 0, D.dir[1] * w * 0.42], [0, (top - g + 0.4) / 2, 0], [D.nrm[0] * 0.42, 0, D.nrm[1] * 0.42], 'stone', H.stone);
+    box(m, onWall(D, sm, 0.55, (top + g - 0.4) / 2), [D.dir[0] * w * 0.42, 0, D.dir[1] * w * 0.42], [0, (top - g + 0.4) / 2, 0], [D.nrm[0] * 0.42, 0, D.nrm[1] * 0.42], 'rock', H.stone);
   }
   const zTop = F.base + Math.min(F.sh, 3.2);
   if (!big && (H.fancy < 0.45 || b.enter)) {
@@ -1111,8 +1116,8 @@ function trimmings(L, b, q, R, H, F, r) {
     const size = 0.5;
     const ex = [R.ux * size, 0, R.uy * size];
     const ez = [-R.uy * size, 0, R.ux * size];
-    box(L.up.t, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'stone', H.stone);
-    box(L.up.t, [foot[0], h + 0.08, foot[2]], ex.map(v => v * 1.25), [0, 0.1, 0], ez.map(v => v * 1.25), 'stone', H.stone);
+    box(L.up.t, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'rock', H.stone);
+    box(L.up.t, [foot[0], h + 0.08, foot[2]], ex.map(v => v * 1.25), [0, 0.1, 0], ez.map(v => v * 1.25), 'rock', H.stone);
     quadT(L.up.t, [foot[0] - ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 + ez[2] * 0.7], [foot[0] - ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 + ez[2] * 0.7], 'dark');
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       spike(L.up.t, [foot[0] + (ex[0] * sx + ez[0] * sz) * 1.1, h + 0.15, foot[2] + (ex[2] * sx + ez[2] * sz) * 1.1], [sx * ex[0] / size * 0.3 + sz * ez[0] / size * 0.3, 0.9, sx * ex[2] / size * 0.3 + sz * ez[2] / size * 0.3], 0.5, 0.1);

@@ -397,22 +397,35 @@ function plaster(s, box, grime = 1) {
   for (let i = 0; i < (w * h) / 40000; i++) {
     crack(s, x + r() * w, y + r() * h, 20 + r() * 50, r() * TAU, 'rgba(110,88,60,0.55)');
   }
-  // now and then a patch where the plaster fell off and the wattle shows
-  if (r() < 0.5 * grime) {
-    const px = x + 20 + r() * (w - 60);
-    const py = y + 30 + r() * (h - 80);
-    const pw = 20 + r() * 26;
-    const ph = 14 + r() * 18;
-    g.fillStyle = '#8a6a44';
+  // now and then a patch where the plaster fell off and bricks show
+  if (r() < 0.22 * grime) {
+    const px = x + 30 + r() * (w - 90);
+    const py = y + 40 + r() * (h - 110);
+    const pw = 34 + r() * 30;
+    const ph = 26 + r() * 20;
+    g.save();
     g.beginPath();
-    g.ellipse(px, py, pw, ph, r(), 0, TAU);
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * TAU;
+      const f = 0.75 + r() * 0.35;
+      const qx = px + Math.cos(a) * pw * f;
+      const qy = py + Math.sin(a) * ph * f;
+      k ? g.lineTo(qx, qy) : g.moveTo(qx, qy);
+    }
+    g.closePath();
+    g.fillStyle = '#6a4a3a';
     g.fill();
-    strokes(s, [px - pw, py - ph, pw * 2, ph * 2], 18, 16, 3, 0.2, ['#5a4024', '#b08850', '#6e5030'], 0.8);
-    g.strokeStyle = 'rgba(250,244,230,0.8)';
-    g.lineWidth = 2;
-    g.beginPath();
-    g.ellipse(px, py, pw, ph, 0, Math.PI, TAU);
+    g.strokeStyle = 'rgba(60,40,24,0.7)';
+    g.lineWidth = 3;
     g.stroke();
+    g.clip();
+    for (let by = py - ph; by < py + ph; by += 14) {
+      for (let bx = px - pw - ((by / 14) % 2) * 14; bx < px + pw; bx += 28) {
+        g.fillStyle = shade('#a07060', 0.8 + r() * 0.3);
+        g.fillRect(bx + 2, by + 2, 24, 10);
+      }
+    }
+    g.restore();
   }
   mask(s, true, c => c.rect(x, y, w, h));
 }
@@ -505,7 +518,7 @@ function windowAt(s, cx, y, w, h, shutters, closed) {
   mask(s, false, c => c.rect(x - 8, y - 8, w + 16, h + 16));
   if (closed) {
     shutter(s, x, y, w / 2, h, closed);
-    shutter(s, x + w / 2, y, w / 2, h, shade(closed, 0.95));
+    shutter(s, x + w / 2, y, w / 2, h, closed);
   } else {
     glass(s, x, y, w, h);
     // lead bars: two across, one down
@@ -689,6 +702,42 @@ function stones(s, box, size, tint = true) {
   mask(s, tint, c => c.rect(x, y, w, h));
 }
 
+/**
+ * Boards and battens, light enough to be tinted.
+ * @param {!Object} s
+ * @param {!Array<number>} box
+ */
+function plankWall(s, box) {
+  const [x, y, w, h] = box;
+  boards(s, box, 40, '#c8b8a0');
+  mask(s, true, c => c.rect(x, y, w, h));
+  for (let bx = x; bx <= x + w; bx += w / 3) {
+    s.g.fillStyle = 'rgba(0,0,0,0.3)';
+    s.g.fillRect(bx + 2, y, 6, h);
+  }
+  timber(s, x, y + 50, x + w, y + 50, 24, '#5a3a20');
+  timber(s, x, y + h - 60, x + w, y + h - 60, 24, '#5a3a20');
+}
+
+/**
+ * Logs laid one on another, clay and moss in the gaps.
+ * @param {!Object} s
+ * @param {!Array<number>} box
+ */
+function logWall(s, box) {
+  const [x, y, w, h] = box;
+  for (let ly = y - 10; ly < y + h; ly += 46) {
+    s.g.save();
+    s.g.translate(x, ly);
+    grain(s, w, 46, shade('#b0a088', 0.9 + s.r() * 0.2), 1.6);
+    s.g.restore();
+  }
+  mask(s, true, c => c.rect(x, y, w, h));
+  for (let ly = y - 10; ly < y + h; ly += 46) {
+    strokes(s, [x, ly - 4, w, 8], 14, 14, 4, 0, ['#6a5a40', '#4a5a2a'], 0.6);
+  }
+}
+
 // --------------------------------------------------------------- wall bays
 
 const BAY_W = 256;
@@ -776,13 +825,31 @@ function bay(s, kind) {
       break;
     }
     case 'door':
-    case 'doorHide': {
-      plaster(s, [x, y, w, h]);
+    case 'doorHide':
+    case 'doorStone':
+    case 'doorLogs':
+    case 'doorPlanks':
+    case 'doorAdobe': {
+      switch (kind) {
+        case 'doorStone':
+          stones(s, [x, y, w, h], 64);
+          break;
+        case 'doorLogs':
+          logWall(s, [x, y, w, h]);
+          break;
+        case 'doorPlanks':
+          plankWall(s, [x, y, w, h]);
+          break;
+        default:
+          plaster(s, [x, y, w, h], kind === 'doorAdobe' ? 1.5 : 1);
+      }
       const dw = 150;
       const dx = x + (w - dw) / 2;
       const dy = y + 120;
-      frame();
-      if (kind === 'door') {
+      if (kind === 'door' || kind === 'doorHide') {
+        frame();
+      }
+      if (kind !== 'doorHide' && kind !== 'doorAdobe') {
         boards(s, [dx, dy, dw, yb - dy], 30, '#7a4e2a');
         strap(s, dx, dy + 70, dx + dw, dy + 70, 20);
         strap(s, dx, yb - 80, dx + dw, yb - 80, 20);
@@ -862,40 +929,26 @@ function bay(s, kind) {
       break;
     case 'planks':
     case 'planksWin':
-      boards(s, [x, y, w, h], 40, '#c8b8a0');
-      mask(s, true, c => c.rect(x, y, w, h));
-      // battens over the joints
-      for (let bx = x; bx <= xr; bx += w / 3) {
-        s.g.fillStyle = 'rgba(0,0,0,0.3)';
-        s.g.fillRect(bx + 2, y, 6, h);
-      }
-      timber(s, x, y + 50, xr, y + 50, 24, '#5a3a20');
-      timber(s, x, yb - 60, xr, yb - 60, 24, '#5a3a20');
+      plankWall(s, [x, y, w, h]);
       if (kind === 'planksWin') {
         windowAt(s, x + w / 2, wy0 + 20, 90, 110, null, '#6a4a2a');
       }
       break;
     case 'logs':
     case 'logsWin':
-      for (let ly = y - 10; ly < yb; ly += 46) {
-        s.g.save();
-        s.g.translate(x, ly);
-        grain(s, w, 46, shade('#b0a088', 0.9 + r() * 0.2), 1.6);
-        s.g.restore();
-      }
-      mask(s, true, c => c.rect(x, y, w, h));
-      // moss and clay in the gaps
-      for (let ly = y - 10; ly < yb; ly += 46) {
-        strokes(s, [x, ly - 4, w, 8], 14, 14, 4, 0, ['#6a5a40', '#4a5a2a'], 0.6);
-      }
+      logWall(s, [x, y, w, h]);
       if (kind === 'logsWin') {
         windowAt(s, x + w / 2, wy0 + 20, 90, 120, '#6a4a2a');
       }
       break;
     case 'stone':
     case 'stoneWin':
+    case 'stoneSlit':
       stones(s, [x, y, w, h], 64);
       if (kind === 'stoneWin') {
+        windowAt(s, x + w / 2, wy0 + 10, 96, 130, '#7a3020');
+      }
+      if (kind === 'stoneSlit') {
         // an arched slit
         s.g.fillStyle = '#140c08';
         s.g.beginPath();
@@ -1049,7 +1102,7 @@ function thatch(s, box) {
 function shingles(s, box) {
   const {g, r} = s;
   const [x, y, w, h] = box;
-  g.fillStyle = '#5a4430';
+  g.fillStyle = '#4a3828';
   g.fillRect(x, y, w, h);
   for (let row = y - 30; row < y + h; row += 56) {
     let col = x - r() * 40;
@@ -1058,9 +1111,69 @@ function shingles(s, box) {
       g.save();
       g.translate(col, row + 80);
       g.rotate(-Math.PI / 2);
-      grain(s, 80, sw - 3, shade('#c0aa88', 0.8 + r() * 0.35), 1.2);
+      grain(s, 80, sw - 3, shade('#e0ccb0', 0.8 + r() * 0.3), 1.4);
       g.restore();
       col += sw;
+    }
+  }
+  mask(s, true, c => c.rect(x, y, w, h));
+}
+
+/**
+ * Overlapping rounded scales of hardened hide, in staggered rows that
+ * repeat seamlessly, light enough to be tinted.
+ * @param {!Object} s
+ * @param {!Array<number>} box
+ */
+function scales(s, box) {
+  const {g, r} = s;
+  const [x, y, w, h] = box;
+  g.fillStyle = '#5a4040';
+  g.fillRect(x, y, w, h);
+  const sw = 64;
+  const sh = 64;
+  // rows from the top down so each row lies over the one above
+  for (let row = -1; row <= h / sh; row++) {
+    const top = y + row * sh;
+    const shift = row % 2 ? sw / 2 : 0;
+    for (let col = -1; col <= w / sw; col++) {
+      const cx = x + col * sw + shift + sw / 2;
+      const v = 0.88 + r() * 0.2;
+      const path = c => {
+        c.beginPath();
+        c.moveTo(cx - sw / 2 - 2, top - sh * 0.4);
+        c.lineTo(cx - sw / 2 - 2, top + sh * 0.55);
+        c.bezierCurveTo(cx - sw / 2, top + sh * 1.15, cx + sw / 2, top + sh * 1.15, cx + sw / 2 + 2, top + sh * 0.55);
+        c.lineTo(cx + sw / 2 + 2, top - sh * 0.4);
+        c.closePath();
+      };
+      const fill = g.createLinearGradient(0, top, 0, top + sh);
+      fill.addColorStop(0, shade('#9a8888', v));
+      fill.addColorStop(0.55, shade('#e0d0c8', v));
+      fill.addColorStop(1, shade('#f4e8e0', v));
+      g.fillStyle = fill;
+      path(g);
+      g.fill();
+      g.save();
+      g.clip();
+      dabs(s, [cx - sw / 2, top, sw, sh], 10, 2, 7, ['#b8a0a0', '#fff4f0', '#a08888'], 0.3);
+      if (r() < 0.25) {
+        crack(s, cx - 10 + r() * 20, top + sh * 0.6, 20, Math.PI / 2 + (r() - 0.5), 'rgba(60,30,30,0.6)');
+      }
+      g.restore();
+      // dark crevice under the rim, bright rim on top of it
+      g.lineWidth = 5;
+      g.strokeStyle = 'rgba(40,16,16,0.85)';
+      g.beginPath();
+      g.moveTo(cx - sw / 2, top + sh * 0.55);
+      g.bezierCurveTo(cx - sw / 2, top + sh * 1.15, cx + sw / 2, top + sh * 1.15, cx + sw / 2, top + sh * 0.55);
+      g.stroke();
+      g.lineWidth = 2.5;
+      g.strokeStyle = 'rgba(255,248,240,0.7)';
+      g.beginPath();
+      g.moveTo(cx - sw / 2 + 5, top + sh * 0.58);
+      g.bezierCurveTo(cx - sw / 2 + 5, top + sh * 1.06, cx + sw / 2 - 5, top + sh * 1.06, cx + sw / 2 - 5, top + sh * 0.58);
+      g.stroke();
     }
   }
   mask(s, true, c => c.rect(x, y, w, h));
@@ -1296,7 +1409,11 @@ function paintThings() {
   clip(s, rect);
   shingles(s, rect);
   done(s);
-  rect = place(s, 'stone', 512, 512);
+  rect = place(s, 'scales', 512, 512);
+  clip(s, rect);
+  scales(s, rect);
+  done(s);
+  rect = place(s, 'rock', 512, 512);
   clip(s, rect);
   stones(s, rect, 64);
   done(s);
@@ -1459,7 +1576,8 @@ function paintWalls() {
   for (const kind of [
     'plain', 'brace', 'cross', 'mann', 'curved', 'winRed', 'winWood', 'winShut',
     'winCross', 'door', 'doorHide', 'barn', 'attic', 'atticWin', 'adobe', 'adobeWin',
-    'planks', 'planksWin', 'logs', 'logsWin', 'stone', 'stoneWin',
+    'planks', 'planksWin', 'logs', 'logsWin', 'stone', 'stoneWin', 'stoneSlit',
+    'doorStone', 'doorLogs', 'doorPlanks', 'doorAdobe',
   ]) {
     bay(s, kind);
   }
@@ -1500,5 +1618,10 @@ function textureOf(s) {
 export function paintAtlases() {
   const w = paintWalls();
   const t = paintThings();
+  for (const name in t.tiles) {
+    if (name in w.tiles) {
+      throw new Error(`tile ${name} is in both atlases`);
+    }
+  }
   return {walls: textureOf(w), things: textureOf(t), tile: {...w.tiles, ...t.tiles}, canvases: [w.g.canvas, t.g.canvas]};
 }
