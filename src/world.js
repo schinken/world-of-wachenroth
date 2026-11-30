@@ -19,7 +19,7 @@ const TAU = Math.PI * 2;
 // The hills look this many times as steep as they are.
 const STEEP = 2;
 // One ground vertex every STEP metres; PAD metres of mountains ring the map.
-const STEP = 5;
+const STEP = 2.5;
 const PAD = 520;
 const X0 = -PAD;
 const Y0 = -PAD;
@@ -1017,7 +1017,7 @@ function data(px) {
 function hollows() {
   const w = NX + 1;
   const h = NY + 1;
-  const r = 4;
+  const r = Math.round(20 / STEP);
   const tmp = new Float32Array(w * h);
   const out = new Float32Array(w * h);
   for (let j = 0; j < h; j++) {
