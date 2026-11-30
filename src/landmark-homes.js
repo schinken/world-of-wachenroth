@@ -303,7 +303,7 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
       const mid = (b0 + b1) / 2;
       const ex = D(F, du * 0.74, dv * 0.74);
       const ez = [out[0] * 0.07, 0, out[2] * 0.07];
-      for (const [t, h, k] of [[0.235, 0.05, 1], [0.81, 0.045, 1.05]]) {
+      for (const [t, h, k] of [[0.245, 0.05, 0.95], [0.875, 0.045, 1]]) {
         const c = at(mid, z0 + (z1 - z0) * t);
         boxH(m, [c[0] + ez[0], c[1], c[2] + ez[2]], ex.map(v => v * k), [0, h, 0], ez, 'sand', WHITE, 1);
       }
@@ -533,6 +533,9 @@ function rathaus(b, K) {
   sandstone(K, F);
   mansard(K, F);
   rathausTrim(K, F);
+  // the arms of Wachenroth on a long cloth in the hall, facing the door
+  const zb = TH_G0 + 0.7;
+  quadH(K.low, P(F, TH_AXES[3] + 0.75, DD - 0.3, zb), P(F, TH_AXES[3] - 0.75, DD - 0.3, zb), P(F, TH_AXES[3] - 0.75, DD - 0.3, zb + 2.6), P(F, TH_AXES[3] + 0.75, DD - 0.3, zb + 2.6), 'armsBanner');
   // walk in by the door; the hall leaves out the passage
   const q = ring(F, [[TH_PASS.u, 0], [L, 0], [L, DD], [0, DD], [0, TH_PASS.v], [TH_PASS.u, TH_PASS.v]]);
   b.door = doorOn(q, M(F, ...door), 1.6);
@@ -878,9 +881,11 @@ function rathausTrim(K, F) {
   }
   // war banners on poles and fire bowls flanking the steps
   for (const sgn of [-1, 1]) {
-    warBanner(t, F, TH_AXES[3] + sgn * 3.2, -2.4, sgn);
     fireBowl(K, F, TH_AXES[3] + sgn * 1.75, -1.15);
   }
+  // war banners at the corners of the square, leaving the front free
+  warBanner(t, F, -1.6, -3.6, -1);
+  warBanner(t, F, TH.L + 1.6, -3.6, 1);
   // a bench east of the steps, the post box by the east corner
   bench(t, F, 14.8, -0.55);
   box(t, P(F, 20.15, -0.14, 1.25), D(F, 0.22, 0), [0, 0.22, 0], D(F, 0, 0.1), 'white', lin('#f0c020'), 'white');
@@ -1228,6 +1233,9 @@ function floHouse(b, K) {
     quadH(K.up, P(F, ...a, z), P(F, ...c, z), P(F, ...c, z + 2.0), P(F, ...a, z + 2.0), 'modWin', tint, 0.95, [0.1, 0.15, 0.9, 1]);
   }
   hqDoor(K, F, tint, sh);
+  // Flo's map of the village on the wall inside, opposite the door
+  const zm = HQ_G0 + 0.55;
+  quadH(K.low, P(F, 4.5, 11.35 - 0.3, zm), P(F, 3.1, 11.35 - 0.3, zm), P(F, 3.1, 11.35 - 0.3, zm + 0.93), P(F, 4.5, 11.35 - 0.3, zm + 0.93), 'villageMap');
   hqYard(K, F);
   // walk in by the door
   const q = ring(F, ol);

@@ -10,6 +10,7 @@
  */
 
 import * as THREE from 'three';
+import {MAP} from '../map.js';
 import {rng} from './world.js';
 
 const S = 2048;
@@ -452,11 +453,11 @@ function earFrame(s, x, y, w, h, f) {
 function rathausWindow(s, name, grille) {
   const [x, y, w, h] = place(s, name, 320, 384);
   plaster(s, [x, y, w, h]);
-  // window 1.1 m wide in a 2.7 m bay: the bay maps 320 px to 2.7 m
-  const ww = 132;
-  const wh = 196;
+  // a tall window, 0.95 by 1.8 m in a bay of 2.6 by 3.2 m
+  const ww = 118;
+  const wh = 214;
   const wx = x + (w - ww) / 2;
-  const wy = y + 92;
+  const wy = y + 70;
   s.g.fillStyle = '#20160e';
   s.g.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);
   casement(s, wx, wy, ww, wh);
@@ -475,7 +476,98 @@ function rathausWindow(s, name, grille) {
   s.g.fillRect(wx, wy, ww, 10);
   s.g.fillRect(wx, wy, 8, wh);
   earFrame(s, wx, wy, ww, wh, 18);
-  apron(s, wx + ww / 2, wy + wh + 15, ww + 30, 62);
+  apron(s, wx + ww / 2, wy + wh + 15, ww + 30, 60);
+  done(s);
+}
+
+/**
+ * A long cloth with Wachenroth's arms, for the hall of the Rathaus.
+ * @param {!Object} s
+ */
+function armsBanner(s) {
+  const [x, y, w, h] = place(s, 'armsBanner', 256, 448);
+  const {g, r} = s;
+  g.fillStyle = '#9a1c14';
+  g.fillRect(x, y, w, h);
+  strokes(s, [x, y, w, h], 300, 50, 3, Math.PI / 2, ['#b02a1e', '#7a1410', '#a82418'], 0.4);
+  for (let k = 0; k < 4; k++) {
+    const fx = x + ((k + 0.5) / 4) * w + (r() - 0.5) * 16;
+    const fold = g.createLinearGradient(fx - 24, 0, fx + 24, 0);
+    fold.addColorStop(0, 'rgba(0,0,0,0)');
+    fold.addColorStop(0.5, 'rgba(40,10,6,0.35)');
+    fold.addColorStop(1, 'rgba(255,220,200,0.1)');
+    g.fillStyle = fold;
+    g.fillRect(fx - 24, y, 48, h);
+  }
+  g.strokeStyle = '#d8a838';
+  g.lineWidth = 10;
+  g.strokeRect(x + 16, y + 16, w - 32, h - 32);
+  arms(s, x + w / 2, y + h * 0.42, 96);
+  mask(s, false, c => c.rect(x, y, w, h));
+  done(s);
+}
+
+/**
+ * A parchment map of Wachenroth, its streets and brook drawn from the map.
+ * @param {!Object} s
+ * @param {!Object} map MAP.
+ */
+function villageMap(s, map) {
+  const [x, y, w, h] = place(s, 'villageMap', 384, 256);
+  const {g} = s;
+  const fill = g.createRadialGradient(x + w / 2, y + h / 2, 20, x + w / 2, y + h / 2, w * 0.7);
+  fill.addColorStop(0, '#f0dcb0');
+  fill.addColorStop(1, '#b88c58');
+  g.fillStyle = fill;
+  g.fillRect(x, y, w, h);
+  dabs(s, [x, y, w, h], 120, 2, 10, ['#c8a070', '#e8d0a0', '#a07848'], 0.25);
+  // the village centre, from the Rathaus to Flo's house
+  const [mx0, my0, mx1, my1] = [1250, 300, 2000, 1160];
+  const k = Math.min(w / (mx1 - mx0), h / (my1 - my0)) * 0.95;
+  const px = (mx, my) => [x + w / 2 + (mx - (mx0 + mx1) / 2) * k, y + h / 2 + (my - (my0 + my1) / 2) * k];
+  g.save();
+  g.beginPath();
+  g.rect(x + 8, y + 8, w - 16, h - 16);
+  g.clip();
+  g.lineCap = g.lineJoin = 'round';
+  for (const road of map.roads) {
+    const water = ['river', 'stream', 'drain', 'ditch'].includes(road.t);
+    if (road.t === 'track' || road.t === 'path') {
+      continue;
+    }
+    g.strokeStyle = water ? 'rgba(40,90,140,0.8)' : 'rgba(70,40,20,0.85)';
+    g.lineWidth = water ? 2.5 : Math.max(1.2, road.w * k * 0.9);
+    g.beginPath();
+    for (let i = 0; i < road.p.length; i += 2) {
+      g[i ? 'lineTo' : 'moveTo'](...px(road.p[i], road.p[i + 1]));
+    }
+    g.stroke();
+  }
+  g.fillStyle = 'rgba(90,50,30,0.55)';
+  for (const b of map.buildings) {
+    g.beginPath();
+    for (let i = 0; i < b.p.length; i += 2) {
+      g[i ? 'lineTo' : 'moveTo'](...px(b.p[i], b.p[i + 1]));
+    }
+    g.fill();
+  }
+  // red marks: the Rathaus and Flo's house
+  for (const [mx, my] of [map.pois.townhall, map.pois.hq]) {
+    const [cx, cy] = px(mx, my);
+    g.strokeStyle = '#b01810';
+    g.lineWidth = 4;
+    g.beginPath();
+    g.moveTo(cx - 8, cy - 8);
+    g.lineTo(cx + 8, cy + 8);
+    g.moveTo(cx + 8, cy - 8);
+    g.lineTo(cx - 8, cy + 8);
+    g.stroke();
+  }
+  g.restore();
+  g.strokeStyle = '#5a3a1e';
+  g.lineWidth = 6;
+  g.strokeRect(x + 3, y + 3, w - 6, h - 6);
+  mask(s, false, c => c.rect(x, y, w, h));
   done(s);
 }
 
@@ -1083,6 +1175,8 @@ function notices(s) {
  */
 export function paintHomes() {
   const s = surface();
+  armsBanner(s);
+  villageMap(s, MAP);
   beaverTails(s);
   slates(s);
   rathausWindow(s, 'thWin', false);
