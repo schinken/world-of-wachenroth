@@ -1495,6 +1495,10 @@ function chatPool(a, b) {
  */
 function startChats(close) {
   for (const a of close) {
+    if (a.mode === 'walk' && a.chatIn <= 0 && a.dist < 30) {
+      greetPassing(a, close);
+      continue;
+    }
     if (a.talk || a.mode !== 'stay' || a.chatIn > 0 || a.play || a.dist > 40) {
       continue;
     }
@@ -1516,6 +1520,31 @@ function startChats(close) {
     a.chatIn = 25 + rand() * 30;
   }
 }
+
+/**
+ * Two villagers passing each other say hello without stopping.
+ * @param {!Object} a Walking.
+ * @param {!Array<!Object>} close
+ */
+function greetPassing(a, close) {
+  for (const b of close) {
+    if (b === a || b.mode !== 'walk' || b.chatIn > 0 || dist(a, b) > 2.5) {
+      continue;
+    }
+    const pool = chatPool(a, b);
+    if (pool !== CHATS.villager && pool !== CHATS.club) {
+      continue;
+    }
+    say(a, pick(PASSING));
+    a.chatIn = b.chatIn = 40 + rand() * 30;
+    b.passReply = 1.2;
+    b.replyTo = true;
+    return;
+  }
+}
+
+// What villagers say passing each other.
+const PASSING = ['Servus!', 'Grüß Gott!', 'Griaß di!', 'Ade!', 'Na?', 'Servus, wie geht\'s?'];
 
 /**
  * Says the next line of a conversation when it is time.
@@ -1576,6 +1605,10 @@ function chatter(a, dt, me) {
   a.helloIn -= dt;
   a.waveT -= dt;
   a.attend = (a.attend || 0) - dt;
+  if (a.replyTo && (a.passReply -= dt) <= 0) {
+    a.replyTo = false;
+    say(a, pick(PASSING));
+  }
   if (a.talk) {
     return;
   }
