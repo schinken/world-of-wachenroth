@@ -647,6 +647,18 @@ function styleOf(b, r) {
       H.ground = H.upper = H.gable = 'adobe';
       H.post = 'log';
   }
+  if (b.enter && b.k === 'h') {
+    // the great houses: stone below, a rich timber frame above
+    H.ground = 'stone';
+    H.upper = H.gable = 'fach';
+    H.deco = pick(['mann', 'curved'], r);
+    H.winEvery = 1;
+    H.jetty = 0.25;
+    H.post = 'postIron';
+    H.flowers = true;
+    H.tusks = true;
+    H.roof = b.enter === 'townhall' || b.enter === 'hq' ? 'scales' : 'hide';
+  }
   if (H.roof === 'scales') {
     H.hides = pick([HIDES.r, HIDES.r, HIDES.o, HIDES.d], r);
   }
@@ -855,11 +867,15 @@ function walls(L, b, q, R, H, F, front, r) {
     for (let z = top, g = -1; z < peak - 0.05; z += F.sh, g--) {
       rows.push({z0: z, k: g, gable: true});
     }
+    const keep = H.d;
     for (const row of rows) {
       const off = H.jetty * (row.gable ? F.n - 1 : row.k);
       const z1 = row.z0 + F.sh;
       const fam = row.gable ? H.gable : row.k === 0 ? H.ground : H.upper;
       const out = row.k === 0 ? L.low : L.up;
+      if (b.enter) {
+        H.d = out.t;
+      }
       const tint = tintOf(H, fam);
       for (let j = 0; j < nb; j++) {
         const s0 = j === 0 ? -off * reach[i] : cols[j];
@@ -913,6 +929,7 @@ function walls(L, b, q, R, H, F, front, r) {
         }
       }
     }
+    H.d = keep;
   }
   corners(L, q, R, H, F, reach);
 }
@@ -1638,6 +1655,7 @@ function building(L, b, r) {
   if (b.enter) {
     b.walls = wallSegments(q, b.door);
     b.open = true;
+    b.R = R;
     b.F = F;
     b.q = q;
   }
@@ -1918,7 +1936,7 @@ export function update(x, y) {
   for (const o of OPEN) {
     const b = o.b;
     const hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
-      (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < b.top && pip(eye.x, eye.z, b.p));
+      (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < roofZ(b.R, eye.x, eye.z) + 0.4 && pip(eye.x, eye.z, b.p));
     o.up.visible = !hit;
     if (hit) {
       inside = b;
