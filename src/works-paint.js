@@ -494,6 +494,16 @@ function cladding() {
   dabs(b, 70, 4, 18, ['#c8c8c0', '#ffffff'], 0.16);
   streaks(b, 22, '#6a6a64', 0.22, 4);
   streaks(b, 5, '#9a5a2a', 0.3, 3);
+  // rain off the fascia: long dark tracks from the very top
+  for (let i = 0; i < 9; i++) {
+    const sx = x + P.r() * w;
+    const len = h * (0.3 + P.r() * 0.6);
+    const grad = P.g.createLinearGradient(0, y, 0, y + len);
+    grad.addColorStop(0, 'rgba(70,66,58,0.35)');
+    grad.addColorStop(1, 'rgba(70,66,58,0)');
+    P.g.fillStyle = grad;
+    P.g.fillRect(sx, y, 3 + P.r() * 6, len);
+  }
   // fixings in two rows
   for (const yy of [y + 8, y + h * 0.5]) {
     for (let i = 0; i < w; i += 16) {

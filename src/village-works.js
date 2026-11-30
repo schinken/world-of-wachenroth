@@ -509,6 +509,15 @@ function hallWalls(p, q, base, top, cuts, o) {
         }
       }
     }
+    // a pipe runs along the long walls that look onto the yards, on brackets
+    if (o.big && gates.size && o.ribbon) {
+      const zp = o.ribbon + 1.5;
+      rod(p.detail, wp(E, 0.8, 0.6, zp), wp(E, E.len - 0.8, 0.6, zp), 0.3, 0.3, 6, 'iron', lin('#7a8696'));
+      for (let k = 1; k < nb; k++) {
+        bar(p.detail, wp(E, k * bw + 0.45, 0.25, zp - 0.2), wp(E, k * bw + 0.45, 0.6, zp - 0.2), 0.08, 'iron', lin(IRON));
+        rod(p.detail, wp(E, k * bw + 0.45, 0.6, zp - 0.2), wp(E, k * bw + 0.45, 0.6, zp + 0.2), 0.38, 0.38, 6, 'brass');
+      }
+    }
     // pillars between the bays, a heavier one at the corner
     for (let k = 0; k < nb; k++) {
       const s = k * bw;
