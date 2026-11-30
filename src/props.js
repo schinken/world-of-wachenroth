@@ -16,14 +16,24 @@ import {MAP} from '../map.js';
 import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
 import {H, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, pip, rng} from './world.js';
 import {NPCS} from './quests.js';
+import {VILLAGE_CLUTTER, VILLAGE_KINDS, dress, villageProp} from './prop-village.js';
 
 const TAU = Math.PI * 2;
 // Tiles that hold one picture rather than a repeating pattern.
-const PICTURES = [T.RINGS, T.CRATE, T.TOTEM, T.TOTEM_B, T.DRUM, T.SHIELD, T.BANNER, T.SKULL, T.POST];
+const PICTURES = [
+  T.RINGS, T.CRATE, T.TOTEM, T.TOTEM_B, T.DRUM, T.SHIELD, T.BANNER, T.SKULL, T.POST,
+  T.HAY_END, T.SIGNS, T.MARTERL, T.MILESTONE, T.OUTHOUSE, T.PENNANT, T.WHEEL, T.NAMES_A, T.NAMES_B, T.KEG,
+];
 const WHITE = [1, 1, 1];
 // While true the kit builds the far version of a prop: fewer sides, coarser
 // paths and balls, no ropes and lashings.
 let LOW = false;
+
+/**
+ * Whether the far version is being built.
+ * @return {boolean}
+ */
+const isLow = () => LOW;
 
 /**
  * The sides of a ring: few for thin parts, fewer still in the far version.
@@ -870,7 +880,7 @@ function haystack(b, seed) {
 function bale(b, m) {
   const s = bag();
   box(s, new THREE.Matrix4(), 1.1, 0.5, 0.6, T.STRAW);
-  for (const x of [-0.3, 0.3]) {
+  for (const x of LOW ? [] : [-0.3, 0.3]) {
     box(s, at(x, -0.01, 0), 0.05, 0.52, 0.62, T.ROPE);
   }
   put(b, s, m);
@@ -2116,6 +2126,7 @@ const KINDS = [
   ['woodpile', 3],
   ['grave', 3],
   ['banner', 1],
+  ...VILLAGE_KINDS,
 ];
 
 const TEMPLATES = new Map();
@@ -2274,6 +2285,8 @@ function template(name, v, low = false) {
     case 'banner':
       bannerParts(b);
       break;
+    default:
+      villageProp(name, v, b, seed);
   }
   LOW = false;
   const t = {b, f};
@@ -2321,6 +2334,7 @@ const CLUTTER = [
   ['stump', 150],
   ['grave', 150],
   ['fencePost', 180],
+  ...VILLAGE_CLUTTER,
 ];
 // Ground below a prop's origin, in its own space: rocks are sunk a little.
 const SUNK = [['rock', 0.25], ['boulder', 0.25]];
@@ -3280,14 +3294,14 @@ function lanterns(r) {
       const len = Math.hypot(dx, dy);
       while (next < walked + len) {
         const s = next - walked;
-        next += 32 + r() * 16;
+        next += 22 + r() * 12;
         const nx = -dy / len;
         const ny = dx / len;
         const x = road.p[i] + (dx * s) / len + nx * side * (road.w / 2 + 1.1);
         const y = road.p[i + 1] + (dy * s) / len + ny * side * (road.w / 2 + 1.1);
         side = -side;
         if (built(x, y) && free(x, y, 0.4, 0.3)) {
-          place('lanternPost', (i / 2) % 2, x, y, along(nx * side, ny * side), 1, null, 0.08);
+          place('streetLamp', (i / 2) % 2, x, y, along(nx * side, ny * side), 1, null, 0.04);
           claim(x, y, 0.4);
           fileTrunk(x, y, 0.15);
         }
@@ -3391,7 +3405,12 @@ function fences(r) {
         place('fencePost', Math.floor(r() * 4), x, y, r() * TAU);
         claim(x, y, 0.2);
         fileTrunk(x, y, 0.15);
-        if (prev && Math.hypot(prev[0] - x, prev[2] - y) < 4.5) {
+        const gap = prev ? Math.hypot(prev[0] - x, prev[2] - y) : 9;
+        if (gap < 4.5 && hash(Math.round(x), Math.round(y)) < 0.07) {
+          // a gate or a stile in place of the rails
+          const [mx, my] = [(prev[0] + x) / 2, (prev[2] + y) / 2];
+          place('gate', Math.floor(hash(Math.round(y), Math.round(x)) * 3), mx, my, along(x - prev[0], y - prev[2]), [gap / 3, 1, 1]);
+        } else if (gap < 4.5) {
           for (const h of [0.45, 0.95]) {
             const [p0, p1, c] = [prev[1] + h + (r() - 0.5) * 0.08, g + h + (r() - 0.5) * 0.08, tint('#ffffff', 0.85 + r() * 0.25)];
             const [px, pz] = [prev[0], prev[2]];
@@ -3816,8 +3835,10 @@ export function build(scene) {
   const t0 = performance.now();
   survey();
   findBridges();
-  const givers = NPCS.map(d => freeSpot(...POI[d.poi], 1.5));
+  const givers = NPCS.map(d => freeSpot(...(d.at || POI[d.poi]), 1.5));
   npcSpots = givers.flatMap(([x, y]) => [[x, y, 3.5], [x + 2.5, y + 1, 1.5], [x - 2.5, y - 1.5, 1.5]]);
+  // kept clear for others: a villager on the main road, the sword in the rock
+  npcSpots.push([1462, 948, 4], [1600, 150, 6]);
   BRIDGES.forEach((d, i) => {
     onSpot(d.x, d.y, 900, b => bridge(b, d, 13 + i));
     claim(d.x, d.y, d.span / 2 + 1);
@@ -3835,6 +3856,7 @@ export function build(scene) {
   roostTower();
   signposts();
   lanterns(r);
+  dress(rng(23));
   cemetery(r);
   yards(r);
   fences(r);
@@ -3848,6 +3870,12 @@ export function build(scene) {
 }
 
 export const STATS = {};
+
+// The kit and the placing, for prop-village.js.
+export {
+  WHITE, along, at, bag, bale, barrelBucket, beam, blob, box, built, claim, crate, face, facing, free, isLow, lantern, lathe,
+  log, nearestRoad, onSpot, place, pointsIn, put, roadGap, rope, sack, sweep, tint,
+};
 // Where each kind of prop stands, for finding them again.
 export const SPOTS = {};
 

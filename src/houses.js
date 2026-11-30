@@ -19,7 +19,7 @@ import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
 import {GLOW, WHITE, barrel, beam, box, clipHalf, curve, flame, flicker, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {furnish, inset} from './interiors.js';
-import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
+import {clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
 // Sides of rods that look this way are left out.
@@ -973,6 +973,11 @@ function walls(L, b, q, R, H, F, front, r) {
     if (isFront) {
       door = b.enter ? cols.findIndex(c => c > len / 2 - 0.1) - 1 : nb >> 1;
       b.door = {s0: cols[door], s1: cols[door + 1], A, dir, nrm, len, edge: i};
+      // keep the way to the door free: 3 m out, as wide as the doorway
+      const mid = (cols[door] + cols[door + 1]) / 2;
+      for (const out of [1.2, 2.6]) {
+        fileDoor(A[0] + dir[0] * mid + nrm[0] * out, A[1] + dir[1] * mid + nrm[1] * out, 1.4);
+      }
     }
     const top = F.base + F.n * F.sh;
     const lines = roofLine(R, A, dir, nrm, H.jetty * (F.n - 1), -1, len + 1);
@@ -1880,9 +1885,13 @@ function building(L, b, r) {
     if (len < (b.enter ? 4 : H.hut ? 1 : 2.6)) {
       continue;
     }
-    const mx = (A[0] + B[0]) / 2 + ((B[1] - A[1]) / len) * 4;
-    const my = (A[1] + B[1]) / 2 - ((B[0] - A[0]) / len) * 4;
-    const d = roadDist(mx, my) - len * 0.15;
+    const nx = (B[1] - A[1]) / len;
+    const ny = -(B[0] - A[0]) / len;
+    const mx = (A[0] + B[0]) / 2 + nx * 4;
+    const my = (A[1] + B[1]) / 2 + ny * 4;
+    // a door must not open against the next building
+    const shut = [1.2, 2.6].some(out => otherAt(b, (A[0] + B[0]) / 2 + nx * out, (A[1] + B[1]) / 2 + ny * out));
+    const d = roadDist(mx, my) - len * 0.15 + (shut ? 1000 : 0);
     if (d < best) {
       best = d;
       front = i;
@@ -2348,6 +2357,34 @@ export function build(scene) {
   const tris = {};
   group.traverse(o => o.isMesh && (tris[o.name] = (tris[o.name] || 0) + o.geometry.attributes.position.count / 3));
   console.log(`houses: ${CHUNKS.length} chunks, triangles ${JSON.stringify(tris)}`);
+}
+
+// Building outlines in buckets of 32 m, to tell whether a door would open
+// against another building.
+const OUTLINES = new Map();
+
+/**
+ * Whether a point lies inside a building other than b.
+ * @param {!Object} b
+ * @param {number} x
+ * @param {number} y
+ * @return {boolean}
+ */
+function otherAt(b, x, y) {
+  if (!OUTLINES.size) {
+    for (const o of MAP.buildings) {
+      const xs = o.p.filter((_, i) => i % 2 === 0);
+      const ys = o.p.filter((_, i) => i % 2 === 1);
+      for (let j = Math.floor(Math.min(...ys) / 32); j <= Math.floor(Math.max(...ys) / 32); j++) {
+        for (let i = Math.floor(Math.min(...xs) / 32); i <= Math.floor(Math.max(...xs) / 32); i++) {
+          const k = i * 4096 + j;
+          OUTLINES.set(k, [...(OUTLINES.get(k) || []), o]);
+        }
+      }
+    }
+  }
+  const list = OUTLINES.get(Math.floor(x / 32) * 4096 + Math.floor(y / 32)) || [];
+  return list.some(o => o !== b && pip(x, y, o.p));
 }
 
 /**

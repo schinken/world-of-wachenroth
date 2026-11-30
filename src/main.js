@@ -117,14 +117,15 @@ let log = Q.newLog();
 scene.add(me.model.root);
 
 const maxHp = level => 80 + 25 * level;
-const weapon = () => [8 + 3 * me.level, 12 + 4 * me.level];
+// The Sword of a Thousand Truths hits half as hard again.
+const weapon = () => [8 + 3 * me.level, 12 + 4 * me.level].map(v => Math.round(v * (log.done.includes('schwert') ? 1.5 : 1)));
 const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
 // ------------------------------------------------------------ villagers
 
 const flames = [];
 const npcs = Q.NPCS.map(d => {
-  const [x, y] = world.freeSpot(...POI[d.poi], 1.5);
+  const [x, y] = world.freeSpot(...(d.at || POI[d.poi]), 1.5);
   const model = makeVillager(d.look);
   scene.add(model.root);
   const [bx, by] = world.freeSpot(x + 2.5, y + 1, 0.6);
@@ -133,7 +134,7 @@ const npcs = Q.NPCS.map(d => {
   const fire = brazier(fx, fy);
   flames.push(fire.userData.flame);
   scene.add(fire);
-  const npc = {...d, x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
+  const npc = {...d, poi: d.poi || 'street', x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
   model.root.userData.owner = npc;
   return npc;
 });
@@ -219,6 +220,10 @@ for (const den of DENS) {
 const ITEM_DENS = [
   {what: 'sheaf', x: 955, y: 1040, r: 55, n: 12},
   {what: 'carp', x: 1153, y: 1561, r: 0, n: 6},
+  // the kegs the drinks lorry lost in the bend by the drinks market
+  {what: 'keg', x: 1860, y: 1313, r: 30, n: 8},
+  // the sword in the stone, among the wolves
+  {what: 'sword', x: 1600, y: 150, r: 0, n: 1},
 ];
 
 /**
@@ -240,6 +245,89 @@ function sheaf() {
   band.position.y = 0.55;
   g.add(band);
   return g;
+}
+
+/**
+ * A lost beer keg, lying on its side or standing.
+ * @return {!THREE.Group}
+ */
+function keg() {
+  const g = new THREE.Group();
+  const wood = new THREE.MeshLambertMaterial({color: '#8a5a32'});
+  const iron = new THREE.MeshLambertMaterial({color: '#3a3a40'});
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.7, 8), wood);
+  for (const y of [-0.22, 0.22]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.335, 0.07, 8), iron);
+    band.position.y = y;
+    body.add(band);
+  }
+  const lying = Math.random() < 0.6;
+  body.rotation.z = lying ? Math.PI / 2 : 0;
+  body.position.y = lying ? 0.32 : 0.35;
+  body.castShadow = true;
+  g.add(body);
+  return g;
+}
+
+/**
+ * A glowing sword stuck in a rock.
+ * @return {!THREE.Group}
+ */
+function swordInStone() {
+  const g = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshLambertMaterial({color: '#7a7268', flatShading: true}));
+  rock.scale.set(1.2, 0.7, 1);
+  rock.position.y = 0.3;
+  const glow = new THREE.MeshLambertMaterial({color: '#cfe8ff', emissive: '#4a7aff', emissiveIntensity: 0.8});
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.04), glow);
+  blade.position.y = 1.2;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.12), new THREE.MeshLambertMaterial({color: '#d8a830', emissive: '#4a3000'}));
+  guard.position.y = 1.95;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6), new THREE.MeshLambertMaterial({color: '#5a2a8a'}));
+  grip.position.y = 2.2;
+  const knob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), guard.material);
+  knob.position.y = 2.45;
+  for (const m of [rock, blade, guard, grip, knob]) {
+    m.castShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
+/**
+ * The model of a thing to gather.
+ * @param {string} what
+ * @return {!THREE.Group}
+ */
+function itemModel(what) {
+  switch (what) {
+    case 'carp':
+      return bubbles();
+    case 'keg':
+      return keg();
+    case 'sword':
+      return swordInStone();
+    default:
+      return sheaf();
+  }
+}
+
+/**
+ * The name of a thing to gather.
+ * @param {string} what
+ * @return {string}
+ */
+function itemName(what) {
+  switch (what) {
+    case 'carp':
+      return 'Karpfenschwarm';
+    case 'keg':
+      return 'Bierfässla';
+    case 'sword':
+      return 'Schwert der tausend Wahrheiten';
+    default:
+      return 'Weizengarbe';
+  }
 }
 
 /**
@@ -351,8 +439,8 @@ for (const den of ITEM_DENS) {
     } else {
       [x, y] = inDen(den);
     }
-    const model = den.what === 'carp' ? bubbles() : sheaf();
-    const item = {what: den.what, x, y, model, away: 0, name: den.what === 'carp' ? 'Karpfenschwarm' : 'Weizengarbe'};
+    const model = itemModel(den.what);
+    const item = {what: den.what, x, y, model, away: 0, name: itemName(den.what)};
     model.position.set(x, groundAt(x, y), y);
     model.rotation.y = Math.random() * TAU;
     model.userData.owner = item;
@@ -458,6 +546,9 @@ addEventListener('keydown', e => {
     case 'Tab':
       e.preventDefault();
       targetNearest();
+      break;
+    case 'KeyG':
+      hud.roster(inGuild() ? Q.GUILD : null);
       break;
     case 'KeyF':
       interactNearest();
@@ -704,6 +795,9 @@ function gainXp(n) {
     me.maxHp = maxHp(me.level);
     me.hp = me.maxHp;
     hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
+    if (inGuild()) {
+      setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
+    }
     hud.log(`Glückwunsch, du hast Stufe ${me.level} erreicht!`, 'quest');
     glow = 1.2;
   }
@@ -813,6 +907,14 @@ function handIn(npc, q) {
   }
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
   gainXp(q.xp);
+  if (q.sword) {
+    hud.banner('Schwert der tausend Wahrheiten', 'Dein Schaden steigt um 50 %!');
+  }
+  if (q.guild) {
+    joinGuild();
+  } else if (inGuild() && Math.random() < 0.5) {
+    guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
+  }
   refresh();
   if (Q.mark(log, npc.id) === 'take' || Q.mark(log, npc.id) === 'ready') {
     talk(npc);
@@ -852,7 +954,39 @@ function gather(item) {
     hud.warn('Zu weit entfernt', true);
     return;
   }
-  me.cast = {item, t: 0, total: item.what === 'carp' ? 2.5 : 1.5, label: item.what === 'carp' ? 'Angeln' : 'Sammeln'};
+  me.cast = {item, t: 0, total: castTime(item.what), label: castLabel(item.what)};
+}
+
+/**
+ * How long gathering takes.
+ * @param {string} what
+ * @return {number} Seconds.
+ */
+function castTime(what) {
+  switch (what) {
+    case 'carp':
+      return 2.5;
+    case 'sword':
+      return 3;
+    default:
+      return 1.5;
+  }
+}
+
+/**
+ * What the cast bar says while gathering.
+ * @param {string} what
+ * @return {string}
+ */
+function castLabel(what) {
+  switch (what) {
+    case 'carp':
+      return 'Angeln';
+    case 'sword':
+      return 'Herausziehen';
+    default:
+      return 'Sammeln';
+  }
 }
 
 /** F: talk to or gather whatever is closest. */
@@ -873,6 +1007,57 @@ function interactNearest() {
 }
 
 // ------------------------------------------------------------ save & load
+
+// ------------------------------------------------------------------ guild
+
+// What the Schwallclub says in guild chat now and then.
+const GUILD_TALK = [
+  ['Pasi', 'Wer kommt heut Abend auf a K1 vorbei?'],
+  ['Mara', 'In der Marktschänke is des Fass grad frisch o’gstochen.'],
+  ['Michi', 'Hat irgendwer meine Hühner g’sehn? Scho wieder ausgebüxt.'],
+  ['Bernhard', 'Wer an Dampfbuggy kaputt hat: ab in die Werkstatt.'],
+  ['Josef', 'Brauch no zwei Mann für’n Maibaum. Freiwillige?'],
+  ['Flo', 'Die Wildsäu werden immer frecher. Haltet die Augen offen.'],
+  ['Pasi', 'Perkele! Der Keiler hat mir mei Seidla umg’schmissen.'],
+  ['Mara', 'Kerwa is nimmer weit. Wer hilft beim Zelt?'],
+  ['Michi', 'Mama Doris fragt, wer ihr Kuchenblech hat.'],
+  ['Bernhard', 'Der Röckelein-Mischer qualmt scho wieder wie a Drache.'],
+];
+let guildClock = 30;
+
+/** @return {boolean} Whether the hero is in the Schwallclub. */
+const inGuild = () => log.done.includes('schwallclub');
+
+/**
+ * A line in guild chat, from a member (random if not given).
+ * @param {string} text
+ * @param {string=} who
+ */
+function guildSay(text, who) {
+  const name = who || Q.GUILD.members[(Math.random() * Q.GUILD.members.length) | 0][0];
+  hud.log(`[Gilde] [${name}]: ${text}`, 'guild');
+}
+
+/** The hero joins the Schwallclub. */
+function joinGuild() {
+  hud.log(`Du bist der Gilde <${Q.GUILD.name}> beigetreten.`, 'guild');
+  hud.banner(`<${Q.GUILD.name}>`, 'Willkommen in der Gilde! (G: Mitglieder)');
+  setTimeout(() => guildSay(`Servus ${me.name}! Willkommen im Club!`, 'Mara'), 2000);
+  setTimeout(() => guildSay('Perkele! Die erste Runde geht auf dich.', 'Pasi'), 4500);
+}
+
+/**
+ * Guild chat now and then.
+ * @param {number} dt
+ */
+function guildChat(dt) {
+  if (!inGuild() || (guildClock -= dt) > 0) {
+    return;
+  }
+  guildClock = 60 + Math.random() * 90;
+  const [who, text] = GUILD_TALK[(Math.random() * GUILD_TALK.length) | 0];
+  guildSay(text, who);
+}
 
 /** Keeps the hero in the browser. */
 function save() {
@@ -1089,7 +1274,7 @@ function walk(m, x, y, speed, dt) {
  * @param {number} now
  */
 function drawHud(now) {
-  hud.frame('unit', {name: me.name, level: me.level, hp: me.hp, maxHp: me.maxHp, rage: me.rage, icon: '🪓'});
+  hud.frame('unit', {name: me.name, guild: inGuild() ? Q.GUILD.name : '', level: me.level, hp: me.hp, maxHp: me.maxHp, rage: me.rage, icon: '🪓'});
   const t = me.target;
   hud.frame(
     'target',
@@ -1180,6 +1365,7 @@ function frame(now) {
     fightHero(dt);
     moveBeasts(dt);
     moveCritters(dt);
+    guildChat(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
     }

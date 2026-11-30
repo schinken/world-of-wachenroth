@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The props atlas: node tools/shot.js --page tools/prop-atlas.html --size 1024x1024 --out shots/atlas.png -->
+<meta charset="utf-8" />
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+<style>body{margin:0;background:#888}canvas{width:1024px;height:1024px;display:block}</style>
+<script type="module">
+  import {atlas} from '../src/prop-textures.js';
+  document.body.append(atlas());
+  window.wow = true;
+</script>

@@ -16,37 +16,66 @@ export const NPCS = [
   },
   {
     id: 'metzger',
-    name: 'Metzger Schorsch',
-    title: 'Fleischer',
+    name: 'Metzger Braun',
+    title: 'Metzgerei Braun',
     poi: 'butcher',
     look: {shirt: '#f2f2ee', apron: true, fat: true, pants: '#3a2a1a', beard: '#8a5a30', hair: '#8a5a30'},
     chat: 'A Bratwurscht geht immer. Komm später wieder.',
   },
   {
     id: 'baeck',
-    name: 'Bäck Hannes',
-    title: 'Bäcker',
+    name: 'Der Bäck',
+    title: 'Wachenröther Bäck',
     poi: 'bakery',
     look: {shirt: '#ffffff', hat: 'toque', pants: '#d8d0c0', apron: true, hair: '#c8a060'},
     chat: 'Der Ofen ist heiß, die Brezn sind gleich fertig.',
   },
   {
     id: 'wirtin',
-    name: 'Wirtin Rosi',
-    title: 'Gasthaus',
+    name: 'Wirtin vom Grünen Baum',
+    title: 'Gasthaus Grüner Baum',
     poi: 'inn',
     look: {shirt: '#f4efe0', dress: '#2f6a3a', apron: true, hair: '#7a3a1a'},
     chat: 'Setz dich, ein Seidla geht aufs Haus. Aber nur eins!',
   },
   {
     id: 'foerster',
-    name: 'Förster Gerch',
-    title: 'Förster',
+    name: 'Der Förster',
+    title: 'Wald am Johann-Philipp-Ring',
     poi: 'forest',
     look: {shirt: '#4a6a3a', vest: '#3a4a2a', pants: '#4a3322', hat: '#3a5a2a', beard: '#6a6a6a', hair: '#6a6a6a'},
     chat: 'Im Steigerwald ist es ruhig geworden. Fast zu ruhig.',
   },
+  {
+    id: 'pasi',
+    name: 'Pasi',
+    title: 'Schwallclub',
+    poi: 'club',
+    look: {shirt: '#2a4a8a', vest: '#f2f2ee', pants: '#2a2a2a', beard: '#d8b060', hair: '#e0c070'},
+    chat: 'Perkele! Ein Seidla geht immer. Und ein K1 erst recht.',
+  },
+  {
+    id: 'randy',
+    name: 'Randy Marsh',
+    title: 'Hat seit Tagen nicht geschlafen',
+    at: [1462, 948],
+    look: {shirt: '#4a78b8', pants: '#2a3a5a', beard: '#4a2e18', hair: '#4a2e18'},
+    chat: 'Ich spiel nur noch eine Runde. Dann geh ich ins Bett. Ehrlich.',
+  },
 ];
+
+// The guild the hero joins, and who is in it.
+export const GUILD = {
+  name: 'Schwallclub',
+  members: [
+    ['Flo', 'Häuptling'],
+    ['Pasi', 'Braumeister'],
+    ['Mara', 'Schankwirtin'],
+    ['Michi', 'Hühnerwart'],
+    ['Bernhard', 'Schrauber'],
+    ['Josef', 'Zimmermann'],
+  ],
+};
 
 // The quests. A goal is killing (`kill`) or picking up (`collect`) n of
 // something, or just going to see somebody (`talk`).
@@ -58,10 +87,10 @@ export const QUESTS = [
     ender: 'metzger',
     needs: [],
     goal: {kind: 'talk', what: 'metzger', n: 1},
-    task: 'Sprich mit Metzger Schorsch in der Metzgerei.',
+    task: 'Sprich mit Metzger Braun in der Metzgerei.',
     text:
       'Na, wen ham mer denn da? Ein Ork in Wachenroth! Keine Sorge, hier wird jeder gebraucht. ' +
-      'Der Metzger Schorsch hat Ärger mit den Wildschweinen. Geh rüber zur Metzgerei, er wartet schon.',
+      'Der Metzger Braun hat Ärger mit den Wildschweinen. Geh rüber zur Metzgerei, er wartet schon.',
     done: 'Flo schickt dich? Endlich einer mit ordentlich Kraft in den Armen. Ich hab Arbeit für dich.',
     xp: 80,
   },
@@ -77,7 +106,7 @@ export const QUESTS = [
       'Die Wildsäu wühlen uns die ganzen Wiesen südlich vom Dorf um, bis runter zum Weiher. ' +
       'Und meine Bratwürste machen sich auch nicht von allein. Erleg mir zehn Stück, dann reden wir weiter.',
     done:
-      'Zehn Stück! Das gibt Bratwürste bis zur Kerwa. Der Förster Gerch droben im Steigerwald ' +
+      'Zehn Stück! Das gibt Bratwürste bis zur Kerwa. Der Förster droben im Wald am Johann-Philipp-Ring ' +
       'hat übrigens Ärger mit Wölfen. Schau mal bei ihm vorbei, ganz im Norden.',
     xp: 300,
   },
@@ -138,6 +167,58 @@ export const QUESTS = [
       'Den Alten Keiler? Allein? Respekt. Ab heute gehörst du zu Wachenroth. ' +
       'Die Kerwa wird dieses Jahr dir zu Ehren gefeiert!',
     xp: 800,
+  },
+  {
+    id: 'schwallclub',
+    title: 'Aufnahme in den Schwallclub',
+    giver: 'pasi',
+    ender: 'pasi',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'keg', n: 6, label: 'Bierfässla'},
+    task: 'Sammle 6 Bierfässla, die der Laster vom Getränke Braun verloren hat.',
+    text:
+      'Du willst in den Schwallclub? Perkele, dann musst du dich erst beweisen! ' +
+      'Der Laster vom Getränke Braun hat in der Kurve beim Getränkemarkt seine Fässla verloren. ' +
+      'Bring mir sechs davon, bevor die Wildsäu sie aussaufen.',
+    done:
+      'Sechs Fässla, und keins leer! Willkommen im Schwallclub. Ab heute trägst du unseren Namen. ' +
+      'Und jetzt: ein K1 auf den Neuen!',
+    xp: 300,
+    guild: true,
+  },
+  {
+    id: 'grinden',
+    title: 'Grinden',
+    giver: 'randy',
+    ender: 'randy',
+    needs: ['welcome'],
+    goal: {kind: 'kill', what: 'boar', n: 20, label: 'Wildschweine gegrindet'},
+    task: 'Erlege 20 Wildschweine, um stark genug für das Schwert zu werden.',
+    text:
+      'Hey, du! Ja, du, der Ork! Da draußen läuft einer rum, der jeden umhaut, und keiner kann was dagegen machen. ' +
+      'Den schaffen wir nur mit dem Schwert der tausend Wahrheiten. Aber so wie wir jetzt sind, haben wir keine Chance. ' +
+      'Wir müssen grinden. Zwanzig Wildsäu auf den Wiesen, mindestens. Ich hab extra Hot Pockets gekauft.',
+    done:
+      'Zwanzig! Mein Rücken ist hin und ich glaub, ich hab seit Dienstag nicht mehr geduscht. Egal! ' +
+      'Jetzt sind wir so weit. Jetzt holen wir das Schwert.',
+    xp: 350,
+  },
+  {
+    id: 'schwert',
+    title: 'Das Schwert der tausend Wahrheiten',
+    giver: 'randy',
+    ender: 'randy',
+    needs: ['grinden'],
+    goal: {kind: 'collect', what: 'sword', n: 1, label: 'Schwert der tausend Wahrheiten'},
+    task: 'Zieh das Schwert der tausend Wahrheiten aus dem Stein im Steigerwald, bei den Wölfen.',
+    text:
+      'Droben im Steigerwald, mitten zwischen den Wölfen, steckt es in einem Stein. ' +
+      'Das Schwert der tausend Wahrheiten! Zieh es raus, bevor’s ein anderer kriegt. Ich halt hier die Stellung.',
+    done:
+      'Du hast es! Das Schwert der tausend Wahrheiten! Nimm du es, du hast es dir verdient. ' +
+      'Ich muss jetzt erst mal was essen. Und vielleicht schlafen.',
+    xp: 500,
+    sword: true,
   },
 ];
 
