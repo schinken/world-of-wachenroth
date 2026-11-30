@@ -532,6 +532,8 @@ const FAR_CHUNK = 1000;
 const STEP = 6;
 
 const SHAPES = new Map();
+// A ball round a plant, to test against the view.
+const BALL = new THREE.Sphere();
 const MATS = new Map();
 // The camera's x and z, for the shaders, set before each frame.
 const EYE = {value: new THREE.Vector2(1e9, 1e9)};
@@ -616,10 +618,10 @@ function ringSet(group, geo, mat, list, hi, ring = 0) {
   mesh.count = 0;
   mesh.visible = false;
   group.add(mesh);
-  const set = {mesh, list, mats, cols, cells, hi, reach: hi.reduce((a, b) => Math.max(a, b), 0), ring, extra: null, link: null};
+  const set = {mesh, list, mats, cols, cells, hi, reach: hi.reduce((a, b) => Math.max(a, b), 0), ring, extra: null, link: null, shown: []};
   if (ring) {
-    set.extra = new Float32Array(list.length * 2).fill(-1e9);
-    set.shown = [];
+    // long ago, into cards
+    set.extra = new Float32Array(list.length * 2).map((v, i) => (i % 2 ? 0 : -1e9));
     geo.setAttribute('fade', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2));
   }
   return set;
@@ -630,19 +632,12 @@ function ringSet(group, geo, mat, list, hi, ring = 0) {
  * @param {!Object} set From ringSet.
  * @param {number} cx
  * @param {number} cy
- * @param {number} now Seconds, as the shaders count them; -1e9 turns at
- *     once.
+ * @param {number} now Seconds, as the shaders count them.
  */
 function refill(set, cx, cy, now) {
-  const {mesh, list, mats, cols, cells, hi, reach, ring, extra} = set;
-  const m = mesh.instanceMatrix.array;
-  const c = mesh.instanceColor.array;
-  const name = ring ? 'fade' : 'imp';
-  const attr = extra && mesh.geometry.attributes[name];
-  const size = attr ? attr.itemSize : 0;
+  const {list, cells, hi, reach, ring, extra} = set;
   const before = new Set(set.shown);
   const shown = [];
-  let n = 0;
   for (let j = Math.floor((cy - reach) / CELL); j <= Math.floor((cy + reach) / CELL); j++) {
     for (let i = Math.floor((cx - reach) / CELL); i <= Math.floor((cx + reach) / CELL); i++) {
       for (const k of cells.get(cellKey(i, j)) || []) {
@@ -657,22 +652,47 @@ function refill(set, cx, cy, now) {
           if (!extra[k * 2 + 1] && now - extra[k * 2] >= FADE) {
             continue;
           }
-          shown.push(k);
         }
-        m.set(mats.subarray(k * 16, k * 16 + 16), n * 16);
-        c.set(cols.subarray(k * 3, k * 3 + 3), n * 3);
-        if (attr) {
-          attr.array.set(extra.subarray(k * size, k * size + size), n * size);
-        }
-        n++;
+        shown.push(k);
       }
     }
   }
   // full plants left far behind at a jump turn into cards at once
-  for (const k of before) {
-    turn(set, k, false, -1e9);
+  if (ring) {
+    for (const k of before) {
+      turn(set, k, false, -1e9);
+    }
   }
   set.shown = shown;
+}
+
+/**
+ * Puts the plants of a ring set into its mesh; with a view, only those in
+ * it.
+ * @param {!Object} set
+ * @param {?THREE.Frustum} view
+ */
+function put(set, view) {
+  const {mesh, list, mats, cols, shown, extra} = set;
+  const m = mesh.instanceMatrix.array;
+  const c = mesh.instanceColor.array;
+  const attr = extra && mesh.geometry.attributes[set.ring ? 'fade' : 'imp'];
+  const size = attr ? attr.itemSize : 0;
+  let n = 0;
+  for (const k of shown) {
+    const [x, y, z, w, h] = list[k];
+    BALL.center.set(x, z + h * 0.5, y);
+    BALL.radius = Math.max(w, h) * 0.75;
+    if (view && !view.intersectsSphere(BALL)) {
+      continue;
+    }
+    m.set(mats.subarray(k * 16, k * 16 + 16), n * 16);
+    c.set(cols.subarray(k * 3, k * 3 + 3), n * 3);
+    if (attr) {
+      attr.array.set(extra.subarray(k * size, k * size + size), n * size);
+    }
+    n++;
+  }
   mesh.count = n;
   mesh.visible = n > 0;
   for (const a of [mesh.instanceMatrix, mesh.instanceColor, attr]) {
@@ -941,6 +961,8 @@ export function build(scene) {
   const refillCover = cover(group);
   scene.add(group);
   let [lx, ly] = [Infinity, Infinity];
+  const full = sets.filter(set => set.ring);
+  const cards = sets.filter(set => !set.ring);
   /**
    * Fills the rings round a point.
    * @param {number} x
@@ -951,15 +973,31 @@ export function build(scene) {
     for (const set of sets) {
       refill(set, x, z, performance.now() / 1000);
     }
+    for (const set of cards) {
+      put(set, null);
+    }
     refillCover(x, z);
   }
+  const view = new THREE.Frustum();
+  const m4 = new THREE.Matrix4();
+  const last = new THREE.Matrix4();
   const before = scene.onBeforeRender;
   scene.onBeforeRender = function (renderer, sc, camera, ...rest) {
     before.call(this, renderer, sc, camera, ...rest);
     const {x, z} = camera.position;
     EYE.value.set(x, z);
-    if (Math.hypot(x - lx, z - ly) >= STEP) {
+    const moved = Math.hypot(x - lx, z - ly) >= STEP;
+    if (moved) {
       around(x, z);
+    }
+    // full plants only in view; their shadows come from the cards
+    m4.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (moved || !m4.equals(last)) {
+      last.copy(m4);
+      view.setFromProjectionMatrix(m4);
+      for (const set of full) {
+        put(set, set.mesh.castShadow ? null : view);
+      }
     }
   };
   // for the shot tool: plants and triangles per kind, build time
