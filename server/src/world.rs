@@ -601,7 +601,8 @@ impl World {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
-        let max = 2.0 * 1.5 * (12.0 + 4.0 * p.level as f64) + 6.0;
+        // a critical heavy blow with the Sword of a Thousand Truths: 2 · (1.5 · 1.6 · weapon + 6)
+        let max = 5.0 * (12.0 + 4.0 * p.level as f64) + 12.0;
         let dmg = dmg.round();
         let why = if !p.placed || p.dead {
             "not placed or dead"
@@ -996,7 +997,7 @@ mod tests {
         w.on_hit(1.0, a, 1, 5.0, false); // 9 m away
         assert_eq!(w.mobs[0].hp, full);
         w.on_move(1.0, a, [105.0, 100.0, 0.0, 0.0, 0.0], false);
-        w.on_hit(1.0, a, 1, 2.0 * 1.5 * 16.0 + 7.0, false); // too strong for level 1
+        w.on_hit(1.0, a, 1, 5.0 * 16.0 + 13.0, false); // too strong for level 1
         assert_eq!(w.mobs[0].hp, full);
         w.on_hit(1.0, a, 1, 5.0, false);
         assert_eq!(w.mobs[0].hp, full - 5);

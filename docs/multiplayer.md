@@ -110,7 +110,7 @@ debug level):
   player was dead).
 - `chat`: 1–200 chars, at most 1 line per second, 5 per 10 s.
 - `hit`: the mob must be alive, within 8 m of the player, at most 1 hit per
-  0.7 s, `dmg` ≤ `2 · 1.5 · (12 + 4·level) + 6` (crit, sword, heavy blow).
+  0.7 s, `dmg` ≤ `5 · (12 + 4·level) + 12` (a critical heavy blow with the sword).
 - `gather`: the item must be there and within 8 m; it is away for 30 s.
 
 ## Logging

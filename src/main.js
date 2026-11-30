@@ -13,6 +13,7 @@ import * as worksYard from './works-yard.js';
 import * as village from './landmark-village.js';
 import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
+import * as net from './net.js';
 import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
 import * as trees from './trees.js';
@@ -204,21 +205,42 @@ function spawn(m) {
   Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1});
   m.model.fallen = 0;
   m.model.root.visible = true;
+  label(m);
+}
+
+/**
+ * Writes a beast's name and level on its plate.
+ * @param {!Object} m
+ */
+function label(m) {
   m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
 }
 
+/**
+ * A new beast in the scene, with its name plate, not yet placed.
+ * @param {string} kind
+ * @return {!Object}
+ */
+function beast(kind) {
+  const model = kind === 'wolf' ? makeWolf() : makeBoar(kind === 'keiler');
+  const m = {kind, model, face: Math.random() * TAU, speed: 0};
+  m.plate = hud.plate('', 'hostile');
+  model.root.userData.owner = m;
+  scene.add(model.root);
+  return m;
+}
+
+// The beasts in play: our own offline, the server's online.
 const mobs = [];
 for (const den of DENS) {
   for (let i = 0; i < den.n; i++) {
-    const model = den.kind === 'wolf' ? makeWolf() : makeBoar(den.kind === 'keiler');
-    const m = {kind: den.kind, den, model, face: Math.random() * TAU, speed: 0};
-    m.plate = hud.plate('', 'hostile');
-    model.root.userData.owner = m;
-    scene.add(model.root);
+    const m = beast(den.kind);
+    m.den = den;
     spawn(m);
     mobs.push(m);
   }
 }
+const ownMobs = [...mobs];
 
 // ------------------------------------------------------- things to gather
 
@@ -432,6 +454,26 @@ function moveCritters(dt) {
   }
 }
 
+/**
+ * Something to gather, in the scene with its name plate.
+ * @param {string} what
+ * @param {number} x
+ * @param {number} y
+ * @return {!Object}
+ */
+function makeItem(what, x, y) {
+  const model = itemModel(what);
+  const item = {what, x, y, model, away: 0, name: itemName(what)};
+  model.position.set(x, groundAt(x, y), y);
+  model.rotation.y = Math.random() * TAU;
+  model.userData.owner = item;
+  item.plate = hud.plate(item.name, 'item');
+  scene.add(model);
+  return item;
+}
+
+// The things to gather in play: our own offline, the server's (and our own
+// sword) online.
 const items = [];
 for (const den of ITEM_DENS) {
   for (let i = 0; i < den.n; i++) {
@@ -444,16 +486,10 @@ for (const den of ITEM_DENS) {
     } else {
       [x, y] = inDen(den);
     }
-    const model = itemModel(den.what);
-    const item = {what: den.what, x, y, model, away: 0, name: itemName(den.what)};
-    model.position.set(x, groundAt(x, y), y);
-    model.rotation.y = Math.random() * TAU;
-    model.userData.owner = item;
-    item.plate = hud.plate(item.name, 'item');
-    scene.add(model);
-    items.push(item);
+    items.push(makeItem(den.what, x, y));
   }
 }
+const ownItems = [...items];
 const wanted = what => Object.keys(log.active).some(id => Q.quest(id).goal.what === what && !Q.isReady(log, Q.quest(id)));
 
 // ----------------------------------------------------------------- camera
@@ -558,6 +594,14 @@ addEventListener('keydown', e => {
       break;
     case 'KeyF':
       interactNearest();
+      break;
+    case 'Enter':
+    case 'NumpadEnter':
+      // Enter on a dialog button is that button's
+      if (net.online() && e.target.tagName !== 'BUTTON') {
+        e.preventDefault();
+        hud.typing(true);
+      }
       break;
     case 'Escape':
       if (!document.getElementById('dialog').hidden) {
@@ -727,6 +771,8 @@ function bandage() {
   hud.log('Du legst einen Verband an.', 'combat');
 }
 
+let hitAt = -1e9; // when the last hit went to the server
+
 /**
  * Hits a beast.
  * @param {!Object} m
@@ -740,9 +786,18 @@ function hurt(m, dmg, special = false) {
   }
   const crit = Math.random() < 0.1;
   const n = crit ? dmg * 2 : dmg;
+  me.calm = 0;
+  if (m.id) {
+    // The server's beast: the number shows when the server took the hit. It
+    // takes one hit per 0.7 s, so a blow right after a swing waits a little.
+    m.blow = special;
+    const wait = Math.max(0, hitAt + 750 - performance.now());
+    hitAt = performance.now() + wait;
+    setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit}), wait);
+    return;
+  }
   m.hp -= n;
   m.state = 'fight';
-  me.calm = 0;
   const at = screenAt(m.x, m.y, m.model.height);
   if (at) {
     hud.float(at[0], at[1], crit ? `${n}!` : `${n}`, crit || special ? 'crit' : 'hit');
@@ -798,6 +853,7 @@ function gainXp(n) {
   while (me.xp >= Q.xpToLevel(me.level) && me.level < 20) {
     me.xp -= Q.xpToLevel(me.level);
     me.level++;
+    net.send({t: 'level', level: me.level});
     me.maxHp = maxHp(me.level);
     me.hp = me.maxHp;
     hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
@@ -813,9 +869,9 @@ function gainXp(n) {
 /**
  * A beast hits the hero.
  * @param {!Object} m
+ * @param {number=} dmg Rolled here offline, by the server online.
  */
-function hitMe(m) {
-  const dmg = roll(m.hit);
+function hitMe(m, dmg = roll(m.hit)) {
   me.hp -= dmg;
   me.rage = Math.min(100, me.rage + 5);
   me.calm = 0;
@@ -1174,15 +1230,26 @@ function fightHero(dt) {
     if (me.cast.t >= me.cast.total) {
       const it = me.cast.item;
       me.cast = null;
-      if (wanted(it.what) && !it.away) {
+      if (wanted(it.what) && !it.away && it.id) {
+        // the server's: credit when it says yes
+        net.send({t: 'gather', item: it.id});
+      } else if (wanted(it.what) && !it.away) {
         it.away = 30;
-        for (const q of Q.credit(log, it.what)) {
-          progressed(q);
-        }
-        save();
+        collect(it);
       }
     }
   }
+}
+
+/**
+ * Quest credit for something gathered.
+ * @param {!Object} it
+ */
+function collect(it) {
+  for (const q of Q.credit(log, it.what)) {
+    progressed(q);
+  }
+  save();
 }
 
 /**
@@ -1244,13 +1311,40 @@ function moveBeasts(dt) {
         m.ty = m.y;
       }
     }
-    if (seen(m.model, m.x, m.y, d)) {
-      m.model.root.visible = !m.dead || m.deadFor < 10;
-      m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
-      m.model.root.rotation.y = m.face;
-      animate(m.model, dt, m.speed);
-    }
+    drawBeast(m, d, dt);
   }
+}
+
+/**
+ * Online: the server's beasts glide to where it says they are.
+ * @param {number} dt
+ */
+function followBeasts(dt) {
+  for (const m of mobs) {
+    net.follow(m);
+    if (m.dead) {
+      m.speed = 0;
+      m.deadFor += dt;
+      m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
+    }
+    drawBeast(m, distTo(m), dt);
+  }
+}
+
+/**
+ * Places and poses a beast near the hero.
+ * @param {!Object} m
+ * @param {number} d From the hero.
+ * @param {number} dt
+ */
+function drawBeast(m, d, dt) {
+  if (!seen(m.model, m.x, m.y, d)) {
+    return;
+  }
+  m.model.root.visible = !m.dead || m.deadFor < 10;
+  m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
+  m.model.root.rotation.y = m.face;
+  animate(m.model, dt, m.speed);
 }
 
 /**
@@ -1314,6 +1408,7 @@ function drawHud(now) {
     hud.place(m.plate, !m.dead && d < 45 ? screenAt(m.x, m.y, m.model.height * (m.elite ? 1.8 : 1)) : null, {
       hp: m.hp / m.maxHp,
       selected: t === m,
+      tapped: !!m.tag && m.tag !== net.id(),
     });
   }
   for (const it of items) {
@@ -1369,7 +1464,12 @@ function frame(now) {
   if (running) {
     moveHero(dt);
     fightHero(dt);
-    moveBeasts(dt);
+    if (net.online()) {
+      followBeasts(dt);
+    } else {
+      moveBeasts(dt);
+    }
+    net.update(dt, me, camera);
     moveCritters(dt);
     guildChat(dt);
     for (const it of items) {
@@ -1423,7 +1523,291 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
+// ----------------------------------------------------------------- server
+
+const SERVER = 'world-of-wachenroth-server';
+let server = ''; // where we play online, '' offline
+let refused = ''; // why the server sent us away
+
+/**
+ * Says what happens with the server on the title screen.
+ * @param {string} text
+ */
+function status(text) {
+  document.getElementById('status').textContent = text;
+}
+
+/**
+ * The hello for the server: the hero as playing, or as saved.
+ * @return {!Object}
+ */
+function greeting() {
+  const s = running ? {level: me.level, log} : load();
+  const guild = s && s.log.done.includes('schwallclub');
+  return {t: 'hello', name: running ? me.name : heroName(), guild: guild ? Q.GUILD.name : '', level: s ? s.level : 1, version: 1};
+}
+
+/** Title screen: join the server in the address field. */
+function join() {
+  server = document.getElementById('server').value.trim();
+  try {
+    localStorage.setItem(SERVER, server);
+  } catch {
+    // private window: ask again next time
+  }
+  refused = '';
+  document.getElementById('offline').hidden = true;
+  status('Verbinde …');
+  net.connect(server, greeting(), onNet, dropped);
+}
+
+/** Tries the server again after the connection was lost. */
+function rejoin() {
+  if (server && !net.online()) {
+    net.connect(server, greeting(), onNet, dropped);
+  }
+}
+
+/**
+ * The connection is gone or never came: play on with our own beasts.
+ * @param {boolean} was Whether we were online.
+ */
+function dropped(was) {
+  if (!running) {
+    status(refused ? `Server: ${refused}` : 'Server nicht erreichbar.');
+    document.getElementById('offline').hidden = false;
+    return;
+  }
+  if (was) {
+    clearServer();
+    mobs.splice(0, mobs.length, ...ownMobs);
+    items.splice(0, items.length, ...ownItems);
+    ownMobs.forEach(spawn);
+    if (me.target && !me.target.poi) {
+      select(null);
+    }
+    if (me.cast && me.cast.item.id) {
+      me.cast = null;
+    }
+    hud.typing(false);
+    hud.warn('Verbindung verloren', true);
+    hud.log('Verbindung zum Server verloren. Du spielst offline weiter.', 'system');
+  }
+  if (server) {
+    setTimeout(rejoin, 15000);
+  }
+}
+
+/** Takes the server's beasts and things to gather out of the scene. */
+function clearServer() {
+  for (const o of [...mobs, ...items]) {
+    if (o.id) {
+      (o.model.root || o.model).removeFromParent();
+      o.plate.remove();
+    }
+  }
+}
+
+/**
+ * What the server says about the beasts and the things to gather.
+ * @param {!Object} msg
+ */
+function onNet(msg) {
+  switch (msg.t) {
+    case 'welcome':
+      welcome(msg);
+      return;
+    case 'mobs':
+      for (const [id, x, y, face, speed, hp, state, tag] of msg.list) {
+        const m = mobById(id);
+        if (m) {
+          moved(m, x, y, face, speed, hp, state, tag);
+        }
+      }
+      return;
+    case 'spawn':
+      netMob(msg.mob);
+      return;
+    case 'mobhit':
+      mobHit(msg);
+      return;
+    case 'bite':
+      bite(msg);
+      return;
+    case 'kill':
+      kill(msg);
+      return;
+    case 'item': {
+      const it = items.find(i => i.id === msg.id);
+      if (it) {
+        it.away = msg.away ? Infinity : 0;
+      }
+      return;
+    }
+    case 'gathered': {
+      const it = items.find(i => i.id === msg.item);
+      if (it) {
+        collect(it);
+      }
+      return;
+    }
+    case 'error':
+      refused = msg.text;
+      hud.log(`Server: ${msg.text}`, 'system');
+      return;
+  }
+}
+
+const mobById = id => mobs.find(m => m.id === id);
+
+/**
+ * In on the server: its beasts and things to gather instead of our own.
+ * @param {!Object} msg
+ */
+function welcome(msg) {
+  clearServer();
+  for (const m of ownMobs) {
+    m.model.root.visible = false;
+    hud.place(m.plate, null);
+  }
+  mobs.length = 0;
+  msg.mobs.forEach(netMob);
+  const sword = ownItems.filter(it => it.what === 'sword');
+  for (const it of ownItems) {
+    if (it.what !== 'sword') {
+      it.model.visible = false;
+      hud.place(it.plate, null);
+    }
+  }
+  items.splice(0, items.length, ...sword, ...msg.items.map(netItem));
+  if (me.target && !me.target.poi) {
+    select(null);
+  }
+  me.cast = null;
+  status(`Verbunden: ${net.count()} Spieler`);
+  if (!running) {
+    start(false);
+  }
+  hud.log(`Verbunden mit dem Server: ${net.count()} Spieler online.`, 'system');
+  if (msg.motd) {
+    hud.log(msg.motd, 'system');
+  }
+}
+
+/**
+ * A beast of the server, new or back from the dead.
+ * @param {!Object} o Mob object.
+ */
+function netMob(o) {
+  let m = mobById(o.id);
+  if (!m) {
+    m = beast(o.kind);
+    m.id = o.id;
+    mobs.push(m);
+  }
+  if (me.target === m) {
+    select(null);
+  }
+  const dead = o.state === 'dead';
+  Object.assign(m, beastStats(o.kind, o.level), {level: o.level, maxHp: o.maxHp, hp: o.hp, state: o.state, tag: o.tag});
+  Object.assign(m, {x: o.x, y: o.y, face: o.face, speed: 0, dead, deadFor: dead ? 10 : 0, snaps: []});
+  m.model.fallen = dead ? 1 : 0;
+  net.track(m, o.x, o.y, o.face, 0);
+  label(m);
+}
+
+/**
+ * A server beast's tick: where it is, its health, state and tag.
+ * @param {!Object} m
+ * @param {number} x
+ * @param {number} y
+ * @param {number} face
+ * @param {number} speed
+ * @param {number} hp
+ * @param {string} state
+ * @param {number} tag
+ */
+function moved(m, x, y, face, speed, hp, state, tag) {
+  net.track(m, x, y, face, speed);
+  const dead = state === 'dead';
+  if (dead !== m.dead) {
+    m.deadFor = 0;
+    m.model.fallen = 0;
+  }
+  Object.assign(m, {hp, state, tag, dead});
+}
+
+/**
+ * A thing to gather of the server.
+ * @param {!Object} o Item object.
+ * @return {!Object}
+ */
+function netItem(o) {
+  const it = makeItem(o.what, o.x, o.y);
+  it.id = o.id;
+  it.away = o.away ? Infinity : 0;
+  return it;
+}
+
+/**
+ * The server took a hit: the number shows for the hero's own.
+ * @param {!Object} msg
+ */
+function mobHit(msg) {
+  const m = mobById(msg.mob);
+  if (!m) {
+    return;
+  }
+  m.hp = msg.hp;
+  const at = msg.by === net.id() && screenAt(m.x, m.y, m.model.height);
+  if (at) {
+    hud.float(at[0], at[1], msg.crit ? `${msg.dmg}!` : `${msg.dmg}`, msg.crit || m.blow ? 'crit' : 'hit');
+  }
+}
+
+/**
+ * A server beast bites: the hero, or somebody else.
+ * @param {!Object} msg
+ */
+function bite(msg) {
+  const m = mobById(msg.mob);
+  if (!m) {
+    return;
+  }
+  if (msg.target === net.id() && !me.dead) {
+    hitMe(m, msg.dmg);
+  } else {
+    strike(m.model);
+  }
+}
+
+/**
+ * A server beast dies: experience and quest credit for who tagged it.
+ * @param {!Object} msg
+ */
+function kill(msg) {
+  const m = mobById(msg.mob);
+  if (!m) {
+    return;
+  }
+  if (!m.dead) {
+    m.deadFor = 0;
+    m.model.fallen = 0;
+  }
+  if (msg.by === net.id()) {
+    die(m);
+    return;
+  }
+  Object.assign(m, {dead: true, state: 'dead', hp: 0});
+  if (me.target === m) {
+    me.auto = false;
+  }
+}
+
 // ------------------------------------------------------------------ start
+
+/** @return {string} The name typed on the title screen. */
+const heroName = () => document.getElementById('name').value.trim().slice(0, 16) || 'Gromsch';
 
 /**
  * Leaves the title screen and puts the hero into the world.
@@ -1431,7 +1815,7 @@ function frame(now) {
  */
 function start(fresh) {
   const s = !fresh && load();
-  me.name = document.getElementById('name').value.trim().slice(0, 16) || 'Gromsch';
+  me.name = heroName();
   if (s) {
     Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
     log = s.log;
@@ -1463,6 +1847,19 @@ if (saveGame) {
 }
 document.getElementById('play').onclick = () => start(false);
 document.getElementById('fresh').onclick = () => start(true);
+document.getElementById('join').onclick = join;
+document.getElementById('offline').onclick = () => {
+  server = '';
+  net.close();
+  start(false);
+};
+let address = new URLSearchParams(location.search).get('server');
+try {
+  address = address || localStorage.getItem(SERVER);
+} catch {
+  // private window: the default
+}
+document.getElementById('server').value = address || 'wss://world-of-wachenroth.schirner.org/ws';
 // a slow fly-over behind the title screen
 me.x = POI.church[0];
 me.y = POI.church[1];
@@ -1483,4 +1880,4 @@ requestAnimationFrame(frame);
 // for testing from the console
 window.wow = {renderer, scene, camera, me, mobs, npcs, items, view, get log() {
   return log;
-}, start, Q, gainXp};
+}, start, Q, gainXp, net, DENS, ITEM_DENS, inDen};
