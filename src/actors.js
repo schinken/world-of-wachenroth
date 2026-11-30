@@ -1,109 +1,11 @@
 /**
- * @fileoverview Everybody who moves: the orc you play, the villagers, boars
- * and wolves. Chunky, slightly lopsided blocks, animated by swinging limbs.
- * Every model faces +z.
+ * @fileoverview Everybody who moves: the orc you play, the villagers, boars,
+ * wolves and harmless critters. Each is one skinned mesh with a hand-painted
+ * texture, posed procedurally from its bones. Every model faces +z.
  */
 
 import * as THREE from 'three';
-import {lumpy} from './mesh.js';
 import {aim, blob, bone, canvas, edges, fill, finish, horn, kit, line, loft, mottle, rivet, rng, roundShade, skinned, slab, stitches, strokes, texture} from './actor-kit.js';
-
-const mats = new Map();
-const geos = new Map();
-
-/**
- * A flat-shaded material, one per colour.
- * @param {string} color
- * @return {!THREE.Material}
- */
-function mat(color) {
-  if (!mats.has(color)) {
-    mats.set(color, new THREE.MeshLambertMaterial({color, flatShading: true}));
-  }
-  return mats.get(color);
-}
-
-/**
- * Adds a lumpy block to a part of the body.
- * @param {!THREE.Object3D} parent
- * @param {number} w
- * @param {number} h
- * @param {number} d
- * @param {string} color
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @return {!THREE.Mesh}
- */
-function block(parent, w, h, d, color, x, y, z) {
-  const key = `b${w},${h},${d}`;
-  if (!geos.has(key)) {
-    geos.set(key, lumpy(new THREE.BoxGeometry(w, h, d), Math.min(w, h, d) * 0.12, geos.size));
-  }
-  const mesh = new THREE.Mesh(geos.get(key), mat(color));
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-/**
- * Adds a horn, tusk or spike: a cone pointing up.
- * @param {!THREE.Object3D} parent
- * @param {number} r
- * @param {number} h
- * @param {string} color
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @return {!THREE.Mesh}
- */
-function spike(parent, r, h, color, x, y, z) {
-  const key = `c${r},${h}`;
-  if (!geos.has(key)) {
-    geos.set(key, new THREE.ConeGeometry(r, h, 5));
-  }
-  const mesh = new THREE.Mesh(geos.get(key), mat(color));
-  mesh.position.set(x, y, z);
-  mesh.castShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-/**
- * A joint that limbs hang from.
- * @param {!THREE.Object3D} parent
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {number} phase Where in the stride this limb is.
- * @param {number} swing How far it swings.
- * @return {!THREE.Group}
- */
-function joint(parent, x, y, z, phase, swing) {
-  const g = new THREE.Group();
-  g.position.set(x, y, z);
-  g.userData = {phase, swing};
-  parent.add(g);
-  return g;
-}
-
-/**
- * The parts every model has.
- * @param {number} height Where the name plate goes.
- * @return {!Object}
- */
-function model(height) {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  return {root, body, limbs: [], arm: null, height, step: 0, strike: 0, fallen: 0};
-}
-
-const SKIN = '#5f8f3a';
-const LEATHER = '#5a3a22';
-const IRON = '#4a4a52';
-const BONE = '#e8dcc0';
 
 // ------------------------------------------------------------ shared parts
 
@@ -2324,33 +2226,6 @@ export function makeCritter(kind) {
   throw new Error(`no critter ${kind}`);
 }
 
-/**
- * Moves the limbs for one frame: a stride when walking, a breath when
- * standing, an axe blow when striking, and a fall when dead.
- * @param {!Object} m
- * @param {number} dt
- * @param {number} speed Metres per second.
- */
-function animateOld(m, dt, speed) {
-  m.step += dt * (2 + speed * 1.5);
-  const amount = Math.min(1, speed / 4);
-  for (const limb of m.limbs) {
-    limb.rotation.x = Math.sin(m.step + limb.userData.phase) * limb.userData.swing * amount;
-  }
-  m.body.position.y = Math.abs(Math.sin(m.step)) * 0.06 * amount + Math.sin(m.step * 0.3) * 0.01;
-  if (m.strike > 0) {
-    m.strike = Math.max(0, m.strike - dt);
-    const t = 1 - m.strike / 0.45;
-    if (m.arm) {
-      // up and back, then down hard
-      m.arm.rotation.x = t < 0.4 ? (-t / 0.4) * 2.6 : -2.6 + ((t - 0.4) / 0.6) * 3.4;
-    } else {
-      m.body.rotation.x = Math.sin(t * Math.PI) * 0.35;
-    }
-  }
-  m.root.rotation.z = m.fallen * (Math.PI / 2);
-}
-
 // -------------------------------------------------------------- animation
 
 const TAU = Math.PI * 2;
@@ -2724,7 +2599,6 @@ export function animate(m, dt, speed) {
       animateBird(m, dt, speed);
       return;
   }
-  animateOld(m, dt, speed);
 }
 
 /**
@@ -2735,6 +2609,5 @@ export function animate(m, dt, speed) {
 export function strike(m) {
   m.hit = 0;
   m.hitKind = Math.random() < 0.35 ? 1 : 0;
-  m.strike = 0.45;
 }
 
