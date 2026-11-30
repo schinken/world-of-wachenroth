@@ -56,12 +56,16 @@ export const T = {
   SPIRE: 34,
   MOSS: 35,
   TOTEM_B: 36,
+  POST: 37,
+  PALE: 38,
+  RED_HIDE: 39,
+  TUSK: 40,
 };
 
 // Metres one repeat of a tile covers, by tile number.
 export const REP = [
   1.2, 1.6, 1.2, 1, 0.8, 2, 2.4, 1.6, 2.4, 0.4, 1, 2.5, 2.5, 0.8, 1, 1.2, 1, 1, 1.2, 1, 1, 1, 1, 1, 0.5, 1, 1, 1.2,
-  0.5, 2, 2, 2.4, 2, 1, 6, 1.5, 1,
+  0.5, 2, 2, 2.4, 2, 1, 6, 1.5, 1, 1, 1.2, 1.6, 1,
 ];
 
 /**
@@ -477,7 +481,7 @@ function stitches(g, pts, color, open = false) {
  * @param {!CanvasRenderingContext2D} g
  */
 function hidePaint(g) {
-  hide(g, 53, '#c8975c', ['#a8723e', '#d8ae74', '#b88450', '#8a5a2c'], '#3a2210');
+  hide(g, 53, '#e2cda2', ['#cdb284', '#efdcb4', '#d4bc90', '#b89a6a'], '#5a3a1a');
   const y = S * 0.55;
   g.fillStyle = 'rgba(30,18,10,0.85)';
   g.fillRect(0, y - 30, S, 6);
@@ -509,7 +513,7 @@ function hidePaint(g) {
     g.fill();
   }
   // weather it
-  wrap(g, 54, r => dabs(g, r, 60, 3, 10, ['#c8975c', '#a8723e'], 0.25));
+  wrap(g, 54, r => dabs(g, r, 60, 3, 10, ['#e2cda2', '#cdb284'], 0.25));
 }
 
 /**
@@ -1171,6 +1175,62 @@ function moss(g) {
 }
 
 /**
+ * A post of pale wood painted with two bands and a big X between them.
+ * Not tiled: the X shows once on the front of a pole.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function post(g) {
+  board(g, 31, '#b49a78', '#5a4630', '#eedcb8');
+  const c = S / 2;
+  for (const y of [18, S - 44]) {
+    g.fillStyle = '#a8301e';
+    g.fillRect(0, y, S, 26);
+    g.fillStyle = '#2a8a8a';
+    g.fillRect(0, y + 9, S, 8);
+    g.fillStyle = 'rgba(30,16,8,0.8)';
+    g.fillRect(0, y - 3, S, 3);
+    g.fillRect(0, y + 26, S, 3);
+  }
+  g.lineCap = 'round';
+  for (const [w, col] of [[22, 'rgba(240,226,196,0.9)'], [13, '#2a160a']]) {
+    g.strokeStyle = col;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(c - 42, 66);
+    g.lineTo(c + 42, S - 70);
+    g.moveTo(c + 42, 66);
+    g.lineTo(c - 42, S - 70);
+    g.stroke();
+  }
+  wrap(g, 32, r => dabs(g, r, 50, 2, 8, ['#b49a78', '#8a7050'], 0.35));
+}
+
+/**
+ * Red-orange hide for roofs, in sewn panels with dark seams.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function redHide(g) {
+  hide(g, 33, '#b8482a', ['#a03a20', '#c85a34', '#8a3018', '#d0683c'], '#2a1208');
+  g.fillStyle = 'rgba(40,16,8,0.6)';
+  for (let x = 0; x < S; x += S / 3) {
+    g.fillRect(x, 0, 4, S);
+  }
+}
+
+/**
+ * Ivory for great tusks: creamy, banded, darker towards one end.
+ * @param {!CanvasRenderingContext2D} g
+ */
+function tusk(g) {
+  g.fillStyle = '#f2e4c4';
+  g.fillRect(0, 0, S, S);
+  wrap(g, 35, r => {
+    dabs(g, r, 60, 8, 24, ['#e6d2a8', '#fff6e2', '#dcc496'], 0.25, 3);
+    strokes(g, r, 140, 60, 1.5, Math.PI / 2, 0.06, ['#c8b080', '#ffffff', '#b89c6c'], 0.3);
+  });
+}
+
+/**
  * Paints one tile.
  * @param {!CanvasRenderingContext2D} g
  * @param {number} t Tile number.
@@ -1249,6 +1309,14 @@ function paint(g, t) {
       return skull(g);
     case T.SPIRE:
       return spire(g);
+    case T.POST:
+      return post(g);
+    case T.PALE:
+      return board(g, 29, '#b8a080', '#5e4a36', '#f0e0c0');
+    case T.RED_HIDE:
+      return redHide(g);
+    case T.TUSK:
+      return tusk(g);
     case T.MOSS:
       return moss(g);
   }
@@ -1306,5 +1374,25 @@ export function flameSprite() {
   body(30, 100, 'rgba(255,200,60,1)', 5);
   body(16, 150, 'rgba(255,250,210,1)', 4);
   g.filter = 'none';
+  return c;
+}
+
+/**
+ * A soft puff of smoke.
+ * @return {!HTMLCanvasElement}
+ */
+export function smokeSprite() {
+  const c = canvas(128);
+  const g = c.getContext('2d');
+  const r = rng(91);
+  for (let i = 0; i < 9; i++) {
+    const x = 40 + r() * 48;
+    const y = 40 + r() * 48;
+    const grad = g.createRadialGradient(x, y, 0, x, y, 30 + r() * 10);
+    grad.addColorStop(0, 'rgba(200,196,190,0.5)');
+    grad.addColorStop(1, 'rgba(200,196,190,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+  }
   return c;
 }

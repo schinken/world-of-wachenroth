@@ -12,13 +12,13 @@
 import * as THREE from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {MAP} from '../map.js';
-import {CELL, GRID, PAD, REP, T, atlas, flameSprite} from './prop-textures.js';
+import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
 import {H, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, pip, rng} from './world.js';
 import {NPCS} from './quests.js';
 
 const TAU = Math.PI * 2;
 // Tiles that hold one picture rather than a repeating pattern.
-const PICTURES = [T.RINGS, T.CRATE, T.TOTEM, T.TOTEM_B, T.DRUM, T.SHIELD, T.BANNER, T.SKULL];
+const PICTURES = [T.RINGS, T.CRATE, T.TOTEM, T.TOTEM_B, T.DRUM, T.SHIELD, T.BANNER, T.SKULL, T.POST];
 const WHITE = [1, 1, 1];
 
 // ------------------------------------------------------------------- kit
@@ -360,11 +360,12 @@ function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 0) {
  */
 function rope(b, a, e, sag, r = 0.035) {
   const path = [];
-  for (let k = 0; k <= 8; k++) {
-    const t = k / 8;
+  const n = sag ? 5 : 1;
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
     path.push([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (e[2] - a[2]) * t]);
   }
-  sweep(b, path, path.map(() => r), 5, T.ROPE);
+  sweep(b, path, path.map(() => r), 4, T.ROPE);
 }
 
 /**
@@ -397,7 +398,7 @@ function lumpy(geo, amount, seed) {
  * @param {number=} glow
  */
 function blob(b, m, detail, lump, seed, tile, c = WHITE, glow = 0) {
-  let geo = new THREE.IcosahedronGeometry(1, detail);
+  let geo = detail < 0 ? new THREE.OctahedronGeometry(1, 0) : new THREE.IcosahedronGeometry(1, detail);
   geo.deleteAttribute('uv');
   geo.deleteAttribute('normal');
   geo = mergeVertices(geo);
@@ -664,7 +665,7 @@ function barrel(b, r, h) {
   lathe(b, m, [[r * 0.82, 0], [r * 0.95, h * 0.25], [r, h * 0.5], [r * 0.95, h * 0.75], [r * 0.82, h]], 10, T.STAVES);
   for (const t of [0.1, 0.32, 0.68, 0.9]) {
     const rr = r * (t < 0.2 || t > 0.8 ? 0.86 : 0.98) + 0.012;
-    lathe(b, m, [[rr, h * t - 0.04], [rr + 0.01, h * t], [rr, h * t + 0.04]], 10, T.IRON);
+    lathe(b, m, [[rr, h * t - 0.04], [rr + 0.01, h * t], [rr, h * t + 0.04]], 8, T.IRON);
   }
   lathe(b, m, [[r * 0.82, h], [r * 0.76, h], [r * 0.76, h - 0.03]], 10, T.STAVES, WHITE, T.PLANKS);
 }
@@ -707,14 +708,12 @@ function wheel(b, m, r) {
     const a = (k / 12) * TAU;
     rim.push([0, Math.cos(a) * r, Math.sin(a) * r]);
   }
-  sweep(w, rim, rim.map(() => 0.07), 5, T.BOARD);
+  sweep(w, rim, rim.map(() => 0.07), 4, T.BOARD);
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU;
     beam(w, [0, 0, 0], [0, Math.cos(a) * r, Math.sin(a) * r], 0.06, 0.06, T.BOARD);
   }
   log(w, [-0.14, 0, 0], [0.14, 0, 0], 0.12, 0.1, T.IRON, WHITE, 8, T.IRON);
-  // an iron tyre
-  sweep(w, rim.map(([x, y, z]) => [x, y * 1.04, z * 1.04]), rim.map(() => 0.045), 4, T.IRON);
   put(b, w, m);
 }
 
@@ -821,8 +820,8 @@ function bale(b, m) {
  * @param {number} seed
  * @param {!Array<number>} c
  */
-function boulder(b, seed, c) {
-  blob(b, at(0, 0.25, 0, 0, [1.2, 0.85, 1]), 1, 0.22, seed, T.ROCK, c);
+function boulder(b, seed, c, detail = 1) {
+  blob(b, at(0, 0.25, 0, 0, [1.2, 0.85, 1]), detail, 0.22, seed, T.ROCK, c);
 }
 
 /**
@@ -833,37 +832,60 @@ function boulder(b, seed, c) {
  */
 function spire(b, seed, h) {
   const r = rng(seed);
-  const base = h * 0.22;
-  let x = 0;
-  let z = 0;
-  let y = -0.08;
-  const lean = (r() - 0.5) * 0.25;
-  const n = 3 + Math.floor(r() * 2);
-  for (let k = 0; k < n; k++) {
-    const t = k / n;
-    const rad = base * (1 - t * 0.7) * (0.9 + r() * 0.2);
-    const sh = (h / n) * (1.1 + r() * 0.2);
-    const prof = [[rad * 1.05, 0], [rad * 1.15, sh * 0.15], [rad, sh * 0.6], [rad * 0.82, sh]];
-    if (k === n - 1) {
-      prof.push([rad * 0.4, sh * 1.2], [0.01, sh * 1.25]);
-    }
-    const part = bag();
-    lathe(part, new THREE.Matrix4(), prof, 8, T.SPIRE);
-    const geo = bag();
-    put(geo, part, at(x, y, z, r() * TAU, [1, 1, 0.8 + r() * 0.3]));
-    jitter(geo, rad * 0.12, seed + k);
-    for (const key of ['pos', 'nor', 'uv', 'col', 'tile']) {
-      b[key].push(...geo[key]);
-    }
-    x += lean * sh;
-    y += sh * 0.92;
-    z += lean * sh * 0.5;
+  const needles = 1 + Math.floor(r() * 3);
+  for (let j = 0; j < needles; j++) {
+    const hh = h * (j ? 0.45 + r() * 0.35 : 1);
+    const base = h * (j ? 0.09 : 0.13);
+    const ox = j ? (r() - 0.5) * base * 4 : 0;
+    const oz = j ? (r() - 0.5) * base * 4 : 0;
+    needle(b, seed * 3 + j, hh, base, ox, oz, r);
   }
   // fallen chunks at the foot
   for (let k = 0; k < 4; k++) {
     const a = r() * TAU;
-    blob(b, at(Math.cos(a) * base * 1.4, 0.1, Math.sin(a) * base * 1.4, r() * TAU, base * (0.25 + r() * 0.25)), 0, 0.2, seed + 9 + k, T.SPIRE);
+    blob(b, at(Math.cos(a) * h * 0.2, 0.02, Math.sin(a) * h * 0.2, r() * TAU, h * (0.03 + r() * 0.04)), 0, 0.2, seed + 9 + k, T.SPIRE);
   }
+}
+
+/**
+ * One needle of rock: stacked, narrowing drums with ledges between them,
+ * leaning a little.
+ * @param {!Object} b
+ * @param {number} seed
+ * @param {number} h
+ * @param {number} base
+ * @param {number} ox
+ * @param {number} oz
+ * @param {function(): number} r
+ */
+function needle(b, seed, h, base, ox, oz, r) {
+  const n = 4 + Math.floor(r() * 2);
+  const lx = (r() - 0.5) * 0.12;
+  const lz = (r() - 0.5) * 0.12;
+  const prof = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
+    const rad = base * (1 - t * 0.72) * (0.9 + r() * 0.2);
+    const y = t * h * 0.94 - h * 0.02;
+    if (k) {
+      // a ledge: the drum below ends wider than the one above starts
+      prof.push([rad * 1.35, y - h * 0.02], [rad * 1.3, y], [rad * 0.92, y + h * 0.012]);
+    } else {
+      prof.push([rad * 1.25, y]);
+    }
+    prof.push([rad, y + (h / n) * 0.5]);
+  }
+  prof.push([base * 0.12, h], [0.002, h * 1.02]);
+  const part = bag();
+  lathe(part, new THREE.Matrix4(), prof, 9, T.SPIRE);
+  // lean it: shift each corner by its height
+  for (let i = 0; i < part.pos.length; i += 3) {
+    const t = part.pos[i + 1] / h;
+    part.pos[i] += lx * t * h;
+    part.pos[i + 2] += lz * t * h;
+  }
+  jitter(part, base * 0.08, seed);
+  put(b, part, at(ox, 0, oz, r() * TAU, [1, 1, 0.75 + r() * 0.3]));
 }
 
 /**
@@ -1013,8 +1035,11 @@ function stake(b, a, e, r) {
   const len = Math.hypot(...d);
   const t = 1 - (r * 3) / len;
   const mid = [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
-  log(b, a, mid, r, r * 0.95, T.BARK, WHITE, 6, null);
-  sweep(b, [mid, e], [r * 0.95, 0.005], 6, T.BOARD, tint('#ffe0b0'));
+  const tip = 1 - (r * 1.1) / len;
+  const cap = [a[0] + d[0] * tip, a[1] + d[1] * tip, a[2] + d[2] * tip];
+  log(b, a, mid, r, r * 0.95, T.PALE, WHITE, 6, null);
+  sweep(b, [mid, cap], [r * 0.95, r * 0.38], 6, T.PALE, tint('#fff0d8', 1.15));
+  sweep(b, [cap, e], [r * 0.4, 0.004], 5, T.IRON);
 }
 
 /**
@@ -1048,7 +1073,7 @@ function watchtower(b, seed) {
     return [legs[i][0] * f, y, legs[i][1] * f];
   };
   for (let i = 0; i < 4; i++) {
-    log(b, legAt(i, -0.3), legAt(i, top + 0.9), 0.2, 0.16);
+    log(b, legAt(i, -0.3), legAt(i, top + 0.2), 0.22, 0.17);
     lashing(b, legAt(i, P - 0.2), 0.19);
     lashing(b, legAt(i, 1.2), 0.2);
     const j = (i + 1) % 4;
@@ -1065,8 +1090,22 @@ function watchtower(b, seed) {
   for (let x = -half; x < half; x += 0.36) {
     box(b, at(x + 0.18, P - 0.12, 0, (r() - 0.5) * 0.03), 0.33, 0.12, half * 2 + (r() - 0.5) * 0.2, T.BOARD, tint('#ffffff', 0.85 + r() * 0.3));
   }
-  // a rim of stakes, open where the ladder comes up
+  const hutTop = seed % 2 === 0;
   for (let side = 0; side < 4; side++) {
+    const c0 = [[-half, half], [half, half], [half, -half], [-half, -half]][side];
+    const c1 = [[half, half], [half, -half], [-half, -half], [-half, half]][side];
+    if (hutTop) {
+      // hide panels between the legs, a gap at the front for the ladder
+      const parts = side === 0 ? [[0, 0.38], [0.62, 1]] : [[0, 1]];
+      for (const [t0, t1] of parts) {
+        const p = t => [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t];
+        const [a0, a1] = [p(t0), p(t1)];
+        const w = (Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / REP[T.HIDE_PAINT]);
+        face(b, [[a0[0], P - 0.05, a0[1]], [a1[0], P - 0.05, a1[1]], [a1[0], P + 1.15, a1[1]], [a0[0], P + 1.15, a0[1]]], [[0, 0.75], [w, 0.75], [w, 0.3], [0, 0.3]], T.HIDE_PAINT);
+      }
+      log(b, [c0[0], P + 1.15, c0[1]], [c1[0], P + 1.15, c1[1]], 0.08, 0.08, T.PALE, WHITE, 5);
+      continue;
+    }
     for (let k = 0; k < 9; k++) {
       const t = -half + 0.15 + (k / 8) * (2 * half - 0.3);
       if (side === 0 && Math.abs(t) < 0.5) {
@@ -1076,22 +1115,30 @@ function watchtower(b, seed) {
       const h = 1.05 + r() * 0.35;
       stake(b, [ca[0], P - 0.1, ca[1]], [ca[0] * 1.06, P + h, ca[1] * 1.06], 0.08);
     }
-    const c0 = [[-half, half], [half, half], [half, -half], [-half, -half]][side];
-    const c1 = [[half, half], [half, -half], [-half, -half], [-half, half]][side];
     log(b, [c0[0], P + 0.65, c0[1]], [c1[0], P + 0.65, c1[1]], 0.07, 0.07, T.ROPE, WHITE, 5, null);
   }
-  // a hide roof on the leg tops, bulging, with the leg ends sticking out
+  // a roof on the leg tops, bulging, with wide eaves and rafters sticking out
   const eave = legs.map((_, i) => legAt(i, top));
-  const apex = [0, top + 2.3, 0];
+  const apex = [0, top + 2.1, 0];
+  const over = hutTop ? 1.6 : 1.35;
+  const roof = hutTop ? T.RED_HIDE : T.HIDE;
   for (let i = 0; i < 4; i++) {
-    const p0 = eave[i].map((v, k) => (k === 1 ? v - 0.2 : v * 1.35));
-    const p1 = eave[(i + 1) % 4].map((v, k) => (k === 1 ? v - 0.2 : v * 1.35));
-    const mid = [(p0[0] + p1[0]) * 0.55, top + 0.85, (p0[2] + p1[2]) * 0.55];
-    face(b, [p0, p1, mid, mid], [[0, 0], [1.4, 0], [0.7, -0.6], [0.7, -0.6]], T.HIDE_PAINT);
-    face(b, [p0, mid, apex, apex], [[0, 0], [0.7, -0.6], [0.3, -1.2], [0.3, -1.2]], T.HIDE);
-    face(b, [mid, p1, apex, apex], [[0.7, -0.6], [1.4, 0], [0.3, -1.2], [0.3, -1.2]], T.HIDE);
-    // iron spikes along the eaves
-    sweep(b, [p0, [p0[0] * 1.25, p0[1] - 0.05, p0[2] * 1.25]], [0.07, 0.002], 5, T.IRON);
+    const p0 = eave[i].map((v, k) => (k === 1 ? v - 0.35 : v * over));
+    const p1 = eave[(i + 1) % 4].map((v, k) => (k === 1 ? v - 0.35 : v * over));
+    const mid = [(p0[0] + p1[0]) * 0.52, top + 0.75, (p0[2] + p1[2]) * 0.52];
+    face(b, [p0, p1, mid, mid], [[0, 0], [1.6, 0], [0.8, -0.7], [0.8, -0.7]], hutTop ? T.RED_HIDE : T.HIDE_PAINT);
+    face(b, [p0, mid, apex, apex], [[0, 0], [0.8, -0.7], [0.4, -1.4], [0.4, -1.4]], roof);
+    face(b, [mid, p1, apex, apex], [[0.8, -0.7], [1.6, 0], [0.4, -1.4], [0.4, -1.4]], roof);
+    // a rafter along the hip, out past the eave, with a horn on its end
+    const out = [p0[0] * 1.12, p0[1] - 0.1, p0[2] * 1.12];
+    log(b, [apex[0], apex[1] - 0.15, apex[2]], out, 0.09, 0.08, T.PALE, WHITE, 5);
+    sweep(b, [out, [out[0] * 1.08, out[1] + 0.3, out[2] * 1.08], [out[0] * 1.1, out[1] + 0.65, out[2] * 1.1]], [0.08, 0.05, 0.003], 5, T.TUSK);
+    if (hutTop) {
+      const lx = p0[0] * 0.92;
+      const lz2 = p0[2] * 0.92;
+      rope(b, [lx, p0[1] + 0.05, lz2], [lx, p0[1] - 0.45, lz2], 0, 0.015);
+      lantern(b, at(lx, p0[1] - 0.95, lz2));
+    }
   }
   sweep(b, [apex, [0, apex[1] + 1.1, 0]], [0.12, 0.002], 6, T.IRON);
   // a ladder up the front
@@ -1103,11 +1150,11 @@ function watchtower(b, seed) {
     const z = lz + ((half - 0.1 - lz) * (y + 0.1)) / (P + 1.1);
     log(b, [-0.34, y, z], [0.34, y, z], 0.035, 0.035, T.BOARD, WHITE, 5, null);
   }
-  // a shield and a banner on the rim
+  // shields and banners on the rim
   shieldAt(b, at(-half - 0.1, P + 0.55, 0.4, -Math.PI / 2), 0.42);
   shieldAt(b, at(half + 0.1, P + 0.55, -0.3, Math.PI / 2), 0.42);
-  cloth(b, [-0.9, P + 0.4, half + 0.12], 0.8, 1.6, 0);
-  cloth(b, [0.9, P + 0.4, half + 0.12], 0.8, 1.6, 1);
+  cloth(b, [-1.0, P + 0.9, half + 0.12], 0.8, 1.8, 0);
+  cloth(b, [1.0, P + 0.9, half + 0.12], 0.8, 1.8, 1);
 }
 
 /**
@@ -1262,20 +1309,22 @@ function totem(b, seed) {
     lathe(b, at(0, y, 0, (r() - 0.5) * 0.3), [[rad * 1.08, 0], [rad, 0.08], [rad, h - 0.08], [rad * 1.1, h]], 10, t, WHITE, T.RINGS);
     y += h;
   });
-  // wings: two slabs of red wood, feathered at the end
+  // wings: fans of long feathers, red and pale, spread out to the sides
   for (const s of [-1, 1]) {
-    for (let k = 0; k < 4; k++) {
-      const a = s * (0.25 + k * 0.17);
-      const len = 1.6 - k * 0.22;
-      const m = at(s * 0.3, y - 0.55 - k * 0.12, 0, 0, 1, 0, -Math.PI / 2 + a);
-      box(b, m, 0.32, len, 0.08, k % 2 ? T.RED_WOOD : T.BOARD);
+    for (let k = 0; k < 5; k++) {
+      const len = 1.9 - k * 0.25;
+      const ang = s * (Math.PI / 2 - 0.05 - k * 0.2);
+      const m = at(s * 0.32, y - 0.35 - k * 0.07, -0.05 - k * 0.02, 0, 1, 0, -ang);
+      const f = bag();
+      face(f, [[-0.12, 0, 0], [0.12, 0, 0], [0.16, len * 0.8, 0], [0, len, 0]], [[0, 1], [1, 1], [1, 0.2], [0.5, 0]], k % 2 ? T.RED_WOOD : T.PALE);
+      put(b, f, m);
     }
   }
-  // a beaked head on top
+  // a beaked head with horns on top
   blob(b, at(0, y + 0.3, 0, 0, [0.42, 0.4, 0.45]), 1, 0.04, seed, T.RED_WOOD);
   sweep(b, [[0, y + 0.3, 0.3], [0, y + 0.2, 0.85]], [0.17, 0.01], 6, T.BRASS);
   for (const s of [-1, 1]) {
-    sweep(b, [[s * 0.25, y + 0.55, -0.05], [s * 0.45, y + 1.0, -0.2], [s * 0.4, y + 1.3, -0.45]], [0.08, 0.05, 0.004], 5, T.BONE);
+    sweep(b, [[s * 0.3, y + 0.45, 0], [s * 0.8, y + 0.55, 0], [s * 1.1, y + 0.9, 0], [s * 1.15, y + 1.3, 0]], [0.12, 0.09, 0.05, 0.004], 6, T.TUSK);
   }
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * TAU;
@@ -1617,7 +1666,7 @@ function mushrooms(b, seed) {
     const z = Math.sin(a) * d;
     const lean = (r() - 0.5) * 0.3;
     log(b, [x, -0.05, z], [x + lean * 0.3 * s, 0.4 * s, z], 0.06 * s, 0.05 * s, T.BONE, WHITE, 6, null);
-    lathe(b, at(x + lean * 0.3 * s, 0.36 * s, z, 0, s, lean, 0), [[0.05, -0.02], [0.2, 0.0], [0.24, 0.06], [0.18, 0.14], [0.01, 0.18]], 9, T.MUSHROOM);
+    lathe(b, at(x + lean * 0.3 * s, 0.36 * s, z, 0, s, lean, 0), [[0.05, -0.02], [0.2, 0.0], [0.24, 0.06], [0.18, 0.14], [0.01, 0.18]], 7, T.MUSHROOM);
   }
 }
 
@@ -1820,7 +1869,7 @@ function roost(b, seed) {
  */
 function fencePost(b, seed) {
   const r = rng(seed);
-  log(b, [0, -0.3, 0], [(r() - 0.5) * 0.12, 1.25 + r() * 0.3, (r() - 0.5) * 0.12], 0.09, 0.075);
+  log(b, [0, -0.3, 0], [(r() - 0.5) * 0.12, 1.25 + r() * 0.3, (r() - 0.5) * 0.12], 0.09, 0.075, T.BARK, WHITE, 5);
 }
 
 /**
@@ -1854,7 +1903,7 @@ function pebbles(b, seed) {
   const n = 2 + Math.floor(r() * 4);
   for (let k = 0; k < n; k++) {
     const s = 0.08 + r() * 0.22;
-    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.7, s]), 0, s * 0.2, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
+    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.7, s]), -1, s * 0.25, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
   }
 }
 
@@ -1892,6 +1941,7 @@ const KINDS = [
   ['haystack', 2],
   ['bale', 1],
   ['boulder', 6],
+  ['rock', 6],
   ['spire', 6],
   ['skeleton', 3],
   ['watchtower', 2],
@@ -1921,6 +1971,10 @@ const KINDS = [
   ['brazier', 1],
   ['skullPole', 3],
   ['sacks', 3],
+  ['spikeRow', 3],
+  ['hideWall', 3],
+  ['tusks', 6],
+  ['bannerLine', 2],
 ];
 
 const TEMPLATES = new Map();
@@ -1960,6 +2014,9 @@ function template(name, v) {
       break;
     case 'boulder':
       boulder(b, seed, [[1.1, 0.9, 0.85], [1, 1, 1], [1.15, 0.85, 0.75], [0.85, 0.9, 0.95], [1.05, 0.95, 0.9], [1.2, 0.95, 0.8]][v]);
+      break;
+    case 'rock':
+      boulder(b, seed, [[1.1, 0.9, 0.85], [1, 1, 1], [1.15, 0.85, 0.75], [0.85, 0.9, 0.95], [1.05, 0.95, 0.9], [1.2, 0.95, 0.8]][v], 0);
       break;
     case 'spire':
       spire(b, seed, 1);
@@ -2045,6 +2102,18 @@ function template(name, v) {
     case 'skullPole':
       skullPole(b, seed);
       break;
+    case 'spikeRow':
+      spikeRow(b, 6 + v * 2, seed);
+      break;
+    case 'hideWall':
+      hideWall(b, 6.4 + v * 3.2, seed);
+      break;
+    case 'tusks':
+      tusks(b, 3.2 + v * 2);
+      break;
+    case 'bannerLine':
+      bannerLine(b, 8 + v * 4);
+      break;
     case 'sacks':
       for (let k = 0; k < 2 + v; k++) {
         sack(b, at(Math.cos(k * 2.1) * 0.5, 0, Math.sin(k * 2.1) * 0.5), seed + k);
@@ -2123,12 +2192,17 @@ function putFire(dst, src, m) {
  */
 function place(name, v, x, y, turn = 0, s = 1, z = null, tilt = 0) {
   const t = template(name, v);
+  STATS[name] = (STATS[name] || 0) + t.b.pos.length / 9;
+  (SPOTS[name] = SPOTS[name] || []).push([x, y]);
   const c = chunk(x, y);
   const lean = tilt ? [(hash(x * 10, y * 10) - 0.5) * tilt, (hash(y * 10, x * 10) - 0.5) * tilt] : [0, 0];
   const m = at(x, z === null ? groundAt(x, y) : z, y, turn, s, lean[0], lean[1]);
   put(c.b, t.b, m);
   if (t.f.pos.length) {
     putFire(c.f, t.f, m);
+  }
+  if (name === 'campfire') {
+    SMOKE.push([x, m.elements[13] + 1.2, y]);
   }
 }
 
@@ -2213,7 +2287,7 @@ function survey() {
     }
     for (let i = 0; i + 3 < road.p.length; i += 2) {
       const s = [road.p[i], road.p[i + 1], road.p[i + 2], road.p[i + 3], road.w / 2];
-      file(SEGS, s, Math.min(s[0], s[2]) - 8, Math.min(s[1], s[3]) - 8, Math.max(s[0], s[2]) + 8, Math.max(s[1], s[3]) + 8);
+      file(SEGS, s, Math.min(s[0], s[2]) - 16, Math.min(s[1], s[3]) - 16, Math.max(s[0], s[2]) + 16, Math.max(s[1], s[3]) + 16);
     }
   }
   for (const b of MAP.buildings) {
@@ -2230,13 +2304,13 @@ function survey() {
 
 /**
  * How far a point lies from the edge of the nearest road or river, up to
- * 8 m.
+ * 16 m.
  * @param {number} x
  * @param {number} y
  * @return {number}
  */
 function roadGap(x, y) {
-  let best = 8;
+  let best = 16;
   for (const [ax, ay, bx, by, hw] of near(SEGS, x, y, 0)) {
     const dx = bx - ax;
     const dy = by - ay;
@@ -2551,7 +2625,12 @@ function dock() {
   const span = Math.min(best.len, 9) + 3;
   const mx = best.sx + ux * (span / 2 - 3);
   const my = best.sy + uy * (span / 2 - 3);
-  const d = {x: mx, y: my, ux, uy, span, wide: 2.2, e0: water + 0.25, e1: water + 0.25, arch: 0};
+  // the ground may show through a shallow pond: stand on whatever is higher
+  let surface = water;
+  for (let t = -span / 2; t <= span / 2; t += 1) {
+    surface = Math.max(surface, groundAt(mx + ux * t, my + uy * t));
+  }
+  const d = {x: mx, y: my, ux, uy, span, wide: 2.2, e0: surface + 0.3, e1: surface + 0.3, arch: 0};
   DECKS.push(d);
   const c = chunk(mx, my);
   const r = rng(77);
@@ -2575,8 +2654,8 @@ function dock() {
   log(c.b, [end[0], lo - 1, end[2]], [end[0], z + 1.1, end[2]], 0.16, 0.14);
   lashing(c.b, [end[0], z + 0.6, end[2]], 0.16, 0.25);
   const boatAt = pos(span / 2 - 1.8, 2.4, 0);
-  rope(c.b, [end[0], z + 0.6, end[2]], [boatAt[0] + ux * 1.6, water + 0.45, boatAt[2] + uy * 1.6], 0.4, 0.025);
-  place('boat', 0, boatAt[0], boatAt[2], facing(ux, uy) + 0.15, 1, water - 0.28);
+  rope(c.b, [end[0], z + 0.6, end[2]], [boatAt[0] + ux * 1.6, Math.max(water, groundAt(boatAt[0], boatAt[2])) + 0.5, boatAt[2] + uy * 1.6], 0.4, 0.025);
+  place('boat', 0, boatAt[0], boatAt[2], facing(ux, uy) + 0.15, 1, Math.max(water, groundAt(boatAt[0], boatAt[2])) - 0.22);
   place('pile', 3, ...pos(-span / 2 + 1.2, 0.3, z).filter((_, i) => i !== 1), 0.4, 0.8, z);
   // a fishing rod leaning on the last post
   log(c.b, pos(span / 2 - 0.6, -0.9, z), pos(span / 2 + 1.6, -1.3, z + 2.2), 0.02, 0.012, T.BOARD, WHITE, 4, null);
@@ -2677,6 +2756,36 @@ function gates() {
         claim(fx, fy, 0.3, true);
       }
     }
+    // a pair of great tusks arching over the road
+    const tx0 = x + nx * (hw + 1.2);
+    const ty0 = y + ny * (hw + 1.2);
+    const tx1 = x - nx * (hw + 1.2);
+    const ty1 = y - ny * (hw + 1.2);
+    if (free(tx0, ty0, 0.4, 0.2) && free(tx1, ty1, 0.4, 0.2)) {
+      const gap = 2 * hw + 2.4;
+      const v = clamp(Math.round((gap - 3.2) / 2), 0, 5);
+      const k2 = gap / (3.2 + v * 2);
+      place('tusks', v, x, y, along(nx, ny), [k2, 1, 1]);
+      fileTrunk(tx0, ty0, 0.4);
+      fileTrunk(tx1, ty1, 0.4);
+    }
+    // rows of spikes further out along the road
+    for (const side of [-1, 1]) {
+      const len = 8;
+      const off = hw + 2.5;
+      const rx = x + ux * 6 + nx * side * off;
+      const ry = y + uy * 6 + ny * side * off;
+      let fits = true;
+      for (let s = -len / 2; s <= len / 2; s += 1.5) {
+        fits = fits && free(rx + ux * s, ry + uy * s, 0.5, 0.3);
+      }
+      if (fits) {
+        place('spikeRow', 1, rx, ry, along(ux, uy));
+        for (let s = -len / 2; s <= len / 2; s += 0.8) {
+          claim(rx + ux * s, ry + uy * s, 0.4, true);
+        }
+      }
+    }
     const sx = x - nx * (hw + 2.5) - ux * 5;
     const sy = y - ny * (hw + 2.5) - uy * 5;
     if (free(sx, sy, 0.5, 0.3)) {
@@ -2759,6 +2868,38 @@ function camp(cx, cy, seed, banners) {
       }
     }
   }
+  // hide walls round the back of the camp, tusks at its way in
+  for (let k = 0; k < 6; k++) {
+    const a = a0 + Math.PI * 0.35 + (k / 6) * Math.PI * 1.3;
+    const x = cx + Math.cos(a) * 15;
+    const y = cy + Math.sin(a) * 15;
+    let fits = true;
+    for (let s = -3; s <= 3; s += 1.5) {
+      fits = fits && free(x - Math.sin(a) * s, y + Math.cos(a) * s, 0.6, 0.5);
+    }
+    if (fits) {
+      place('hideWall', 0, x, y, along(-Math.sin(a), Math.cos(a)));
+      for (let s = -3.2; s <= 3.2; s += 0.8) {
+        claim(x - Math.sin(a) * s, y + Math.cos(a) * s, 0.4, true);
+      }
+    }
+  }
+  const ae = a0 - Math.PI * 0.35;
+  const [ex, ey] = [cx + Math.cos(ae) * 14, cy + Math.sin(ae) * 14];
+  if (free(ex, ey, 2.6, 0.5)) {
+    place('tusks', 1, ex, ey, along(-Math.sin(ae), Math.cos(ae)));
+    claim(ex, ey, 2.6);
+    fileTrunk(ex - Math.sin(ae) * 2.3, ey + Math.cos(ae) * 2.3, 0.35);
+    fileTrunk(ex + Math.sin(ae) * 2.3, ey - Math.cos(ae) * 2.3, 0.35);
+  }
+  const ab = a0 + Math.PI;
+  const [lx, ly] = [cx + Math.cos(ab) * 5.5, cy + Math.sin(ab) * 5.5];
+  if (free(lx, ly, 1, 0.5)) {
+    place('bannerLine', 0, lx, ly, along(-Math.sin(ab), Math.cos(ab)));
+    claim(lx, ly, 1);
+    fileTrunk(lx - Math.sin(ab) * 4, ly + Math.cos(ab) * 4, 0.2);
+    fileTrunk(lx + Math.sin(ab) * 4, ly - Math.cos(ab) * 4, 0.2);
+  }
   const a = r() * TAU;
   const [bx, by] = [cx + Math.cos(a) * 4, cy + Math.sin(a) * 4];
   if (free(bx, by, 0.4, 1)) {
@@ -2780,7 +2921,7 @@ function boarCamp() {
       const a = (k / 12) * TAU;
       const x = x0 + Math.cos(a) * ring * 5;
       const y = y0 + Math.sin(a) * ring * 5;
-      if (free(x, y, 11, 3)) {
+      if (free(x, y, 6, 3)) {
         c = [x, y];
       }
     }
@@ -2857,12 +2998,20 @@ function market() {
   }
   let stalls = 0;
   let wells = 0;
+  let lines = 0;
   for (const [x, y] of spots) {
     if (stalls < 5 && free(x, y, 2.2, 0.4)) {
       const t = nearestRoad(x, y);
       place('stall', stalls % 4, x, y, facing(t[0] - x, t[1] - y));
       claim(x, y, 2.2, true);
       stalls++;
+      continue;
+    }
+    if (lines < 2 && stalls >= 2 && free(x, y, 1.2, 0.3)) {
+      const t = nearestRoad(x, y);
+      place('bannerLine', 1, x, y, along(t[0] - x, t[1] - y) + Math.PI / 2);
+      claim(x, y, 1.2);
+      lines++;
       continue;
     }
     if (wells < 1 && stalls >= 2 && free(x, y, 1.4, 0.5)) {
@@ -3147,7 +3296,7 @@ function wilds(r) {
       fileTrunk(x, y, 0.8 * s);
     }
   }
-  for (const [x, y] of pointsIn(['forest'], 400, r)) {
+  for (const [x, y] of pointsIn(['forest'], 260, r)) {
     if (free(x, y, 0.8, 0.5)) {
       place('mushrooms', Math.floor(r() * 4), x, y, r() * TAU, 0.8 + r() * 0.8);
       claim(x, y, 0.8);
@@ -3170,7 +3319,7 @@ function wilds(r) {
     const y = r() * H;
     const s = 0.4 + r() ** 3 * 2.5;
     if (free(x, y, s, 0.5)) {
-      place('boulder', Math.floor(r() * 6), x, y, r() * TAU, [s * (1 + r() * 0.5), s, s], groundAt(x, y) - s * 0.25, 0.3);
+      place(s > 1 ? 'boulder' : 'rock', Math.floor(r() * 6), x, y, r() * TAU, [s * (1 + r() * 0.5), s, s], groundAt(x, y) - s * 0.25, 0.3);
       claim(x, y, s, s > 0.9);
     }
   }
@@ -3180,7 +3329,7 @@ function wilds(r) {
       const dx = road.p[i + 2] - road.p[i];
       const dy = road.p[i + 3] - road.p[i + 1];
       const len = Math.hypot(dx, dy);
-      for (let s = r() * 9; s < len; s += 7 + r() * 9) {
+      for (let s = r() * 14; s < len; s += 14 + r() * 14) {
         const side = r() < 0.5 ? 1 : -1;
         const x = road.p[i] + (dx * s) / len - (dy / len) * side * (road.w / 2 + 0.3 + r());
         const y = road.p[i + 1] + (dy * s) / len + (dx / len) * side * (road.w / 2 + 0.3 + r());
@@ -3190,7 +3339,7 @@ function wilds(r) {
       }
     }
   }
-  for (let k = 0; k < 1200; k++) {
+  for (let k = 0; k < 700; k++) {
     const x = r() * W;
     const y = r() * H;
     if (free(x, y, 0.7, 0.3)) {
@@ -3210,7 +3359,7 @@ function wilds(r) {
       place('spire', Math.floor(r() * 6), x, y, r() * TAU, [h, h, h], groundAt(x, y) - 1);
       continue;
     }
-    place('boulder', Math.floor(r() * 6), x, y, r() * TAU, [s * (1 + r() * 0.6), s * (0.8 + r() * 0.8), s], groundAt(x, y) - s * 0.3, 0.3);
+    place('rock', Math.floor(r() * 6), x, y, r() * TAU, [s * (1 + r() * 0.6), s * (0.8 + r() * 0.8), s], groundAt(x, y) - s * 0.3, 0.3);
   }
 }
 
@@ -3298,6 +3447,9 @@ export function banner(x, y) {
  * @param {!THREE.Group} group
  */
 function finish(group) {
+  if (SMOKE.length) {
+    group.add(smokeMesh(SMOKE));
+  }
   for (const {b, f} of CHUNKS.values()) {
     if (b.pos.length) {
       group.add(meshOf(b));
@@ -3329,7 +3481,7 @@ export function build(scene) {
   market();
   gates();
   BOAR_CAMP = boarCamp();
-  for (const [x, y] of campSpots(5, 13, r)) {
+  for (const [x, y] of campSpots(5, 7, r)) {
     camp(x, y, CAMPS.length + 3, banners);
     CAMPS.push([x, y]);
   }
@@ -3341,7 +3493,9 @@ export function build(scene) {
   wilds(r);
   const group = new THREE.Group();
   finish(group);
-  group.add(...banners);
+  if (banners.length) {
+    group.add(...banners);
+  }
   scene.add(group);
   let tris = 0;
   group.traverse(o => {
@@ -3355,6 +3509,8 @@ export function build(scene) {
 }
 
 export const STATS = {};
+// Where each kind of prop stands, for finding them again.
+export const SPOTS = {};
 
 /**
  * Every prop in a row on flat ground, for the preview page.
@@ -3375,9 +3531,188 @@ export function lineup(scene) {
     put(b, t.b, m);
     putFire(f, t.f, m);
     out.push([name, x, n]);
+    if (name === 'campfire') {
+      SMOKE.push([x, 1.2, 0]);
+    }
     x += size + 1;
   }
   const mesh = meshOf(b, false);
-  scene.add(mesh, fireMesh(f));
+  scene.add(mesh, fireMesh(f), smokeMesh(SMOKE));
   return out;
 }
+
+// -------------------------------------------------------- horde walls
+
+/**
+ * A row of thick stakes with cut points and iron tips, bound with rope,
+ * along the local x axis.
+ * @param {!Object} b
+ * @param {number} len
+ * @param {number} seed
+ */
+function spikeRow(b, len, seed) {
+  const r = rng(seed);
+  const n = Math.max(2, Math.round(len / 0.42));
+  for (let k = 0; k <= n; k++) {
+    const x = -len / 2 + (k / n) * len;
+    const h = (k % 3 === 0 ? 2.5 : 2.0) + r() * 0.35;
+    stake(b, [x, -0.3, (r() - 0.5) * 0.08], [x + (r() - 0.5) * 0.12, h, (r() - 0.5) * 0.2], 0.17 + r() * 0.03);
+  }
+  for (const y of [0.55, 1.45]) {
+    for (const z of [-0.19, 0.19]) {
+      log(b, [-len / 2 - 0.1, y, z], [len / 2 + 0.1, y + 0.03, z], 0.04, 0.04, T.ROPE, WHITE, 4, null);
+    }
+  }
+}
+
+/**
+ * Posts painted with an X and bands, sheets of hide hung between them,
+ * along the local x axis.
+ * @param {!Object} b
+ * @param {number} len
+ * @param {number} seed
+ */
+function hideWall(b, len, seed) {
+  const r = rng(seed);
+  const n = Math.max(1, Math.round(len / 3.2));
+  const hides = [T.HIDE, T.HIDE_DARK, T.HIDE];
+  for (let k = 0; k <= n; k++) {
+    const x = -len / 2 + (k / n) * len;
+    lathe(b, at(x, -0.2, 0, Math.PI / 2 + (r() - 0.5) * 0.3), [[0.3, 0], [0.27, 0.3], [0.27, 2.55], [0.29, 2.7], [0.16, 2.95], [0.04, 3.1]], 8, T.POST, WHITE, null);
+    if (k === n) {
+      continue;
+    }
+    // a sheet sagging between this post and the next, its foot in the dirt
+    const x1 = -len / 2 + ((k + 1) / n) * len;
+    const cols = 6;
+    const pt = (i, j) => {
+      const u = i / cols;
+      const xx = x + 0.25 + (x1 - x - 0.5) * u;
+      const top = 2.2 - Math.sin(u * Math.PI) * 0.3;
+      const y = top - j * (top + 0.05) / 2;
+      return [xx, y, 0.06 + Math.sin(u * Math.PI) * 0.08 * j + Math.sin(u * 7 + j) * 0.03];
+    };
+    const tile = hides[k % 3];
+    for (let i = 0; i < cols; i++) {
+      for (let j = 0; j < 2; j++) {
+        const w = (x1 - x) / REP[tile];
+        face(b, [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)], [[(i / cols) * w, (j + 1) / 2], [((i + 1) / cols) * w, (j + 1) / 2], [((i + 1) / cols) * w, j / 2], [(i / cols) * w, j / 2]], tile);
+      }
+    }
+    rope(b, [x + 0.2, 2.3, 0.05], [x1 - 0.2, 2.3, 0.05], 0.35, 0.03);
+  }
+}
+
+/**
+ * A pair of great ivory tusks planted in the ground, curving towards each
+ * other over the local x axis.
+ * @param {!Object} b
+ * @param {number} gap Distance between their feet.
+ */
+function tusks(b, gap) {
+  const inward = gap * 0.34;
+  const h = 3.2 + gap * 0.32;
+  const r0 = 0.28 + gap * 0.02;
+  for (const s of [-1, 1]) {
+    const path = [];
+    const radii = [];
+    for (let k = 0; k <= 9; k++) {
+      const t = k / 9;
+      path.push([s * (gap / 2 + 0.45 * Math.sin(t * Math.PI * 0.8) - inward * t * t), -0.5 + h * t - 0.15 * h * t * t, 0.5 * t * t]);
+      radii.push(r0 * (1 - t) ** 0.7 + 0.01);
+    }
+    sweep(b, path, radii, 8, T.TUSK);
+    lashing(b, path[2], radii[2], 0.3);
+  }
+}
+
+/**
+ * Two poles with a rope between them and banners hanging off the rope,
+ * along the local x axis.
+ * @param {!Object} b
+ * @param {number} len
+ */
+function bannerLine(b, len) {
+  for (const s of [-1, 1]) {
+    stake(b, [s * len / 2, -0.3, 0], [s * len / 2, 5.4, 0], 0.13);
+    lashing(b, [s * len / 2, 4.6, 0], 0.13);
+  }
+  rope(b, [-len / 2, 4.6, 0], [len / 2, 4.6, 0], 0.9, 0.035);
+  const n = Math.max(1, Math.round(len / 4));
+  for (let k = 0; k < n; k++) {
+    const t = (k + 0.5) / n;
+    const x = -len / 2 + t * len;
+    const y = 4.6 - 0.9 * 4 * t * (1 - t);
+    cloth(b, [x, y + 0.02, 0.04], 1.1, 1.7, k);
+  }
+}
+
+// ---------------------------------------------------------------- smoke
+
+let smokeMaterial = null;
+
+/**
+ * Puffs of smoke rising from a fire: one quad per puff, turned to the
+ * camera and lifted, grown and faded in the shader.
+ * @param {!Array<!Array<number>>} feet x, y, z of each fire.
+ * @return {!THREE.Mesh}
+ */
+function smokeMesh(feet) {
+  if (!smokeMaterial) {
+    const tex = new THREE.CanvasTexture(smokeSprite());
+    tex.colorSpace = THREE.SRGBColorSpace;
+    smokeMaterial = new THREE.ShaderMaterial({
+      uniforms: {map: {value: tex}, time: {value: 0}},
+      transparent: true,
+      depthWrite: false,
+      vertexShader: `attribute vec4 foot;
+        uniform float time;
+        varying vec2 vUv;
+        varying float vFade;
+        void main() {
+          float t = fract(time * 0.12 + foot.w);
+          vec3 c = foot.xyz + vec3(sin(t * 5.0 + foot.w * 9.0) * 0.6 + t * 1.5, t * 9.0, cos(t * 4.0) * 0.5);
+          vec4 mv = modelViewMatrix * vec4(c, 1.0);
+          mv.xy += (uv - 0.5) * (0.8 + t * 3.5);
+          vUv = uv;
+          vFade = smoothstep(0.0, 0.1, t) * (1.0 - t);
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform sampler2D map;
+        varying vec2 vUv;
+        varying float vFade;
+        void main() {
+          vec4 c = texture2D(map, vUv);
+          gl_FragColor = vec4(c.rgb * 0.85, c.a * vFade * 0.9);
+        }`,
+    });
+  }
+  const pos = [];
+  const uv = [];
+  const foot = [];
+  for (const [x, y, z] of feet) {
+    for (let k = 0; k < 7; k++) {
+      const phase = k / 7 + hash(Math.round(x), Math.round(z)) * 0.1;
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+        pos.push(x, y, z);
+        uv.push(u, v);
+        foot.push(x, y, z, phase);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('foot', new THREE.Float32BufferAttribute(foot, 4));
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(W / 2, 0, H / 2), Math.hypot(W, H));
+  const mesh = new THREE.Mesh(geo, smokeMaterial);
+  mesh.renderOrder = 3;
+  mesh.frustumCulled = false;
+  mesh.onBeforeRender = () => {
+    smokeMaterial.uniforms.time.value = performance.now() / 1000;
+  };
+  return mesh;
+}
+
+// Where campfires burn, for the smoke.
+const SMOKE = [];
