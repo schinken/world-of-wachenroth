@@ -120,6 +120,21 @@ export function log(text, kind = 'system') {
   chat.scrollTop = chat.scrollHeight;
 }
 
+/**
+ * Opens or closes the chat line over the chat box.
+ * @param {boolean} show
+ */
+export function typing(show) {
+  const el = $('say');
+  el.hidden = !show;
+  if (show) {
+    el.focus();
+    return;
+  }
+  el.value = '';
+  el.blur();
+}
+
 let warnTimer = 0;
 /**
  * Yellow or red text in the middle of the screen, like "Zu weit entfernt".
@@ -190,7 +205,8 @@ export function plate(name, kind, title = '') {
  * Puts a name plate on the screen, or hides it.
  * @param {!Element} el
  * @param {?Array<number>} at Screen x, y, or null to hide.
- * @param {!Object=} o mark ('take', 'ready', 'busy'), hp fraction, selected
+ * @param {!Object=} o mark ('take', 'ready', 'busy'), hp fraction, selected,
+ *     tapped (another player owns the kill)
  */
 export function place(el, at, o = {}) {
   if (!at) {
@@ -203,6 +219,7 @@ export function place(el, at, o = {}) {
     el.dataset.mark = o.mark || '';
   }
   el.classList.toggle('selected', !!o.selected);
+  el.classList.toggle('tapped', !!o.tapped);
   el.classList.toggle('hurt', o.hp !== undefined && o.hp < 1);
   if (o.hp !== undefined) {
     setStyle(el.querySelector('.hp i'), 'width', `${+(o.hp * 100).toFixed(1)}%`);
