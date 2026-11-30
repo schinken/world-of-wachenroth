@@ -97,6 +97,7 @@
         for (const [i, m] of shown.entries()) {
           m.fallen = 0;
           m.time = 0;
+          if (o.calm) Object.assign(m, {lookIn: 99, lookTo: 0.001});
           let time = 0;
           const end = t + i * (o.step || 0);
           for (; time < end; time += dt) {
