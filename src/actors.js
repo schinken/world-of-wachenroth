@@ -15,6 +15,8 @@ const built = new Map();
 // actor-kit.js): close up, and as the cheap stand-in seen from afar.
 const DETAIL = {
   orc: [0.65, 0.35],
+  peon: [0.5, 0.25],
+  grunt: [0.45, 0.25],
   human: [0.6, 0.3],
   boar: [0.5, 0.3],
   keiler: [0.55, 0.3],
@@ -155,16 +157,45 @@ const OT = {
   wood: [256, 640, 64, 256],
   blade: [768, 512, 256, 256],
   bracer: [256, 896, 128, 128],
+  shield: [512, 640, 256, 256],
+};
+
+// Skin from light to dark: the hero, a peon (yellower), a grunt (darker).
+const ORC_SKIN = {
+  hero: ['#9cb452', '#76923a', '#58742c', '#3e5420'],
+  peon: ['#b0ac5e', '#8a8a40', '#66682e', '#454a1e'],
+  grunt: ['#86a646', '#628232', '#466226', '#2c4416'],
 };
 
 /**
- * Paints the orc: green skin with painted muscles, leather, iron, bone.
+ * The red war cloth with a black hem and a painted sign.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {!Array<number>} C
+ * @param {function(): number} rand
+ */
+function paintWarCloth(g, C, rand) {
+  fill(g, C, ['#a8241a', '#7a140e', '#4a0a06']);
+  strokes(g, C, ['#c03024', '#5a0c08'], 120, 60, 3, 0, 0.15, rand);
+  fill(g, [C[0], C[1] + C[3] - 34, C[2], 34], ['#1a1008', '#0a0604']);
+  for (let i = 0; i < 9; i++) {
+    blob(g, C[0] + 14 + i * 28, C[1] + C[3] - 40, 10, 6, '#e8c060', 0.7);
+  }
+  line(g, [[C[0] + 128, C[1] + 60], [C[0] + 128, C[1] + 170]], '#1a0a04', 14);
+  line(g, [[C[0] + 92, C[1] + 80], [C[0] + 128, C[1] + 120], [C[0] + 164, C[1] + 80]], '#1a0a04', 14);
+  line(g, [[C[0] + 100, C[1] + 150], [C[0] + 156, C[1] + 150]], '#1a0a04', 14);
+}
+
+/**
+ * Paints an orc: green skin with painted muscles, leather, iron, bone. A
+ * peon goes without war paint and strap and wears sackcloth.
+ * @param {string=} kind hero, peon or grunt
  * @return {!THREE.Texture}
  */
-function paintOrc() {
+function paintOrc(kind = 'hero') {
   const g = canvas(1024);
-  const rand = rng(7);
-  const skin = ['#9cb452', '#76923a', '#58742c', '#3e5420'];
+  const rand = rng(kind === 'hero' ? 7 : kind === 'peon' ? 8 : 9);
+  const skin = ORC_SKIN[kind];
+  const warrior = kind !== 'peon';
   const skinTile = r => {
     fill(g, r, skin);
     mottle(g, r, ['#b4c868', '#3c5418', '#7a8a34', '#8a9a4a', '#6a5a2a'], 110, r[2] * 0.12, 0.25, rand);
@@ -201,26 +232,28 @@ function paintOrc() {
   line(g, [[T[0] + 2, ty(1.9)], [T[0] + 2, ty(1.1)]], '#203810', 10, 0.5);
   line(g, [[T[0] + T[2] - 2, ty(1.9)], [T[0] + T[2] - 2, ty(1.1)]], '#203810', 10, 0.5);
   // war paint: dark claw stripes over the left pec
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (warrior ? 3 : 0); i++) {
     line(g, [[cx + 40 + i * 18, ty(1.84)], [cx + 56 + i * 20, ty(1.62)], [cx + 54 + i * 22, ty(1.5)]], '#4a1410', 8, 0.75);
   }
   // a leather strap from the right shoulder over the chest
-  const strap = [[cx - 150, ty(1.98)], [cx - 60, ty(1.7)], [cx + 70, ty(1.3)], [cx + 120, ty(1.0)]];
-  line(g, strap, '#2a160a', 46);
-  line(g, strap, '#6a4222', 36);
-  line(g, strap.map(([x, y]) => [x - 3, y - 6]), '#8a5a30', 10, 0.7);
-  for (let i = 0; i < 4; i++) {
-    const t = 0.15 + i * 0.25;
-    const a = strap[Math.floor(t * 3)];
-    const b = strap[Math.floor(t * 3) + 1];
-    const f = t * 3 - Math.floor(t * 3);
-    rivet(g, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 7, '#b8b0a0');
+  if (warrior) {
+    const strap = [[cx - 150, ty(1.98)], [cx - 60, ty(1.7)], [cx + 70, ty(1.3)], [cx + 120, ty(1.0)]];
+    line(g, strap, '#2a160a', 46);
+    line(g, strap, '#6a4222', 36);
+    line(g, strap.map(([x, y]) => [x - 3, y - 6]), '#8a5a30', 10, 0.7);
+    for (let i = 0; i < 4; i++) {
+      const t = 0.15 + i * 0.25;
+      const a = strap[Math.floor(t * 3)];
+      const b = strap[Math.floor(t * 3) + 1];
+      const f = t * 3 - Math.floor(t * 3);
+      rivet(g, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 7, '#b8b0a0');
+    }
+    const back = [[T[0] + T[2] - 40, ty(1.98)], [T[0] + T[2] - 100, ty(1.4)], [T[0] + T[2] - 140, ty(1.0)]];
+    line(g, back, '#2a160a', 46);
+    line(g, back, '#6a4222', 36);
   }
-  const back = [[T[0] + T[2] - 40, ty(1.98)], [T[0] + T[2] - 100, ty(1.4)], [T[0] + T[2] - 140, ty(1.0)]];
-  line(g, back, '#2a160a', 46);
-  line(g, back, '#6a4222', 36);
-  // leather below the belt
-  fill(g, [T[0], ty(0.99), T[2], T[1] + T[3] - ty(0.99)], ['#5a3a20', '#3a2412']);
+  // leather below the belt, or a peon's sackcloth
+  fill(g, [T[0], ty(0.99), T[2], T[1] + T[3] - ty(0.99)], warrior ? ['#5a3a20', '#3a2412'] : ['#9a8258', '#6a5634']);
 
   // head
   const H = OT.head;
@@ -237,7 +270,7 @@ function paintOrc() {
     // cheekbones
     blob(g, hx + s * 44, hy(0.42), 26, 16, '#a8d060', 0.5);
     // war paint under the eyes
-    line(g, [[hx + s * 16, hy(0.47)], [hx + s * 40, hy(0.38)]], '#4a1410', 5, 0.7);
+    line(g, [[hx + s * 16, hy(0.47)], [hx + s * 40, hy(0.38)]], '#4a1410', 5, warrior ? 0.7 : 0);
   }
   // nose and a wide snarl of a mouth
   blob(g, hx, hy(0.42), 18, 14, '#a8d060', 0.6);
@@ -262,7 +295,7 @@ function paintOrc() {
   blob(g, ax, A[1] + A[3] * 0.22, 60, 70, '#b0dc68', 0.5);
   blob(g, ax - 30, A[1] + A[3] * 0.62, 40, 60, '#a8d060', 0.4);
   line(g, [[ax - 40, A[1] + A[3] * 0.38], [ax + 40, A[1] + A[3] * 0.4]], '#26400f', 6, 0.4);
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (warrior ? 3 : 0); i++) {
     line(g, [[A[0] + 30 + i * 16, A[1] + A[3] * 0.08], [A[0] + 40 + i * 20, A[1] + A[3] * 0.3]], '#4a1410', 7, 0.6);
   }
 
@@ -358,17 +391,19 @@ function paintOrc() {
   line(g, [[BU[0] + 88, BU[1] + 90], [BU[0] + 98, BU[1] + 64]], '#fff4d0', 7);
   blob(g, BU[0] + 50, BU[1] + 36, 30, 14, '#ffffff', 0.5);
 
-  // the war cloth: dark red, black hem, a painted sign
+  // the war cloth: dark red, black hem, a painted sign; a peon's is sackcloth
   const C = OT.cloth;
-  fill(g, C, ['#a8241a', '#7a140e', '#4a0a06']);
-  strokes(g, C, ['#c03024', '#5a0c08'], 120, 60, 3, 0, 0.15, rand);
-  fill(g, [C[0], C[1] + C[3] - 34, C[2], 34], ['#1a1008', '#0a0604']);
-  for (let i = 0; i < 9; i++) {
-    blob(g, C[0] + 14 + i * 28, C[1] + C[3] - 40, 10, 6, '#e8c060', 0.7);
+  if (!warrior) {
+    fill(g, C, ['#a89060', '#8a7448', '#5a4a2a']);
+    strokes(g, C, ['#c8b080', '#5a4628'], 160, 20, 2, Math.PI / 2, 0.2, rand);
+    strokes(g, C, ['#c8b080', '#5a4628'], 160, 20, 2, 0, 0.2, rand);
+    g.fillStyle = '#7a6a48';
+    g.fillRect(C[0] + 150, C[1] + 60, 60, 50);
+    stitches(g, C[0] + 150, C[1] + 60, C[0] + 210, C[1] + 60, '#3a2a14', 8);
+    stitches(g, C[0] + 150, C[1] + 110, C[0] + 210, C[1] + 110, '#3a2a14', 8);
+  } else {
+    paintWarCloth(g, C, rand);
   }
-  line(g, [[C[0] + 128, C[1] + 60], [C[0] + 128, C[1] + 170]], '#1a0a04', 14);
-  line(g, [[C[0] + 92, C[1] + 80], [C[0] + 128, C[1] + 120], [C[0] + 164, C[1] + 80]], '#1a0a04', 14);
-  line(g, [[C[0] + 100, C[1] + 150], [C[0] + 156, C[1] + 150]], '#1a0a04', 14);
 
   // the axe: dark wood, a bright edge
   const WD = OT.wood;
@@ -400,15 +435,62 @@ function paintOrc() {
   }
   stitches(g, BR[0], BR[1] + 10, BR[0] + BR[2], BR[1] + 10, '#c8a878', 9);
   stitches(g, BR[0], BR[1] + BR[3] - 10, BR[0] + BR[2], BR[1] + BR[3] - 10, '#c8a878', 9);
+  if (kind === 'grunt') {
+    paintShield(g, OT.shield, rand);
+  }
   return texture(g);
 }
 
 /**
- * Builds the orc's mesh.
+ * A round shield: planks, an iron rim with studs, the Horde's red and black
+ * with a tusked skull.
+ * @param {!CanvasRenderingContext2D} g
+ * @param {!Array<number>} S
+ * @param {function(): number} rand
+ */
+function paintShield(g, S, rand) {
+  const cx = S[0] + S[2] / 2;
+  const cy = S[1] + S[3] / 2;
+  fill(g, S, ['#7a4a28', '#5a3418']);
+  for (let i = 0; i < 6; i++) {
+    line(g, [[S[0] + i * 43, S[1]], [S[0] + i * 43, S[1] + S[3]]], '#2a1808', 4, 0.7);
+  }
+  strokes(g, S, ['#8a5a30', '#3a2210'], 80, 40, 2, 0, 0.1, rand);
+  g.fillStyle = '#8a1810';
+  g.beginPath();
+  g.moveTo(cx, cy - 100);
+  g.lineTo(cx + 80, cy - 20);
+  g.lineTo(cx + 50, cy + 90);
+  g.lineTo(cx - 50, cy + 90);
+  g.lineTo(cx - 80, cy - 20);
+  g.fill();
+  blob(g, cx, cy - 4, 34, 34, '#f0e4c0', 0.95);
+  blob(g, cx - 12, cy - 8, 8, 8, '#1a1008', 1);
+  blob(g, cx + 12, cy - 8, 8, 8, '#1a1008', 1);
+  line(g, [[cx - 24, cy + 30], [cx - 34, cy - 4]], '#f0e4c0', 8);
+  line(g, [[cx + 24, cy + 30], [cx + 34, cy - 4]], '#f0e4c0', 8);
+  g.strokeStyle = '#3a3e46';
+  g.lineWidth = 22;
+  g.beginPath();
+  g.arc(cx, cy, S[2] / 2 - 12, 0, Math.PI * 2);
+  g.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    rivet(g, cx + Math.cos(a) * (S[2] / 2 - 12), cy + Math.sin(a) * (S[2] / 2 - 12), 6, '#c8c8c0');
+  }
+  blob(g, cx - 40, cy - 60, 70, 30, '#ffffff', 0.15);
+}
+
+/**
+ * Builds an orc's mesh: the hero with pauldrons and axe, a bare peon, or a
+ * grunt with spear and shield.
+ * @param {number} detail
+ * @param {string=} kind hero, peon or grunt
  * @return {!Object}
  */
-function buildOrc(detail) {
+function buildOrc(detail, kind = 'hero') {
   const k = kit(1024, detail);
+  const peon = kind === 'peon';
   const J = ORC;
   bipedBones(k, J);
   // torso: barrel chest, hunched back, thick neck
@@ -495,7 +577,7 @@ function buildOrc(detail) {
       {seg: 12, tile: OT.arm, flip: s < 0}
     );
     // leather bracer
-    loft(
+    if (!peon) loft(
       k,
       [
         {at: mix(wr, el, 0.02), r: 0.15},
@@ -516,11 +598,11 @@ function buildOrc(detail) {
       {seg: 10, tile: OT.hand, bone: 'hand' + sd, sq: 3, dome: 0.5, flip: s < 0}
     );
     horn(k, [fist[0] - s * 0.06, fist[1] - 0.04, fist[2] + 0.1], [-s * 0.3, -0.6, 1], 0.12, 0.045, {tile: OT.hand, bone: 'hand' + sd});
-    // giant pauldron with spikes
+    // giant pauldron with spikes (a grunt's is smaller)
     const pc = side([0.64, 1.86, -0.02], s);
     const pd = [s * 0.6, 1, 0];
-    const pr = 0.36;
-    loft(
+    const pr = kind === 'grunt' ? 0.3 : 0.36;
+    if (!peon) loft(
       k,
       [
         {at: [0, -0.1, 0], r: pr * 0.85},
@@ -532,11 +614,11 @@ function buildOrc(detail) {
       ],
       {seg: 14, tile: OT.metal, bone: 'shoulder' + sd, dome: 0.3, matrix: aim(pc, pd, 0), flip: s < 0}
     );
-    for (const [a, h, l] of [
+    for (const [a, h, l] of kind === 'hero' ? [
       [0, 0.24, 0.42],
       [0.9, 0.16, 0.3],
       [-0.9, 0.16, 0.3],
-    ]) {
+    ] : peon ? [] : [[0, 0.2, 0.3]]) {
       const base = new THREE.Vector3(Math.sin(a) * 0.18, h, Math.cos(a) * 0.18)
         .applyMatrix4(aim(pc, pd, 0));
       horn(k, base.toArray(), [s * 0.7, 1, Math.sin(a) * 0.4 - 0.15], l, 0.065, {tile: OT.bone, bone: 'shoulder' + sd, seg: 7});
@@ -569,7 +651,7 @@ function buildOrc(detail) {
       ],
       {seg: 10, tile: OT.boot, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.6, dome: 0.6}
     );
-    loft(
+    if (!peon) loft(
       k,
       [
         {at: [ft[0], 0.08, -0.02], r: 0.13},
@@ -599,7 +681,7 @@ function buildOrc(detail) {
     ],
     {seg: 16, tile: OT.belt, bone: 'hips', cap: [false, false], sq: 2.3}
   );
-  slab(
+  if (!peon) slab(
     k,
     [[-0.11, -0.09], [0.11, -0.09], [0.13, 0.09], [-0.13, 0.09]],
     0.05,
@@ -609,6 +691,12 @@ function buildOrc(detail) {
   const cloth = [[-0.2, 0], [0.2, 0], [0.17, -0.42], [0.2, -0.56], [0.06, -0.5], [0, -0.58], [-0.06, -0.5], [-0.2, -0.56], [-0.17, -0.42]];
   slab(k, cloth, 0.025, {tile: OT.cloth, bone: 'loinF', matrix: aim([0, 0.97, 0.31], [0, 1, 0.12])});
   slab(k, cloth, 0.025, {tile: OT.cloth, bone: 'loinB', matrix: aim([0, 0.97, -0.3], [0, 1, -0.12])});
+  if (kind === 'grunt') {
+    gruntArms(k, J);
+  }
+  if (kind !== 'hero') {
+    return finish(k);
+  }
   // the two-handed axe in the right hand
   const grip = [-J.wrist[0] - 0.01, J.wrist[1] - 0.1, J.wrist[2] + 0.04];
   const dir = [0, 0.35, 1];
@@ -635,12 +723,68 @@ function buildOrc(detail) {
 }
 
 /**
+ * A grunt's spear in the right hand and round shield on the left forearm.
+ * The spear points ahead in the rest pose and stands upright once the
+ * forearm is raised (the guard act).
+ * @param {!Object} k
+ * @param {!Object} J
+ */
+function gruntArms(k, J) {
+  const grip = [-J.wrist[0] - 0.01, J.wrist[1] - 0.1, J.wrist[2] + 0.04];
+  const dir = [0, 0.08, 1];
+  const haft = aim(grip, dir, 0);
+  loft(
+    k,
+    [
+      {at: [0, -1.15, 0], r: 0.035},
+      {at: [0, 0.2, 0], r: 0.035},
+      {at: [0, 1.5, 0], r: 0.03},
+    ],
+    {seg: 6, tile: OT.wood, bone: 'handR', matrix: haft}
+  );
+  const tip = new THREE.Vector3(0, 1.5, 0).applyMatrix4(haft).toArray();
+  horn(k, tip, dir, 0.42, 0.07, {tile: OT.blade, bone: 'handR', seg: 4});
+  // a tuft of red cloth under the blade
+  loft(k, [{at: [0, 1.38, 0], r: 0.06}, {at: [0, 1.5, 0], r: 0.05}], {seg: 6, tile: OT.cloth, bone: 'handR', matrix: haft});
+  const n = new THREE.Vector3(0.6, 0, 0.8);
+  const x = new THREE.Vector3(0, 1, 0).cross(n);
+  const m = new THREE.Matrix4().makeBasis(x, new THREE.Vector3(0, 1, 0), n).setPosition(0.98, 1.1, 0.24);
+  const ring = [];
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * TAU;
+    ring.push([Math.cos(a) * 0.46, Math.sin(a) * 0.46]);
+  }
+  slab(k, ring, 0.05, {tile: OT.shield, bone: 'foreL', matrix: m, bulge: 0.06});
+}
+
+/**
  * The hero: a hulking, green, tusked brute with spiked pauldrons and a
  * two-handed axe.
  * @return {!Object}
  */
 export function makeOrc() {
   return rig('orc', once('orc', buildOrc, () => paintMat(paintOrc()), DETAIL.orc), 2.6, 2.4);
+}
+
+/**
+ * A peon: a small, bare orc in sackcloth who carries and chops.
+ * @return {!Object}
+ */
+export function makePeon() {
+  const m = rig('peon', once('peon', d => buildOrc(d, 'peon'), () => paintMat(paintOrc('peon')), DETAIL.peon), 2.3, 2.2);
+  m.root.scale.setScalar(0.86);
+  m.stride = 1.3;
+  return m;
+}
+
+/**
+ * A grunt on guard: war paint, small pauldrons, a spear and a round shield.
+ * @return {!Object}
+ */
+export function makeGrunt() {
+  const m = rig('grunt', once('grunt', d => buildOrc(d, 'grunt'), () => paintMat(paintOrc('grunt')), DETAIL.grunt), 2.6, 2.6);
+  m.act = 'guard';
+  return m;
 }
 
 // -------------------------------------------------------------- villagers
@@ -720,7 +864,8 @@ function paintVillager(look, seed) {
   const shirt = look.shirt || '#f0ece0';
   const hair = look.hair || '#5a3a20';
   const pants = look.pants || '#4a3322';
-  const longPants = new THREE.Color(pants).getHSL({h: 0, s: 0, l: 0}).l > 0.5;
+  const longPants = look.long || new THREE.Color(pants).getHSL({h: 0, s: 0, l: 0}).l > 0.5;
+  const bare = !!look.troll;
   const skinTile = r => {
     fill(g, r, [shade(skin, 1.08), skin, shade(skin, 0.8)]);
     mottle(g, r, [shade(skin, 0.85), '#e89080', shade(skin, 1.1)], 12, r[2] * 0.2, 0.15, rand);
@@ -729,9 +874,18 @@ function paintVillager(look, seed) {
   const T = VT.torso;
   const ty = h => T[1] + (1 - (h - 0.88) / 0.78) * T[3];
   const cx = T[0] + T[2] / 2;
-  clothTile(g, T, shirt, rand);
-  // collar and placket
-  line(g, [[cx - 22, ty(1.64)], [cx, ty(1.56)], [cx + 22, ty(1.64)]], shade(shirt, 0.6), 5);
+  if (bare) {
+    skinTile(T);
+    roundShade(g, T, shade(skin, 0.5), 0.4);
+    for (const s of [-1, 1]) {
+      blob(g, cx + s * 40, ty(1.45), 40, 26, shade(skin, 1.25), 0.4);
+    }
+    blob(g, cx, ty(1.12), 50, 40, shade(skin, 1.15), 0.3);
+  } else {
+    clothTile(g, T, shirt, rand);
+    // collar and placket
+    line(g, [[cx - 22, ty(1.64)], [cx, ty(1.56)], [cx + 22, ty(1.64)]], shade(shirt, 0.6), 5);
+  }
   if (look.dress) {
     const d = look.dress;
     g.fillStyle = d;
@@ -755,7 +909,7 @@ function paintVillager(look, seed) {
   } else {
     fill(g, [T[0], ty(1.0), T[2], T[1] + T[3] - ty(1.0)], [shade(pants, 1.1), shade(pants, 0.7)]);
     line(g, [[T[0], ty(1.0)], [T[0] + T[2], ty(1.0)]], shade(pants, 0.4), 8);
-    if (!look.vest && !longPants) {
+    if (!look.vest && !longPants && !bare) {
       // braces with the embroidered chest bar of lederhosen
       for (const s of [-1, 1]) {
         line(g, [[cx + s * 30, ty(1.0)], [cx + s * 30, ty(1.6)]], shade(pants, 0.8), 14);
@@ -800,7 +954,7 @@ function paintVillager(look, seed) {
     g.beginPath();
     g.ellipse(hx + s * 15, hy(0.585), 6.5, 4.2, 0, 0, Math.PI * 2);
     g.fill();
-    blob(g, hx + s * 14, hy(0.585), 3.6, 3.8, look.dress ? '#2a5a9a' : '#4a3018', 1);
+    blob(g, hx + s * 14, hy(0.585), 3.6, 3.8, look.troll ? '#ffd030' : look.dress ? '#2a5a9a' : '#4a3018', 1);
     blob(g, hx + s * 14, hy(0.585), 1.6, 1.6, '#000000', 1);
     line(g, [[hx + s * 8, hy(0.615)], [hx + s * 15, hy(0.63)], [hx + s * 22, hy(0.61)]], '#3a1a0a', 2.2);
     line(g, [[hx + s * 5, hy(0.68)], [hx + s * 15, hy(0.71)], [hx + s * 25, hy(0.67)]], shade(hair, 0.7), 4.5);
@@ -831,7 +985,10 @@ function paintVillager(look, seed) {
   const A = VT.arm;
   const rolled = !look.vest || look.dress;
   clothTile(g, A, shirt, rand);
-  if (rolled) {
+  if (bare) {
+    skinTile(A);
+    roundShade(g, A, shade(skin, 0.5), 0.4);
+  } else if (rolled) {
     skinTile([A[0], A[1] + A[3] * 0.55, A[2], A[3] * 0.45]);
     fill(g, [A[0], A[1] + A[3] * 0.48, A[2], A[3] * 0.09], [shade(shirt, 1.1), shade(shirt, 0.75)]);
     line(g, [[A[0], A[1] + A[3] * 0.52], [A[0] + A[2], A[1] + A[3] * 0.52]], shade(shirt, 0.6), 2);
@@ -841,7 +998,10 @@ function paintVillager(look, seed) {
 
   // legs: knee breeches and wool socks, long trousers, or stockings
   const L = VT.leg;
-  if (look.dress) {
+  if (bare) {
+    skinTile(L);
+    fill(g, [L[0], L[1], L[2], L[3] * 0.25], [shade(pants, 1.1), shade(pants, 0.7)]);
+  } else if (look.dress) {
     fill(g, L, ['#f4f0e8', '#d8d0c0']);
   } else if (longPants) {
     clothTile(g, L, pants, rand);
@@ -862,7 +1022,7 @@ function paintVillager(look, seed) {
   }
   roundShade(g, L, '#2a1a0a', 0.3);
   // shoes, skirt, apron, hat
-  fill(g, VT.shoe, ['#4a3020', '#1a100a']);
+  fill(g, VT.shoe, bare ? [shade(skin, 1), shade(skin, 0.7)] : ['#4a3020', '#1a100a']);
   blob(g, VT.shoe[0] + 32, VT.shoe[1] + 20, 20, 8, '#ffffff', 0.15);
   if (look.dress) {
     const S = VT.skirt;
@@ -889,16 +1049,26 @@ function paintVillager(look, seed) {
     }
   }
   const HT = VT.hat;
-  const hat = look.hat && look.hat !== 'toque' ? look.hat : '#ffffff';
+  const hat = look.helmet || (look.hat && look.hat !== 'toque' ? look.hat : '#ffffff');
   fill(g, HT, [shade(hat, 1.15), hat, shade(hat, 0.6)]);
   mottle(g, HT, [shade(hat, 1.3), shade(hat, 0.7)], 20, 20, 0.2, rand);
-  if (look.hat !== 'toque') {
+  if (look.hat !== 'toque' && !look.helmet) {
     fill(g, [HT[0], HT[1] + HT[3] * 0.7, HT[2], HT[3] * 0.14], ['#3a2a1a', '#1a1008']);
+  }
+  if (look.helmet) {
+    blob(g, HT[0] + 64, HT[1] + 20, 50, 12, '#ffffff', 0.5);
   }
   const FE = VT.feather;
   fill(g, FE, ['#3a3a3a', '#1a1a1a']);
   strokes(g, FE, ['#a8a8a0', '#5a5a58', '#e8e8e0'], 80, 30, 2, Math.PI, 0.5, rand);
   fill(g, VT.metal, ['#ffffff', '#b8b8c0', '#5a5a60']);
+  if (look.troll) {
+    // a red mohawk, and ivory for the tusks
+    const mohawk = look.mohawk || '#d0401a';
+    fill(g, FE, [shade(mohawk, 1.2), mohawk, shade(mohawk, 0.6)]);
+    strokes(g, FE, [shade(mohawk, 1.4), shade(mohawk, 0.5)], 80, 30, 2, 0, 0.3, rand);
+    fill(g, BD, ['#fffef0', '#f0e8d0', '#c8b890']);
+  }
   return texture(g);
 }
 
@@ -931,7 +1101,7 @@ function buildVillager(look, detail) {
   // head: a square jaw, a big nose, ears; built a little larger than life
   const big = new THREE.Matrix4()
     .makeTranslation(0, 1.6, 0.05)
-    .multiply(new THREE.Matrix4().makeScale(1.16, 1.16, 1.16))
+    .multiply(new THREE.Matrix4().makeScale(look.kid ? 1.5 : 1.16, look.kid ? 1.5 : 1.16, look.kid ? 1.5 : 1.16))
     .multiply(new THREE.Matrix4().makeTranslation(0, -1.6, -0.05));
   const head = [
     [1.6, 0.06, 0.08, 0.08, 0.08],
@@ -946,7 +1116,8 @@ function buildVillager(look, detail) {
     head.map(([y, z, rs, rf, rb]) => ({at: [0, y, z], r: [rs, rf, rb]})),
     {seg: 14, tile: VT.head, bone: 'head', matrix: big, sq: 2.3, dome: 0.6, cap: [false, true]}
   );
-  loft(k, [{at: [0, 1.77, 0.16], r: [0.024, 0.02]}, {at: [0, 1.73, 0.21], r: [0.034, 0.03]}], {
+  const nose = look.troll ? 0.29 : 0.21;
+  loft(k, [{at: [0, 1.77, 0.16], r: [0.024, 0.02]}, {at: [0, 1.73, nose], r: [0.034, 0.03]}], {
     seg: 8,
     tile: VT.skin,
     bone: 'head', matrix: big,
@@ -954,6 +1125,20 @@ function buildVillager(look, detail) {
     dome: 0.8,
   });
   for (const s of [-1, 1]) {
+    if (look.troll) {
+      // long ears swept out and back, tusks curling up out of the jaw
+      loft(
+        k,
+        [
+          {at: [s * 0.12, 1.76, 0.04], r: [0.02, 0.05]},
+          {at: [s * 0.3, 1.82, -0.04], r: [0.012, 0.035]},
+          {at: [s * 0.46, 1.88, -0.1], r: [0.004, 0.006]},
+        ],
+        {seg: 6, tile: VT.skin, bone: 'head', matrix: big, front: [0, 1, 0]}
+      );
+      horn(k, [s * 0.07, 1.64, 0.13], [s * 0.4, 1, 0.5], 0.2, 0.025, {tile: VT.beard, bone: 'head', bend: [s * 0.2, 0.1]});
+      continue;
+    }
     loft(
       k,
       [
@@ -961,6 +1146,32 @@ function buildVillager(look, detail) {
         {at: [s * 0.15, 1.76, 0.04], r: [0.01, 0.03]},
       ],
       {seg: 6, tile: VT.skin, bone: 'head', matrix: big, front: [0, 1, 0], dome: 0.8}
+    );
+  }
+  if (look.troll) {
+    loft(
+      k,
+      [
+        {at: [0, 1.88, 0.12], r: [0.025, 0.03]},
+        {at: [0, 1.98, 0.04], r: [0.03, 0.08]},
+        {at: [0, 1.99, -0.08], r: [0.03, 0.08]},
+        {at: [0, 1.9, -0.18], r: [0.025, 0.05]},
+      ],
+      {seg: 6, tile: VT.feather, bone: 'head', matrix: big}
+    );
+  }
+  if (look.helmet) {
+    // a hard hat, or the fire brigade's helmet
+    loft(
+      k,
+      [
+        {at: [0, 1.85, 0.04], r: 0.2},
+        {at: [0, 1.87, 0.04], r: 0.19},
+        {at: [0, 1.88, 0.04], r: 0.16},
+        {at: [0, 1.97, 0.04], r: 0.15},
+        {at: [0, 2.04, 0.04], r: 0.1},
+      ],
+      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.5, cap: [true, true]}
     );
   }
   // hair: a cap over the skull, longer at the back; a bun for women
@@ -1191,18 +1402,29 @@ function buildVillager(look, detail) {
  * A villager in Franconian dress: lederhosen with braces or a vest, a
  * dirndl with an apron, felt hats, a baker's toque, beards.
  * @param {!Object} look shirt, vest, pants, hat ('toque' for a baker or a
- *     colour), dress, apron, beard, hair, fat, skin
+ *     colour), dress, apron, beard, hair, fat, skin, long (trousers), helmet
+ *     (its colour), kid, troll (blue, bare, tusked, mohawked)
  * @return {!Object}
  */
 export function makeVillager(look) {
-  const m = rig('human', once(
+  const m = rig(look.troll ? 'troll' : 'human', once(
     JSON.stringify(look),
     detail => buildVillager(look, detail),
     () => paintMat(paintVillager(look, Math.round(new THREE.Color(look.shirt || '#888').getHex() / 997))),
     DETAIL.human
   ), 2.2, 2);
-  m.idle = look.dress ? 'hips' : '';
+  m.idle = look.dress && !look.kid ? 'hips' : '';
   m.gestureIn = 2 + Math.random() * 8;
+  if (look.kid) {
+    m.root.scale.setScalar(0.62);
+    m.height = 1.5;
+    m.stride = 0.8;
+  }
+  if (look.troll) {
+    m.root.scale.setScalar(1.12);
+    m.height = 2.6;
+    m.stride = 1.5;
+  }
   return m;
 }
 
@@ -1773,6 +1995,11 @@ const CT = {
   crowHead: [256, 320, 64, 64],
   beak: [320, 320, 32, 64],
   crowLeg: [352, 320, 32, 64],
+  hen: [384, 320, 128, 64],
+  henWing: [384, 384, 128, 64],
+  henHead: [0, 448, 64, 64],
+  comb: [64, 448, 32, 32],
+  henLeg: [96, 448, 32, 64],
 };
 
 /**
@@ -1869,6 +2096,24 @@ function paintCritters() {
   }
   fill(g, CT.beak, ['#5a5a60', '#2a2a30', '#101012']);
   fill(g, CT.crowLeg, ['#3a3a3a', '#1a1a1a']);
+  // hen: red-brown with light speckles, a red comb, yellow legs and beak
+  soft(CT.hen, ['#c0703a', '#9a4a22', '#6a2e14'], ['#e0a060', '#5a2410'], 2);
+  for (let i = 0; i < 40; i++) {
+    blob(g, CT.hen[0] + rand() * CT.hen[2], CT.hen[1] + rand() * CT.hen[3], 2.5, 2, '#f0d0a0', 0.6);
+  }
+  const HW = CT.henWing;
+  fill(g, HW, ['#a85a2a', '#7a3a18']);
+  for (let i = 0; i < 12; i++) {
+    line(g, [[HW[0] + i * 11 + 4, HW[1]], [HW[0] + i * 11 + 8, HW[1] + HW[3]]], '#d89050', 3, 0.7);
+    line(g, [[HW[0] + i * 11 + 9, HW[1]], [HW[0] + i * 11 + 12, HW[1] + HW[3]]], '#4a1c08', 2, 0.6);
+  }
+  soft(CT.henHead, ['#c87a40', '#a0582a'], ['#e0a060', '#5a2410'], 2);
+  for (const u of [0.3, 0.7]) {
+    blob(g, CT.henHead[0] + u * 64, CT.henHead[1] + 30, 4, 4, '#2a1a08', 1);
+    blob(g, CT.henHead[0] + u * 64 - 1, CT.henHead[1] + 29, 1.2, 1.2, '#ffffff', 1);
+  }
+  fill(g, CT.comb, ['#f03a2a', '#b8180e']);
+  fill(g, CT.henLeg, ['#f0c040', '#c89020']);
   return texture(g);
 }
 
@@ -2149,11 +2394,19 @@ const CROW = {
 };
 
 /**
- * Builds a crow with wings that fold along the body.
+ * Builds a crow with wings that fold along the body, or a plump hen with a
+ * comb.
+ * @param {number} detail
+ * @param {boolean=} hen
  * @return {!Object}
  */
-function buildCrow(detail) {
+function buildCrow(detail, hen = false) {
   const k = kit(512, detail);
+  const t = hen
+    ? {body: CT.hen, wing: CT.henWing, head: CT.henHead, beak: CT.henLeg, leg: CT.henLeg}
+    : {body: CT.crow, wing: CT.crowWing, head: CT.crowHead, beak: CT.beak, leg: CT.crowLeg};
+  // a hen is rounder
+  const fat = hen ? 1.45 : 1;
   bone(k, 'root', null, [0, 0, 0]);
   bone(k, 'body', 'root', CROW.body);
   bone(k, 'neck', 'body', CROW.neck);
@@ -2167,13 +2420,13 @@ function buildCrow(detail) {
   bodyAlongZ(
     k,
     [
-      [-0.11, 0.19, 0.03, 0.03, 0.03, 'body'],
-      [-0.06, 0.19, 0.065, 0.07, 0.075, 'body'],
-      [0.02, 0.2, 0.075, 0.075, 0.08, 'body'],
+      [-0.11, 0.19 + (fat - 1) * 0.06, 0.03 * fat, 0.03 * fat, 0.03 * fat, 'body'],
+      [-0.06, 0.19, 0.065 * fat, 0.07 * fat, 0.075 * fat, 'body'],
+      [0.02, 0.2, 0.075 * fat, 0.075 * fat, 0.08 * fat, 'body'],
       [0.08, 0.23, 0.055, 0.055, 0.055, 'neck'],
       [0.11, 0.26, 0.045, 0.045, 0.045, 'head'],
     ],
-    {seg: 10, tile: CT.crow, cap: [true, false]}
+    {seg: 10, tile: t.body, cap: [true, false]}
   );
   bodyAlongZ(
     k,
@@ -2182,21 +2435,31 @@ function buildCrow(detail) {
       [0.13, 0.29, 0.05, 0.05, 0.045],
       [0.16, 0.285, 0.035, 0.035, 0.03],
     ],
-    {seg: 10, tile: CT.crowHead, bone: 'head', dome: 0.4}
+    {seg: 10, tile: t.head, bone: 'head', dome: 0.4}
   );
-  horn(k, [0, 0.282, 0.155], [0, -0.2, 1], 0.08, 0.026, {tile: CT.beak, bone: 'head', seg: 6});
+  horn(k, [0, 0.282, 0.155], [0, -0.2, 1], hen ? 0.045 : 0.08, 0.026, {tile: t.beak, bone: 'head', seg: 6});
+  if (hen) {
+    // the comb on top and the wattle under the beak
+    slab(k, [[-0.05, 0], [0.04, 0], [0.05, 0.03], [0.02, 0.05], [0, 0.035], [-0.02, 0.055], [-0.04, 0.035]], 0.014, {
+      tile: CT.comb,
+      bone: 'head',
+      matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0.315, 0.13),
+    });
+    loft(k, [{at: [0, 0.265, 0.165], r: 0.012}, {at: [0, 0.235, 0.16], r: 0.016}], {seg: 5, tile: CT.comb, bone: 'head'});
+  }
   // fan tail
   slab(k, [[-0.035, 0], [0.035, 0], [0.06, -0.15], [0.02, -0.17], [-0.02, -0.17], [-0.06, -0.15]], 0.012, {
-    tile: CT.crowWing,
+    tile: t.wing,
     bone: 'tail',
-    matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0.2, -0.08),
+    // a hen's tail sticks up
+    matrix: new THREE.Matrix4().makeRotationX(hen ? 2.3 : Math.PI / 2).setPosition(0, hen ? 0.24 : 0.2, hen ? -0.12 : -0.08),
   });
   const flat = new THREE.Matrix4().makeRotationX(Math.PI / 2);
   for (const [sd, s] of [['L', 1], ['R', -1]]) {
     const inner = [[0.04, 0.05], [0.2, 0.04], [0.2, -0.1], [0.12, -0.12], [0.04, -0.06]].map(([x, z]) => [x * s, z]);
-    slab(k, inner, 0.012, {tile: CT.crowWing, bone: 'wing' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
+    slab(k, inner, 0.012, {tile: t.wing, bone: 'wing' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
     const outer = [[0.19, 0.04], [0.3, 0.03], [0.4, -0.02], [0.42, -0.06], [0.36, -0.07], [0.37, -0.1], [0.3, -0.1], [0.3, -0.12], [0.24, -0.11], [0.19, -0.1]].map(([x, z]) => [x * s, z]);
-    slab(k, outer, 0.01, {tile: CT.crowWing, bone: 'tip' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
+    slab(k, outer, 0.01, {tile: t.wing, bone: 'tip' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
     loft(
       k,
       [
@@ -2204,14 +2467,14 @@ function buildCrow(detail) {
         {at: [s * 0.03, 0.01, 0.01], r: 0.007},
         {at: [s * 0.03, 0.005, 0.05], r: 0.005},
       ],
-      {seg: 5, tile: CT.crowLeg, bone: 'leg' + sd}
+      {seg: 5, tile: t.leg, bone: 'leg' + sd}
     );
   }
   return finish(k);
 }
 
 /**
- * A harmless critter: 'rabbit', 'crow', 'frog', 'deer' or 'sheep'. Rabbits
+ * A harmless critter: 'rabbit', 'crow', 'frog', 'deer', 'sheep' or 'hen'. Rabbits
  * and frogs hop, deer and sheep graze, and a crow that goes faster than
  * 2.5 m/s takes off and flies about 3 m up (lower than that it hops on the
  * ground).
@@ -2230,8 +2493,230 @@ export function makeCritter(kind) {
       return Object.assign(rig('sheep', once('sheep', buildSheep, crittersPaint, DETAIL.critter), 1.3, 1.4), {stride: 1.0, halfWidth: 0.3});
     case 'crow':
       return Object.assign(rig('crow', once('crow', buildCrow, crittersPaint, DETAIL.critter), 0.7, 4), {stride: 0.25, air: 0});
+    case 'hen': {
+      const m = Object.assign(rig('hen', once('hen', d => buildCrow(d, true), crittersPaint, [0.9, 0.4]), 0.7, 4), {stride: 0.25, air: 0});
+      m.root.scale.setScalar(1.35);
+      return m;
+    }
   }
   throw new Error(`no critter ${kind}`);
+}
+
+// ------------------------------------------------------------ held things
+
+// The 256 px texture of everything carried or held.
+const HT = {
+  wood: [0, 0, 32, 256],
+  bark: [32, 0, 64, 128],
+  rings: [32, 128, 64, 64],
+  metal: [32, 192, 64, 64],
+  sack: [96, 0, 96, 96],
+  wicker: [96, 96, 96, 64],
+  apples: [96, 160, 96, 96],
+  bread: [192, 0, 64, 64],
+  beer: [192, 64, 64, 96],
+  foam: [192, 160, 64, 32],
+  line: [192, 192, 64, 64],
+};
+
+let heldMat = null;
+
+/**
+ * Paints wood, bark, iron, sackcloth, wicker, apples, bread and beer.
+ * @return {!THREE.Material}
+ */
+function paintHeld() {
+  const g = canvas(256);
+  const rand = rng(31);
+  fill(g, HT.wood, ['#9a7048', '#6a4a2a']);
+  strokes(g, HT.wood, ['#4a3018', '#b88a58'], 40, 40, 1.5, 0, 0.1, rand);
+  fill(g, HT.bark, ['#6a5038', '#4a3424', '#2a1c12']);
+  strokes(g, HT.bark, ['#2a1a0e', '#8a7058', '#5a4430'], 90, 24, 3, 0, 0.3, rand);
+  fill(g, HT.rings, ['#e0c088', '#c8a068']);
+  for (let r = 4; r < 30; r += 5) {
+    g.strokeStyle = 'rgba(110,70,30,0.5)';
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(HT.rings[0] + 32, HT.rings[1] + 32, r, 0, Math.PI * 2);
+    g.stroke();
+  }
+  fill(g, HT.metal, ['#d8dce0', '#8a9098', '#4a4e56']);
+  blob(g, HT.metal[0] + 32, HT.metal[1] + 16, 30, 10, '#ffffff', 0.4);
+  fill(g, HT.sack, ['#d8c498', '#b8a070', '#8a744a']);
+  strokes(g, HT.sack, ['#7a6440', '#e8d8b0'], 120, 12, 1.5, Math.PI / 2, 0.2, rand);
+  strokes(g, HT.sack, ['#7a6440', '#e8d8b0'], 120, 12, 1.5, 0, 0.2, rand);
+  mottle(g, HT.sack, ['#6a5434', '#f0e0b8'], 20, 20, 0.3, rand);
+  fill(g, HT.wicker, ['#c8a060', '#8a6430']);
+  for (let y = HT.wicker[1]; y < HT.wicker[1] + HT.wicker[3]; y += 8) {
+    for (let x = HT.wicker[0] + ((y / 8) % 2) * 6; x < HT.wicker[0] + HT.wicker[2]; x += 12) {
+      blob(g, x + 6, y + 4, 6, 3, '#e8c890', 0.7);
+    }
+    line(g, [[HT.wicker[0], y], [HT.wicker[0] + HT.wicker[2], y]], '#5a3a18', 1.5, 0.6);
+  }
+  fill(g, HT.apples, ['#f0e0b8', '#c8a060']);
+  for (let i = 0; i < 14; i++) {
+    const x = HT.apples[0] + 10 + rand() * 76;
+    const y = HT.apples[1] + 10 + rand() * 76;
+    blob(g, x, y, 13, 13, i % 3 ? '#c8281a' : '#8ab030', 1);
+    blob(g, x - 4, y - 4, 4, 4, '#ffffff', 0.5);
+  }
+  fill(g, HT.bread, ['#e8a858', '#b86a28', '#7a4214']);
+  for (let i = 0; i < 4; i++) {
+    line(g, [[HT.bread[0] + 8 + i * 14, HT.bread[1] + 10], [HT.bread[0] + 16 + i * 14, HT.bread[1] + 54]], '#f8d8a0', 4, 0.8);
+  }
+  fill(g, HT.beer, ['#f8c040', '#e09018', '#a85a08']);
+  for (let i = 0; i < 12; i++) {
+    blob(g, HT.beer[0] + rand() * 64, HT.beer[1] + rand() * 96, 2, 2, '#fff8d0', 0.8);
+  }
+  for (let i = 0; i < 6; i++) {
+    line(g, [[HT.beer[0] + 4 + i * 11, HT.beer[1]], [HT.beer[0] + 4 + i * 11, HT.beer[1] + 96]], '#fff4c0', 2, 0.35);
+  }
+  fill(g, HT.foam, ['#ffffff', '#f4ecd8']);
+  fill(g, HT.line, ['#f0f0e8', '#d0d0c8']);
+  return paintMat(texture(g));
+}
+
+/**
+ * A straight pole along +y from a to b.
+ * @param {!Object} k
+ * @param {number} a
+ * @param {number} b
+ * @param {number} r
+ * @param {!Array<number>} tile
+ */
+function pole(k, a, b, r, tile = HT.wood) {
+  loft(k, [{at: [0, a, 0], r}, {at: [0, b, 0], r: r * 0.85}], {seg: 6, tile, bone: 'grip'});
+}
+
+/**
+ * Builds something to hold, with its grip at the origin; tools run along +y.
+ * @param {string} kind
+ * @return {!THREE.BufferGeometry}
+ */
+function buildHeld(kind) {
+  const k = kit(256, 1);
+  bone(k, 'grip', null, [0, 0, 0]);
+  switch (kind) {
+    case 'log':
+      // three logs, ends showing
+      for (const [x, z] of [[-0.09, 0], [0.09, 0], [0, 0.15]]) {
+        loft(k, [{at: [x, -0.75, z], r: 0.095}, {at: [x, 0, z], r: 0.1}, {at: [x, 0.75, z], r: 0.09}], {seg: 7, tile: HT.bark, bone: 'grip', dome: 0.05});
+      }
+      break;
+    case 'sack':
+      loft(
+        k,
+        [
+          {at: [0, -0.36, 0], r: [0.12, 0.08]},
+          {at: [0, -0.26, 0], r: [0.24, 0.17]},
+          {at: [0, 0.05, 0], r: [0.27, 0.19]},
+          {at: [0, 0.26, 0], r: [0.2, 0.14]},
+          {at: [0, 0.34, 0], r: [0.05, 0.04]},
+          {at: [0, 0.42, 0], r: [0.08, 0.05]},
+        ],
+        {seg: 10, tile: HT.sack, bone: 'grip', dome: 0.5}
+      );
+      break;
+    case 'basket':
+      loft(k, [{at: [0, -0.4, 0], r: 0.12}, {at: [0, -0.22, 0], r: 0.19}, {at: [0, -0.18, 0], r: 0.2}], {seg: 10, tile: HT.wicker, bone: 'grip', cap: [true, false]});
+      loft(k, [{at: [0, -0.24, 0], r: 0.18}, {at: [0, -0.16, 0], r: 0.12}], {seg: 10, tile: HT.apples, bone: 'grip', cap: [false, true], dome: 0.6});
+      loft(
+        k,
+        [{at: [0, -0.2, -0.19], r: 0.015}, {at: [0, 0.0, -0.08], r: 0.015}, {at: [0, 0.0, 0.08], r: 0.015}, {at: [0, -0.2, 0.19], r: 0.015}],
+        {seg: 4, tile: HT.wicker, bone: 'grip'}
+      );
+      break;
+    case 'bread':
+      loft(k, [{at: [0, -0.16, 0], r: 0.04}, {at: [0, -0.08, 0], r: 0.08}, {at: [0, 0.08, 0], r: 0.08}, {at: [0, 0.16, 0], r: 0.04}], {seg: 8, tile: HT.bread, bone: 'grip', dome: 0.6});
+      break;
+    case 'mug':
+      // a Seidla: a glass of beer with a head of foam, handle at the grip
+      loft(k, [{at: [0.08, -0.08, 0], r: 0.055}, {at: [0.08, 0.08, 0], r: 0.06}], {seg: 10, tile: HT.beer, bone: 'grip', cap: [true, false]});
+      loft(k, [{at: [0.08, 0.075, 0], r: 0.063}, {at: [0.08, 0.1, 0], r: 0.05}], {seg: 10, tile: HT.foam, bone: 'grip', dome: 0.6});
+      loft(k, [{at: [0.025, 0.05, 0], r: 0.012}, {at: [0, 0.0, 0], r: 0.014}, {at: [0.025, -0.05, 0], r: 0.012}], {seg: 4, tile: HT.line, bone: 'grip'});
+      break;
+    case 'rod':
+      loft(k, [{at: [0, -0.4, 0], r: 0.025}, {at: [0, 1.2, 0], r: 0.014}, {at: [0, 2.8, 0], r: 0.006}], {seg: 5, tile: HT.wood, bone: 'grip'});
+      // the line hangs from the tip (the rod is held out at about 40 degrees)
+      loft(k, [{at: [0, 2.8, 0], r: 0.006}, {at: [0, 0.76, 2.46], r: 0.006}], {seg: 3, tile: HT.line, bone: 'grip'});
+      break;
+    case 'pitchfork':
+      pole(k, -0.6, 1.0, 0.025);
+      loft(k, [{at: [-0.1, 1.0, 0], r: 0.018}, {at: [0.1, 1.0, 0], r: 0.018}], {seg: 4, tile: HT.metal, bone: 'grip', front: [0, 1, 0]});
+      for (const x of [-0.1, 0, 0.1]) {
+        horn(k, [x, 1.0, 0], [0, 1, 0], 0.32, 0.016, {tile: HT.metal, bone: 'grip', seg: 4});
+      }
+      break;
+    case 'hammer':
+      pole(k, -0.08, 0.3, 0.022);
+      loft(k, [{at: [-0.06, 0.3, 0], r: 0.035}, {at: [0.09, 0.3, 0], r: 0.03}], {seg: 6, tile: HT.metal, bone: 'grip', sq: 4, front: [0, 1, 0]});
+      break;
+    case 'axe':
+      pole(k, -0.1, 0.75, 0.025);
+      slab(k, [[0, -0.02], [0.18, -0.08], [0.2, 0.08], [0, 0.07]], 0.03, {tile: HT.metal, bone: 'grip', matrix: new THREE.Matrix4().makeTranslation(0.01, 0.66, 0)});
+      break;
+    case 'shovel':
+      pole(k, -0.2, 0.9, 0.022);
+      slab(k, [[-0.1, 0], [0.1, 0], [0.11, 0.22], [0, 0.3], [-0.11, 0.22]], 0.02, {tile: HT.metal, bone: 'grip', matrix: new THREE.Matrix4().makeTranslation(0, -0.5, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI))});
+      break;
+    case 'broom':
+      pole(k, -0.3, 1.0, 0.022);
+      loft(k, [{at: [0, -0.3, 0], r: 0.04}, {at: [0, -0.55, 0], r: 0.09}, {at: [0, -0.62, 0], r: 0.1}], {seg: 8, tile: HT.wicker, bone: 'grip'});
+      break;
+  }
+  return finish(k).geo;
+}
+
+// Where a held thing sits: the bone, then for a villager and for an orc the
+// place in the bone's space and a turn (x, y, z).
+const GRIP = {
+  log: ['chest', [-0.24, 0.3, 0.02, 1.57, 0, 0.25], [-0.5, 0.5, 0, 1.57, 0, 0.3]],
+  sack: ['chest', [-0.2, 0.32, -0.05, 0.3, 0, 1.2], [-0.42, 0.5, -0.05, 0.3, 0, 1.2]],
+  basket: ['handL', [0.01, -0.08, 0.02, 0, 0, 0], [0.01, -0.14, 0.04, 0, 0, 0]],
+  bread: ['handL', [0.02, -0.1, 0.03, 0, 0, 0.2], [0.02, -0.14, 0.05, 0, 0, 0.2]],
+  mug: ['handR', [-0.02, -0.1, 0.03, 1.57, 0, 0], [-0.02, -0.14, 0.05, 1.57, 0, 0]],
+  rod: ['handR', [-0.01, -0.1, 0.03, 2.13, 0, 0], [-0.01, -0.14, 0.05, 2.13, 0, 0]],
+  pitchfork: ['handR', [-0.01, -0.1, 0.03, 1.4, 0, 0], [-0.01, -0.14, 0.05, 1.4, 0, 0]],
+  hammer: ['handR', [-0.01, -0.1, 0.03, 1.57, 0, 0], [-0.01, -0.14, 0.05, 1.57, 0, 0]],
+  axe: ['handR', [-0.01, -0.1, 0.03, 1.57, 0, 0], [-0.01, -0.14, 0.05, 1.57, 0, 0]],
+  shovel: ['handR', [-0.01, -0.1, 0.03, 1.4, 0, 0], [-0.01, -0.14, 0.05, 1.4, 0, 0]],
+  broom: ['handR', [-0.01, -0.1, 0.03, 1.4, 0, 0], [-0.01, -0.14, 0.05, 1.4, 0, 0]],
+};
+const HELD = new Map();
+
+/**
+ * Puts something in a model's hand or on its shoulder, or takes it away.
+ * @param {!Object} m
+ * @param {?string} kind log, sack, basket, bread, mug, rod, pitchfork,
+ *     hammer, axe, shovel, broom; null for empty hands.
+ */
+export function hold(m, kind) {
+  if ((m.held && m.held.name) === (kind || undefined)) {
+    return;
+  }
+  if (m.held) {
+    m.held.removeFromParent();
+    m.held = null;
+  }
+  if (!kind) {
+    return;
+  }
+  heldMat = heldMat || paintHeld();
+  if (!HELD.has(kind)) {
+    HELD.set(kind, buildHeld(kind));
+  }
+  const mesh = new THREE.Mesh(HELD.get(kind), heldMat);
+  mesh.name = kind;
+  mesh.castShadow = true;
+  const [where, human, orc] = GRIP[kind];
+  const [x, y, z, rx, ry, rz] = m.kind === 'peon' || m.kind === 'grunt' || m.kind === 'orc' ? orc : human;
+  mesh.position.set(x, y, z);
+  mesh.rotation.set(rx, ry, rz);
+  if (m.kind === 'peon' || m.kind === 'grunt' || m.kind === 'orc') {
+    mesh.scale.setScalar(1.3);
+  }
+  m.b[where].add(mesh);
+  m.held = mesh;
 }
 
 // -------------------------------------------------------------- animation
@@ -2273,6 +2758,122 @@ const GESTURE = [
   [['armR', 'x', -1.1], ['armR', 'z', 0.2], ['foreR', 'x', -0.9], ['head', 'x', 0.1]],
   [['armR', 'x', -1.4], ['armR', 'z', 0.35], ['foreR', 'x', -0.5], ['head', 'x', -0.1]],
 ];
+
+// Jobs held as a pose: carrying, guarding, sitting. Bone, axis, angle as
+// above. The moving ones (chopping, hammering, digging, drinking, fishing,
+// waving) are worked out in act().
+const CARRY = [['armR', 'x', -2.5], ['armR', 'z', -0.35], ['foreR', 'x', -1.7], ['head', 'y', 0.15]];
+const BASKET = [['armL', 'x', 0], ['armL', 'z', 0.12], ['foreL', 'x', -0.25]];
+const MUG = [['armR', 'x', -0.3], ['foreR', 'x', -1.3], ['foreR', 'y', 0.3]];
+const GUARD = [['armR', 'x', -0.25], ['armR', 'z', -0.1], ['foreR', 'x', -1.3], ['armL', 'x', -0.3], ['armL', 'z', 0.25], ['foreL', 'x', -0.35]];
+const SIT = [
+  ['thighL', 'x', -1.45], ['thighR', 'x', -1.45], ['shinL', 'x', 1.4], ['shinR', 'x', 1.4],
+  ['thighL', 'z', 0.1], ['thighR', 'z', -0.1], ['footL', 'x', 0.05], ['footR', 'x', 0.05],
+  ['spine', 'x', 0.12], ['armL', 'x', -0.55], ['armR', 'x', -0.55], ['foreL', 'x', -0.5], ['foreR', 'x', -0.5],
+];
+const FISH = [['armR', 'x', -0.8], ['foreR', 'x', -0.45], ['armL', 'x', -0.9], ['armL', 'z', -0.35], ['foreL', 'x', -0.6]];
+// Acts that only move the arms, so they go on while walking.
+const ARMS_ONLY = ['carry', 'basket', 'mug', 'guard'];
+
+/**
+ * Plays a model's job on top of standing or walking: m.act names it ('' for
+ * none), m.seat is how far the hips sink when sitting. A new act fades in
+ * after the old one has faded out.
+ * @param {!Object} m
+ * @param {number} dt
+ * @param {number} still 1 standing, 0 walking.
+ */
+function act(m, dt, still) {
+  const want = m.act || '';
+  if (want !== (m.shown || '')) {
+    m.actK = Math.max(0, (m.actK || 0) - dt * 3);
+    if (m.actK === 0) {
+      m.shown = want;
+      m.actT = 0;
+    }
+  } else {
+    m.actK = Math.min(1, (m.actK || 0) + dt * 3);
+  }
+  m.actT = (m.actT || 0) + dt;
+  const k = ease(m.actK) * (ARMS_ONLY.includes(m.shown) ? 1 : still);
+  const t = m.actT;
+  if (!m.shown || k <= 0) {
+    return;
+  }
+  switch (m.shown) {
+    case 'carry':
+      pose(m, CARRY, k);
+      return;
+    case 'basket':
+      pose(m, BASKET, k * 0.8);
+      return;
+    case 'guard':
+      pose(m, GUARD, k);
+      return;
+    case 'mug':
+      sip(m, k, t);
+      return;
+    case 'toast':
+      pose(m, [['armR', 'x', -1.3], ['armR', 'z', 0.3], ['foreR', 'x', -0.3], ['head', 'x', -0.2]], k);
+      return;
+    case 'sit':
+      pose(m, SIT, k);
+      m.b.hips.position.y -= (m.seat ?? 0.45) * k;
+      if (m.held && m.held.name === 'mug') {
+        sip(m, k, t);
+      }
+      return;
+    case 'chop':
+      // swing an axe down onto the block, again and again
+      swing(m, CHOP, t % 1.7, 0.6, 0.15, 0.7);
+      return;
+    case 'hammer': {
+      const a = (1 + Math.sin(t * 8)) / 2;
+      pose(m, [
+        ['armR', 'x', -0.7 - a * 1.1], ['foreR', 'x', -0.5 - a * 0.6], ['chest', 'x', 0.25], ['spine', 'x', 0.15],
+        ['armL', 'x', -0.6], ['foreL', 'x', -0.9], ['head', 'x', 0.3],
+      ], k);
+      return;
+    }
+    case 'dig': {
+      const a = (1 + Math.sin(t * 2.6)) / 2;
+      pose(m, [
+        ['spine', 'x', 0.15 + a * 0.3], ['chest', 'x', 0.1 + a * 0.2], ['armR', 'x', -0.5 - a * 0.5], ['armL', 'x', -0.9 - a * 0.4],
+        ['foreR', 'x', -0.5], ['foreL', 'x', -0.4], ['armL', 'z', -0.3], ['head', 'x', 0.2],
+      ], k);
+      return;
+    }
+    case 'fish': {
+      // now and then a tug on the line
+      const tug = clamp01(Math.sin(((t % 6) / 6) * TAU * 3) * 4 - 3) * (t % 18 < 6 ? 1 : 0);
+      pose(m, FISH, k);
+      pose(m, [['armR', 'x', -1.2], ['armL', 'x', -1.3]], k * tug);
+      return;
+    }
+    case 'wave':
+      pose(m, [['armR', 'z', -2.6], ['armR', 'x', -0.3], ['foreR', 'x', -0.4], ['foreR', 'z', 0.5 * Math.sin(t * 9)], ['head', 'x', -0.1]], k);
+      return;
+    case 'cheer': {
+      // kids: both arms up and a hop
+      const hop = Math.abs(Math.sin(t * 6));
+      pose(m, [['armR', 'z', -2.5], ['armL', 'z', 2.5], ['foreR', 'x', -0.3], ['foreL', 'x', -0.3]], k);
+      m.b.hips.position.y += hop * 0.12 * k;
+      return;
+    }
+  }
+}
+
+/**
+ * Holds a Seidla, with a long pull every few seconds.
+ * @param {!Object} m
+ * @param {number} k
+ * @param {number} t Seconds into the act.
+ */
+function sip(m, k, t) {
+  const pull = clamp01(Math.sin(((t % 7) / 7) * TAU) * 3 - 2.2);
+  pose(m, MUG, k);
+  pose(m, [['armR', 'x', -0.75], ['armR', 'z', 0.25], ['foreR', 'x', -2.4], ['head', 'x', -0.35]], k * pull);
+}
 
 /**
  * Turns bones towards a pose.
@@ -2354,8 +2955,10 @@ function tick(m, dt, speed, stride) {
  * @param {number} speed
  */
 function animateBiped(m, dt, speed) {
-  const orc = m.kind === 'orc';
-  tick(m, dt, speed, orc ? 1.5 : 1.2);
+  const hero = m.kind === 'orc';
+  // orcs and trolls stoop and hold their arms out
+  const orc = m.kind !== 'human';
+  tick(m, dt, speed, m.stride || (hero ? 1.5 : 1.2));
   const b = m.b;
   const mv = m.move;
   const rn = m.run * mv;
@@ -2384,7 +2987,7 @@ function animateBiped(m, dt, speed) {
     b['arm' + sd].rotation.z = sg * ((orc ? 0.1 : -0.12) + 0.03 * breathe * still + 0.15 * rn);
     b['fore' + sd].rotation.x = -(orc ? 0.3 : 0.15) - (0.25 + 0.9 * m.run) * mv - Math.max(0, -arm) * 0.6;
   }
-  if (orc) {
+  if (hero) {
     // the axe rests on the right shoulder
     b.armR.rotation.x = -0.4 + Math.sin(ph) * 0.1 * mv;
     b.armR.rotation.z = -0.15;
@@ -2392,10 +2995,10 @@ function animateBiped(m, dt, speed) {
   }
   b.loinF.rotation.x = -mv * (0.1 + 0.35 * m.run) + Math.sin(ph * 2) * 0.08 * mv;
   b.loinB.rotation.x = mv * (0.15 + 0.45 * m.run) + Math.sin(ph * 2 + 1) * 0.08 * mv;
-  if (orc) {
+  if (hero) {
     swing(m, m.hitKind ? SWEEP : CHOP, m.hit, 0.2, 0.12, 0.45);
   } else {
-    if (m.idle === 'hips') {
+    if (m.idle === 'hips' && !m.act) {
       // hands on the hips
       pose(m, [
         ['armL', 'z', 0.5], ['armR', 'z', -0.5], ['armL', 'x', 0.2], ['armR', 'x', 0.2],
@@ -2412,6 +3015,7 @@ function animateBiped(m, dt, speed) {
     }
     swing(m, GESTURE, m.hit, 0.35, 0.5, 0.7);
   }
+  act(m, dt, still);
   for (const sd of ['L', 'R']) {
     b['shoulder' + sd].rotation.x = b['arm' + sd].rotation.x * 0.2;
     b['shoulder' + sd].rotation.z = b['arm' + sd].rotation.z * 0.3;
@@ -2601,6 +3205,9 @@ export function animate(m, dt, speed) {
   switch (m.kind) {
     case 'orc':
     case 'human':
+    case 'peon':
+    case 'grunt':
+    case 'troll':
       animateBiped(m, dt, speed);
       return;
     case 'boar':
@@ -2614,6 +3221,8 @@ export function animate(m, dt, speed) {
       animateHop(m, dt, speed);
       return;
     case 'crow':
+    case 'hen':
+      // a hen never goes fast enough to fly
       animateBird(m, dt, speed);
       return;
   }
@@ -2630,6 +3239,9 @@ export const FAR = 60;
 export function lod(m, d) {
   const far = d > FAR;
   m.mesh.geometry = far ? m.far : m.near;
+  if (m.held) {
+    m.held.visible = !far;
+  }
   // every 2nd frame from 60 m, every 4th from 120 m
   m.lazy = far ? (d > FAR * 2 ? 4 : 2) : 0;
 }
