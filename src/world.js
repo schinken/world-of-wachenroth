@@ -1010,6 +1010,38 @@ function data(px) {
 // ------------------------------------------------------------------ terrain
 
 /**
+ * How far each ground vertex lies below or above the land around it, in
+ * metres: hollows and gullies get painted darker, ridges lighter.
+ * @return {!Float32Array}
+ */
+function hollows() {
+  const w = NX + 1;
+  const h = NY + 1;
+  const r = 4;
+  const tmp = new Float32Array(w * h);
+  const out = new Float32Array(w * h);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      let sum = 0;
+      for (let o = -r; o <= r; o++) {
+        sum += HEIGHTS[j * w + clamp(i + o, 0, w - 1)];
+      }
+      tmp[j * w + i] = sum / (2 * r + 1);
+    }
+  }
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      let sum = 0;
+      for (let o = -r; o <= r; o++) {
+        sum += tmp[clamp(j + o, 0, h - 1) * w + i];
+      }
+      out[j * w + i] = HEIGHTS[j * w + i] - sum / (2 * r + 1);
+    }
+  }
+  return out;
+}
+
+/**
  * The hills as one smooth mesh, splatted with painted tiles.
  * @return {!THREE.Mesh}
  */
@@ -1042,6 +1074,7 @@ function terrain() {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
+  geo.setAttribute('hollow', new THREE.BufferAttribute(hollows(), 1));
   const [splatA, splatB, tint] = splatMaps();
   const uniforms = {
     tGrass: {value: paint.grass()},
@@ -1061,8 +1094,8 @@ function terrain() {
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'varying vec3 vWorld;\nvarying vec3 vUp;\nvoid main() {')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position;\nvUp = normal;');
+      .replace('void main() {', 'attribute float hollow;\nvarying vec3 vWorld;\nvarying vec3 vUp;\nvarying float vHollow;\nvoid main() {')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position;\nvUp = normal;\nvHollow = hollow;');
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${GROUND_PARS}\nvoid main() {`)
       .replace('#include <map_fragment>', GROUND_MAIN);

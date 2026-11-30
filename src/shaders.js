@@ -9,6 +9,7 @@ uniform sampler2D tSplatA, tSplatB, tTint;
 uniform vec2 mapSize;
 varying vec3 vWorld;
 varying vec3 vUp;
+varying float vHollow;
 
 // A tile sampled twice, at two sizes and turned, mixed by large noise:
 // hides the repetition at a distance.
@@ -123,6 +124,9 @@ export const GROUND_MAIN = /* glsl */ `
 
   // big soft patches of light and shade, as a painter would lay them
   col *= 0.86 + 0.28 * n1.z;
+  // hollows darker and cooler, crests lighter and warmer
+  float hol = clamp(vHollow * 0.35, -1.0, 1.0);
+  col *= mix(vec3(1.0), hol < 0.0 ? vec3(0.78, 0.8, 0.9) : vec3(1.1, 1.06, 0.98), abs(hol));
   diffuseColor.rgb = col;
 }
 `;
