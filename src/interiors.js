@@ -235,10 +235,14 @@ function tieBeams(ctx) {
 function lamp(ctx, p, z) {
   const {m} = ctx;
   const zl = z - 0.9;
-  beam(m.t, [p[0], z, p[1]], [p[0], zl + 0.3, p[1]], 0.04, 'iron');
-  rod(m.t, [p[0], zl - 0.15, p[1]], [p[0], zl + 0.3, p[1]], 0.36, 0.2, 6, 'iron');
-  drum(m.t, [p[0], zl - 0.2, p[1]], 0.12, 0.2, 0.06, 6, 'iron');
-  flame(m.g, [p[0], zl - 0.1, p[1]], 0.08);
+  beam(m.t, [p[0], z, p[1]], [p[0], zl + 0.25, p[1]], 0.03, 'iron');
+  // a lantern: iron cap and foot, four bars round a flame
+  rod(m.t, [p[0], zl + 0.12, p[1]], [p[0], zl + 0.28, p[1]], 0.26, 0.06, 4, 'iron');
+  rod(m.t, [p[0], zl - 0.22, p[1]], [p[0], zl - 0.17, p[1]], 0.22, 0.22, 4, 'iron');
+  for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    beam(m.t, [p[0] + dx * 0.09, zl - 0.18, p[1] + dz * 0.09], [p[0] + dx * 0.09, zl + 0.13, p[1] + dz * 0.09], 0.025, 'iron');
+  }
+  flame(m.g, [p[0], zl - 0.15, p[1]], 0.07);
 }
 
 // -------------------------------------------------------------- placement
