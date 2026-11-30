@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {animate, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as houses from './houses.js';
 import * as hud from './hud.js';
-import {brazier, build as buildProps, standAt as groundAt} from './props.js';
+import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
@@ -99,7 +99,7 @@ const npcs = Q.NPCS.map(d => {
   const model = makeVillager(d.look);
   scene.add(model.root);
   const [bx, by] = world.freeSpot(x + 2.5, y + 1, 0.6);
-  scene.add(world.banner(bx, by));
+  scene.add(banner(bx, by));
   const [fx, fy] = world.freeSpot(x - 2.5, y - 1.5, 0.6);
   const fire = brazier(fx, fy);
   flames.push(fire.userData.flame);
