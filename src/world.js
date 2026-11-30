@@ -1092,7 +1092,7 @@ function shading() {
 // metres from the camera and morphs into level L + 1 from MORPH of that on.
 const PATCH = 16;
 const LEVELS = 8;
-const LOD0 = 250;
+const LOD0 = 200;
 const MORPH = 0.67;
 const NODES = 4096;
 // The highest and lowest ground of every node, per level: [min, max] pairs.
