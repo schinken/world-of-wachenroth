@@ -1010,7 +1010,7 @@ function populate() {
   fileObstacles();
   // the quest givers' spots stay free
   for (const d of NPCS) {
-    const [x, y] = freeSpot(...POI[d.poi], 1.5);
+    const [x, y] = freeSpot(...(d.at || POI[d.poi]), 1.5);
     TAKEN.push([x, y, 4]);
   }
   // Röckelein: a mixer and the dumper at the works, a mixer at the depot,
