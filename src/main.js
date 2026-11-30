@@ -5,9 +5,11 @@
 
 import * as THREE from 'three';
 import {animate, makeBoar, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import * as houses from './houses.js';
 import * as hud from './hud.js';
 import {brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
+import * as trees from './trees.js';
 import * as world from './world.js';
 
 const {POI, W, H, clamp} = world;
@@ -41,6 +43,8 @@ sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.05;
 scene.add(sun, sun.target);
 world.build(scene);
+houses.build(scene);
+trees.build(scene);
 buildProps(scene);
 
 /** Fits the picture to the window. */
@@ -1047,6 +1051,7 @@ function frame(now) {
     ring.position.set(me.x, groundAt(me.x, me.y) + 0.3 + (1.2 - glow) * 2, me.y);
     ring.scale.setScalar(1 + (1.2 - glow) * 2);
     ring.material.opacity = glow;
+    houses.update(me.x, me.y);
     placeCamera();
     drawHud(now);
     saved += dt;

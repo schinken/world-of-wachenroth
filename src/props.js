@@ -6,24 +6,8 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {
-  W,
-  H,
-  WOOD,
-  beam,
-  blocked,
-  clamp,
-  groundAt,
-  meshOf,
-  merged,
-  painted,
-  pip,
-  quad,
-  rng,
-  scatter,
-  spike,
-  tone,
-} from './world.js';
+import {WOOD, beam, meshOf, merged, painted, quad, scatter, spike} from './mesh.js';
+import {H, W, blocked, clamp, groundAt, pip, rng, tone} from './world.js';
 
 // ----------------------------------------------------------------- bridges
 

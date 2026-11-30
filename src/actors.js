@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import {lumpy} from './world.js';
+import {lumpy} from './mesh.js';
 
 const mats = new Map();
 const geos = new Map();
