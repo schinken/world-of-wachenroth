@@ -325,9 +325,12 @@ function paintOrc() {
   for (const s of [-1, 1]) {
     blob(g, hx + s * 8, hy(0.38), 5, 4, '#1a2a08', 0.9);
   }
-  line(g, [[hx - 46, hy(0.3)], [hx - 20, hy(0.26)], [hx + 20, hy(0.26)], [hx + 46, hy(0.3)]], '#1a1006', 6, 0.9);
-  for (let i = -2; i <= 2; i++) {
-    blob(g, hx + i * 9, hy(0.255), 4, 3, '#e8dcb0', 0.9);
+  line(g, [[hx - 50, hy(0.33)], [hx - 22, hy(0.29)], [hx + 22, hy(0.29)], [hx + 50, hy(0.33)]], '#140c04', 7, 0.95);
+  // the jutting lower lip with a row of teeth on top
+  blob(g, hx, hy(0.24), 44, 12, '#a8c860', 0.5);
+  for (let i = -3; i <= 3; i++) {
+    g.fillStyle = '#efe4c0';
+    g.fillRect(hx + i * 10 - 3.5, hy(0.3) - 1, 7, 7);
   }
   blob(g, hx, hy(0.12), 40, 16, '#a0c858', 0.4);
   // a dark scalp
@@ -508,21 +511,22 @@ function buildOrc() {
   );
   // head: jutting jaw, low brow
   const head = [
-    [1.9, 0.42, 0.12, 0.08, 0.12],
-    [1.95, 0.4, 0.19, 0.15, 0.15],
-    [2.02, 0.37, 0.2, 0.15, 0.17],
-    [2.08, 0.35, 0.18, 0.15, 0.18],
-    [2.13, 0.34, 0.17, 0.17, 0.18],
-    [2.19, 0.31, 0.15, 0.1, 0.16],
-    [2.24, 0.28, 0.09, 0.05, 0.1],
+    [1.88, 0.44, 0.13, 0.1, 0.1, 3],
+    [1.94, 0.42, 0.21, 0.17, 0.14, 3],
+    [2.0, 0.38, 0.22, 0.17, 0.16, 2.6],
+    [2.06, 0.35, 0.19, 0.15, 0.18, 2.2],
+    [2.1, 0.35, 0.185, 0.185, 0.18, 2.4],
+    [2.15, 0.32, 0.16, 0.12, 0.17, 2.2],
+    [2.21, 0.29, 0.13, 0.08, 0.14, 2],
+    [2.25, 0.27, 0.07, 0.04, 0.08, 2],
   ];
   loft(
     k,
-    head.map(([y, z, rs, rf, rb]) => ({at: [0, y, z], r: [rs, rf, rb]})),
+    head.map(([y, z, rs, rf, rb, sq]) => ({at: [0, y, z], r: [rs, rf, rb], sq})),
     {seg: 14, tile: OT.head, bone: 'head', sq: 2.2, dome: 0.6}
   );
   // broad flat nose
-  loft(k, [{at: [0, 2.1, 0.48], r: [0.045, 0.02]}, {at: [0, 2.05, 0.53], r: [0.06, 0.03]}], {
+  loft(k, [{at: [0, 2.1, 0.49], r: [0.05, 0.025]}, {at: [0, 2.04, 0.55], r: [0.07, 0.035]}], {
     seg: 8,
     tile: OT.ear,
     bone: 'head',
@@ -546,14 +550,14 @@ function buildOrc() {
     loft(
       k,
       [
-        {at: [s * 0.15, 2.1, 0.3], r: [0.02, 0.05]},
-        {at: [s * 0.25, 2.13, 0.24], r: [0.015, 0.035]},
-        {at: [s * 0.33, 2.17, 0.17], r: [0.005, 0.008]},
+        {at: [s * 0.16, 2.09, 0.32], r: [0.025, 0.065]},
+        {at: [s * 0.28, 2.12, 0.25], r: [0.018, 0.045]},
+        {at: [s * 0.4, 2.17, 0.16], r: [0.005, 0.008]},
       ],
       {seg: 6, tile: OT.ear, bone: 'head', front: [0, 1, 0], flip: s < 0}
     );
     // tusks out of the underbite
-    horn(k, [s * 0.1, 1.98, 0.5], [s * 0.25, 1, 0.15], 0.13, 0.028, {tile: OT.bone, bone: 'head', bend: [s * 0.3, -0.2]});
+    horn(k, [s * 0.11, 1.98, 0.54], [s * 0.3, 1, 0.1], 0.17, 0.034, {tile: OT.bone, bone: 'head', bend: [s * 0.3, -0.3]});
     // arm from wrist up to the shoulder, one tube bent at the elbow
     const sh = side(J.arm, s);
     const el = side(J.elbow, s);
@@ -1235,17 +1239,32 @@ function buildVillager(look) {
     );
   }
   if (look.apron) {
-    const top = woman ? 1.02 : 1.38;
-    const len = woman ? 0.6 : 0.88;
-    const w = woman ? 0.2 : 0.24 + fat * 0.05;
-    const front = woman ? 0.17 : 0.16 + fat * 0.1;
-    slab(
+    // a curved sheet over the front: y, side and front radius, half width
+    const rings = woman
+      ? [[1.0, 0.22, 0.2, 0.7], [0.9, 0.29, 0.27, 0.75], [0.62, 0.37, 0.36, 0.7], [0.45, 0.4, 0.39, 0.68]]
+      : [
+          [1.4, 0.22, 0.19 + fat * 0.04, 0.45],
+          [1.2, 0.24, 0.19 + fat * 0.13, 0.55],
+          [1.0, 0.24 + fat * 0.04, 0.18 + fat * 0.1, 0.9],
+          [0.8, 0.25, 0.17 + fat * 0.06, 0.9],
+          [0.5, 0.26, 0.19, 0.85],
+        ];
+    // built from the hem up so the sheet faces outwards
+    rings.reverse();
+    loft(
       k,
-      woman
-        ? [[-w * 0.8, 0], [w * 0.8, 0], [w, -len * 0.4], [w, -len], [-w, -len], [-w, -len * 0.4]]
-        : [[-w * 0.55, 0], [w * 0.55, 0], [w * 0.6, -len * 0.3], [w, -len * 0.36], [w * 1.05, -len], [-w * 1.05, -len], [-w, -len * 0.36], [-w * 0.6, -len * 0.3]],
-      0.015,
-      {tile: VT.apron, bone: woman ? 'hips' : 'spine', bulge: woman ? 0.02 : 0.05, matrix: aim([0, top, front], [0, 1, woman ? -0.32 : -0.1])}
+      rings.map(([y, rs, rf]) => ({at: [0, y, 0], r: [rs, rf], bone: woman || y < 1.1 ? 'hips' : 'spine'})),
+      {
+        seg: 8,
+        tile: VT.apron,
+        cap: [false, false],
+        shape: (p, u, v, i) => {
+          const [, rs, rf, half] = rings[i];
+          const a = (u - 0.5) * 2 * half;
+          p.x = Math.sin(a) * (rs + 0.012);
+          p.z = Math.cos(a) * (rf + 0.012);
+        },
+      }
     );
   }
   const made = finish(k);
@@ -1262,6 +1281,8 @@ function buildVillager(look) {
  */
 export function makeVillager(look) {
   const m = rig('human', once(JSON.stringify(look), () => buildVillager(look)), 2.2, 2);
+  m.idle = look.dress ? 'hips' : '';
+  m.gestureIn = 2 + Math.random() * 8;
   return m;
 }
 
@@ -2488,7 +2509,22 @@ function animateBiped(m, dt, speed) {
   if (orc) {
     swing(m, m.hitKind ? SWEEP : CHOP, m.hit, 0.2, 0.12, 0.45);
   } else {
-    swing(m, GESTURE, m.hit, 0.3, 0.4, 0.6);
+    if (m.idle === 'hips') {
+      // hands on the hips
+      pose(m, [
+        ['armL', 'z', 0.5], ['armR', 'z', -0.5], ['armL', 'x', 0.2], ['armR', 'x', 0.2],
+        ['foreL', 'x', -0.25], ['foreR', 'x', -0.25], ['foreL', 'z', -1.9], ['foreR', 'z', 1.9],
+      ], still);
+    }
+    // now and then a villager talks with the hands
+    m.gestureIn -= dt;
+    if (m.gestureIn <= 0) {
+      m.gestureIn = 5 + Math.random() * 8;
+      if (still > 0.9 && m.hit > 2) {
+        m.hit = 0;
+      }
+    }
+    swing(m, GESTURE, m.hit, 0.35, 0.5, 0.7);
   }
   for (const sd of ['L', 'R']) {
     b['shoulder' + sd].rotation.x = b['arm' + sd].rotation.x * 0.2;
