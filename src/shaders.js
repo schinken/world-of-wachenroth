@@ -2,14 +2,73 @@
  * @fileoverview GLSL for the ground, the water and the sky.
  */
 
+// Ground, vertex side: one patch of 16 x 16 cells drawn once per node of the
+// quadtree (CDLOD). Heights come from a texture of the 2.5 m grid; far nodes
+// use every 2nd, 4th... grid point and morph smoothly into the next coarser
+// level before they meet it, so no seams and no popping.
+export const TERRAIN_PARS = /* glsl */ `
+uniform sampler2D tHeight;
+// x0, y0 and step of the grid; its size in cells
+uniform vec3 grid;
+uniform vec2 gridSize;
+// range of the finest level in metres, where in a range the morph starts
+uniform vec2 lodRange;
+// grid x, y of the node, grid cells per patch cell, level
+attribute vec4 node;
+varying vec3 vWorld;
+
+// The height at a grid point, on the same triangles as groundAt.
+float heightAt(vec2 g) {
+  g = clamp(g, vec2(0.0), gridSize);
+  vec2 i = min(floor(g), gridSize - 1.0);
+  vec2 f = g - i;
+  ivec2 c = ivec2(i);
+  float h00 = texelFetch(tHeight, c, 0).r;
+  float h10 = texelFetch(tHeight, c + ivec2(1, 0), 0).r;
+  float h01 = texelFetch(tHeight, c + ivec2(0, 1), 0).r;
+  float h11 = texelFetch(tHeight, c + ivec2(1, 1), 0).r;
+  return f.x + f.y < 1.0
+    ? h00 + (h10 - h00) * f.x + (h01 - h00) * f.y
+    : h11 + (h01 - h11) * (1.0 - f.x) + (h10 - h11) * (1.0 - f.y);
+}
+
+// How far a grid point has morphed into the level above the given one.
+float morph(vec2 g, float level) {
+  float r = lodRange.x * exp2(level);
+  float d = distance(grid.xy + g * grid.z, cameraPosition.xz);
+  return clamp((d - r * lodRange.y) / (r * (1.0 - lodRange.y)), 0.0, 1.0);
+}
+`;
+
+// Ground, vertex side: replaces <beginnormal_vertex>; sets the morphed grid
+// point terrainPoint, its normal (for the shadow bias) and vWorld.
+export const TERRAIN_VERTEX = /* glsl */ `
+  vec2 p = position.xz;
+  float k0 = morph(node.xy + p * node.z, node.w);
+  p -= fract(p * 0.5) * 2.0 * k0;
+  float k1 = morph(node.xy + p * node.z, node.w + 1.0);
+  p -= fract(p * 0.25) * 4.0 * k1;
+  vec2 g = node.xy + p * node.z;
+  // slopes over the spacing of the level this point has morphed into
+  float e = node.z * (1.0 + k0) * (1.0 + k1);
+  float hx = heightAt(g + vec2(e, 0.0)) - heightAt(g - vec2(e, 0.0));
+  float hz = heightAt(g + vec2(0.0, e)) - heightAt(g - vec2(0.0, e));
+  vec3 objectNormal = normalize(vec3(-hx, 2.0 * e * grid.z, -hz));
+  vec3 terrainPoint = vec3(grid.x + g.x * grid.z, heightAt(g), grid.y + g.y * grid.z);
+  vWorld = terrainPoint;
+`;
+
 // Ground: added to the Lambert material's fragment shader before main().
 export const GROUND_PARS = /* glsl */ `
 uniform sampler2D tGrass, tDirt, tRockTop, tRockSide, tCrop, tForest, tRed, tNoise;
 uniform sampler2D tSplatA, tSplatB, tTint;
 uniform vec2 mapSize;
+// normals and hollows of the 2.5 m grid, mipmapped: the same light at
+// every level of detail
+uniform sampler2D tShade;
+uniform vec3 grid;
+uniform vec2 gridSize;
 varying vec3 vWorld;
-varying vec3 vUp;
-varying float vHollow;
 
 // A tile sampled twice, at two sizes and turned, mixed by large noise:
 // hides the repetition at a distance.
@@ -31,10 +90,13 @@ void layer(inout vec4 acc, vec3 col, float w, float h, float top) {
 }
 `;
 
-// Ground: replaces <map_fragment>, sets diffuseColor from the splat maps.
+// Ground: replaces <map_fragment>, sets diffuseColor from the splat maps and
+// terrainNormal (declared before it) from the shading picture.
 export const GROUND_MAIN = /* glsl */ `
 {
   vec2 P = vWorld.xz;
+  vec4 shade = texture2D(tShade, ((P - grid.xy) / grid.z + 0.5) / (gridSize + 1.0));
+  terrainNormal = normalize(shade.xyz * 2.0 - 1.0);
   vec2 suv = P / mapSize;
   vec2 o = max(vec2(0.0), max(-P, P - mapSize));
   float outside = length(o);
@@ -112,7 +174,7 @@ export const GROUND_MAIN = /* glsl */ `
   }
 
   // rock on the steep slopes, projected from three sides
-  vec3 n = normalize(vUp);
+  vec3 n = terrainNormal;
   vec3 bw = pow(abs(n), vec3(4.0));
   bw /= bw.x + bw.y + bw.z;
   vec3 rock = texture2D(tRockSide, vec2(vWorld.z, -vWorld.y) / 11.0).rgb * bw.x
@@ -125,7 +187,7 @@ export const GROUND_MAIN = /* glsl */ `
   // big soft patches of light and shade, as a painter would lay them
   col *= 0.86 + 0.28 * n1.z;
   // hollows darker and cooler, crests lighter and warmer
-  float hol = clamp(vHollow * 0.35, -1.0, 1.0);
+  float hol = shade.w * 2.0 - 1.0;
   col *= mix(vec3(1.0), hol < 0.0 ? vec3(0.78, 0.8, 0.9) : vec3(1.1, 1.06, 0.98), abs(hol));
   diffuseColor.rgb = col;
 }

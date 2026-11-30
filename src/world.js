@@ -10,7 +10,16 @@ import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {lumpy} from './mesh.js';
 import * as paint from './paint.js';
-import {GROUND_MAIN, GROUND_PARS, SKY_FRAGMENT, SKY_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shaders.js';
+import {
+  GROUND_MAIN,
+  GROUND_PARS,
+  SKY_FRAGMENT,
+  SKY_VERTEX,
+  TERRAIN_PARS,
+  TERRAIN_VERTEX,
+  WATER_FRAGMENT,
+  WATER_VERTEX,
+} from './shaders.js';
 
 export const W = MAP.w;
 export const H = MAP.h;
@@ -1042,41 +1051,170 @@ function hollows() {
 }
 
 /**
- * The hills as one smooth mesh, splatted with painted tiles.
- * @return {!THREE.Mesh}
+ * The normal and the hollow of every grid point as a mipmapped picture, so
+ * the light stays as soft as the finest grid on coarse levels of detail.
+ * @return {!THREE.DataTexture}
  */
-function terrain() {
-  const n = (NX + 1) * (NY + 1);
-  const pos = new Float32Array(n * 3);
-  const nrm = new Float32Array(n * 3);
+function shading() {
+  const hollow = hollows();
+  const px = new Uint8Array(HEIGHTS.length * 4);
+  const at = (i, j) => HEIGHTS[clamp(j, 0, NY) * (NX + 1) + clamp(i, 0, NX)];
   for (let j = 0; j <= NY; j++) {
     for (let i = 0; i <= NX; i++) {
       const k = j * (NX + 1) + i;
-      const at = (a, b) => HEIGHTS[clamp(b, 0, NY) * (NX + 1) + clamp(a, 0, NX)];
       const dx = (at(i + 1, j) - at(i - 1, j)) / (2 * STEP);
       const dy = (at(i, j + 1) - at(i, j - 1)) / (2 * STEP);
       const len = Math.hypot(dx, 1, dy);
-      pos.set([X0 + i * STEP, HEIGHTS[k], Y0 + j * STEP], k * 3);
-      nrm.set([-dx / len, 1 / len, -dy / len], k * 3);
+      px[k * 4] = (-dx / len) * 127.5 + 127.5;
+      px[k * 4 + 1] = (1 / len) * 127.5 + 127.5;
+      px[k * 4 + 2] = (-dy / len) * 127.5 + 127.5;
+      px[k * 4 + 3] = clamp(hollow[k] * 0.35, -1, 1) * 127.5 + 127.5;
     }
   }
-  const index = new Uint32Array(NX * NY * 6);
-  let q = 0;
-  for (let j = 0; j < NY; j++) {
-    for (let i = 0; i < NX; i++) {
-      const k = j * (NX + 1) + i;
+  const t = new THREE.DataTexture(px, NX + 1, NY + 1);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.needsUpdate = true;
+  return t;
+}
+
+// The terrain quadtree: a node is PATCH x PATCH cells of its level; level L
+// spaces its vertices 2^L grid cells apart. Level L is drawn out to LOD0 * 2^L
+// metres from the camera and morphs into level L + 1 from MORPH of that on.
+const PATCH = 16;
+const LEVELS = 8;
+const LOD0 = 250;
+const MORPH = 0.67;
+const NODES = 4096;
+// The highest and lowest ground of every node, per level: [min, max] pairs.
+const SPAN = [];
+const TERRAIN = {mesh: null, node: null, frustum: new THREE.Frustum(), box: new THREE.Box3(), m: new THREE.Matrix4()};
+
+/** Fills SPAN from HEIGHTS, the finest level first. */
+function spans() {
+  let n = 2 ** (LEVELS - 1);
+  let fine = new Float32Array(n * n * 2);
+  for (let iy = 0; iy < n; iy++) {
+    for (let ix = 0; ix < n; ix++) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let j = iy * PATCH; j <= Math.min(NY, (iy + 1) * PATCH); j++) {
+        for (let i = ix * PATCH; i <= Math.min(NX, (ix + 1) * PATCH); i++) {
+          const h = HEIGHTS[j * (NX + 1) + i];
+          lo = Math.min(lo, h);
+          hi = Math.max(hi, h);
+        }
+      }
+      fine.set([lo, hi], (iy * n + ix) * 2);
+    }
+  }
+  SPAN.push(fine);
+  for (; n > 1; n /= 2) {
+    const coarse = new Float32Array((n / 2) ** 2 * 2);
+    for (let iy = 0; iy < n / 2; iy++) {
+      for (let ix = 0; ix < n / 2; ix++) {
+        const kids = [0, 1, n, n + 1].map(o => (2 * iy * n + 2 * ix + o) * 2);
+        coarse[(iy * (n / 2) + ix) * 2] = Math.min(...kids.map(k => fine[k]));
+        coarse[(iy * (n / 2) + ix) * 2 + 1] = Math.max(...kids.map(k => fine[k + 1]));
+      }
+    }
+    SPAN.push(coarse);
+    fine = coarse;
+  }
+}
+
+/**
+ * Picks the nodes to draw for a camera (CDLOD): a node splits while the next
+ * finer level's range reaches it; nodes outside the view are skipped.
+ * @param {number} level
+ * @param {number} ix Node column at that level.
+ * @param {number} iy Node row at that level.
+ * @param {!THREE.Vector3} eye
+ * @param {!Array<number>} out Flat list of grid x, grid y, scale, level.
+ */
+function pick(level, ix, iy, eye, out) {
+  const cells = PATCH << level;
+  const gx = ix * cells;
+  const gy = iy * cells;
+  if (gx >= NX || gy >= NY || out.length >= NODES * 4) {
+    return;
+  }
+  const x0 = X0 + gx * STEP;
+  const y0 = Y0 + gy * STEP;
+  const x1 = Math.min(X0 + NX * STEP, x0 + cells * STEP);
+  const y1 = Math.min(Y0 + NY * STEP, y0 + cells * STEP);
+  const n = 2 ** (LEVELS - 1 - level);
+  const span = SPAN[level];
+  const {box, frustum} = TERRAIN;
+  box.min.set(x0, span[(iy * n + ix) * 2], y0);
+  box.max.set(x1, span[(iy * n + ix) * 2 + 1], y1);
+  if (!frustum.intersectsBox(box)) {
+    return;
+  }
+  const d = Math.hypot(eye.x - clamp(eye.x, x0, x1), eye.z - clamp(eye.z, y0, y1));
+  if (level > 0 && d < LOD0 * 2 ** (level - 1)) {
+    for (let k = 0; k < 4; k++) {
+      pick(level - 1, ix * 2 + (k & 1), iy * 2 + (k >> 1), eye, out);
+    }
+    return;
+  }
+  out.push(gx, gy, 1 << level, level);
+}
+
+/**
+ * Chooses the terrain nodes for the camera.
+ * @param {!THREE.Camera} camera
+ */
+function lod(camera) {
+  const {mesh, node, frustum, m} = TERRAIN;
+  camera.updateMatrixWorld();
+  frustum.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const out = [];
+  pick(LEVELS - 1, 0, 0, camera.position, out);
+  node.array.set(out);
+  node.clearUpdateRanges();
+  node.addUpdateRange(0, out.length);
+  node.needsUpdate = true;
+  mesh.geometry.instanceCount = out.length / 4;
+}
+
+/**
+ * The hills: one small patch of grid drawn for every node of the quadtree,
+ * lifted by the heights in the vertex shader and splatted with painted tiles.
+ * @return {!THREE.Mesh}
+ */
+function terrain() {
+  spans();
+  const pos = [];
+  for (let j = 0; j <= PATCH; j++) {
+    for (let i = 0; i <= PATCH; i++) {
+      pos.push(i, 0, j);
+    }
+  }
+  const index = [];
+  for (let j = 0; j < PATCH; j++) {
+    for (let i = 0; i < PATCH; i++) {
+      const k = j * (PATCH + 1) + i;
       // the same diagonal as groundAt
-      index.set([k, k + NX + 1, k + 1, k + 1, k + NX + 1, k + NX + 2], q);
-      q += 6;
+      index.push(k, k + PATCH + 1, k + 1, k + 1, k + PATCH + 1, k + PATCH + 2);
     }
   }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
-  geo.setIndex(new THREE.BufferAttribute(index, 1));
-  geo.setAttribute('hollow', new THREE.BufferAttribute(hollows(), 1));
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setIndex(index);
+  TERRAIN.node = new THREE.InstancedBufferAttribute(new Float32Array(NODES * 4), 4).setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('node', TERRAIN.node);
+  geo.instanceCount = 0;
+  const heights = new THREE.DataTexture(HEIGHTS, NX + 1, NY + 1, THREE.RedFormat, THREE.FloatType);
+  heights.needsUpdate = true;
   const [splatA, splatB, tint] = splatMaps();
   const uniforms = {
+    tHeight: {value: heights},
+    tShade: {value: shading()},
+    grid: {value: new THREE.Vector3(X0, Y0, STEP)},
+    gridSize: {value: new THREE.Vector2(NX, NY)},
+    lodRange: {value: new THREE.Vector2(LOD0, MORPH)},
     tGrass: {value: paint.grass()},
     tDirt: {value: paint.dirt()},
     tRockTop: {value: paint.rockTop()},
@@ -1094,14 +1232,22 @@ function terrain() {
   mat.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'attribute float hollow;\nvarying vec3 vWorld;\nvarying vec3 vUp;\nvarying float vHollow;\nvoid main() {')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = position;\nvUp = normal;\nvHollow = hollow;');
+      .replace('void main() {', `${TERRAIN_PARS}\nvoid main() {`)
+      .replace('#include <beginnormal_vertex>', TERRAIN_VERTEX)
+      .replace('#include <begin_vertex>', 'vec3 transformed = terrainPoint;');
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', `${GROUND_PARS}\nvoid main() {`)
-      .replace('#include <map_fragment>', GROUND_MAIN);
+      .replace('#include <map_fragment>', `vec3 terrainNormal;\n${GROUND_MAIN}`)
+      .replace(
+        '#include <normal_fragment_begin>',
+        '#include <normal_fragment_begin>\nnormal = normalize(mat3(viewMatrix) * terrainNormal);'
+      );
   };
   const mesh = new THREE.Mesh(geo, mat);
+  // the nodes are culled one by one in lod()
+  mesh.frustumCulled = false;
   mesh.receiveShadow = true;
+  TERRAIN.mesh = mesh;
   return mesh;
 }
 
@@ -1273,7 +1419,7 @@ const SKY_UNIFORMS = {
  */
 export function sky(haze) {
   SKY_UNIFORMS.horizon.value = haze;
-  return new THREE.Mesh(
+  const dome = new THREE.Mesh(
     new THREE.SphereGeometry(2000, 32, 16),
     new THREE.ShaderMaterial({
       side: THREE.BackSide,
@@ -1285,13 +1431,20 @@ export function sky(haze) {
       fragmentShader: SKY_FRAGMENT,
     })
   );
+  // counted with the land by tools/count.js
+  dome.userData.part = 'world';
+  return dome;
 }
 
 /**
- * Moves the water and the clouds on.
+ * Picks the terrain's level of detail for the camera and moves the water
+ * and the clouds on.
  * @param {number} dt Seconds since the last frame.
  */
 export function update(dt) {
+  if (TERRAIN.mesh && window.wow) {
+    lod(window.wow.camera);
+  }
   WATER_MAT.uniforms.time.value += dt;
   SKY_UNIFORMS.time.value += dt;
 }
