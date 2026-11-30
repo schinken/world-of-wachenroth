@@ -53,7 +53,7 @@
         scene.add(ground);
         const SIZES = {oak: 16, oak2: 16, lime: 18, autumn: 15, apple: 7, fir: 20, fir2: 22, steppe: 9, steppe2: 8, dead: 10, palm: 10, bramble: 4, bush: 2.2, shrub: 1.8, drybush: 1.6, stump: 1.4, log: 5, fern: 1.2, jungle: 1.6, grass: 0.8, flowers: 0.7, hay: 0.8, mushroom: 0.5, reed: 1.6, lily: 1.6, palisade: 1};
         // full shapes in front, their far cards right behind each
-        const near = plantMaterial('near');
+        const near = plantMaterial('near', 1e5);
         const FAR = KINDS.filter(k => !['stump', 'log', 'fern', 'jungle', 'grass', 'flowers', 'hay', 'mushroom', 'reed', 'lily'].includes(k));
         const shapes = new Map(KINDS.map(k => [k, shapeOf(k)]));
         const bake = (window.bake = bakeImpostors(FAR, k => shapes.get(k)));

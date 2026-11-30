@@ -491,7 +491,7 @@ function ring(kind) {
     case 'log':
       return 50;
   }
-  return 60;
+  return 70;
 }
 
 /**
@@ -533,17 +533,21 @@ const STEP = 6;
 
 const SHAPES = new Map();
 const MATS = new Map();
+// The camera's x and z, for the shaders, set before each frame.
+const EYE = {value: new THREE.Vector2(1e9, 1e9)};
 
 /**
- * One shared material per mode.
+ * One shared material per mode and reach.
  * @param {string} mode
+ * @param {number} reach
  * @return {!THREE.Material}
  */
-function material(mode) {
-  if (!MATS.has(mode)) {
-    MATS.set(mode, plantMaterial(mode, COVER));
+function material(mode, reach) {
+  const key = `${mode} ${reach}`;
+  if (!MATS.has(key)) {
+    MATS.set(key, plantMaterial(mode, reach, EYE));
   }
-  return MATS.get(mode);
+  return MATS.get(key);
 }
 
 /**
@@ -658,17 +662,22 @@ function refill(set, cx, cy) {
 /**
  * The plants of every kind, in rings round the camera: full shapes near,
  * cards with baked pictures beyond, and trees as billboards to the horizon,
- * which stand still in big chunks.
+ * which stand still in big chunks. Each dissolves into the next over a band;
+ * the rings are filled a step wider than the bands, as the camera may move
+ * a step before they are refilled. The cards reach in to the camera, unseen,
+ * to cast the shadows of the full plants too.
  * @param {!THREE.Group} group
  * @param {!Map<string, !Array<!Array<number>>>} beds
- * @param {!Object} centre The uniform where the rings are centred.
  * @return {!Array<!Object>} The ring sets, to refill.
  */
-function rings(group, beds, centre) {
+function rings(group, beds) {
   const sets = [];
   for (const [kind, list] of beds) {
     const lo = new Float32Array(list.length);
-    sets.push(ringSet(group, shape(kind), material('near'), list, lo, lo.map(() => ring(kind))));
+    const set = ringSet(group, shape(kind), material('near', ring(kind)), list, lo, lo.map(() => ring(kind) + STEP));
+    // the cards cast the shadows of plants that have cards
+    set.mesh.castShadow = !cardReach(kind);
+    sets.push(set);
   }
   const kinds = [...beds.keys()].filter(kind => cardReach(kind) > 0);
   const t0 = performance.now();
@@ -676,13 +685,14 @@ function rings(group, beds, centre) {
   window.bakeMs = Math.round(performance.now() - t0);
   // the cards, all kinds in one ring
   const all = kinds.flatMap((kind, k) => beds.get(kind).map(it => [it, k, kind]));
-  const [mat, depth] = impostorMaterials(bake, centre);
-  const imp = new Float32Array(all.flatMap(([, k]) => [k, 0, 1e6]));
-  const set = ringSet(group, impostorShape(), mat, all.map(a => a[0]), new Float32Array(all.map(a => ring(a[2]))), new Float32Array(all.map(a => cardReach(a[2]))), imp);
+  const [mat, depth] = impostorMaterials(bake, EYE);
+  const imp = new Float32Array(all.flatMap(([, k, kind]) => [k, ring(kind), cardReach(kind)]));
+  const lo = new Float32Array(all.length);
+  const set = ringSet(group, impostorShape(), mat, all.map(a => a[0]), lo, new Float32Array(all.map(a => cardReach(a[2]) + STEP)), imp);
   set.mesh.customDepthMaterial = depth;
   sets.push(set);
   // the billboards, folded away within the cards' reach
-  const [board] = impostorMaterials(bake, centre, true);
+  const [board] = impostorMaterials(bake, EYE, true);
   const far = all.filter(a => lasts(a[2]));
   const chunks = new Map();
   for (const a of far) {
@@ -804,7 +814,7 @@ function cover(group) {
   const reach = Math.ceil(COVER / COVER_STEP);
   const max = (2 * reach + 1) ** 2;
   const meshes = COVER_KINDS.map(kind => {
-    const mesh = new THREE.InstancedMesh(shapeOf(kind), material('cover'), max);
+    const mesh = new THREE.InstancedMesh(shapeOf(kind), material('cover', COVER), max);
     mesh.frustumCulled = false;
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     mesh.count = 0;
@@ -875,27 +885,34 @@ export function build(scene) {
   for (const [kind, list] of beds) {
     stats[kind] = [list.length, shape(kind).index.count / 3];
   }
-  const centre = {value: new THREE.Vector2(1e9, 1e9)};
-  const sets = rings(group, beds, centre);
+  const sets = rings(group, beds);
   const refillCover = cover(group);
   scene.add(group);
   let [lx, ly] = [Infinity, Infinity];
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (renderer, sc, camera, ...rest) {
-    before.call(this, renderer, sc, camera, ...rest);
-    const {x, z} = camera.position;
-    if (Math.hypot(x - lx, z - ly) < STEP) {
-      return;
-    }
+  /**
+   * Fills the rings round a point.
+   * @param {number} x
+   * @param {number} z
+   */
+  function around(x, z) {
     [lx, ly] = [x, z];
-    centre.value.set(x, z);
     for (const set of sets) {
       refill(set, x, z);
     }
     refillCover(x, z);
+  }
+  const before = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, sc, camera, ...rest) {
+    before.call(this, renderer, sc, camera, ...rest);
+    const {x, z} = camera.position;
+    EYE.value.set(x, z);
+    if (Math.hypot(x - lx, z - ly) >= STEP) {
+      around(x, z);
+    }
   };
   // for the shot tool: plants and triangles per kind, build time
   window.plantStats = {ms: Math.round(performance.now() - t0), kinds: stats};
   window.plants = group;
-  group.userData.centre = centre;
+  // for tools: fill the rings round another point
+  group.userData.around = around;
 }
