@@ -459,6 +459,14 @@ function roof(m, b, q, R, H, r) {
       curve(H.d, [c[0], c[1] - 0.2, c[2]], at(R, u + out[0] * 1.1, v + out[1] * 1.1, c[1] - 0.1), at(R, u + out[0] * 0.9, v + out[1] * 0.9, c[1] + 1.3), 0.26, 'bone', 5);
     }
   }
+  // an ox skull high on each gable
+  if (!hip && H.fancy > 0.55 && b.k !== 'o') {
+    for (const [u, side] of [[R.u0, -1], [R.u1, 1]]) {
+      const zs = e + R.rise * 0.62;
+      const D = {dir: [-R.uy * side, R.ux * side], nrm: [R.ux * side, R.uy * side]};
+      skull(H.d, at(R, u + side * 0.05, R.vm, zs), D, 0.7);
+    }
+  }
   // the ridge: a thick log
   const lift = 0.3;
   pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile);
@@ -1278,6 +1286,19 @@ function doorway(L, b, H, F, r) {
     const tint = lin(pick(H.hides, r));
     quadT(m, onWall(D, sm + hw, out, zTop - 0.2), onWall(D, sm - hw, out, zTop - 0.2), onWall(D, sm - hw, 0.1, zTop + 0.4), onWall(D, sm + hw, 0.1, zTop + 0.4), tile, tint, 0.95);
     beam(m, onWall(D, sm - hw - 0.2, out, zTop - 0.25), onWall(D, sm + hw + 0.2, out, zTop - 0.25), 0.16, 'wood');
+    // a plank porch under it, on log ends
+    if (!b.enter) {
+      const zp = Math.max(F.base, g + 0.1) - 0.05;
+      box(m, onWall(D, sm, 1.15, zp), [D.dir[0] * (hw + 0.1), 0, D.dir[1] * (hw + 0.1)], [0, 0.08, 0], [D.nrm[0] * 0.95, 0, D.nrm[1] * 0.95], 'woodLight', WHITE, 'floor');
+      // posts down to the ground, wherever it falls away
+      for (const s of [-1, 1]) {
+        for (const o of [0.35, 2]) {
+          const f = onWall(D, sm + s * (hw - 0.05), o, 0);
+          pole(m, [f[0], groundAt(f[0], f[2]) - 0.3, f[2]], [f[0], zp, f[2]], 0.18, 'log');
+        }
+      }
+      beam(m, onWall(D, sm - hw, 2.05, zp - 0.12), onWall(D, sm + hw, 2.05, zp - 0.12), 0.16, 'wood');
+    }
   }
   // torches on brackets either side
   for (const s of H.fancy < 0.7 || b.enter ? [-1, 1] : []) {
