@@ -63,7 +63,8 @@ export const GROUND_MAIN = /* glsl */ `
   float rut = smoothstep(0.1, 0.0, abs(mid - 0.62 - (n3.w - 0.5) * 0.08)) * step(0.05, mid);
   dirt *= 1.0 - 0.28 * rut * (0.6 + 0.4 * n3.x);
   dirt *= 1.0 + 0.1 * smoothstep(0.75, 0.95, mid);
-  vec3 yard = dirt * vec3(1.08, 1.0, 0.9);
+  // packed, light brown earth in the yards and squares
+  vec3 yard = mix(dirt, vec3(lum(dirt)) * vec3(1.5, 1.25, 0.95), 0.55);
   // pale sand and pebbles along the water
   vec3 sandy = tile(tDirt, P / 3.1, k).rgb;
   vec3 bank = mix(sandy, vec3(lum(sandy)) * vec3(2.05, 1.68, 1.12), 0.75);
