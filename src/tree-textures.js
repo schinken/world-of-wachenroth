@@ -265,10 +265,10 @@ function firBough(g) {
         const x = x0 + (x1 - x0) * t;
         const y = y0 + (y1 - y0) * t + Math.sin(t * Math.PI) * 8;
         const reach = (pass === 0 ? 40 : 32) * w * (1 - t * 0.45) + 10;
-        const n = pass === 0 ? 5 : 3;
+        const n = pass === 0 ? 9 : 6;
         for (let k = 0; k < n; k++) {
           const side = r() < 0.5 ? -1 : 1;
-          const ang = dir + side * (0.7 + r() * 0.5);
+          const ang = dir + side * (0.6 + r() * 0.7);
           // the left and upper needles catch the light
           const lit = pass === 0 ? r() * 0.2 : 0.25 + pass * 0.18 + (Math.cos(ang) < 0 ? 0.15 : -0.1) + r() * 0.2;
           if (pass > 1 && r() < 0.45) {
@@ -276,7 +276,7 @@ function firBough(g) {
           }
           const l = reach * (0.55 + r() * 0.45);
           g.strokeStyle = ramp(pal, lit, 0.14, r);
-          g.lineWidth = 3 + r() * 2.5;
+          g.lineWidth = 2 + r() * 1.6;
           g.beginPath();
           g.moveTo(x, y);
           g.lineTo(x + Math.cos(ang) * l, y + Math.sin(ang) * l);
@@ -642,12 +642,12 @@ function rings(g, x0, w, h, o, r) {
 function plates(g, x0, w, h, o, r) {
   g.fillStyle = o.dark;
   g.fillRect(x0, 0, w, h);
-  const cols = 3;
+  const cols = 4;
   const pw = w / cols;
   for (let c = 0; c < cols; c++) {
     let y = -r() * 60;
     while (y < h) {
-      const ph = 50 + r() * 70;
+      const ph = 22 + r() * 30;
       const x = c * pw + (r() - 0.5) * 8;
       const pts = [
         [x + 3 + r() * 6, y + 4 + r() * 6],
@@ -927,7 +927,7 @@ export function paintAtlas() {
   c.width = c.height = SIZE;
   const g = c.getContext('2d', {willReadFrequently: true});
   bark(g, 'oak', {base: '#b47a44', dark: '#6a3c1e', light: '#f2c27e', warm: '#c8864a', ridges: 5, wave: 5, cracks: 14, knots: 0, seed: 1});
-  bark(g, 'pine', {base: '#a8643e', dark: '#4a2818', light: '#e0a06a', warm: '#b87444', plates: true, knots: 0, seed: 2});
+  bark(g, 'pine', {base: '#9a5a3a', dark: '#4a2414', light: '#e09a68', warm: '#b86a40', ridges: 6, wave: 4, cracks: 40, knots: 0, seed: 2});
   bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 5, wave: 7, cracks: 16, knots: 0, seed: 3});
   bark(g, 'log', {base: '#b49c7c', dark: '#6a5442', light: '#ecdcbc', warm: '#c4a682', ridges: 3, wave: 4, cracks: 6, knots: 0, seed: 4});
   bark(g, 'palm', {base: '#8a7050', dark: '#3e2e1e', light: '#c8ac82', rings: true, knots: 0, seed: 5});

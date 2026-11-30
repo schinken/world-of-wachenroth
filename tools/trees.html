@@ -51,7 +51,7 @@
         const ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: '#6a9a3a'}));
         ground.receiveShadow = true;
         scene.add(ground);
-        const SIZES = {oak: 16, oak2: 16, lime: 18, autumn: 15, apple: 7, fir: 20, fir2: 22, steppe: 9, steppe2: 8, dead: 10, palm: 10, bramble: 4, bush: 2.2, shrub: 1.8, stump: 1.4, log: 5, fern: 1.2, grass: 0.8, flowers: 0.7, hay: 0.8, mushroom: 0.5, reed: 1.6, lily: 1.6, palisade: 1};
+        const SIZES = {oak: 16, oak2: 16, lime: 18, autumn: 15, apple: 7, fir: 20, fir2: 22, steppe: 9, steppe2: 8, dead: 10, palm: 10, bramble: 4, bush: 2.2, shrub: 1.8, drybush: 1.6, stump: 1.4, log: 5, fern: 1.2, grass: 0.8, flowers: 0.7, hay: 0.8, mushroom: 0.5, reed: 1.6, lily: 1.6, palisade: 1};
         const near = plantMaterial('near', 1e5);
         const far = plantMaterial('far', 0);
         let x = -KINDS.length * 7;

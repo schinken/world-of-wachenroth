@@ -14,7 +14,7 @@ const TAU = Math.PI * 2;
 // Detailed shapes within this distance of the camera, a few cards beyond.
 const NEAR = 110;
 // Ground cover grows within this distance.
-const COVER = 60;
+const COVER = 70;
 const CHUNK = 128;
 
 // ------------------------------------------------------------ land in a grid
@@ -280,7 +280,7 @@ function girth(kind) {
  */
 function tree(beds, kind, x, y, h, r) {
   const w = h * girth(kind) * (0.88 + r() * 0.24);
-  const tint = kind === 'steppe2' ? [1.2, 0.98, 0.62] : undefined;
+  const tint = kind === 'steppe2' ? [1.2, 0.98, 0.62] : kind === 'dead' ? [0.9, 0.9, 0.95] : undefined;
   plant(beds, kind, x, y, w, h, r, tint);
   if (kind !== 'bramble') {
     fileTrunk(x, y, kind === 'palm' ? 0.4 : w * 0.06 + 0.1);
@@ -354,7 +354,8 @@ function trees(beds) {
         sow(a.p, 9, 0.6, r, (x, y) => free(x, y, 3) && tree(beds, 'apple', x, y, 5 + r() * 3, r));
         break;
       case 'farm':
-        sow(a.p, 70, 0.25, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 6) && tree(beds, plainsTree(r), x, y, 7 + r() * 5, r));
+        sow(a.p, 50, 0.3, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 6) && tree(beds, plainsTree(r), x, y, 7 + r() * 5, r));
+        sow(a.p, 30, 0.25, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 3) && plant(beds, 'drybush', x, y, 1.6 + r() * 1.6, 1 + r() * 1.2, r));
         break;
     }
   }
@@ -501,7 +502,7 @@ function scatter(group, kind, list) {
 // ------------------------------------------------------------ ground cover
 
 const COVER_KINDS = ['grass', 'flowers', 'hay', 'fern', 'mushroom', 'reed', 'lily'];
-const COVER_STEP = 1.8;
+const COVER_STEP = 1.5;
 
 /**
  * What grows in one cell of ground cover, if anything, and how big.
