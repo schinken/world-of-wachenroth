@@ -50,7 +50,7 @@ export const GROUND_MAIN = /* glsl */ `
   vec3 grass = tile(tGrass, P / 6.0, k).rgb * tint * 0.9;
   // dry steppe grass towards the mountains
   float dry = smoothstep(260.0, -40.0, inner + (n1.y - 0.5) * 260.0);
-  grass = mix(grass, grass * vec3(1.45, 1.12, 0.5) + vec3(0.06, 0.03, 0.0), dry);
+  grass = mix(grass, lum(grass) * vec3(2.4, 1.6, 0.5), dry);
   // ochre and deep green patches, as in a painted meadow
   grass = mix(grass, grass * vec3(1.25, 1.08, 0.62), smoothstep(0.55, 0.8, n1.w) * 0.6);
   grass = mix(grass, grass * vec3(0.8, 0.95, 0.85), smoothstep(0.45, 0.2, n1.w) * 0.5);
@@ -147,13 +147,13 @@ void main() {
   col = mix(col, skyColor, 0.04 + fres * 0.45);
   // painted ripple lines where the two layers of waves meet
   float line = smoothstep(0.045, 0.0, abs(a.a - b.a));
-  col += line * vec3(0.55, 0.7, 0.75) * 0.22;
+  col += line * vec3(0.55, 0.7, 0.75) * 0.13;
   vec3 r = reflect(-sunDir, nrm);
   float spec = pow(max(dot(r, v), 0.0), 90.0);
   col += sunColor * spec * 1.6;
   // foam where the water meets the shore
   float foam = smoothstep(0.32, 0.0, vDepth + (a.a + b.a - 1.0) * 0.25);
-  float lace = smoothstep(0.6, 0.1, vDepth) * smoothstep(0.03, 0.0, abs(a.a - 0.5 - vDepth * 0.2)) * 0.5;
+  float lace = smoothstep(0.6, 0.1, vDepth) * smoothstep(0.03, 0.0, abs(a.a - 0.5 - vDepth * 0.2)) * 0.3;
   col = mix(col, vec3(0.9, 0.95, 0.93), clamp(foam + lace, 0.0, 1.0) * 0.85);
   float alpha = mix(0.55, 0.9, smoothstep(0.0, 1.4, vDepth));
   alpha = max(alpha, foam * 0.9) * smoothstep(-0.02, 0.06, vDepth);
