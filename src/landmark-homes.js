@@ -29,10 +29,9 @@ export const DOORS = [];
 
 const UP = [0, 1, 0];
 const DOWN = [0, -1, 0];
-// Within NEAR metres the trim shows, within DETAIL the small things, within
-// INSIDE the rooms; HYST keeps them from flipping at the edge.
+// Within NEAR metres the trim shows, within INSIDE the rooms; HYST keeps
+// them from flipping at the edge.
 const NEAR = 130;
-const DETAIL = 50;
 const INSIDE = 45;
 const HYST = 10;
 
@@ -476,7 +475,7 @@ function paving(m, q, tile, shade = 0.95) {
 /**
  * The lists a landmark is built into: low (ground floor) and up (the rest)
  * on the landmark atlas, the same on the house atlas (t...), small things
- * (det), and the paving round it.
+ * (det, tDet), and the paving round it.
  * @return {!Object}
  */
 const kit = () => ({low: list(), up: list(), tLow: list(), tUp: list(), det: list(), tDet: list(), ground: list()});
@@ -1682,7 +1681,7 @@ export function build(scene) {
       continue;
     }
     const K = kit();
-    const H = {name, b, hit: false, walk: false, near: false, close: false};
+    const H = {name, b, hit: false, walk: false, near: false};
     switch (name) {
       case 'townhall':
         rathaus(b, K);
@@ -1731,14 +1730,15 @@ export function build(scene) {
       g.top = b.top;
       fileHouse(g);
     }
-    H.low = meshOr([K.low], mine);
-    H.up = meshOr([K.up], mine);
-    H.tLow = meshOr([K.tLow], theirs);
-    H.tUp = meshOr([K.tUp], theirs);
-    H.det = meshOr([K.det], mine, false);
-    H.tDet = meshOr([K.tDet], theirs, false);
+    // few draw calls: what never hides apart goes into one mesh
+    const lift = H.walk ? [] : [K.up];
+    const tLift = H.walk ? [] : [K.tUp];
+    H.low = meshOr([K.low, K.det, ...lift], mine);
+    H.up = meshOr(H.walk ? [K.up] : [], mine);
+    H.tLow = meshOr([K.tLow, K.tDet, ...tLift], theirs);
+    H.tUp = meshOr(H.walk ? [K.tUp] : [], theirs);
     H.ground = meshOr([K.ground], flat, false);
-    for (const k of ['low', 'up', 'tLow', 'tUp', 'det', 'tDet', 'ground', 'inside']) {
+    for (const k of ['low', 'up', 'tLow', 'tUp', 'ground', 'inside']) {
       if (H[k]) {
         H[k].name = `${name}.${k}`;
         group.add(H[k]);
@@ -1747,11 +1747,6 @@ export function build(scene) {
     HOMES.push(H);
   }
   scene.add(group);
-  // learn where the camera is, to lift the roof when it slips inside
-  const probe = HOMES.find(H => H.low.isMesh);
-  if (probe) {
-    probe.low.onBeforeRender = (renderer, s, camera) => eye.copy(camera.position);
-  }
   const tris = {};
   group.traverse(o => o.isMesh && (tris[o.name] = o.geometry.attributes.position.count / 3));
   console.log(`landmark homes: triangles ${JSON.stringify(tris)}`);
@@ -1768,14 +1763,12 @@ export function update(x, y) {
     const [x0, y0, x1, y1] = H.box;
     const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
     H.near = d < NEAR + (H.near ? HYST : 0);
-    H.close = d < DETAIL + (H.close ? HYST : 0);
     const b = H.b;
     H.hit = H.walk && ((x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
       (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < b.eaveZ && pip(eye.x, eye.z, b.p)));
     H.up.visible = !H.hit;
     H.tUp.visible = H.near && !H.hit;
     H.tLow.visible = H.near;
-    H.det.visible = H.tDet.visible = H.close;
     if (H.inside) {
       H.inside.visible = d < INSIDE;
       H.inside.castShadow = H.hit;
@@ -1785,7 +1778,7 @@ export function update(x, y) {
 
 /**
  * Keeps the camera inside a claimed building the hero has walked into, and
- * in front of its walls from outside.
+ * in front of its walls from outside. Called every frame with the camera.
  * @param {!THREE.Vector3} head
  * @param {!THREE.Vector3} pos
  */
@@ -1811,6 +1804,8 @@ export function clampCamera(head, pos) {
       pos.lerpVectors(head, pos, Math.max(0.05, best - 0.4 / head.distanceTo(pos)));
     }
   }
+  // remember where the camera is, to lift the roof when it slips inside
+  eye.copy(pos);
 }
 
 /**
