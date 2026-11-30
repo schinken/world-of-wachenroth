@@ -28,6 +28,8 @@ for (const H of homes.HOMES.filter(H => H.walk)) {
   out.push(`${H.name}: ${inside ? 'inside' : 'BLOCKED'} (${x.toFixed(1)}, ${y.toFixed(1)}), camera ${cam ? 'stays in' : 'LEFT'}`);
 }
 for (const [x, y, r] of homes.DOORS) {
-  out.push(`door ground (${x.toFixed(1)}, ${y.toFixed(1)}): ${world.blocked(x, y, 0.6) ? 'BLOCKED' : 'free'}`);
+  // blocked() also counts the kept-free door ground itself; ask what pushes
+  const [px, py] = world.pushOut(x, y, 0.6);
+  out.push(`door ground (${x.toFixed(1)}, ${y.toFixed(1)}): ${Math.hypot(px - x, py - y) > 0.05 ? 'BLOCKED' : 'free'}`);
 }
 out.forEach(line => console.error(line));

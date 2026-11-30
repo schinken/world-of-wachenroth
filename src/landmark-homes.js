@@ -16,7 +16,7 @@ import {paintHomes} from './landmark-homes-textures.js';
 import {WHITE, beam, box, clipHalf, curve, drum, flame, lin, list, meshOf, pole, poly, quadT, rod, spike, tintedMaterial, uvIn} from './house-mesh.js';
 import {CHUNKS, OPEN, POIat} from './houses.js';
 import {furnish} from './interiors.js';
-import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
+import {clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['hq', 'no14', 'townhall'];
@@ -1665,6 +1665,18 @@ function houseMaterial() {
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
+  buildHomes(scene);
+  // keep the ground in front of the doors free of trees and props
+  for (const [x, y, r] of DOORS) {
+    fileDoor(x, y, r);
+  }
+}
+
+/**
+ * Builds the landmarks and collects their doors in DOORS.
+ * @param {!THREE.Scene} scene
+ */
+function buildHomes(scene) {
   const atlas = paintHomes();
   TILES = atlas.tile;
   const mine = tintedMaterial(atlas.map);
