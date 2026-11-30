@@ -2262,7 +2262,7 @@ export function build(scene) {
   fileRoads();
   for (const poi of ENTER) {
     const b = POIat(poi);
-    if (b) {
+    if (b && !b.claimed) {
       b.enter = poi;
     }
   }
@@ -2278,6 +2278,9 @@ export function build(scene) {
       b.x1 = Math.max(b.x1, b.p[i]);
       b.y0 = Math.min(b.y0, b.p[i + 1]);
       b.y1 = Math.max(b.y1, b.p[i + 1]);
+    }
+    if (b.claimed) {
+      continue; // a landmark builds this one itself
     }
     const cx = (b.x0 + b.x1) / 2;
     const cy = (b.y0 + b.y1) / 2;
@@ -2352,7 +2355,7 @@ export function build(scene) {
  * @param {string} name
  * @return {?Object}
  */
-function POIat(name) {
+export function POIat(name) {
   const p = MAP.pois[name];
   return p ? buildingAt(p[0], p[1]) : null;
 }

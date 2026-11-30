@@ -5,7 +5,11 @@
 
 import * as THREE from 'three';
 import {animate, lod, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import * as ambient from './ambient.js';
+import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
+import * as village from './landmark-village.js';
+import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
 import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
@@ -54,12 +58,18 @@ sun.shadow.normalBias = 0.05;
 sun.shadow.intensity = 0.7;
 sun.shadow.radius = 4;
 scene.add(sun, sun.target);
+homes.claim();
+village.claim();
 // Each part tags what it adds, so tools/count.js can count per part.
 for (const [part, build] of [
   ['world', world.build],
   ['houses', houses.build],
+  ['landmarks', homes.build],
+  ['landmarks', village.build],
   ['trees', trees.build],
   ['props', buildProps],
+  ['vehicles', vehicles.build],
+  ['ambient', ambient.build],
 ]) {
   const before = scene.children.length;
   build(scene);
@@ -375,6 +385,8 @@ function placeCamera() {
     }
   }
   houses.clampCamera(head, pos);
+  homes.clampCamera(head, pos);
+  village.clampCamera(head, pos);
   pos.y = Math.max(pos.y, groundAt(pos.x, pos.z) + 0.8);
   camera.position.copy(pos);
   // too close to see past: look through your own head
@@ -1200,6 +1212,10 @@ function frame(now) {
     ring.scale.setScalar(1 + (1.2 - glow) * 2);
     ring.material.opacity = glow;
     houses.update(me.x, me.y);
+    homes.update(me.x, me.y);
+    village.update(me.x, me.y);
+    vehicles.update(dt);
+    ambient.update(dt);
     placeCamera();
     drawHud(now);
     saved += dt;
