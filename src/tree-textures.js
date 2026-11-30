@@ -1037,40 +1037,59 @@ function bleed(px) {
  * The next smaller picture: colours averaged by their cover, cover boosted a
  * little so leaf cards stay solid far away instead of thinning out.
  * @param {!Uint8Array} src
- * @param {number} size Width of src.
+ * @param {number} w Width of src.
+ * @param {number} h Height of src.
  * @param {number} boost
  * @return {!Uint8Array}
  */
-function halve(src, size, boost) {
-  const h = size / 2;
-  const out = new Uint8Array(h * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < h; x++) {
-      const o = (y * h + x) * 4;
+function halve(src, w, h, boost) {
+  const ow = w / 2;
+  const oh = h / 2;
+  const out = new Uint8Array(ow * oh * 4);
+  for (let y = 0; y < oh; y++) {
+    for (let x = 0; x < ow; x++) {
+      const o = (y * ow + x) * 4;
       let a = 0;
-      const c = [0, 0, 0];
-      const plain = [0, 0, 0];
-      for (const [dx, dy] of [
-        [0, 0],
-        [1, 0],
-        [0, 1],
-        [1, 1],
-      ]) {
-        const i = ((y * 2 + dy) * size + x * 2 + dx) * 4;
-        const w = src[i + 3];
-        a += w;
-        for (let k = 0; k < 3; k++) {
-          c[k] += src[i + k] * w;
-          plain[k] += src[i + k];
-        }
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let pr = 0;
+      let pg = 0;
+      let pb = 0;
+      for (let k = 0; k < 4; k++) {
+        const i = ((y * 2 + (k >> 1)) * w + x * 2 + (k & 1)) * 4;
+        const cover = src[i + 3];
+        a += cover;
+        r += src[i] * cover;
+        g += src[i + 1] * cover;
+        b += src[i + 2] * cover;
+        pr += src[i];
+        pg += src[i + 1];
+        pb += src[i + 2];
       }
-      for (let k = 0; k < 3; k++) {
-        out[o + k] = a ? c[k] / a : plain[k] / 4;
-      }
+      out[o] = a ? r / a : pr / 4;
+      out[o + 1] = a ? g / a : pg / 4;
+      out[o + 2] = a ? b / a : pb / 4;
       out[o + 3] = Math.min(255, (a / 4) * boost);
     }
   }
   return out;
+}
+
+/**
+ * A picture with its smaller copies, halved while both sides stay even.
+ * @param {!Uint8Array} base RGBA.
+ * @param {number} w
+ * @param {number} h
+ * @param {number} boost See halve.
+ * @return {!Array<!Object>} Mipmaps for a DataTexture.
+ */
+export function mipmapsOf(base, w, h, boost) {
+  const mips = [{data: base, width: w, height: h}];
+  for (; w % 2 === 0 && h % 2 === 0; w /= 2, h /= 2) {
+    mips.push({data: halve(mips.at(-1).data, w, h, boost), width: w / 2, height: h / 2});
+  }
+  return mips;
 }
 
 /**
@@ -1088,10 +1107,7 @@ export function atlasTexture() {
   for (let y = 0; y < SIZE; y++) {
     base.set(px.subarray(y * row, (y + 1) * row), (SIZE - 1 - y) * row);
   }
-  const mipmaps = [{data: base, width: SIZE, height: SIZE}];
-  for (let s = SIZE; s > 1; s /= 2) {
-    mipmaps.push({data: halve(mipmaps.at(-1).data, s, 1.2), width: s / 2, height: s / 2});
-  }
+  const mipmaps = mipmapsOf(base, SIZE, SIZE, 1.2);
   const tex = new THREE.DataTexture(base, SIZE, SIZE);
   tex.mipmaps = mipmaps;
   tex.generateMipmaps = false;
