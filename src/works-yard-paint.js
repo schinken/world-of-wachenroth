@@ -616,22 +616,31 @@ function display() {
   done();
 }
 
-/** Paper sacks of cement stacked on a pallet. */
+/** Paper sacks of cement stacked on a pallet: grey bags, a red band. */
 function sacks() {
   const b = place('sacks', 256, 128);
   const [x, y, w, h] = b;
-  P.g.fillStyle = '#5a5248';
+  P.g.fillStyle = '#4a443c';
   P.g.fillRect(...b);
-  for (let j = 0; j < 4; j++) {
-    for (let i = 0; i < 3; i++) {
-      const bx = x + i * (w / 3) + (j % 2) * 12 - 6;
-      const by = y + j * (h / 4) + 2;
-      P.g.fillStyle = shade('#c8c0b0', 0.9 + P.r() * 0.15);
+  for (let j = 0; j < 5; j++) {
+    const n = j % 2 ? 3 : 2;
+    for (let i = 0; i < n; i++) {
+      const bw = w / n - 6;
+      const bx = x + 3 + i * (w / n);
+      const by = y + j * (h / 5) + 2;
+      const bh = h / 5 - 4;
+      P.g.fillStyle = shade('#c4bcae', 0.92 + P.r() * 0.12);
       P.g.beginPath();
-      P.g.ellipse(bx + w / 6, by + h / 8, w / 6 - 3, h / 8 - 2, 0, 0, TAU);
+      P.g.moveTo(bx + 6, by);
+      P.g.lineTo(bx + bw - 6, by);
+      P.g.quadraticCurveTo(bx + bw, by + bh / 2, bx + bw - 6, by + bh);
+      P.g.lineTo(bx + 6, by + bh);
+      P.g.quadraticCurveTo(bx, by + bh / 2, bx + 6, by);
       P.g.fill();
-      P.g.fillStyle = '#c8281c';
-      P.g.fillRect(bx + w / 6 - 14, by + h / 8 - 4, 28, 8);
+      P.g.fillStyle = '#b82a1c';
+      P.g.fillRect(bx + bw * 0.3, by + 3, bw * 0.4, bh - 6);
+      P.g.fillStyle = 'rgba(255,255,255,0.35)';
+      P.g.fillRect(bx + 6, by + 1, bw - 12, 2);
     }
   }
   light(b, 0.2, 0.3);
@@ -729,29 +738,33 @@ function timber() {
 // ------------------------------------------------------------- iron
 
 /**
- * A rusty steel mould plate: ribs, bolts, flaking oil and rust running.
+ * A rusty steel mould plate: dark steel gone orange in blotches, a grid of
+ * welded stiffeners, bolts along the top, old oil.
  */
 function rust() {
   const b = place('rust', 256, 256);
   const [x, y, w, h] = b;
-  P.g.fillStyle = '#7a4a2c';
+  P.g.fillStyle = '#5e4a3e';
   P.g.fillRect(...b);
-  dabs(b, 160, 4, 24, ['#8a5432', '#6a3a22', '#9a6a40', '#5a3a2a'], 0.5);
-  dabs(b, 400, 0.6, 2.4, ['#c07848', '#3a2418'], 0.5);
-  // stiffening ribs
-  for (let i = 0; i < 4; i++) {
-    const rx = x + ((i + 0.5) * w) / 4;
-    P.g.fillStyle = 'rgba(30,18,10,0.55)';
-    P.g.fillRect(rx - 7, y, 14, h);
-    P.g.fillStyle = 'rgba(200,130,80,0.45)';
-    P.g.fillRect(rx - 7, y, 4, h);
+  dabs(b, 90, 8, 34, ['#8a4e2a', '#9a5a30', '#6a5448', '#a8643a'], 0.45);
+  dabs(b, 500, 0.6, 2.2, ['#c87a44', '#3a2a22', '#7a6a60'], 0.5);
+  // stiffeners: two across, three up, lit on top and left
+  for (const k of [0.36, 0.72]) {
+    const yy = y + h * k;
+    P.g.fillStyle = 'rgba(24,16,12,0.55)';
+    P.g.fillRect(x, yy + 4, w, 8);
+    bevel(x, yy - 5, w, 10, '#7a5238', 3);
   }
-  P.g.fillStyle = 'rgba(30,18,10,0.6)';
-  P.g.fillRect(x, y, w, 12);
-  rivets(x + 10, y + 6, x + w - 10, y + 6, 10, 3);
-  streaks(b, 20, '#3a2418', 0.35);
-  // old oil, dark and shiny
-  dabs(b, 6, 10, 30, ['#2a2620'], 0.25);
+  for (const k of [0.2, 0.5, 0.8]) {
+    const xx = x + w * k;
+    P.g.fillStyle = 'rgba(24,16,12,0.5)';
+    P.g.fillRect(xx + 5, y, 7, h);
+    bevel(xx - 5, y, 10, h, '#80583c', 3);
+  }
+  bevel(x, y, w, 14, '#6a4a36', 4);
+  rivets(x + 10, y + 7, x + w - 10, y + 7, 9, 3);
+  streaks(b, 24, '#a85a2a', 0.35);
+  dabs([x, y + h * 0.5, w, h * 0.5], 5, 12, 30, ['#2a2420'], 0.2);
   light(b, 0.15, 0.35);
   mask(b, false);
   done();

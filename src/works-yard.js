@@ -132,8 +132,8 @@ export function build(scene) {
   northYard();
   craneYard();
   midYard();
-  depotYard();
   gate();
+  depotYard();
   southYard();
   masts();
 
@@ -169,7 +169,7 @@ export function build(scene) {
   }
   group.add(marks(atlas.ground.map));
   for (const S of [...SPIN, ...SWING]) {
-    S.mesh = meshOf([S.m], mat) || new THREE.Group();
+    S.mesh = meshOf([S.m], mat, false) || new THREE.Group();
     S.pivot.add(S.mesh);
     group.add(S.pivot);
   }
@@ -667,6 +667,38 @@ function aFrame(x, y, a, L) {
     const o = off(x, y, a, -L / 2 + 0.2, side * 0.5);
     para(C.far, [o[0], g, o[1]], [(L - 0.4) * c, 0, (L - 0.4) * s], [s * side * 0.35, 2.8, -c * side * 0.35], [-s * side * 0.8, 0, c * side * 0.8], {side: 'conc', tint: lin('#d8d4cc')});
   }
+  return true;
+}
+
+/**
+ * Concrete pipes lying in a pyramid on wedges.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} a Along the pipes.
+ * @param {number} rad
+ * @param {number} rows
+ * @return {boolean}
+ */
+function pipes(x, y, a, rad, rows) {
+  const len = 2.5;
+  const W = rad * 2.1 * rows;
+  if (!take(x, y, a, len, W)) {
+    return false;
+  }
+  const g = foot(x, y, a, len, W);
+  const tint = lin('#dcd8d0', 0.92 + R() * 0.08);
+  for (let row = 0; row < rows; row++) {
+    for (let k = 0; k < rows - row; k++) {
+      const v = (k - (rows - 1 - row) / 2) * rad * 2.05;
+      const z = g + rad + row * rad * 1.75;
+      log(C.near, at3(x, y, a, -len / 2, v, z), at3(x, y, a, len / 2, v, z), rad, 12, 'pipeSide', 'pipeEnd', tint);
+    }
+  }
+  for (const u of [-len * 0.3, len * 0.3]) {
+    const [px, py] = off(x, y, a, u, 0);
+    cub(C.near, px, py, g, a, 0.15, W, 0.12, {side: 'woodDark'});
+  }
+  cub(C.far, x, y, g, a, len, W * 0.9, rad * 1.7 * rows, {side: 'pipeSide', end: 'pipeEnd'});
   return true;
 }
 
@@ -1458,7 +1490,7 @@ function siteMixer(x, y, a) {
   disc(d, [0, 0.62, 0], [0.24, 0, 0], [0, 0, 0.24], 12, 'heap', lin('#7a7874'));
   SPIN.push({m: d, pivot, speed: 1.6});
   const [mx, my] = off(x, y, a, 0.6, 0);
-  PUFFS.push({x: mx, y: my, z: g + 1.7, rise: 1.2, drift: [0.6, 0.3], spread: 0.2, rate: 0.25, hex: '#e8e4dc'});
+  PUFFS.push({x: mx, y: my, z: g + 1.5, rise: 0.8, drift: [0.4, 0.2], spread: 0.15, rate: 0.2, hex: '#d8d4cc'});
   pallet(...off(x, y, a, -0.2, -1.9), a, 'sacks', 1);
   const [hx, hy] = off(x, y, a, 0.4, 2.3);
   if (take(hx, hy, 0, 2.2, 2.2, {loose: true})) {
@@ -1626,8 +1658,11 @@ function westYard() {
   const yard = [[1186, 1080], [1250, 1076], [1292, 1084], [1297, 1100], [1293, 1138], [1262, 1146], [1238, 1152], [1214, 1144], [1196, 1130], [1182, 1104]];
   cover(GROUND, yard, 'sandGround', '#e4dccb', R, 4, 0.05);
   cover(GROUND, [[1290, 1086], [1339, 1083], [1366, 1090], [1363, 1110], [1288, 1100]], 'sandGround', '#d4d0c4', R, 4, 0.05);
-  cover(GROUND, [[1361, 1164.2], [1496, 1182.2], [1494, 1195], [1477, 1196], [1477, 1189], [1468, 1191], [1467, 1194], [1447, 1192], [1373, 1182], [1374, 1178], [1369, 1177], [1368, 1181], [1352, 1179]], 'yardConc', '#cfccc4', R, 5, 0.05);
-  cover(GROUND, [[1547, 1150], [1603, 1134], [1606, 1155], [1602, 1170], [1601, 1182], [1594, 1181], [1550, 1195]], 'yardConc', '#cfccc4', R, 5, 0.05);
+  // under the edge of the plant's apron a little, lower than it
+  cover(GROUND, [[1361, 1163.6], [1496, 1181.6], [1494, 1195], [1477, 1196], [1477, 1189], [1468, 1191], [1467, 1194], [1447, 1192], [1373, 1182], [1374, 1178], [1369, 1177], [1368, 1181], [1352, 1179]], 'yardConc', '#cfccc4', R, 5, 0.03);
+  // the depot yard, from the edge of the plant's apron to the offices
+  const depot = [[1545.07, 1150], [1544.8, 1147.8], [1552.2, 1144.9], [1551.7, 1143.6], [1566.4, 1137.7], [1567.4, 1140.2], [1582.8, 1134.2], [1598, 1129], [1604.4, 1135], [1604.4, 1141.7], [1607, 1150], [1606, 1158], [1602, 1170], [1601, 1182], [1594, 1181], [1547.9, 1195]];
+  cover(GROUND, depot, 'yardConc', '#cfccc4', R, 5, 0.03);
   blockWall(1225, 1098, 1.3, 7, 3);
   blockWall(1251, 1110, 1.2, 6, 3);
   blockWall(1202, 1122, 0.4, 6, 3);
@@ -1669,7 +1704,7 @@ function northYard() {
   for (let v = 1108; v < 1140; v += 2.2) {
     for (const du of [0, 1.4]) {
       const kind = goods[Math.floor(R() * goods.length)];
-      pallet(1338.5 + du + (v - 1108) * -0.1, v, a, kind, 1 + Math.floor(R() * 2), lin(['#d4d0c8', '#b86a4a', '#5a5a5e'][Math.floor(R() * 3)]));
+      pallet(1338.5 + du + (v - 1108) * -0.1, v, a, kind, 1 + Math.floor(R() * 2), lin(['#d4d0c8', '#b86a4a', '#7a7a80'][Math.floor(R() * 3)]));
     }
   }
   for (let v = 1112; v < 1146; v += 5) {
@@ -1686,8 +1721,11 @@ function northYard() {
     shaft(x, y, 0.85 + R() * 0.3, 1 + Math.floor(R() * 2));
   }
   jibCrane(1358.5, 1130, Math.PI * 1.05);
+  pipes(1341, 1101.5, 0.1, 0.6, 3);
+  pipes(1335, 1101, 0.1, 0.45, 3);
   skip(1340.6, 1146, 0.1, '#c8401c', 'scrap');
   rebarShed(1355, 1102);
+  toolRack(1364.45, 1116, Math.atan2(-26, 3) + Math.PI);
   // the boneyard by the trees: old pallets, drums, broken pieces
   for (const [x, y] of [[1302, 1126], [1306, 1132], [1300, 1137]]) {
     pallet(x, y, R() * 3, 'empty', 1);
@@ -1702,6 +1740,9 @@ function northYard() {
   tracks([[1312, 1146], [1336, 1146], [1362, 1148]], 2.2, 0.5);
   mark('slurry', 1345, 1146, 0.3, 4, 3);
   mark('oil', 1340, 1100, 0, 1.5, 1.5);
+  for (const [x, y, t, k] of [[1334, 1120, 'puddle', 3], [1311, 1110, 'puddle2', 3.5], [1352, 1128, 'dust', 6], [1323, 1132, 'cracks', 5]]) {
+    mark(t, x, y, R() * 3, k, k * 0.75);
+  }
 }
 
 /**
@@ -1855,11 +1896,16 @@ function midYard() {
     cub(MAIN, x, y, g + 0.14, a + Math.PI / 2, 11, 0.5, 0.7, {side: 'conc', tint: lin('#e4e0d8', 0.95 + R() * 0.06), st: [0, 0, 1, 0.25], et: [0, 0, 0.3, 0.25]});
   }
   mark('dust', 1478, 1180, 0, 14, 10, 0.8);
+  PUFFS.push({x: 1474, y: 1171, z: groundAt(1474, 1171) + 1.5, rise: 2.5, drift: [1.2, 0.6], spread: 0.8, rate: 0.18, hex: '#e4dcc8'});
   mark('spill', 1468, 1180, 0.4, 6, 5);
   for (const [x, y] of [[1397, 1157], [1425, 1157], [1506, 1158]]) {
     mark('oil', x + 1, y, R() * 3, 2, 1.6, 0.8);
   }
   tracks([[1380, 1166], [1430, 1170], [1475, 1172], [1510, 1168]], 2.0, 0.55);
+  tracks([[1366, 1160], [1400, 1163], [1440, 1166], [1470, 1166]], 2.3, 0.35);
+  for (const [x, y, t, k] of [[1415, 1166, 'puddle', 4], [1452, 1171, 'puddle2', 3.5], [1488, 1168, 'puddle', 3], [1392, 1176, 'oil', 1.6], [1462, 1160, 'slurry', 4], [1405, 1150, 'dust', 8], [1445, 1158, 'cracks', 5], [1380, 1160, 'cracks', 5]]) {
+    mark(t, x, y, R() * 3, k, k * 0.75);
+  }
   signPost(MAIN, 1366, 1166, Math.PI, 'signStock', 1.4, 0.7, 1.4, 2);
   steamVent(1380, 1181.9);
 }
@@ -1898,7 +1944,7 @@ function depotYard() {
       }
     }
   }
-  const kinds = [['pavers', '#b86a4a'], ['pavers', '#5a5a5e'], ['pavers', '#d4cfc4'], ['blocks', '#d8d4cc'], ['kerbs', '#d4d0c8'], ['blocks', '#e8e4d8']];
+  const kinds = [['pavers', '#b86a4a'], ['pavers', '#7a7a80'], ['pavers', '#d4cfc4'], ['blocks', '#d8d4cc'], ['kerbs', '#d4d0c8'], ['blocks', '#e8e4d8']];
   for (let row = 0; row < 4; row++) {
     const [kind, hex] = kinds[(row * 2 + 1) % kinds.length];
     for (let k = 0; k < 7; k++) {
@@ -1923,6 +1969,9 @@ function depotYard() {
     }
   }
   forklift(...F(-5.5, 8.5), a + Math.PI / 2);
+  for (let k = 0; k < 3; k++) {
+    pipes(...F(10 + k * 3.2, 9), a + Math.PI / 2, 0.5, 3);
+  }
   siteMixer(1538, 1172, a + Math.PI);
   for (const [u, v] of [[-8, 9.5], [-11, 9.5]]) {
     pallet(...F(u, v), a, 'empty', 1);
@@ -1930,6 +1979,9 @@ function depotYard() {
   mark('dust', ...F(-12, 0), a, 18, 10, 0.6);
   tracks([[1520, 1188], [1556, 1180], [1600, 1168], [1612, 1158]], 1.6, 0.5);
   mark('slurry', 1536, 1170, 0.5, 4, 4);
+  for (const [x, y, t, k] of [[1572, 1148, 'puddle2', 3.5], [1595, 1162, 'puddle', 3], [1560, 1186, 'oil', 1.5], [1576, 1185, 'oil', 1.2], [1588, 1150, 'cracks', 5], [1530, 1180, 'dust', 7]]) {
+    mark(t, x, y, R() * 3, k, k * 0.75);
+  }
 }
 
 /**
@@ -1937,12 +1989,13 @@ function depotYard() {
  * the barrier, signs, a sample garden of Röckelein's paving.
  */
 function gate() {
-  const a = Math.atan2(1144 - 1136, 1579 - 1599);
-  const wx = 1592;
-  const wy = 1138.8;
+  // the weighbridge on the drive along the east crane, the hut beside it
+  const a = Math.atan2(1161 - 1144, 1520 - 1579);
+  const wx = 1556;
+  const wy = 1150.6;
   const L = 16;
   const W = 3.3;
-  const z = groundAt(wx, wy) + 0.07;
+  const z = Math.max(...[-1, 0, 1].map(k => groundAt(...off(wx, wy, a, (k * L) / 2, 0)))) + 0.07;
   cub(MAIN, wx, wy, z - 0.37, a, L, W, 0.37, {side: 'conc', top: 'checker', st: [0, 0, 1, 0.1]});
   for (const s of [-1, 1]) {
     const [rx, ry] = off(wx, wy, a, s * (L / 2 + 0.8), 0);
@@ -1954,7 +2007,7 @@ function gate() {
     hold(...off(wx, wy, a, k * 2, 0), 1.6);
   }
   // the hut beside it
-  const [hx, hy] = off(wx, wy, a, -2, -W / 2 - 2.6);
+  const [hx, hy] = off(wx, wy, a, -2, -W / 2 - 2.2);
   if (take(hx, hy, a, 3.2, 2.6, {wall: 0.3})) {
     const g = foot(hx, hy, a, 3, 2.5) + 0.1;
     cub(MAIN, hx, hy, g, a, 3.0, 2.4, 2.6, {side: 'hutWin', end: 'hutDoor', top: 'steel', tint: lin('#e8e4dc')});
@@ -1963,21 +2016,21 @@ function gate() {
     signPost(MAIN, ...off(hx, hy, a, 0, 1.25), a + Math.PI / 2, 'signWaage', 1.6, 0.8, 2.75, 0);
     flood(MAIN, Q(1.2, 1.4, 2.5), a + Math.PI / 2, 0.3);
   }
-  signPost(MAIN, ...off(wx, wy, a, L / 2 - 1, W / 2 + 1.0), a + Math.PI, 'display', 1.6, 0.4, 2.2, 2);
-  const [bx, by] = off(wx, wy, a, -L / 2 - 2.5, -W / 2 - 0.6);
+  signPost(MAIN, ...off(wx, wy, a, L / 2 + 1, -W / 2 - 0.9), a + Math.PI, 'display', 1.6, 0.4, 2.2, 2);
+  const [bx, by] = off(wx, wy, a, -L / 2 - 1.5, -W / 2 - 0.6);
   if (take(bx, by, 0, 0.6, 0.6, {wall: 0.2})) {
     const g = groundAt(bx, by);
     cub(MAIN, bx, by, g, a, 0.4, 0.4, 1.1, {side: 'steel', tint: lin('#f0f0ec')});
     // the boom stands up: open
     rod(MAIN, [bx, g + 1.0, by], [bx + 0.3, g + 5.0, by + 0.2], 0.1, 0.08, 4, 'redWhite');
   }
-  signPost(MAIN, ...off(wx, wy, a, -L / 2 - 3, W / 2 + 1.6), a + Math.PI, 'signSpeed', 0.7, 0.7, 1.6);
-  signPost(MAIN, 1611, 1132.5, -Math.PI * 0.25, 'signSafety', 1.2, 1.2, 1.0, 2);
-  signPost(MAIN, 1603, 1131, -Math.PI * 0.25, 'signGate', 3.2, 0.8, 2.2, 2);
+  signPost(MAIN, 1604, 1131.5, -Math.PI * 0.75, 'signSpeed', 0.7, 0.7, 1.6);
+  signPost(MAIN, 1611.5, 1123.5, -Math.PI * 0.75, 'signSafety', 1.2, 1.2, 1.0, 2);
+  signPost(MAIN, 1611, 1110.5, -Math.PI * 0.75, 'signGate', 3.2, 0.8, 2.2, 2);
   // the gate: two sliding wings pushed open beside their posts
   const ga = Math.atan2(1113 - 1128, 1622 - 1607);
   for (const s of [-1, 1]) {
-    const [px, py] = off(1614.5, 1120.5, ga, 0, s * 4.4);
+    const [px, py] = off(1619, 1116, ga, 0, s * 4.4);
     if (!take(px, py, 0, 0.5, 0.5, {wall: 0})) {
       continue;
     }
@@ -2016,7 +2069,8 @@ function sampleGarden(x, y, a) {
   const g = groundAt(x, y);
   for (const [hex, u, v] of [['#b86a4a', -3, -1.2], ['#5a5a5e', 0, -1.2], ['#d4cfc4', 3, -1.2], ['#a89070', -1.5, 1.6], ['#7a7a80', 1.5, 1.6]]) {
     const [px, py] = off(x, y, a, u, v);
-    cub(C.near, px, py, g - 0.1, a, 2.6, 2.4, 0.16, {side: 'conc', top: 'paversTop', tint: lin(hex)});
+    const z = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => groundAt(...off(px, py, a, i * 1.3, j * 1.2))));
+    cub(C.near, px, py, z - 0.3, a, 2.6, 2.4, 0.36, {side: 'conc', top: 'paversTop', tint: lin(hex), st: [0, 0, 1, 0.2]});
   }
   for (let k = 0; k < 9; k++) {
     const t = -0.9 + (k / 8) * 1.8;
@@ -2033,18 +2087,36 @@ function sampleGarden(x, y, a) {
 function southYard() {
   const a = (6 * Math.PI) / 180;
   for (const v of [1234, 1240]) {
-    for (let u = 1300; u < 1352; u += 5.5) {
-      slabStack(u, v + (u - 1300) * 0.1, a, 2 + Math.floor(R() * 6), 4.2, 2.2, R() < 0.5);
+    for (let u = 1300; u < 1352; u += 5 + R() * 1.5) {
+      if (R() < 0.15) {
+        continue;
+      }
+      slabStack(u, v + (u - 1300) * 0.1 + (R() - 0.5) * 0.6, a + (R() - 0.5) * 0.05, 2 + Math.floor(R() * 6), 3.6 + R() * 1.2, 2 + R() * 0.5, R() < 0.5);
     }
   }
-  for (let u = 1300; u < 1340; u += 7.5) {
-    rebar(u, 1246.5 + (u - 1300) * 0.1, a, 6, true);
+  for (let u = 1300; u < 1340; u += 6 + R() * 3) {
+    rebar(u, 1246.5 + (u - 1300) * 0.1 + (R() - 0.5), a + (R() - 0.5) * 0.08, 5 + R() * 2, true);
   }
-  for (let u = 1302; u < 1350; u += 6) {
-    mould(u, 1252 + (u - 1300) * 0.1, a, 4.6, 2.6, 1.2 + R() * 0.8);
+  for (let u = 1302; u < 1350; u += 5.2 + R() * 1.6) {
+    if (R() < 0.2) {
+      continue;
+    }
+    mould(u, 1252 + (u - 1300) * 0.1 + (R() - 0.5) * 0.8, a + (R() - 0.5) * 0.06, 3.8 + R() * 1.4, 2.2 + R() * 0.8, 1.0 + R() * 0.9);
+  }
+  cover(GROUND, [[1283, 1222], [1294, 1222], [1336, 1226], [1347, 1221], [1357, 1222.5], [1357, 1231], [1355.5, 1245], [1355, 1264], [1292, 1259.5], [1284, 1240]], 'yardConc', '#c8c5bc', R, 5, 0.05);
+  for (let k = 0; k < 3; k++) {
+    pipes(1294 + k * 3.4, 1228.5, a + Math.PI / 2, 0.55 + k * 0.1, 3);
+  }
+  skip(1350, 1258, a, '#2a5ab0', 'rubble');
+  if (take(1306, 1258, a, 1.6, 0.8, {loose: true})) {
+    barrow(C.near, 1306, 1258, a + 0.4, '#c8401c');
   }
   fence([[1292, 1262], [1356, 1268]]);
   mark('dust', 1325, 1243, a, 30, 14, 0.5);
+  for (const [x, y, t, k] of [[1318, 1250, 'puddle', 4], [1340, 1236, 'puddle2', 3], [1300, 1244, 'oil', 1.5]]) {
+    mark(t, x, y, R() * 3, k, k * 0.7);
+  }
+  tracks([[1290, 1226], [1330, 1229], [1356, 1236]], 2.2, 0.5);
 }
 
 /**
