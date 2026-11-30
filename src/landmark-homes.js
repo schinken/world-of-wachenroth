@@ -49,10 +49,10 @@ const WALL_TH = lin('#f4eedc');
 const WALL_NEW = lin('#f6f4ee');
 // Roof slates: Flo's blue grey like Elwynn, no14 anthracite.
 const SLATE_HQ = lin('#5a6680');
-const SLATE_14 = lin('#5c5e66');
+const SLATE_14 = lin('#70747e');
 
 /** The landmarks as built: meshes to show and hide, walk-in data. */
-const HOMES = [];
+export const HOMES = [];
 let TILES = null;
 // The garage of no14, claimed with it.
 let GARAGE = null;
@@ -298,6 +298,16 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
       const pts = [at(b0, z0), at(b1, z0), at(b1, z1), at(b0, z1)];
       poly(m, pts, [uvH(tile, 0, 0), uvH(tile, 1, 0), uvH(tile, 1, 1), uvH(tile, 0, 1)], tint, pts.map(shade));
     }
+    if (tile === 'thWin' || tile === 'thWinBars') {
+      // a sandstone sill and a cap standing out of the painted frame
+      const mid = (b0 + b1) / 2;
+      const ex = D(F, du * 0.74, dv * 0.74);
+      const ez = [out[0] * 0.07, 0, out[2] * 0.07];
+      for (const [t, h, k] of [[0.235, 0.05, 1], [0.81, 0.045, 1.05]]) {
+        const c = at(mid, z0 + (z1 - z0) * t);
+        boxH(m, [c[0] + ez[0], c[1], c[2] + ez[2]], ex.map(v => v * k), [0, h, 0], ez, 'sand', WHITE, 1);
+      }
+    }
     s = b1;
   }
   plain(s, len);
@@ -527,10 +537,20 @@ function passage(K, F, tint, sh) {
     face(m, [P(F, ...a, h), P(F, ...c, h), P(F, ...c, TH_G1), P(F, ...a, TH_G1)], out, 'plaster', 2, 2, tint, sh);
   }
   // inside: the two walls of the hall, the reveals, the ceiling
-  const inner = lin('#e8dcc4');
+  const inner = lin('#b8a890');
   face(m, [P(F, u, 0.25, -0.5), P(F, u, v, -0.5), P(F, u, v, h), P(F, u, 0.25, h)], D(F, -1, 0), 'plaster', 2, 2, inner, 0.7);
   face(m, [P(F, u, v, -0.5), P(F, 0.25, v, -0.5), P(F, 0.25, v, h), P(F, u, v, h)], D(F, 0, -1), 'plaster', 2, 2, inner, 0.7);
-  face(m, [P(F, 0.25, 0.25, h), P(F, u, 0.25, h), P(F, u, v, h), P(F, 0.25, v, h)], DOWN, 'beam', 1.2, 0.6, WHITE, 0.6);
+  face(m, [P(F, 0.25, 0.25, h), P(F, u, 0.25, h), P(F, u, v, h), P(F, 0.25, v, h)], DOWN, 'beam', 1.2, 0.6, WHITE, 0.45);
+  // sandstone frames round both openings
+  for (const [a, c, n] of [[s[0], s[1], [0, -1]], [w[1], w[0], [-1, 0]]]) {
+    const pt = (k, z) => (n[1] ? P(F, k, -0.05, z) : P(F, -0.05, k, z));
+    const along = (hw) => (n[1] ? D(F, hw, 0) : D(F, 0, hw));
+    const outw = D(F, n[0] * 0.07, n[1] * 0.07);
+    for (const k of [a, c]) {
+      boxH(m, pt(k, (h + 0.5) / 2), along(0.14), [0, (h - 0.5) / 2, 0], outw, 'sand', WHITE, 1);
+    }
+    boxH(m, pt((a + c) / 2, h + 0.12), along(Math.abs(c - a) / 2 + 0.2), [0, 0.14, 0], outw, 'sand', WHITE, 1);
+  }
   for (const [a, c, out] of [[[s[0], 0], [s[0], 0.25], [1, 0]], [[s[1], 0], [s[1], 0.25], [-1, 0]], [[0, w[0]], [0.25, w[0]], [0, 1]], [[0, w[1]], [0.25, w[1]], [0, -1]]]) {
     face(m, [P(F, ...a, -0.3), P(F, ...c, -0.3), P(F, ...c, h), P(F, ...a, h)], D(F, ...out), 'sand', 1, 1);
   }
@@ -1242,7 +1262,7 @@ function hqYard(K, F) {
   const z = g + 1.4;
   quadH(K.low, P(F, 7.9, -11.58, z), P(F, 10.7, -11.58, z), P(F, 10.7, -11.58, z + 0.7), P(F, 7.9, -11.58, z + 0.7), 'hqSign');
   quadH(K.low, P(F, 10.7, -11.42, z), P(F, 7.9, -11.42, z), P(F, 7.9, -11.42, z + 0.7), P(F, 10.7, -11.42, z + 0.7), 'beam');
-  warBanner(K.tLow, F, 4.0, -3.0, -1);
+  warBanner(K.tLow, F, 3.0, -2.9, -1);
   fireBowl(K, F, 7.0, -1.9);
 }
 
