@@ -2221,7 +2221,7 @@ function skullPole(b, seed) {
 
 // ---------------------------------------------------------------- chunks
 
-const CHUNK = 160;
+const CHUNK = 256;
 const CHUNKS = new Map();
 
 /**
@@ -3506,7 +3506,7 @@ export let BOAR_CAMP = null;
 export function brazier(x, y) {
   const t = template('brazier', 0);
   const f = fireBag();
-  flame(f, 0, 0, 0, 0.8, 1.3);
+  flame(f, 0, 0, 0, 1.0, 1.7);
   const fire = fireMesh(f);
   // the fire's foot sits in the bowl, so scaling it keeps it there
   fire.position.y = 1.25;
@@ -3791,7 +3791,7 @@ function smokeMesh(feet) {
         varying float vFade;
         void main() {
           vec4 c = texture2D(map, vUv);
-          gl_FragColor = vec4(c.rgb * 0.85, c.a * vFade * 0.9);
+          gl_FragColor = vec4(c.rgb * 1.05, c.a * vFade * 0.8);
         }`,
     });
   }

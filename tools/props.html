@@ -46,6 +46,7 @@
       document.getElementById('names').textContent = list.map(([n, x]) => `${n}@${Math.round(x)}`).join(' ');
       const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 2000);
       window.list = list;
+      window.scene = scene;
       window.look = (x, dist = 10, yaw = 0.5, pitch = 0.35, y = 1.5) => {
         const t = new THREE.Vector3(x, y, 0);
         camera.position.set(x + Math.sin(yaw) * Math.cos(pitch) * dist, y + Math.sin(pitch) * dist, Math.cos(yaw) * Math.cos(pitch) * dist);

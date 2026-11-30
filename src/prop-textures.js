@@ -1359,20 +1359,25 @@ export function atlas() {
 export function flameSprite() {
   const c = canvas(128, 256);
   const g = c.getContext('2d');
-  const body = (w, top, color, blur) => {
+  // one tongue of fire: a teardrop from its foot up to its tip
+  const tongue = (x, w, top, color, blur) => {
     g.filter = `blur(${blur}px)`;
     g.fillStyle = color;
     g.beginPath();
-    g.moveTo(64, top);
-    g.bezierCurveTo(64 + w * 0.2, top + 60, 64 + w, 150, 64 + w * 0.8, 200);
-    g.quadraticCurveTo(64, 250, 64 - w * 0.8, 200);
-    g.bezierCurveTo(64 - w, 150, 64 - w * 0.2, top + 60, 64, top);
+    g.moveTo(x, top);
+    g.bezierCurveTo(x + w * 0.3, top + 70, x + w, 160, x + w * 0.75, 205);
+    g.quadraticCurveTo(x, 252, x - w * 0.75, 205);
+    g.bezierCurveTo(x - w, 160, x - w * 0.3, top + 70, x, top);
     g.fill();
   };
-  body(54, 20, 'rgba(200,40,10,0.7)', 8);
-  body(44, 50, 'rgba(255,120,20,0.9)', 6);
-  body(30, 100, 'rgba(255,200,60,1)', 5);
-  body(16, 150, 'rgba(255,250,210,1)', 4);
+  for (const [x, w, top] of [[40, 26, 70], [88, 24, 60], [64, 46, 10]]) {
+    tongue(x, w, top, 'rgba(210,50,10,0.75)', 7);
+  }
+  for (const [x, w, top] of [[44, 18, 100], [84, 16, 95], [64, 36, 45]]) {
+    tongue(x, w, top, 'rgba(255,130,20,0.95)', 5);
+  }
+  tongue(64, 26, 100, 'rgba(255,205,70,1)', 4);
+  tongue(64, 14, 150, 'rgba(255,250,215,1)', 3);
   g.filter = 'none';
   return c;
 }
