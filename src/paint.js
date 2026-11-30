@@ -568,7 +568,7 @@ export function forest() {
   const [c, g] = sheet();
   const r = rng(16);
   mottle(g, '#2f2a17', '#4d4524', 5, 4);
-  blots(g, r, 160, 30, 100, ['50,80,24', '70,100,30', '40,60,20'], 0.45);
+  blots(g, r, 220, 30, 110, ['50,80,24', '70,100,30', '40,60,20'], 0.5);
   g.lineCap = 'round';
   for (let i = 0; i < 6000; i++) {
     const x = r() * N;
@@ -584,12 +584,12 @@ export function forest() {
       g.stroke();
     });
   }
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 1500; i++) {
     const x = r() * N;
     const y = r() * N;
-    const s = 4 + r() * 7;
+    const s = 3 + r() * 6;
     const a = r() * Math.PI;
-    g.fillStyle = ['#7a4a1e', '#9a5e22', '#b07a2a', '#6a3a18', '#8a6a24', '#5e5a22'][(r() * 6) | 0];
+    g.fillStyle = ['#5e4420', '#74522a', '#86662e', '#56381c', '#6e6028', '#4e5222'][(r() * 6) | 0];
     tiled(x, y, s, (px, py) => {
       g.beginPath();
       g.ellipse(px, py, s, s * 0.45, a, 0, TAU);
