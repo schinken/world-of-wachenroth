@@ -237,18 +237,89 @@ function fits(x, y, a, m) {
     if (TAKEN.some(([tx, ty, tr]) => Math.hypot(tx - cx, ty - cy) < tr + r)) {
       return false;
     }
-    // clear of the lanes the drivers keep to
-    const [qx, qy, w] = nearestRoad(cx, cy, ROADS_DRIVEN);
-    if (w && Math.hypot(qx - cx, qy - cy) - r < laneOffset(w) + 1.8) {
+    // clear of the lanes the drivers keep to, of props and fences
+    if (near(LANES, cx, cy, r) || near(PROPS, cx, cy, r) || near(FENCES, cx, cy, r)) {
       return false;
-    }
-    for (const l of PROP_LODS) {
-      if (l.r < 6 && Math.hypot(l.x - cx, l.z - cy) < l.r * 0.7 + r) {
-        return false;
-      }
     }
   }
   return true;
+}
+
+// Props a machine may stand on.
+const LOOSE = ['pebbles', 'mushrooms', 'spot'];
+
+// What a parked machine keeps clear of, by cells of 16 m: segments x0, y0,
+// x1, y1 and how far each reaches out. Palisades and hedges (bushy), the
+// lanes of the roads the drivers use, and the props.
+const FENCES = new Map();
+const LANES = new Map();
+const PROPS = new Map();
+for (const [lines, pad] of [[MAP.fences, 0.3], [MAP.hedges, 1.3]]) {
+  for (const line of lines) {
+    for (let i = 2; i < line.length; i += 2) {
+      file(FENCES, [...line.slice(i - 2, i + 2), pad]);
+    }
+  }
+}
+
+/**
+ * Files a segment in the cells it runs through.
+ * @param {!Map<number, !Array>} grid
+ * @param {!Array<number>} seg x0, y0, x1, y1, reach.
+ */
+function file(grid, seg) {
+  for (let cx = Math.floor(Math.min(seg[0], seg[2]) / 16); cx <= Math.floor(Math.max(seg[0], seg[2]) / 16); cx++) {
+    for (let cy = Math.floor(Math.min(seg[1], seg[3]) / 16); cy <= Math.floor(Math.max(seg[1], seg[3]) / 16); cy++) {
+      const k = cx * 4096 + cy;
+      if (!grid.has(k)) {
+        grid.set(k, []);
+      }
+      grid.get(k).push(seg);
+    }
+  }
+}
+
+/**
+ * Whether a circle touches any segment of a grid, with its reach.
+ * @param {!Map<number, !Array>} grid
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @return {boolean}
+ */
+function near(grid, x, y, r) {
+  // ponytail: no segment reaches out more than 4 m
+  const reach = r + 4;
+  for (let cx = Math.floor((x - reach) / 16); cx <= Math.floor((x + reach) / 16); cx++) {
+    for (let cy = Math.floor((y - reach) / 16); cy <= Math.floor((y + reach) / 16); cy++) {
+      for (const [x0, y0, x1, y1, pad] of grid.get(cx * 4096 + cy) || []) {
+        const dx = x1 - x0;
+        const dy = y1 - y0;
+        const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
+        if (Math.hypot(x0 + dx * t - x, y0 + dy * t - y) < r + pad) {
+          return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Files the lanes and the props, once the props stand.
+ */
+function fileObstacles() {
+  for (let e = 0; e < MAP.edges.length; e += 4) {
+    const [a, b, road, w] = MAP.edges.slice(e, e + 4);
+    if (ROADS_DRIVEN.includes(MAP.roads[road].t)) {
+      file(LANES, [N[2 * a], N[2 * a + 1], N[2 * b], N[2 * b + 1], laneOffset(w) + 1.8]);
+    }
+  }
+  for (const l of PROP_LODS) {
+    if (l.r < 6 && !LOOSE.includes(l.name)) {
+      file(PROPS, [l.x, l.z, l.x, l.z, l.r * 0.7]);
+    }
+  }
 }
 
 /**
@@ -935,6 +1006,7 @@ function drawSmoke(dt) {
  */
 function populate() {
   const r = rng(29);
+  fileObstacles();
   // the quest givers' spots stay free
   for (const d of NPCS) {
     const [x, y] = freeSpot(...POI[d.poi], 1.5);
@@ -988,12 +1060,19 @@ function populate() {
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
+  const t0 = performance.now();
   populate();
+  STATS.placeMs = Math.round(performance.now() - t0);
   makeBatch([...new Set(VEHICLES.map(v => v.name))]);
   addInstances();
   smoke = smokeMesh();
   scene.add(BATCH, smoke);
+  STATS.ms = Math.round(performance.now() - t0);
+  STATS.count = VEHICLES.length;
 }
+
+// How long building took and how many machines there are.
+export const STATS = {};
 
 /**
  * Called every frame.
