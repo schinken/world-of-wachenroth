@@ -1567,6 +1567,18 @@ const FARM = [
   ['wheelbarrow', 2, 2.0, {r: 0.7, solid: true}, 'any', 5],
   ['coop', 1, 2.5, {r: 1.0, solid: true}, 'any', 3],
 ];
+// And at the edges of the fields, by the tracks.
+const EDGE = [
+  ['roundBale', 3, 0, {r: 1.0, half: 0.6, solid: true}, '', 8],
+  ['haystack', 2, 0, {r: 1.5, solid: true}, '', 4],
+  ['baleStack', 2, 0, {r: 0.8, half: 1.0, solid: true}, '', 3],
+  ['handcart', 4, 0, {r: 1.0, solid: true}, '', 2],
+  ['wagon', 3, 0, {r: 1.3, half: 1.7, solid: true}, '', 2],
+  ['woodpile', 3, 0, {r: 1.2, solid: true}, '', 2],
+  ['feeder', 1, 0, {r: 0.7, half: 1.1, solid: true}, '', 2],
+  ['trough', 2, 0, {r: 0.5, half: 0.8, solid: true}, '', 1],
+  ['beehives', 1, 0, {r: 0.9, half: 0.6, solid: true}, '', 1],
+];
 // Room the long ones need along their local x.
 const HALF = [['firewood', 1.4], ['laundry', 2.2], ['wagon', 1.7]];
 
@@ -1757,8 +1769,8 @@ function fields(r) {
       crows.push([x, y]);
     }
   }
-  for (const [cx, cy] of pointsIn(['meadow', 'farm'], 70, r)) {
-    if (built(cx, cy) || Math.hypot(cx - SQUARE[0], cy - SQUARE[1]) > 1000) {
+  for (const [cx, cy] of pointsIn(['meadow', 'farm'], 160, r)) {
+    if (built(cx, cy) || Math.hypot(cx - SQUARE[0], cy - SQUARE[1]) > 1100) {
       continue;
     }
     const n = 2 + Math.floor(r() * 4);
@@ -1833,6 +1845,7 @@ function wayside(r) {
     let shrine = 120 + r() * 200;
     let stone = 150 + r() * 200;
     let wall = 40 + r() * 80;
+    let edge = 20 + r() * 60;
     const main = MAIN_WAYS.includes(road.t);
     for (let i = 0; i + 3 < road.p.length; i += 2) {
       const dx = road.p[i + 2] - road.p[i];
@@ -1856,6 +1869,14 @@ function wayside(r) {
           const [x, y] = spot(s, side, road.w / 2 + 1);
           if (!built(x, y)) {
             stand('milestone', 0, x, y, facing(dy * side, -dx * side), {r: 0.35, gap: 0.3});
+          }
+        }
+        if (!main && walked > edge) {
+          edge = walked + 40 + r() * 90;
+          const [name, n, , foot] = pick(EDGE, r);
+          const [x, y] = spot(s, side, road.w / 2 + 1.5 + foot.r);
+          if (!built(x, y) && Math.hypot(x - SQUARE[0], y - SQUARE[1]) < 1100) {
+            stand(name, Math.floor(r() * n), x, y, along(dx, dy) + (r() - 0.5) * 0.8, {...foot, gap: 0.5});
           }
         }
         if (!main && walked > wall) {
