@@ -1415,12 +1415,12 @@ function take(x, y, u, half, r, solid) {
  * @param {number} x
  * @param {number} y
  * @param {number} turn
- * @param {!Object} o Its footprint: r, half (along its local x), gap,
- *     solid, scale.
+ * @param {!Object} o Its footprint: r, half (along its local x, or z if
+ *     z is set), gap, solid, scale.
  * @return {boolean}
  */
 function stand(name, v, x, y, turn, o) {
-  const u = [Math.cos(turn), -Math.sin(turn)];
+  const u = o.z ? [Math.sin(turn), Math.cos(turn)] : [Math.cos(turn), -Math.sin(turn)];
   const half = o.half || 0;
   const gap = o.gap ?? 0.3;
   if (!fits(x, y, u, half, o.r, gap)) {
@@ -1605,7 +1605,7 @@ function coaches() {
       for (const side of [5, -5, 8, -8, 11, -11]) {
         const x = px + ux * d - uy * side;
         const y = py + uy * d + ux * side;
-        if (stand('carriage', i % 2, x, y, along(ux, uy) + Math.PI / 2, {r: 1.3, half: 1.7, solid: true, gap: 0.4})) {
+        if (stand('carriage', i % 2, x, y, facing(-uy, ux), {r: 1.3, half: 2.2, z: true, solid: true, gap: 0.4})) {
           return;
         }
       }
@@ -1638,7 +1638,7 @@ const BACK = [
 ];
 // And by a barn.
 const FARM = [
-  ['wagon', 3, 4.5, {r: 1.3, half: 1.6, solid: true}, 'wall', 10],
+  ['wagon', 3, 4.5, {r: 1.3, half: 2.2, z: true, solid: true}, 'along', 10],
   ['roundBale', 3, 2.2, {r: 1.0, half: 0.6, solid: true}, 'any', 10],
   ['baleStack', 2, 1.6, {r: 0.8, half: 1.0, solid: true}, 'out', 8],
   ['feeder', 1, 2.5, {r: 0.7, half: 1.1, solid: true}, 'wall', 5],
@@ -1660,14 +1660,14 @@ const EDGE = [
   ['haystack', 2, 0, {r: 1.5, solid: true}, '', 4],
   ['baleStack', 2, 0, {r: 0.8, half: 1.0, solid: true}, '', 3],
   ['handcart', 4, 0, {r: 1.0, solid: true}, '', 2],
-  ['wagon', 3, 0, {r: 1.3, half: 1.7, solid: true}, '', 2],
+  ['wagon', 3, 0, {r: 1.3, half: 2.2, z: true, solid: true}, '', 2],
   ['woodpile', 3, 0, {r: 1.2, solid: true}, '', 2],
   ['feeder', 1, 0, {r: 0.7, half: 1.1, solid: true}, '', 2],
   ['trough', 2, 0, {r: 0.5, half: 0.8, solid: true}, '', 1],
   ['beehives', 1, 0, {r: 0.9, half: 0.6, solid: true}, '', 1],
 ];
 // Room the long ones need along their local x.
-const HALF = [['firewood', 1.4], ['laundry', 2.2], ['wagon', 1.7]];
+const HALF = [['firewood', 1.4], ['laundry', 2.2], ['wagon', 2.2]];
 
 /**
  * One pick from a weighted table.
@@ -1712,6 +1712,26 @@ function yards(r) {
 }
 
 /**
+ * How a thing by a wall turns: 'any' way, its x along the 'wall', its z
+ * 'along' the wall, or its front facing out.
+ * @param {string} how
+ * @param {!Object} w
+ * @param {function(): number} r
+ * @return {number}
+ */
+function turnBy(how, w, r) {
+  switch (how) {
+    case 'any':
+      return r() * TAU;
+    case 'wall':
+      return along(w.dir[0], w.dir[1]);
+    case 'along':
+      return facing(w.dir[0], w.dir[1]) + (r() < 0.5 ? Math.PI : 0);
+  }
+  return facing(w.nrm[0], w.nrm[1]);
+}
+
+/**
  * One thing by a wall, if it fits.
  * @param {!Object} w
  * @param {!Array<!Array>} table
@@ -1721,7 +1741,7 @@ function backyard(w, table, r) {
   const [name, n, out, foot, how] = pick(table, r);
   const s = 1 + r() * (w.len - 2);
   const [x, y] = by(w, s, out);
-  const turn = how === 'any' ? r() * TAU : how === 'wall' ? along(w.dir[0], w.dir[1]) : facing(w.nrm[0], w.nrm[1]);
+  const turn = turnBy(how, w, r);
   const half = (HALF.find(([k]) => k === name) || [0, foot.half || 0])[1];
   const v = Math.floor(r() * n);
   if (name === 'ladder') {
@@ -1769,8 +1789,8 @@ function square(r) {
     }
   }
   const wants = [
-    ['carriage', 0, {r: 1.3, half: 1.6, solid: true, gap: 0.5}],
-    ['wagon', 1, {r: 1.3, half: 1.7, solid: true, gap: 0.5}],
+    ['carriage', 0, {r: 1.3, half: 2.2, z: true, solid: true, gap: 0.5}],
+    ['wagon', 1, {r: 1.3, half: 2.2, z: true, solid: true, gap: 0.5}],
     ['pump', 0, {r: 0.7, solid: true, gap: 0.4}],
     ['barrelStack', 0, {r: 0.6, half: 0.7, solid: true}],
     ['barrelStack', 1, {r: 0.6, half: 0.8, solid: true}],
@@ -1794,7 +1814,8 @@ function square(r) {
     }
     const [name, v, foot] = wants[i];
     const t = nearestRoad(x, y);
-    if (stand(name, v, x, y, name === 'wagon' ? along(t[0] - x, t[1] - y) + Math.PI / 2 : facing(t[0] - x, t[1] - y) + (r() - 0.5) * 0.6, foot)) {
+    const turn = foot.z ? facing(y - t[1], t[0] - x) : facing(t[0] - x, t[1] - y) + (r() - 0.5) * 0.6;
+    if (stand(name, v, x, y, turn, foot)) {
       i++;
     }
   }
@@ -1812,7 +1833,7 @@ function streets(r) {
     ['handcart', 4, {r: 1.0, solid: true}, 3],
     ['flowerBox', 3, {r: 0.45}, 4],
     ['appleCrates', 2, {r: 0.7, solid: true}, 2],
-    ['wagon', 3, {r: 1.3, half: 1.7, solid: true}, 1],
+    ['wagon', 3, {r: 1.3, half: 2.2, z: true, solid: true}, 1],
     ['milestone', 1, {r: 0.3}, 0],
   ].map(([n, v, f, w]) => [n, v, 0, f, '', w]);
   for (const road of MAP.roads.filter(rd => VILLAGE_WAYS.includes(rd.t))) {
@@ -1835,7 +1856,7 @@ function streets(r) {
         if (!built(x, y)) {
           continue;
         }
-        const turn = name === 'bench' ? facing(-nx, -ny) : name === 'wagon' ? along(dx, dy) : along(dx, dy) + (r() - 0.5) * 0.5;
+        const turn = name === 'bench' ? facing(-nx, -ny) : foot.z ? facing(dx, dy) : along(dx, dy) + (r() - 0.5) * 0.5;
         stand(name, Math.floor(r() * n), x, y, turn, {...foot, gap: 0.3});
       }
       walked += len;
@@ -1964,7 +1985,7 @@ function wayside(r) {
           const [name, n, , foot] = pick(EDGE, r);
           const [x, y] = spot(s, side, road.w / 2 + 1.5 + foot.r);
           if (!built(x, y) && Math.hypot(x - SQUARE[0], y - SQUARE[1]) < 1100) {
-            stand(name, Math.floor(r() * n), x, y, along(dx, dy) + (r() - 0.5) * 0.8, {...foot, gap: 0.5});
+            stand(name, Math.floor(r() * n), x, y, (foot.z ? facing(dx, dy) : along(dx, dy)) + (r() - 0.5) * 0.3, {...foot, gap: 0.5});
           }
         }
         if (!main && walked > wall) {
