@@ -399,12 +399,42 @@ export function blocked(x, y, r) {
   const [px, py] = pushOut(x, y, r);
   return (
     Math.hypot(px - x, py - y) > 1e-3 ||
+    nearDoor(x, y, r) ||
     WATER.some(a => pip(x, y, a.p)) ||
     x < 20 ||
     y < 20 ||
     x > W - 20 ||
     y > H - 20
   );
+}
+
+// The ground in front of every door, kept clear of trees, fences and props.
+const DOORS = new Map();
+
+/**
+ * Keeps a circle in front of a door clear.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ */
+export function fileDoor(x, y, r) {
+  file(DOORS, [x, y, r], x - r, y - r, x + r, y + r);
+}
+
+/**
+ * Whether a circle there would stand in front of a door.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} r
+ * @return {boolean}
+ */
+export function nearDoor(x, y, r) {
+  for (const d of around(DOORS, x, y, r)) {
+    if (Math.hypot(x - d[0], y - d[1]) < r + d[2]) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

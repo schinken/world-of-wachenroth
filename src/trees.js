@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {FADE, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from './tree-shapes.js';
-import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearHouse} from './world.js';
+import {cellKey, fileTrunk, groundAt, H, hash, ISLAND, nearDoor, nearHouse, pip, PONDS, rng, W} from './world.js';
 
 const TAU = Math.PI * 2;
 // Ground cover grows within this distance.
@@ -322,7 +322,7 @@ function sow(p, step, chance, r, fn) {
  * @return {boolean}
  */
 function free(x, y, room) {
-  return !paved(x, y) && !wetAt(x, y) && !houseAt(x, y, room);
+  return !paved(x, y) && !wetAt(x, y) && !houseAt(x, y, room) && !nearDoor(x, y, room);
 }
 
 // The footprints of the buildings by buckets of 32 m, to tell exactly
@@ -374,7 +374,7 @@ function trees(beds) {
   const t = MAP.trees;
   for (let i = 0; i < t.length; i += 3) {
     const [x, y] = [t[i], t[i + 1]];
-    if (houseAt(x, y, 0.5)) {
+    if (houseAt(x, y, 0.5) || nearDoor(x, y, 1.5)) {
       continue;
     }
     const land = landAt(x, y);
@@ -439,12 +439,18 @@ function fences(beds) {
     along(f, 1.5, (x, y, dx, dy) => {
       const cx = x + dx * 0.75;
       const cy = y + dy * 0.75;
+      if (nearDoor(cx, cy, 0.8)) {
+        return; // a gap in the palisade where it would block a door
+      }
       const g = 0.85 + r() * 0.3;
       logs.push([cx, cy, groundAt(cx, cy), 1, 0.9 + r() * 0.25, -Math.atan2(dy, dx) + (r() < 0.5 ? 0 : Math.PI), g, g * 0.96, g * 0.92]);
     });
   }
   for (const h of MAP.hedges) {
     along(h, 1.3, (x, y) => {
+      if (nearDoor(x, y, 1)) {
+        return;
+      }
       const s = 1.8 + r() * 0.9;
       plant(beds, r() < 0.7 ? 'shrub' : 'bush', x, y, s * 1.2, s, r);
     });
