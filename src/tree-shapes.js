@@ -277,21 +277,21 @@ function broadleaf(cell, seed, far, tall = 1) {
   // round the trunk off between the limbs
   tube(m, [base, base.clone().add(v3(0, 0.12, 0))], [rads[rings - 1], rads[rings - 1] * 0.25], {sides: far ? 5 : 10, bark: 'oak', v0: 0.6, span: 0.06, ao0: 0.9, ao1: 0.7});
   // thick limbs fork from the trunk and each carries a leaf mass
-  const limbs = 3;
+  const limbs = 4;
   const ends = [];
   for (let i = 0; i < limbs; i++) {
     const a = (i / limbs) * TAU + r() * 0.9;
-    const d = 0.24 + r() * 0.08;
-    ends.push(v3(crown.x + Math.cos(a) * d, (0.5 + r() * 0.12) * tall, crown.z + Math.sin(a) * d));
+    const d = 0.26 + r() * 0.1;
+    ends.push(v3(crown.x + Math.cos(a) * d, (0.48 + r() * 0.16) * tall, crown.z + Math.sin(a) * d));
   }
   for (const e of ends) {
     const s = trunk[rings - 3].clone();
     const mid = base.clone().lerp(e, 0.4).add(v3(0, 0.04, 0));
     tube(m, [s, base.clone().lerp(e, 0.1), mid, e], [rads[rings - 3] * 0.7, rads[rings - 1] * 0.78, 0.036, 0.014], {sides: 6, bark: 'oak', v0: 0.3, span: 0.5, ao0: 0.82, ao1: 0.75, sway0: 0.03, sway1: 0.3});
   }
-  clump(m, crown.clone().add(v3(0, 0.1 * tall, 0)), 0.34, 12, cell, crown, ao, r, tall);
+  clump(m, crown.clone().add(v3(0, 0.12 * tall, 0)), 0.3, 10, cell, crown, ao, r, tall);
   for (const e of ends) {
-    clump(m, e.clone().add(v3(0, 0.04, 0)), 0.3, 9, cell, crown, ao, r, tall);
+    clump(m, e.clone().add(v3(0, 0.04, 0)), 0.22 + r() * 0.08, 7, cell, crown, ao, r, tall);
   }
   return geometryOf(m);
 }

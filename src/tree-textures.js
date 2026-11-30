@@ -927,7 +927,7 @@ export function paintAtlas() {
   c.width = c.height = SIZE;
   const g = c.getContext('2d', {willReadFrequently: true});
   bark(g, 'oak', {base: '#b47a44', dark: '#6a3c1e', light: '#f2c27e', warm: '#c8864a', ridges: 5, wave: 5, cracks: 14, knots: 0, seed: 1});
-  bark(g, 'pine', {base: '#9c5436', dark: '#3e1e14', light: '#d88c5c', warm: '#b0663c', plates: true, knots: 0, seed: 2});
+  bark(g, 'pine', {base: '#a8643e', dark: '#4a2818', light: '#e0a06a', warm: '#b87444', plates: true, knots: 0, seed: 2});
   bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 5, wave: 7, cracks: 16, knots: 0, seed: 3});
   bark(g, 'log', {base: '#b49c7c', dark: '#6a5442', light: '#ecdcbc', warm: '#c4a682', ridges: 3, wave: 4, cracks: 6, knots: 0, seed: 4});
   bark(g, 'palm', {base: '#8a7050', dark: '#3e2e1e', light: '#c8ac82', rings: true, knots: 0, seed: 5});
