@@ -725,10 +725,11 @@ function seat(at, fx, fy) {
 function furnish(scene) {
   const m = {pos: [], col: []};
   const club = spotFor('club');
-  const [tx, ty] = freeSpot(club.x + club.ux * 3, club.y + club.uy * 3, 1.5);
+  // along the road and a step back from it, so the benches stay off it
+  const [tx, ty] = freeSpot(club.x + club.ux * 3 + Math.sin(club.face), club.y + club.uy * 3 + Math.cos(club.face), 1.5);
   furniture(m, 'table', tx, ty, club.ux, club.uy, SEATS.club);
   const inn = spotFor('inn');
-  const [ix, iy] = freeSpot(inn.x - inn.ux * 4 + Math.sin(inn.face) * 0.6, inn.y - inn.uy * 4 + Math.cos(inn.face) * 0.6, 1.5);
+  const [ix, iy] = freeSpot(inn.x - inn.ux * 4 + Math.sin(inn.face), inn.y - inn.uy * 4 + Math.cos(inn.face), 1.5);
   furniture(m, 'table', ix, iy, inn.ux, inn.uy, SEATS.inn);
   const church = spotFor('church');
   const [bx, by] = freeSpot(church.x - church.ux * 6, church.y - church.uy * 6, 1.1);
@@ -1323,8 +1324,10 @@ function shove(a, x, y, r, k) {
   }
   const s = ((r - d) * k) / d;
   if (blocked(a.x + dx * s, a.y + dy * s, 0.3)) {
-    a.x -= dy * s;
-    a.y += dx * s;
+    if (!blocked(a.x - dy * s, a.y + dx * s, 0.3)) {
+      a.x -= dy * s;
+      a.y += dx * s;
+    }
     return;
   }
   a.x += dx * s;

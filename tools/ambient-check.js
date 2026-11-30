@@ -12,6 +12,8 @@ export async function check() {
   const {agents, hens} = amb.AMBIENT;
   const problems = [];
   const start = new Map(agents.map(a => [a, [a.x, a.y, a.phase, a.trip]]));
+  // how far each has gone
+  const went = new Map(agents.map(a => [a, 0]));
   const inside = new Map();
   // the hero walks through the village so everybody near him gets pushed about
   const route = [[1480, 1000], [1440, 900], [1416, 770], [1270, 890], [1480, 1000]];
@@ -20,12 +22,14 @@ export async function check() {
     const [a, b] = [route[Math.floor(k)], route[Math.min(route.length - 1, Math.floor(k) + 1)]];
     window.wow.me.x = a[0] + (b[0] - a[0]) * (k % 1);
     window.wow.me.y = a[1] + (b[1] - a[1]) * (k % 1);
+    const was = agents.map(o => [o.x, o.y]);
     amb.update(1 / 20);
+    agents.forEach((o, i) => went.set(o, went.get(o) + Math.hypot(o.x - was[i][0], o.y - was[i][1])));
     if (Math.round(t * 20) % 40) {
       continue;
     }
     for (const a of agents) {
-      if (a.mode === 'walk' && a.dist < 150 && world.blocked(a.x, a.y, 0.1) && !world.inWater(a.x, a.y)) {
+      if (a.mode === 'walk' && a.dist < 150 && Math.hypot(...world.pushOut(a.x, a.y, 0.1).map((v, i) => v - [a.x, a.y][i])) > 1e-3) {
         inside.set(a, (inside.get(a) || 0) + 1);
         a.wasIn = `${Math.round(a.x)},${Math.round(a.y)}`;
       }
@@ -44,8 +48,8 @@ export async function check() {
     }
   }
   for (const a of agents) {
-    const [x, y, phase, trip] = start.get(a);
-    const moved = Math.hypot(a.x - x, a.y - y) > 3 || a.phase !== phase || a.trip !== trip;
+    const [, , phase, trip] = start.get(a);
+    const moved = went.get(a) > 10 || a.phase !== phase || a.trip !== trip;
     const still = a.fixed || a.post;
     if (!moved && !still) {
       problems.push(`${a.def.name || a.def.title} (${a.def.job}) never got going`);
