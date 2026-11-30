@@ -1130,8 +1130,8 @@ function scales(s, box) {
   const [x, y, w, h] = box;
   g.fillStyle = '#5a4040';
   g.fillRect(x, y, w, h);
-  const sw = 64;
-  const sh = 64;
+  const sw = 128;
+  const sh = 128;
   // rows from the top down so each row lies over the one above
   for (let row = -1; row <= h / sh; row++) {
     const top = y + row * sh;
@@ -1156,23 +1156,24 @@ function scales(s, box) {
       g.fill();
       g.save();
       g.clip();
-      dabs(s, [cx - sw / 2, top, sw, sh], 10, 2, 7, ['#b8a0a0', '#fff4f0', '#a08888'], 0.3);
+      dabs(s, [cx - sw / 2, top, sw, sh], 30, 3, 12, ['#b8a0a0', '#fff4f0', '#a08888'], 0.3);
+      strokes(s, [cx - sw / 2, top, sw, sh], 14, 30, 3, Math.PI / 2, ['#8a7070', '#fff0ea'], 0.25);
       if (r() < 0.25) {
         crack(s, cx - 10 + r() * 20, top + sh * 0.6, 20, Math.PI / 2 + (r() - 0.5), 'rgba(60,30,30,0.6)');
       }
       g.restore();
       // dark crevice under the rim, bright rim on top of it
-      g.lineWidth = 5;
+      g.lineWidth = 8;
       g.strokeStyle = 'rgba(40,16,16,0.85)';
       g.beginPath();
       g.moveTo(cx - sw / 2, top + sh * 0.55);
       g.bezierCurveTo(cx - sw / 2, top + sh * 1.15, cx + sw / 2, top + sh * 1.15, cx + sw / 2, top + sh * 0.55);
       g.stroke();
-      g.lineWidth = 2.5;
+      g.lineWidth = 4;
       g.strokeStyle = 'rgba(255,248,240,0.7)';
       g.beginPath();
-      g.moveTo(cx - sw / 2 + 5, top + sh * 0.58);
-      g.bezierCurveTo(cx - sw / 2 + 5, top + sh * 1.06, cx + sw / 2 - 5, top + sh * 1.06, cx + sw / 2 - 5, top + sh * 0.58);
+      g.moveTo(cx - sw / 2 + 9, top + sh * 0.58);
+      g.bezierCurveTo(cx - sw / 2 + 9, top + sh * 1.04, cx + sw / 2 - 9, top + sh * 1.04, cx + sw / 2 - 9, top + sh * 0.58);
       g.stroke();
     }
   }
@@ -1343,6 +1344,72 @@ function shield(s, name, style) {
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU;
     rivets(s, cx + Math.cos(a) * 110, cy + Math.sin(a) * 110, cx + Math.cos(a) * 110, cy + Math.sin(a) * 110, 1, 5);
+  }
+  done(s);
+}
+
+/**
+ * A shop sign: a board in a dark frame with a painted picture.
+ * @param {!Object} s
+ * @param {string} name
+ * @param {string} icon 'mug', 'meat' or 'bread'.
+ */
+function sign(s, name, icon) {
+  const [x, y, w, h] = place(s, name, 256, 192);
+  const {g} = s;
+  clip(s, [x, y, w, h]);
+  boards(s, [x, y, w, h], 64, '#9a6a3c');
+  g.strokeStyle = '#2a1a10';
+  g.lineWidth = 16;
+  g.strokeRect(x + 8, y + 8, w - 16, h - 16);
+  rivets(s, x + 14, y + 14, x + w - 14, y + 14, 5, 5);
+  rivets(s, x + 14, y + h - 14, x + w - 14, y + h - 14, 5, 5);
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  g.lineJoin = 'round';
+  g.lineWidth = 6;
+  g.strokeStyle = '#1a100a';
+  switch (icon) {
+    case 'mug':
+      g.fillStyle = '#c8a060';
+      g.fillRect(cx - 40, cy - 40, 70, 90);
+      g.strokeRect(cx - 40, cy - 40, 70, 90);
+      g.beginPath();
+      g.arc(cx + 34, cy + 5, 22, -Math.PI / 2, Math.PI / 2);
+      g.stroke();
+      g.fillStyle = '#f8f4e8';
+      g.beginPath();
+      g.ellipse(cx - 5, cy - 44, 46, 16, 0, 0, TAU);
+      g.fill();
+      g.stroke();
+      break;
+    case 'meat':
+      g.fillStyle = '#b84a34';
+      g.beginPath();
+      g.ellipse(cx - 10, cy, 60, 40, -0.4, 0, TAU);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#f0e4cc';
+      g.beginPath();
+      g.ellipse(cx - 10, cy, 30, 18, -0.4, 0, TAU);
+      g.fill();
+      g.fillRect(cx + 40, cy - 34, 50, 14);
+      g.strokeRect(cx + 40, cy - 34, 50, 14);
+      break;
+    case 'bread':
+      g.fillStyle = '#d0904a';
+      g.beginPath();
+      g.ellipse(cx, cy + 6, 74, 40, 0, 0, TAU);
+      g.fill();
+      g.stroke();
+      g.strokeStyle = '#7a4a20';
+      for (const k of [-36, 0, 36]) {
+        g.beginPath();
+        g.moveTo(cx + k - 14, cy - 14);
+        g.lineTo(cx + k + 14, cy + 22);
+        g.stroke();
+      }
+      break;
   }
   done(s);
 }
@@ -1554,6 +1621,9 @@ function paintThings() {
   banner(s, 'bannerClaws', 'claws');
   shield(s, 'shield0', 0);
   shield(s, 'shield1', 1);
+  sign(s, 'signMug', 'mug');
+  sign(s, 'signMeat', 'meat');
+  sign(s, 'signBread', 'bread');
   // plain dark for insides of chimneys, doorways and such
   rect = place(s, 'dark', 64, 64);
   s.g.fillStyle = '#120c08';

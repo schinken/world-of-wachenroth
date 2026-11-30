@@ -610,6 +610,9 @@ function styleOf(b, r) {
       H.ground = H.upper = H.gable = 'adobe';
       H.post = 'log';
   }
+  if (H.roof === 'scales') {
+    H.hides = pick([HIDES.r, HIDES.r, HIDES.o, HIDES.d], r);
+  }
   H.hide = pick(H.hides, r);
   return H;
 }
@@ -1127,16 +1130,113 @@ function trimmings(L, b, q, R, H, F, r) {
 }
 
 /**
+ * A wall of an outline as a frame: start, direction, outward normal, length.
+ * @param {!Array<!Array<number>>} q
+ * @param {number} i
+ * @return {!Object}
+ */
+function edgeFrame(q, i) {
+  const A = q[i];
+  const B = q[(i + 1) % q.length];
+  const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+  const dir = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
+  return {A, dir, nrm: [dir[1], -dir[0]], len, edge: i};
+}
+
+/**
+ * What sets the great houses apart: long war banners from the eaves, a
+ * crown of tusks on the ridge, a sign over the shop door; on the church
+ * tower a crown of tusks and banners on every side.
+ * @param {!Object} L
+ * @param {!Object} b
+ * @param {!Array<!Array<number>>} q
+ * @param {!Object} R
+ * @param {!Object} H
+ * @param {!Object} F
+ * @param {function(): number} r
+ */
+function landmark(L, b, q, R, H, F, r) {
+  const up = L.up.t;
+  const D = b.door;
+  if (b.k === 't') {
+    const zc = R.e - 0.2;
+    for (let i = 0; i < q.length; i++) {
+      const E = edgeFrame(q, i);
+      if (E.len > 3) {
+        hangBanner(up, E, E.len / 2, zc - 0.6, r, Math.min(6, F.sh * 2), 0.9);
+      }
+      // a great tusk out of every corner
+      const c = q[i];
+      const [u, v] = local(R, c[0], c[1]);
+      const out = norm2(u - R.um, v - R.vm);
+      const root = at(R, u, v, zc);
+      const mid = at(R, u + out[0] * 2.2, v + out[1] * 2.2, zc + 0.6);
+      const tip = at(R, u + out[0] * 1.6, v + out[1] * 1.6, zc + 4);
+      curve(up, root, mid, tip, 0.55, 'bone', 7);
+    }
+    return;
+  }
+  if (!D) {
+    return;
+  }
+  const sm = (D.s0 + D.s1) / 2;
+  const eave = F.base + F.sh * F.n;
+  // long banners from under the eaves, either side of the door
+  if (b.enter !== 'butcher' && b.enter !== 'bakery') {
+    for (const f of [0.18, 0.82]) {
+      const ss = D.len * f;
+      if (Math.abs(ss - sm) > 2.2) {
+        hangBanner(up, D, ss, eave - 0.3, r, Math.min(F.sh * F.n - 1.2, 5.5), 0.75);
+      }
+    }
+  }
+  // a hanging sign over the shop door
+  const sign = {inn: 'signMug', adler: 'signMug', butcher: 'signMeat', bakery: 'signBread'}[b.enter];
+  if (sign) {
+    const ss = clamp(D.s1 + 0.9, 0.6, D.len - 0.6);
+    const z = F.base + Math.min(F.sh, 3.2) + 0.3;
+    beam(L.low.t, onWall(D, ss, 0, z), onWall(D, ss, 1.5, z), 0.12, 'woodDark');
+    spike(L.low.t, onWall(D, ss, 1.5, z), [D.nrm[0], 0, D.nrm[1]], 0.3, 0.12);
+    for (const o of [0.45, 1.25]) {
+      beam(L.low.t, onWall(D, ss, o, z), onWall(D, ss, o, z - 0.35), 0.03, 'iron');
+    }
+    quadT(L.low.t, onWall(D, ss, 0.3, z - 1.15), onWall(D, ss, 1.4, z - 1.15), onWall(D, ss, 1.4, z - 0.35), onWall(D, ss, 0.3, z - 0.35), sign);
+  }
+  // the chief's house and the town hall wear a crown of tusks
+  if ((b.enter === 'townhall' || b.enter === 'hq') && (R.type === 'g' || R.type === 'p')) {
+    const zr = R.e + R.rise;
+    for (let u = R.r0; u <= R.r1 + 0.01; u += Math.max(1.5, (R.r1 - R.r0) / 4)) {
+      for (const sgn of [-1, 1]) {
+        const root = at(R, u, R.vm + sgn * 0.3, zr);
+        curve(up, root, at(R, u, R.vm + sgn * 1.6, zr + 0.8), at(R, u, R.vm + sgn * 0.9, zr + 2.6), 0.32, 'bone', 5);
+      }
+    }
+  }
+}
+
+/**
+ * A unit vector in the plane.
+ * @param {number} x
+ * @param {number} y
+ * @return {!Array<number>}
+ */
+function norm2(x, y) {
+  const l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+}
+
+/**
  * Hangs a banner from a T pole fixed to a wall.
  * @param {!Object} m
  * @param {!Object} D Wall frame.
  * @param {number} s Where along the wall.
  * @param {number} z Height of the cross bar.
  * @param {function(): number} r
+ * @param {number=} len
+ * @param {number=} hw Half its width.
  */
-function hangBanner(m, D, s, z, r) {
+function hangBanner(m, D, s, z, r, len = 2.2, hw = 0.5) {
   const out = 0.45;
-  const hw = 0.5;
   const tile = pick(['bannerSkull', 'bannerAxes', 'bannerClaws'], r);
   const tint = lin(pick(BANNERS, r));
   beam(m, onWall(D, s, 0, z), onWall(D, s, out + 0.1, z), 0.1, 'iron');
@@ -1144,7 +1244,6 @@ function hangBanner(m, D, s, z, r) {
   for (const e of [-1, 1]) {
     spike(m, onWall(D, s + e * (hw + 0.15), out, z), [D.dir[0] * e, 0, D.dir[1] * e], 0.25, 0.1);
   }
-  const len = 2.2;
   const sway = (r() - 0.5) * 0.15;
   // the cloth with a notched tail, in two strips so it can billow
   const rows = [[0, 0], [0.5, 0.08], [1, sway]];
@@ -1303,6 +1402,9 @@ function building(L, b, r) {
   roof(L.up.t, b, q, R, H, r);
   doorway(L, b, H, F, r);
   trimmings(L, b, q, R, H, F, r);
+  if (b.enter || b.k === 't' || b.k === 'c') {
+    landmark(L, b, q, R, H, F, r);
+  }
   if (b.k !== 'o' && !b.enter) {
     clutter(L.low.t, b, q, r);
   }
