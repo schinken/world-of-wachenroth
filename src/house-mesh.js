@@ -126,8 +126,25 @@ export function quadT(m, a, b, c, d, tile, tint = WHITE, shade = 1, st = [0, 0, 
 const lightOf = ny => 0.78 + 0.22 * ny;
 
 /**
+ * Whether a face looking along n turns towards skip, so it is never seen.
+ * @param {!Array<number>} n
+ * @param {?Array} skip One direction or a list of them.
+ * @return {boolean}
+ */
+function hidden(n, skip) {
+  if (!skip) {
+    return false;
+  }
+  if (Array.isArray(skip[0])) {
+    return skip.some(k => hidden(n, k));
+  }
+  const l = Math.hypot(...n) * Math.hypot(...skip) || 1;
+  return (n[0] * skip[0] + n[1] * skip[1] + n[2] * skip[2]) / l > 0.5;
+}
+
+/**
  * Adds a rod from a to b: n sides, tapering from width t0 to t1, mapped
- * onto a tile along its length.
+ * onto a tile along its length. A rod that tapers to nothing is a pyramid.
  * @param {!Object} m
  * @param {!Array<number>} a
  * @param {!Array<number>} b
@@ -138,8 +155,10 @@ const lightOf = ny => 0.78 + 0.22 * ny;
  * @param {!Array<number>=} tint
  * @param {number=} shade
  * @param {number=} twist Turns the ring, in radians.
+ * @param {?Array<number>=} skip Leaves out the sides that look this way,
+ *     against a wall or a roof.
  */
-export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0) {
+export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0, skip = null) {
   const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = dir.length();
   if (len < 1e-4) {
@@ -157,23 +176,23 @@ export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0
     ring.push([s.x * x + u.x * y, s.y * x + u.y * y, s.z * x + u.z * y]);
   }
   const vLen = Math.min(1, len / 3);
+  const point = t1 < 0.01;
   for (let k = 0; k < n; k++) {
     const o = ring[k];
     const p = ring[k + 1];
     const mid = [(o[0] + p[0]) / 2, (o[1] + p[1]) / 2, (o[2] + p[2]) / 2];
+    if (hidden(mid, skip)) {
+      continue;
+    }
     const ny = mid[1] / (Math.hypot(...mid) || 1);
     const s0 = (k % 2) * 0.5;
-    quadT(
-      m,
-      [a[0] + o[0] * t0, a[1] + o[1] * t0, a[2] + o[2] * t0],
-      [a[0] + p[0] * t0, a[1] + p[1] * t0, a[2] + p[2] * t0],
-      [b[0] + p[0] * t1, b[1] + p[1] * t1, b[2] + p[2] * t1],
-      [b[0] + o[0] * t1, b[1] + o[1] * t1, b[2] + o[2] * t1],
-      tile,
-      tint,
-      lightOf(ny) * shade,
-      [s0, 0, s0 + 0.5, vLen]
-    );
+    const a0 = [a[0] + o[0] * t0, a[1] + o[1] * t0, a[2] + o[2] * t0];
+    const a1 = [a[0] + p[0] * t0, a[1] + p[1] * t0, a[2] + p[2] * t0];
+    if (point) {
+      poly(m, [a0, a1, b], [uvIn(tile, s0, 0), uvIn(tile, s0 + 0.5, 0), uvIn(tile, s0 + 0.25, vLen)], tint, lightOf(ny) * shade);
+      continue;
+    }
+    quadT(m, a0, a1, [b[0] + p[0] * t1, b[1] + p[1] * t1, b[2] + p[2] * t1], [b[0] + o[0] * t1, b[1] + o[1] * t1, b[2] + o[2] * t1], tile, tint, lightOf(ny) * shade, [s0, 0, s0 + 0.5, vLen]);
   }
 }
 
@@ -185,9 +204,10 @@ export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0
  * @param {number} t
  * @param {string=} tile
  * @param {number=} shade
+ * @param {?Array<number>=} skip Leaves out the side that looks this way.
  */
-export function beam(m, a, b, t, tile = 'wood', shade = 1) {
-  rod(m, a, b, t, t, 4, tile, WHITE, shade);
+export function beam(m, a, b, t, tile = 'wood', shade = 1, skip = null) {
+  rod(m, a, b, t, t, 4, tile, WHITE, shade, 0, skip);
 }
 
 /**
@@ -198,9 +218,10 @@ export function beam(m, a, b, t, tile = 'wood', shade = 1) {
  * @param {number} t
  * @param {string=} tile
  * @param {number=} shade
+ * @param {?Array<number>=} skip Leaves out the sides that look this way.
  */
-export function pole(m, a, b, t, tile = 'log', shade = 1) {
-  rod(m, a, b, t, t * 0.85, 6, tile, WHITE, shade);
+export function pole(m, a, b, t, tile = 'log', shade = 1, skip = null) {
+  rod(m, a, b, t, t * 0.85, 6, tile, WHITE, shade, 0, skip);
 }
 
 /**
@@ -229,19 +250,21 @@ export function spike(m, at, dir, h, w, tile = 'iron', tint = WHITE) {
  * @param {number=} steps
  */
 export function curve(m, a, c, b, t, tile = 'bone', steps = 6) {
+  // three sides and half the steps are enough for a chunky horn
+  const n = Math.max(2, Math.ceil(steps / 2) + 1);
   let prev = a;
-  for (let k = 1; k <= steps; k++) {
-    const f = k / steps;
+  for (let k = 1; k <= n; k++) {
+    const f = k / n;
     const g = 1 - f;
     const next = [0, 1, 2].map(i => g * g * a[i] + 2 * g * f * c[i] + f * f * b[i]);
-    rod(m, prev, next, t * (1 - (k - 1) / steps) + 0.01, t * (1 - f) + 0.01, 4, tile, WHITE, 1.05, 0.78);
+    rod(m, prev, next, t * (1 - (k - 1) / n) + 0.01, k === n ? 0 : t * (1 - f) + 0.01, 3, tile, WHITE, 1.05, 0.78);
     prev = next;
   }
 }
 
 /**
  * Adds a box from its centre and three half axes, each face mapped onto a
- * tile.
+ * tile. It has no bottom.
  * @param {!Object} m
  * @param {!Array<number>} c
  * @param {!Array<number>} ex
@@ -250,8 +273,9 @@ export function curve(m, a, c, b, t, tile = 'bone', steps = 6) {
  * @param {string} tile
  * @param {!Array<number>=} tint
  * @param {string=} top Tile for the top face.
+ * @param {?Array<number>=} skip Leaves out the side that looks this way.
  */
-export function box(m, c, ex, ey, ez, tile, tint = WHITE, top = tile) {
+export function box(m, c, ex, ey, ez, tile, tint = WHITE, top = tile, skip = null) {
   const at = (i, j, k) => [0, 1, 2].map(a => c[a] + i * ex[a] + j * ey[a] + k * ez[a]);
   const lx = Math.hypot(...ex);
   const lz = Math.hypot(...ez);
@@ -259,11 +283,20 @@ export function box(m, c, ex, ey, ez, tile, tint = WHITE, top = tile) {
   const sx = Math.min(1, lx / 1.5);
   const sz = Math.min(1, lz / 1.5);
   const sy = Math.min(1, ly / 1.5);
+  const neg = v => v.map(x => -x);
   quadT(m, at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1), top, tint, 1, [0, 0, sx, sz]);
-  quadT(m, at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1), tile, tint, 0.82, [0, 0, sx, sy]);
-  quadT(m, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1), tile, tint, 0.82, [0, 0, sx, sy]);
-  quadT(m, at(-1, -1, 1), at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), tile, tint, 0.74, [0, 0, sz, sy]);
-  quadT(m, at(1, -1, -1), at(1, -1, 1), at(1, 1, 1), at(1, 1, -1), tile, tint, 0.74, [0, 0, sz, sy]);
+  if (!hidden(neg(ez), skip)) {
+    quadT(m, at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1), tile, tint, 0.82, [0, 0, sx, sy]);
+  }
+  if (!hidden(ez, skip)) {
+    quadT(m, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1), tile, tint, 0.82, [0, 0, sx, sy]);
+  }
+  if (!hidden(neg(ex), skip)) {
+    quadT(m, at(-1, -1, 1), at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), tile, tint, 0.74, [0, 0, sz, sy]);
+  }
+  if (!hidden(ex, skip)) {
+    quadT(m, at(1, -1, -1), at(1, -1, 1), at(1, 1, 1), at(1, 1, -1), tile, tint, 0.74, [0, 0, sz, sy]);
+  }
 }
 
 /**
@@ -382,26 +415,30 @@ export function skull(m, p, D, size) {
   const n = [D.nrm[0], 0, D.nrm[1]];
   const d = [D.dir[0], 0, D.dir[1]];
   const f = (s, out, up) => [p[0] + d[0] * s + n[0] * out, p[1] + up, p[2] + d[2] * s + n[2] * out];
-  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone');
-  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone');
+  const back = n.map(v => -v);
+  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone', WHITE, 'bone', back);
+  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone', WHITE, 'bone', back);
   for (const s of [-1, 1]) {
-    box(m, f(s * size * 0.2, size * 0.71, size * 0.12), d.map(v => v * size * 0.09), [0, size * 0.08, 0], n.map(v => v * 0.02), 'dark');
+    // a dark eye socket painted on the face
+    const e = (ds, du) => f(s * size * 0.2 + ds * size * 0.09, size * 0.72, size * 0.12 + du * size * 0.08);
+    quadT(m, e(-1, -1), e(1, -1), e(1, 1), e(-1, 1), 'dark');
     curve(m, f(s * size * 0.2, size * 0.95, -size * 0.2), f(s * size * 0.75, size * 1.2, -size * 0.1), f(s * size * 0.5, size * 1.0, size * 0.6), size * 0.16, 'bone', 4);
   }
 }
 
 /**
  * Adds a flame: crossed glowing blades.
- * @param {!Object} m GLOW list.
+ * @param {!Object} m
  * @param {!Array<number>} p
  * @param {number} s Size.
  */
 export function flame(m, p, s) {
+  const uv = uvIn('white', 0.5, 0.5);
   for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
     const dx = Math.cos(a) * s;
     const dz = Math.sin(a) * s;
-    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#ffb040'), 1);
-    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#fff2b0'), 1);
+    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [uv, uv, uv], lin('#ffb040'), FLICKER);
+    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [uv, uv, uv], lin('#fff2b0'), FLICKER);
   }
 }
 
@@ -417,40 +454,65 @@ export function barrel(m, p, r) {
   drum(m, [p[0], p[1] + h / 2, p[2]], 0.38, 0.32, h / 2, 8, 'barrel', WHITE, 'barrelTop');
 }
 
+/** Shade that makes a face glow by itself, like a lit window. */
+export const GLOW = 2;
+/** Shade that makes a face glow and flicker, like a flame. */
+export const FLICKER = 3;
+/** How bright the flames burn this frame. */
+export const flicker = {value: 1};
+
 /**
- * The material for both atlases: the vertex colour tints where the alpha
- * mask says so, and its alpha darkens like painted shadow.
+ * The material for the atlas: the vertex colour tints where the alpha mask
+ * says so, and its alpha darkens like painted shadow. An alpha of GLOW or
+ * more makes the face shine by itself, FLICKER also by the flicker.
  * @param {!THREE.Texture} map
  * @return {!THREE.MeshLambertMaterial}
  */
 export function tintedMaterial(map) {
   const mat = new THREE.MeshLambertMaterial({map, vertexColors: true, side: THREE.DoubleSide});
   mat.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
-      diffuseColor.rgb = sampledDiffuseColor.rgb * diffuse * mix(vec3(1.0), vColor.rgb, tintMask) * vColor.a;
-      diffuseColor.a = 1.0;`
-    );
+    shader.uniforms.flicker = flicker;
+    shader.fragmentShader = 'uniform float flicker;\n' + shader.fragmentShader
+      .replace(
+        '#include <color_fragment>',
+        `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
+        vec3 painted = sampledDiffuseColor.rgb * diffuse * mix(vec3(1.0), vColor.rgb, tintMask);
+        float glow = step(${GLOW - 0.5}, vColor.a);
+        vec3 shine = painted * glow * mix(1.0, flicker, step(${FLICKER - 0.5}, vColor.a));
+        diffuseColor.rgb = painted * vColor.a * (1.0 - glow);
+        diffuseColor.a = 1.0;`
+      )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += shine;');
   };
   return mat;
 }
 
 /**
- * Turns a list into a mesh.
- * @param {!Object} m
+ * Turns lists into one mesh.
+ * @param {!Array<!Object>} lists
  * @param {!THREE.Material} mat
  * @param {boolean=} shadows
  * @return {?THREE.Mesh}
  */
-export function meshOf(m, mat, shadows = true) {
-  if (!m.n) {
+export function meshOf(lists, mat, shadows = true) {
+  const n = lists.reduce((sum, m) => sum + m.n, 0);
+  if (!n) {
     return null;
   }
+  const p = new Float32Array(n * 3);
+  const u = new Float32Array(n * 2);
+  const c = new Float32Array(n * 4);
+  let at = 0;
+  for (const m of lists) {
+    p.set(m.p.subarray(0, m.n * 3), at * 3);
+    u.set(m.u.subarray(0, m.n * 2), at * 2);
+    c.set(m.c.subarray(0, m.n * 4), at * 4);
+    at += m.n;
+  }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(m.p.slice(0, m.n * 3), 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(m.u.slice(0, m.n * 2), 2));
-  geo.setAttribute('color', new THREE.BufferAttribute(m.c.slice(0, m.n * 4), 4));
+  geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(u, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(c, 4));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
   const mesh = new THREE.Mesh(geo, mat);

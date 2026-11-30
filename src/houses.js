@@ -6,17 +6,25 @@
  *
  * Each wall is cut into bays, one storey high, and each bay is painted from
  * a tile of the WALLS atlas. Walls reach up under the roof, so gables come
- * out of the same bays. Everything else uses the THINGS atlas.
+ * out of the same bays. Everything else uses the THINGS atlas. Both atlases
+ * share one texture and material.
+ *
+ * Houses are merged into chunks with four levels of detail by distance from
+ * the hero: small things close by, walls, roofs and trim near, merged roof
+ * patches far, and merged bays very far (see CHUNKS).
  */
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
-import {WHITE, barrel, beam, box, clipHalf, curve, flame, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {GLOW, WHITE, barrel, beam, box, clipHalf, curve, flame, flicker, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {furnish, inset} from './interiors.js';
 import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
+// Sides of rods that look this way are left out.
+const UP = [0, 1, 0];
+const DOWN = [0, -1, 0];
 
 // One warm palette. Plaster and adobe: ochre, clay, rust, cream.
 const PLASTER = ['#f0d0a0', '#e8b888', '#d89870', '#f4e8d8', '#e0a878', '#c88060', '#ecc890', '#e8dcd8', '#dcd0d4', '#f0c080'];
@@ -313,32 +321,85 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     const a = grid[i][0];
     const c = grid[i + 1][0];
     const drop = H.roof === 'thatch' ? 0.45 : 0.3;
-    quadT(m, [a[0], a[1] - drop, a[2]], [c[0], c[1] - drop, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
+    quadT(H.cast || m, [a[0], a[1] - drop, a[2]], [c[0], c[1] - drop, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
   }
+  const cells = [];
   for (let i = 0; i < nu; i++) {
+    cells.push([]);
     for (let k = 0; k < nv; k++) {
       const tile = hide ? `hide${(r() * 8) | 0}` : H.roof;
       const base = hide && r() < 0.18 ? pick(H.hides, r) : H.hide;
       const tint = lin(hide ? base : H.roof === 'scales' ? H.hide : H.roofTint, 0.9 + r() * 0.16);
+      cells[i].push([tile, tint]);
       // painted shadow low on the slope, light high up
       const lo = 0.7 + (0.25 * k) / nv;
       const hi = 0.7 + (0.25 * (k + 1)) / nv;
-      quadT(m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, [lo, lo, hi, hi]);
+      quadT(H.cast || m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, [lo, lo, hi, hi]);
     }
   }
+  if (H.far) {
+    farSlope(H.far, grid, cells, rimTile, rimTint, 2);
+    farSlope(H.vfar, grid, cells, rimTile, rimTint, 4);
+  }
   if (ribs) {
-    for (let i = 0; i <= nu; i += nu > 3 ? 2 : 1) {
+    // a cone's slopes meet at their sides, so each draws the rib at its start
+    const last = b0 === b1 ? 0 : nu;
+    for (let i = 0; i <= last; i += nu > 3 ? 2 : 1) {
       const col = grid[i];
       // a rib over the hide, poking out past the eave
       const past = lerp(col[nv], col[0], 1.07);
       past[1] -= 0.1;
       const mid = col[nv >> 1];
       const head = col[nv];
-      rod(H.d, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
-      rod(H.d, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
+      rod(m, past, [mid[0], mid[1] + 0.14, mid[2]], 0.2, 0.2, 3, H.ribTile, WHITE, 1, Math.PI / 6, DOWN);
+      rod(m, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.2, 0.2, 3, H.ribTile, WHITE, 1, Math.PI / 6, DOWN);
     }
   }
   return grid;
+}
+
+/**
+ * Every step-th line of a grid, and the last.
+ * @param {number} n
+ * @param {number} step
+ * @return {!Array<number>}
+ */
+function everyOther(n, step) {
+  const out = [];
+  for (let i = 0; i < n; i += step) {
+    out.push(i);
+  }
+  out.push(n);
+  return out;
+}
+
+/**
+ * Adds the far version of a slope: patches step by step merged, the rim as
+ * one strip.
+ * @param {!Object} m FAR or VFAR list.
+ * @param {!Array<!Array<!Array<number>>>} grid
+ * @param {!Array<!Array<!Array>>} cells Tile and tint of each patch.
+ * @param {string} rimTile
+ * @param {!Array<number>} rimTint
+ * @param {number} step
+ */
+function farSlope(m, grid, cells, rimTile, rimTint, step) {
+  const nu = cells.length;
+  const nv = cells[0].length;
+  const a = grid[0][0];
+  const c = grid[nu][0];
+  quadT(m, [a[0], a[1] - 0.3, a[2]], [c[0], c[1] - 0.3, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
+  const us = everyOther(nu, step);
+  const vs = everyOther(nv, step);
+  for (let i = 0; i + 1 < us.length; i++) {
+    for (let k = 0; k + 1 < vs.length; k++) {
+      const [i0, i1, k0, k1] = [us[i], us[i + 1], vs[k], vs[k + 1]];
+      const [tile, tint] = cells[i0][k0];
+      const lo = 0.7 + (0.25 * k0) / nv;
+      const hi = 0.7 + (0.25 * k1) / nv;
+      quadT(m, grid[i0][k0], grid[i1][k0], grid[i1][k1], grid[i0][k1], tile, tint, [lo, lo, hi, hi]);
+    }
+  }
 }
 
 /**
@@ -373,7 +434,7 @@ function cone(m, b, q, R, H, r) {
     // a rope binding where they cross
     rod(m, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 0.1, tip[2]], 0.5, 0.35, 6, 'logRope');
     for (let i = 0; i < n; i++) {
-      beam(m, ring[i], ring[(i + 1) % n], 0.2, 'log');
+      beam(m, ring[i], ring[(i + 1) % n], 0.2, 'log', 1, DOWN);
     }
     return;
   }
@@ -386,9 +447,12 @@ function cone(m, b, q, R, H, r) {
     spike(m, [tip[0] + Math.cos(a) * cr, crownH, tip[2] + Math.sin(a) * cr], dir, R.rad * 0.6 + 0.6, 0.22);
   }
   spike(m, [tip[0], tip[1] - 0.6, tip[2]], [0, 1, 0], 3 + R.rad * 0.4, 0.4);
+  for (const far of [H.far, H.vfar]) {
+    rod(far, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 2.4 + R.rad * 0.4, tip[2]], 0.4, 0, 4, 'iron', WHITE, 1.1);
+  }
   // iron bands round the foot of the cone
   for (let i = 0; i < n; i++) {
-    beam(m, ring[i], ring[(i + 1) % n], 0.22, 'woodDark');
+    beam(m, ring[i], ring[(i + 1) % n], 0.22, 'woodDark', 1, DOWN);
   }
 }
 
@@ -447,7 +511,7 @@ function roof(m, b, q, R, H, r) {
       for (let u = R.u0 + 0.3; u < R.u1; u += 0.9) {
         // under the roof, which sags by up to 0.3 at the edge
         const z = e - 0.5;
-        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.16, 0.16, 4, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9);
+        rod(H.dn, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.18, 0.18, 3, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9, -Math.PI / 6, UP);
       }
     }
   }
@@ -456,7 +520,7 @@ function roof(m, b, q, R, H, r) {
     for (const c of E) {
       const [u, v] = local(R, c[0], c[2]);
       const out = norm2(u - R.um, v - R.vm);
-      curve(H.d, [c[0], c[1] - 0.2, c[2]], at(R, u + out[0] * 1.1, v + out[1] * 1.1, c[1] - 0.1), at(R, u + out[0] * 0.9, v + out[1] * 0.9, c[1] + 1.3), 0.26, 'bone', 5);
+      curve(m, [c[0], c[1] - 0.2, c[2]], at(R, u + out[0] * 1.1, v + out[1] * 1.1, c[1] - 0.1), at(R, u + out[0] * 0.9, v + out[1] * 0.9, c[1] + 1.3), 0.26, 'bone', 5);
     }
   }
   // an ox skull high on each gable
@@ -469,8 +533,12 @@ function roof(m, b, q, R, H, r) {
   }
   // the ridge: a thick log
   const lift = 0.3;
-  pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile);
-  crest(H.d, R, R0, R1, H, r);
+  const ridge = [[R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile];
+  pole(m, ...ridge, 1, DOWN);
+  for (const far of [H.far, H.vfar]) {
+    rod(far, ridge[0], ridge[1], ridge[2], ridge[2], 3, ridge[3], WHITE, 1, Math.PI / 6, DOWN);
+  }
+  crest(m, R, R0, R1, H, r);
   // crossed horns of poles past both ends of the ridge
   if (H.horns) {
     for (const [ru, side, Rz] of [[R.r0, -1, R0[1]], [R.r1, 1, R1[1]]]) {
@@ -507,13 +575,17 @@ function crest(m, R, R0, R1, H, r) {
     const t = k / (count + 1);
     const p = [R0[0] + (R1[0] - R0[0]) * t, R0[1] + (R1[1] - R0[1]) * t + 0.45, R0[2] + (R1[2] - R0[2]) * t];
     switch (H.crest) {
-      case 'spikes':
-        spike(m, p, [0, 1, 0], 0.9 + r() * 0.5, 0.2);
+      case 'spikes': {
+        const h = 0.9 + r() * 0.5;
+        spike(m, p, [0, 1, 0], h, 0.2);
+        rod(H.far, p, [p[0], p[1] + h, p[2]], 0.2, 0, 3, 'iron', WHITE, 1.1);
         break;
+      }
       case 'stakes': {
         const s = k % 2 ? 1 : -1;
         const tip = [p[0] + across[0] * s * 0.25, p[1] + 1 + r() * 0.3, p[2] + across[2] * s * 0.25];
-        pole(m, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], tip, 0.16, 'wood');
+        rod(m, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], tip, 0.16, 0.14, 4, 'wood');
+        rod(H.far, [p[0] - across[0] * s * 0.15, p[1] - 0.5, p[2] - across[2] * s * 0.15], [tip[0], tip[1] + 0.4, tip[2]], 0.18, 0, 3, 'wood');
         spike(m, tip, [across[0] * s * 0.24, 0.97, across[2] * s * 0.24], 0.4, 0.15, 'woodLight');
         break;
       }
@@ -543,9 +615,19 @@ function flatRoof(m, b, q, R, H, r) {
     const tile = `hide${(r() * 8) | 0}`;
     const tint = lin(H.hides[(r() * H.hides.length) | 0], 0.85 + r() * 0.15);
     for (const [a, c, d] of cell) {
-      poly(m, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
+      poly(H.cast, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
     }
   });
+  // far away in cells twice and four times as big
+  for (const [far, size] of [[H.far, 5.2], [H.vfar, 10.4]]) {
+    patches(q, size, (cell, x0, y0) => {
+      const tile = `hide${((x0 * 7 + y0 * 13) / size) & 7}`;
+      const tint = lin(H.hides[((x0 + y0) / size) & 3] || H.hide, 0.92);
+      for (const [a, c, d] of cell) {
+        poly(far, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / size, (y - y0) / size)), tint, 0.85);
+      }
+    });
+  }
   // log ends sticking out under the parapet, spikes along its top
   for (let i = 0; i < q.length; i++) {
     const [ax, ay] = q[i];
@@ -883,6 +965,7 @@ function walls(L, b, q, R, H, F, front, r) {
     const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
     const dir = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
     const nrm = [dir[1], -dir[0]];
+    const back = [-nrm[0], 0, -nrm[1]];
     const isFront = i === front;
     const cols = columns(len, H.bayW, isFront && b.enter ? 2.4 : 0);
     const nb = cols.length - 1;
@@ -902,14 +985,15 @@ function walls(L, b, q, R, H, F, front, r) {
     for (let z = top, g = -1; z < peak - 0.05; z += F.sh, g--) {
       rows.push({z0: z, k: g, gable: true});
     }
-    const keep = H.d;
+    const keep = [H.d, H.dn];
     for (const row of rows) {
       const off = H.jetty * (row.gable ? F.n - 1 : row.k);
       const z1 = row.z0 + F.sh;
       const fam = row.gable ? H.gable : row.k === 0 ? H.ground : H.upper;
       const out = row.k === 0 ? L.low : L.up;
       if (b.enter) {
-        H.d = out.t;
+        H.d = out.d;
+        H.dn = out.n;
       }
       const tint = tintOf(H, fam);
       for (let j = 0; j < nb; j++) {
@@ -920,10 +1004,10 @@ function walls(L, b, q, R, H, F, front, r) {
         const mirror = role === 'barn' ? j === door - 1 : j > (nb - 1) / 2;
         if (role === 'door' && b.enter) {
           // an open doorway: only the lintel part of the bay
-          piece(out.w, [[s0, row.z0 + 2.35], [s1, row.z0 + 2.35], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
+          piece(out.wall, [[s0, row.z0 + 2.35], [s1, row.z0 + 2.35], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
           continue;
         }
-        piece(out.w, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
+        piece(out.wall, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
         if (role === 'win' && !row.gable) {
           windowFrame(H, fam, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
           if (tile !== 'winShut' && tile !== 'planksWin' && r() < 0.22) {
@@ -933,6 +1017,17 @@ function walls(L, b, q, R, H, F, front, r) {
         if (role === 'door') {
           doorFrame(H, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
         }
+      }
+      // very far away the bays merge in threes, painted like the middle one
+      const groups = Math.ceil(nb / 3);
+      for (let g = 0; g < groups; g++) {
+        const j0 = Math.round((nb * g) / groups);
+        const j1 = Math.round((nb * (g + 1)) / groups);
+        const s0 = j0 === 0 ? -off * reach[i] : cols[j0];
+        const s1 = j1 === nb ? len + off * reach[(i + 1) % n] : cols[j1];
+        const role = roleOf(H, b, (j0 + j1 - 1) >> 1, nb, row.k, row.gable, door, barnDoor);
+        const tile = bayTile(H, fam, role === 'door' || role === 'barn' ? 'wall' : role);
+        piece(H.vfar, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j0], cols[j1], row.z0, F.sh, tile, tint, false, F.base);
       }
       if (row.gable || H.ground === 'none') {
         continue;
@@ -945,17 +1040,19 @@ function walls(L, b, q, R, H, F, front, r) {
         const e1 = len + off * reach[(i + 1) % n] + 0.1;
         const p0 = [A[0] + dir[0] * e0 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e0 + nrm[1] * (off + 0.08)];
         const p1 = [A[0] + dir[0] * e1 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e1 + nrm[1] * (off + 0.08)];
-        beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post);
+        const wood = H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post;
+        beam(out.t, p0, p1, t, wood, 1, back);
+        beam(H.far, p0, p1, t, wood, 1, [back, UP, DOWN]);
       }
       // a log band lashed to stone and clay walls, held by iron brackets
       if (H.bands && (fam === 'stone' || fam === 'adobe') && len > 2) {
         const zl = row.z0 + F.sh * 0.84;
         const q0 = [A[0] + nrm[0] * (off + 0.16), zl, A[1] + nrm[1] * (off + 0.16)];
         const q1 = [A[0] + dir[0] * len + nrm[0] * (off + 0.16), zl, A[1] + dir[1] * len + nrm[1] * (off + 0.16)];
-        pole(H.d, q0, q1, 0.3, 'logRope');
+        pole(out.t, q0, q1, 0.3, 'logRope', 1, back);
         for (let s = 0.8; s < len - 0.5; s += 2.2) {
           const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zl, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
-          box(H.d, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron');
+          box(H.dn, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron', WHITE, 'iron', back);
         }
       }
       // joist ends under a jetty
@@ -963,11 +1060,11 @@ function walls(L, b, q, R, H, F, front, r) {
         for (let s = 0.5; s < len - 0.3; s += 0.9) {
           const x = A[0] + dir[0] * s;
           const y = A[1] + dir[1] * s;
-          beam(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 'woodDark');
+          rod(H.dn, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 0.2, 3, 'woodDark', WHITE, 1, -Math.PI / 6, UP);
         }
       }
     }
-    H.d = keep;
+    [H.d, H.dn] = keep;
   }
   corners(L, q, R, H, F, reach);
 }
@@ -1008,25 +1105,17 @@ function windowFrame(H, fam, A, dir, nrm, off, c0, c1, z0, sh) {
   const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
   const rough = fam === 'adobe' || fam === 'logs';
   const wood = rough ? 'log' : 'woodDark';
-  // posts and a lintel that reaches past them
-  for (const s of [-hw, hw]) {
-    beam(H.d, p(sm + s, 0.08, zb - 0.05), p(sm + s, 0.08, zt + 0.05), 0.13, wood);
-  }
+  const back = [-nrm[0], 0, -nrm[1]];
+  // a lintel and a sill standing out of the wall; the posts are painted
   const over = rough ? 0.3 : 0.18;
-  rod(H.d, p(sm - hw - over, 0.1, zt + 0.08), p(sm + hw + over, 0.1, zt + 0.08), 0.2, 0.2, rough ? 6 : 4, wood);
-  beam(H.d, p(sm - hw - 0.12, 0.12, zb - 0.02), p(sm + hw + 0.12, 0.12, zb - 0.02), 0.15, 'woodLight');
-  if (rough) {
-    // lashing at the ends of the lintel
-    for (const s of [-hw, hw]) {
-      rod(H.d, p(sm + s, 0.1, zt + 0.08 - 0.15), p(sm + s, 0.1, zt + 0.08 + 0.15), 0.25, 0.25, 6, 'logRope');
-    }
-  }
+  rod(H.d, p(sm - hw - over, 0.1, zt + 0.08), p(sm + hw + over, 0.1, zt + 0.08), 0.2, 0.2, 4, wood, WHITE, 1, 0, back);
+  beam(H.d, p(sm - hw - 0.12, 0.12, zb - 0.02), p(sm + hw + 0.12, 0.12, zb - 0.02), 0.15, 'woodLight', 1, back);
   if (!H.flowers || rough || (sm * 7.3) % 1 < 0.4) {
     return;
   }
   const ex = [dir[0] * hw, 0, dir[1] * hw];
   const ez = [nrm[0] * 0.13, 0, nrm[1] * 0.13];
-  box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
+  box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers', back);
   // flowers spilling over the edge
   quadT(H.d, p(sm - hw, 0.39, zb - 0.1), p(sm + hw, 0.39, zb - 0.1), p(sm + hw, 0.41, zb + 0.16), p(sm - hw, 0.41, zb + 0.16), 'flowers');
 }
@@ -1057,7 +1146,7 @@ function litPane(H, fam, A, dir, nrm, off, c0, c1, z0, sh, mirror) {
   const zt = z0 + sh * (f1 - 0.015);
   const p = (s, h) => [A[0] + dir[0] * s + nrm[0] * (off + 0.02), h, A[1] + dir[1] * s + nrm[1] * (off + 0.02)];
   const a = mirror ? 1 : 0;
-  quadT(H.lit, p(sm - hw, zb), p(sm + hw, zb), p(sm + hw, zt), p(sm - hw, zt), fam === 'adobe' ? 'litHole' : 'litPane', WHITE, 1, [a, 0, 1 - a, 1]);
+  quadT(H.lit, p(sm - hw, zb), p(sm + hw, zb), p(sm + hw, zt), p(sm - hw, zt), fam === 'adobe' ? 'litHole' : 'litPane', WHITE, GLOW, [a, 0, 1 - a, 1]);
 }
 
 /**
@@ -1079,7 +1168,7 @@ function doorFrame(H, A, dir, nrm, off, c0, c1, z0, sh) {
   const zt = z0 + sh * 0.766 + 0.08;
   const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
   for (const s of [-hw, hw]) {
-    rod(H.d, p(sm + s, 0.12, z0 - 0.3), p(sm + s, 0.12, zt), 0.24, 0.22, 4, 'postIron', WHITE, 1, -Math.atan2(nrm[1], nrm[0]));
+    rod(H.d, p(sm + s, 0.12, z0 - 0.3), p(sm + s, 0.12, zt), 0.24, 0.22, 4, 'postIron', WHITE, 1, -Math.atan2(nrm[1], nrm[0]), [-nrm[0], 0, -nrm[1]]);
   }
   rod(H.d, p(sm - hw - 0.45, 0.16, zt + 0.1), p(sm + hw + 0.45, 0.16, zt + 0.1), 0.32, 0.32, 6, 'log');
   for (const e of [-1, 1]) {
@@ -1160,6 +1249,16 @@ function corners(L, q, R, H, F, reach) {
     const my = n1[1] + n2[1];
     const k = 1 / Math.max(0.3, (mx * n1[0] + my * n1[1]));
     const twist = -Math.atan2(n2[1], n2[0]);
+    const sq = H.post === 'woodDark' || H.post === 'postIron';
+    if (!H.jetty && L.low.t === L.up.t) {
+      // without jetties one post runs up all storeys
+      const x = c[0] + mx * k * 0.06;
+      const y = c[1] + my * k * 0.06;
+      const z1 = Math.min(F.base + F.n * F.sh, roofZ(R, x, y) - 0.05);
+      rod(L.low.t, [x, F.base - 0.3, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      rod(H.far, [x, F.base - 0.3, y], [x, z1, y], 0.46, 0.44, 4, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      continue;
+    }
     for (let s = 0; s < F.n; s++) {
       const off = H.jetty * s + 0.06;
       const x = c[0] + mx * k * off;
@@ -1167,8 +1266,11 @@ function corners(L, q, R, H, F, reach) {
       const z0 = s === 0 ? F.base - 0.3 : F.base + s * F.sh;
       const z1 = Math.min(F.base + (s + 1) * F.sh, roofZ(R, x, y) - 0.05);
       const m = s === 0 ? L.low.t : L.up.t;
-      const sq = H.post === 'woodDark' || H.post === 'postIron';
-      rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist);
+      rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      if (s === F.n - 1) {
+        // far away one post from the plinth up
+        rod(H.far, [c[0] + mx * k * 0.06, F.base - 0.3, c[1] + my * k * 0.06], [x, z1, y], 0.46, 0.44, 4, H.post, WHITE, 1, twist, [-mx, 0, -my]);
+      }
     }
   }
 }
@@ -1223,16 +1325,31 @@ function plinth(m, q, lo, base, H, door) {
  */
 function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   const pt = (s, z, out) => [A[0] + dir[0] * s + nrm[0] * out, z, A[1] + dir[1] * s + nrm[1] * out];
+  // down to the ground under this piece only, not the lowest of the house
+  let ground = Infinity;
+  for (let k = 0; k <= Math.ceil((s1 - s0) / 1.5); k++) {
+    const s = Math.min(s1, s0 + k * 1.5);
+    ground = Math.min(ground, groundAt(A[0] + dir[0] * s + nrm[0] * 0.4, A[1] + dir[1] * s + nrm[1] * 0.4));
+  }
+  lo = Math.max(lo, ground);
   // the plinth leans out towards its foot, battered like a fort wall
   const out = z => o + 0.32 * clamp((base - z) / 1.4, 0, 1);
   const a = z => (s0 <= -o + 1e-6 ? -out(z) : s0);
   const b = z => (s1 >= len + o - 1e-6 ? len + out(z) : s1);
-  for (let z1 = base; z1 > lo - 0.6; z1 -= 0.7) {
-    const z0 = Math.max(lo - 0.6, z1 - 0.7);
-    quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, z1 - z0]);
+  // rows of the metre-high tile, stretched to 1.3 m at most
+  const rows = Math.ceil((base - lo + 0.6) / 1.3 - 0.01);
+  for (let k = 0; k < rows; k++) {
+    const z1 = base - k * 1.3;
+    const z0 = Math.max(lo - 0.6, z1 - 1.3);
+    quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, z1 - z0)]);
   }
   // the top, a ledge back to the wall
   quadT(m, pt(a(base), base, o), pt(b(base), base, o), pt(b(base), base, -0.05), pt(a(base), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
+  // far away one face down to the ground
+  const foot = lo - 0.6;
+  for (const far of [H.far, H.vfar]) {
+    quadT(far, pt(a(foot), foot, out(foot)), pt(b(foot), foot, out(foot)), pt(b(base), base, o), pt(a(base), base, o), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, base - foot)]);
+  }
 }
 
 // ----------------------------------------------------------------- trimmings
@@ -1280,7 +1397,7 @@ function doorway(L, b, H, F, r) {
       const foot = onWall(D, sm + s * hw, out, groundAt(...[0, 1].map(k => D.A[k] + D.dir[k] * (sm + s * hw) + D.nrm[k] * out)) - 0.2);
       const head = onWall(D, sm + s * hw, out, zTop - 0.3);
       pole(m, foot, [head[0], head[1] + 0.5, head[2]], 0.16, H.ribTile);
-      spike(m, [head[0], head[1] + 0.5, head[2]], [0, 1, 0], 0.4, 0.14, 'iron');
+      spike(L.low.d, [head[0], head[1] + 0.5, head[2]], [0, 1, 0], 0.4, 0.14, 'iron');
     }
     const tile = `hide${(r() * 8) | 0}`;
     const tint = lin(pick(H.hides, r));
@@ -1294,7 +1411,7 @@ function doorway(L, b, H, F, r) {
       for (const s of [-1, 1]) {
         for (const o of [0.35, 2]) {
           const f = onWall(D, sm + s * (hw - 0.05), o, 0);
-          pole(m, [f[0], groundAt(f[0], f[2]) - 0.3, f[2]], [f[0], zp, f[2]], 0.18, 'log');
+          pole(L.low.d, [f[0], groundAt(f[0], f[2]) - 0.3, f[2]], [f[0], zp, f[2]], 0.18, 'log');
         }
       }
       beam(m, onWall(D, sm - hw, 2.05, zp - 0.12), onWall(D, sm + hw, 2.05, zp - 0.12), 0.16, 'wood');
@@ -1304,8 +1421,8 @@ function doorway(L, b, H, F, r) {
   for (const s of H.fancy < 0.7 || b.enter ? [-1, 1] : []) {
     const p = onWall(D, sm + s * (w / 2 + 0.35), 0.15, F.base + 2.1);
     const tip = onWall(D, sm + s * (w / 2 + 0.35), 0.5, F.base + 2.25);
-    beam(m, p, tip, 0.06, 'iron');
-    rod(m, [tip[0], tip[1] - 0.3, tip[2]], [tip[0], tip[1] + 0.2, tip[2]], 0.08, 0.16, 5, 'woodDark');
+    beam(L.low.d, p, tip, 0.06, 'iron');
+    rod(L.low.d, [tip[0], tip[1] - 0.3, tip[2]], [tip[0], tip[1] + 0.2, tip[2]], 0.08, 0.16, 5, 'woodDark');
     flame(L.low.g, [tip[0], tip[1] + 0.2, tip[2]], 0.18);
   }
   // a boar skull over the door, or tusks arching over it
@@ -1316,7 +1433,7 @@ function doorway(L, b, H, F, r) {
     }
   }
   if (H.fancy > 0.3 && zTop + 0.8 < F.base + F.sh * F.n) {
-    skull(m, onWall(D, sm, 0.2, zTop + 0.25), D, 0.55);
+    skull(L.low.d, onWall(D, sm, 0.2, zTop + 0.25), D, 0.55);
   }
 }
 
@@ -1362,11 +1479,11 @@ function trimmings(L, b, q, R, H, F, r) {
     const size = 0.5;
     const ex = [R.ux * size, 0, R.uy * size];
     const ez = [-R.uy * size, 0, R.ux * size];
-    box(L.up.t, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'rock', H.stone);
+    box(L.up.w, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'rock', H.stone);
     box(L.up.t, [foot[0], h + 0.08, foot[2]], ex.map(v => v * 1.25), [0, 0.1, 0], ez.map(v => v * 1.25), 'rock', H.stone);
     quadT(L.up.t, [foot[0] - ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 + ez[2] * 0.7], [foot[0] - ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 + ez[2] * 0.7], 'dark');
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
-      spike(L.up.t, [foot[0] + (ex[0] * sx + ez[0] * sz) * 1.1, h + 0.15, foot[2] + (ex[2] * sx + ez[2] * sz) * 1.1], [sx * ex[0] / size * 0.3 + sz * ez[0] / size * 0.3, 0.9, sx * ex[2] / size * 0.3 + sz * ez[2] / size * 0.3], 0.5, 0.1);
+      spike(L.up.d, [foot[0] + (ex[0] * sx + ez[0] * sz) * 1.1, h + 0.15, foot[2] + (ex[2] * sx + ez[2] * sz) * 1.1], [sx * ex[0] / size * 0.3 + sz * ez[0] / size * 0.3, 0.9, sx * ex[2] / size * 0.3 + sz * ez[2] / size * 0.3], 0.5, 0.1);
     }
     CHIMNEYS.push([foot[0], h + 0.3, foot[2]]);
   }
@@ -1591,9 +1708,14 @@ function heap(m, f, kind, r) {
     case 2:
       // split logs stacked under a little roof of hide
       for (let row = 0; row < 4; row++) {
-        for (let c = 0; c < 4 - (row >> 1); c++) {
+        const n = 4 - (row >> 1);
+        for (let c = 0; c < n; c++) {
+          // only the logs in front and on top of the pile show
+          if (c < n - 1 && row < 3 && !(row === 1 && c === 3)) {
+            continue;
+          }
           const o = (c - 1.5) * 0.24;
-          pole(m, P(-1, o - 0.15, 0.13 + row * 0.24), P(1, o - 0.15, 0.13 + row * 0.24), 0.24, 'log');
+          pole(m, P(-1, o - 0.15, 0.13 + row * 0.24), P(1, o - 0.15, 0.13 + row * 0.24), 0.24, 'log', 1, E(0, -1));
         }
       }
       for (const s of [-1.1, 1.1]) {
@@ -1625,7 +1747,7 @@ function heap(m, f, kind, r) {
       }
       for (let c = 0; c < 4; c++) {
         const s = -0.55 + c * 0.37;
-        pole(m, P(s, 0.3, 0), P(s, 0, 2), 0.06, 'wood');
+        rod(m, P(s, 0.3, 0), P(s, 0, 2), 0.06, 0.05, 3, 'wood');
         spike(m, P(s, 0, 2), [0, 0.99, -0.1], 0.4, 0.09);
       }
       break;
@@ -1644,9 +1766,9 @@ function heap(m, f, kind, r) {
         const a1 = ((i + 1) / k) * TAU;
         const p0 = [c[0] + dir[0] * Math.cos(a0) * 0.6, c[1] + Math.sin(a0) * 0.6, c[2] + dir[1] * Math.cos(a0) * 0.6];
         const p1 = [c[0] + dir[0] * Math.cos(a1) * 0.6, c[1] + Math.sin(a1) * 0.6, c[2] + dir[1] * Math.cos(a1) * 0.6];
-        beam(m, p0, p1, 0.1, 'woodDark');
+        beam(m, p0, p1, 0.1, 'woodDark', 1, E(0, -1));
         if (i % 2 === 0) {
-          beam(m, c, p0, 0.06, 'wood');
+          beam(m, c, p0, 0.06, 'wood', 1, E(0, -1));
         }
       }
       rod(m, P(0.9, 0, 0), P(0.92, 0.05, 0.6), 0.48, 0.25, 6, 'fur', lin('#c8b080'));
@@ -1675,8 +1797,13 @@ function building(L, b, r) {
     hi = Math.max(hi, g);
   }
   const H = styleOf(b, r);
-  H.d = b.enter ? L.up.t : L.low.d;
+  H.d = L.up.d;
+  // small things in the shade of the eaves cast no shadow of their own
+  H.dn = L.up.n;
   H.lit = L.low.lit;
+  H.far = L.far;
+  H.vfar = L.vfar;
+  H.cast = L.up.c;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
   const top = Math.max(base + 2.4, hi + b.h);
   const n = b.k === 't' ? Math.round((top - base) / 3.5) : clamp(Math.round((top - base) / 3), 1, 4);
@@ -1765,7 +1892,7 @@ function building(L, b, r) {
     shelter(L, b, q, R, H, F);
   } else {
     walls(L, b, q, R, H, F, front, r);
-    plinth(L.low.w, q, lo, base, H, b.enter ? b.door : null);
+    plinth(L.low.t, q, lo, base, H, b.enter ? b.door : null);
   }
   roof(L.up.t, b, q, R, H, r);
   doorway(L, b, H, F, r);
@@ -1852,7 +1979,7 @@ function watchtower(L, b, R, lo, r) {
   for (const leg of legs) {
     const f = foot(leg);
     f[1] = groundAt(f[0], f[2]) - 0.3;
-    pole(m, f, head(leg), 0.4, 'logRope');
+    pole(L.low.w, f, head(leg), 0.4, 'logRope');
     b.walls.push(f[0], f[2], f[0], f[2]);
   }
   // cross braces between the legs, two tiers
@@ -1869,7 +1996,7 @@ function watchtower(L, b, R, lo, r) {
   const ex = [R.ux * (hu + 0.7), 0, R.uy * (hu + 0.7)];
   const ez = [-R.uy * (hv + 0.7), 0, R.ux * (hv + 0.7)];
   const mid = at(R, R.um, R.vm, deck);
-  box(m, mid, ex, [0, 0.15, 0], ez, 'floor', WHITE, 'floor');
+  box(L.low.w, mid, ex, [0, 0.15, 0], ez, 'floor', WHITE, 'floor');
   const rim = legs.map(([a, c]) => at(R, R.um + a * (hu + 0.6), R.vm + c * (hv + 0.6), deck + 0.15));
   for (let i = 0; i < 4; i++) {
     const a = rim[i];
@@ -1880,8 +2007,9 @@ function watchtower(L, b, R, lo, r) {
       const p = [a[0] + ((c[0] - a[0]) * s) / len, deck, a[2] + ((c[2] - a[2]) * s) / len];
       const out = norm2(p[0] - mid[0], p[2] - mid[2]);
       const t = [p[0] + out[0] * 0.2, deck + 1.2 + (s * 3.7) % 0.35, p[2] + out[1] * 0.2];
-      pole(m, p, t, 0.14, 'wood');
-      spike(m, t, [out[0] * 0.2, 0.98, out[1] * 0.2], 0.3, 0.14, 'woodLight');
+      // a sharpened stake, one long point
+      const tip = [t[0] + out[0] * 0.06, t[1] + 0.3, t[2] + out[1] * 0.06];
+      rod(m, p, tip, 0.14, 0, 4, 'wood');
     }
   }
   // a ladder up one side
@@ -1892,15 +2020,15 @@ function watchtower(L, b, R, lo, r) {
   const side = norm2(lb[0] - la[0], lb[2] - la[2]);
   const g = groundAt(lm[0] + out[0] * 1.2, lm[2] + out[1] * 1.2);
   for (const s of [-0.3, 0.3]) {
-    pole(m, [lm[0] + out[0] * 1.2 + side[0] * s, g - 0.2, lm[2] + out[1] * 1.2 + side[1] * s], [lm[0] + out[0] * 0.3 + side[0] * s, deck + 0.8, lm[2] + out[1] * 0.3 + side[1] * s], 0.08, 'wood');
+    pole(L.low.d, [lm[0] + out[0] * 1.2 + side[0] * s, g - 0.2, lm[2] + out[1] * 1.2 + side[1] * s], [lm[0] + out[0] * 0.3 + side[0] * s, deck + 0.8, lm[2] + out[1] * 0.3 + side[1] * s], 0.08, 'wood');
   }
   for (let z = g + 0.3; z < deck; z += 0.4) {
     const f = (z - g + 0.2) / (deck + 1 - g);
     const o = 1.2 - 0.9 * f;
-    beam(m, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
+    beam(L.low.d, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
   }
   // a flared roof of red hide on the legs
-  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, horns: false};
+  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, far: L.far, vfar: L.vfar, horns: false};
   const eave = legs.map(([a, c]) => at(R, R.um + a * (hu + 1.4), R.vm + c * (hv + 1.4), deck + 2.7));
   const tip = at(R, R.um, R.vm, deck + 5.2);
   const knee = legs.map(([a, c]) => at(R, R.um + a * (hu * 0.5), R.vm + c * (hv * 0.5), deck + 4));
@@ -1973,7 +2101,7 @@ function shelter(L, b, q, R, H, F) {
   b.walls = [];
   for (const [x, y] of posts) {
     const g = groundAt(x, y);
-    pole(L.low.t, [x, g - 0.3, y], [x, roofZ(R, x, y) + 0.1, y], 0.32, H.ribTile);
+    pole(L.low.w, [x, g - 0.3, y], [x, roofZ(R, x, y) + 0.1, y], 0.32, H.ribTile);
     b.walls.push(x, y, x, y);
   }
 }
@@ -2030,51 +2158,107 @@ function buildingAt(x, y) {
   return best;
 }
 
+// Houses are merged into chunks of SUPER metres, each cut into sub chunks of
+// SUB metres. Far away a chunk is one coarse mesh, beyond VFAR a coarser
+// one. Within NEAR metres its sub chunks show full walls and roofs, and
+// within DETAIL metres also the small things: clutter, window frames,
+// rafter ends, torches. HYST keeps a chunk from flipping at the edge.
+const SUPER = 120;
+const SUB = 60;
+const NEAR = 130;
+const VFAR = 330;
+const DETAIL = 45;
+const HYST = 15;
+// Beyond this the sun's shadow map has little room left; chunks this far
+// cast no shadows.
+const SHADOW = 100;
+// Insides show only this close to their house.
+const INSIDE = 45;
+
+/** Chunks: {far, vfar: meshes, box, close, wide, subs: [{mid, detail: meshes, box}]}. */
+export const CHUNKS = [];
+
 /**
- * Lists for both atlases and the flames.
+ * The lists of a sub chunk.
  * @return {!Object}
  */
-const lists = () => ({w: list(), t: list(), g: list(), d: list(), lit: list()});
-
-/** Meshes of small things, shown only near the hero: [mesh, x, y]. */
-const DETAIL = [];
-
-let MATS = null;
+const subLists = () => ({mid: list(), cast: list(), detail: list(), shadeless: list(), both: list(), wall: list(), far: list(), vfar: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
 
 /**
- * Turns lists into meshes in a group.
- * @param {!Object} l
- * @param {!THREE.Group} group
+ * Where a building's parts go: big pieces and lit panes (w, lit) to every
+ * distance, the bays of the walls (wall) near and far, roof patches (c) and
+ * beams, posts and trim (t) near, small things (d) only close by, and among
+ * them flames and things under the eaves (g, n) without shadows.
+ * @param {!Object} C Lists: mid, cast, both, wall, detail, shadeless.
+ * @return {!Object}
  */
-function addMeshes(l, group) {
-  for (const [m, mat, shadows] of [[l.w, MATS.walls, true], [l.t, MATS.things, true], [l.g, MATS.glow, false], [l.d, MATS.things, true], [l.lit, MATS.lit, false]]) {
-    const mesh = meshOf(m, mat, shadows);
-    if (mesh) {
-      group.add(mesh);
-    }
-    if (mesh && m === l.d) {
-      const c = mesh.geometry.boundingSphere.center;
-      DETAIL.push([mesh, c.x, c.z]);
-    }
+const target = C => ({w: C.both, wall: C.wall, c: C.cast, t: C.mid, g: C.shadeless, d: C.detail, n: C.shadeless, lit: C.both});
+
+/**
+ * Grows a box [x0, y0, x1, y1] round a building, with room to spare.
+ * @param {!Array<number>} box
+ * @param {!Object} b
+ */
+function grow(box, b) {
+  box[0] = Math.min(box[0], b.x0 - 5);
+  box[1] = Math.min(box[1], b.y0 - 5);
+  box[2] = Math.max(box[2], b.x1 + 5);
+  box[3] = Math.max(box[3], b.y1 + 5);
+}
+
+/**
+ * How far a point is from a box.
+ * @param {!Array<number>} box
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+const away = (box, x, y) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
+
+let MAT = null;
+
+/**
+ * Turns lists into a mesh of the house material, or an empty group if
+ * there is nothing in them.
+ * @param {!Array<!Object>} lists
+ * @param {boolean=} shadows
+ * @return {!THREE.Object3D}
+ */
+const meshOr = (lists, shadows = true) => meshOf(lists, MAT, shadows) || new THREE.Group();
+
+/**
+ * A mesh whose shadow comes only from its first lists, the walls and roof
+ * patches, and not from the beams, posts and trim after them.
+ * ponytail: needs Object3D.onBeforeShadow (three r163+); without it the
+ * whole mesh casts, which only costs triangles.
+ * @param {!Array<!Object>} casting
+ * @param {!Array<!Object>} rest
+ * @return {!THREE.Object3D}
+ */
+function shadowFirst(casting, rest) {
+  const mesh = meshOr([...casting, ...rest]);
+  if (!mesh.isMesh) {
+    return mesh;
   }
+  const n = casting.reduce((sum, m) => sum + m.n, 0);
+  const range = mesh.geometry.drawRange;
+  mesh.onBeforeShadow = () => (range.count = n);
+  mesh.onAfterShadow = () => (range.count = Infinity);
+  return mesh;
 }
 
 let smoke = null;
 let light = null;
 
 /**
- * Builds all houses into the scene, in chunks the camera can skip.
+ * Builds all houses into the scene, in chunks with a level of detail for
+ * every distance.
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
   const atlas = paintAtlases();
   useTiles(atlas.tile);
-  MATS = {
-    walls: tintedMaterial(atlas.walls),
-    things: tintedMaterial(atlas.things),
-    glow: new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, fog: true}),
-    lit: new THREE.MeshBasicMaterial({map: atlas.things, vertexColors: true, side: THREE.DoubleSide}),
-  };
+  MAT = tintedMaterial(atlas.map);
   fileRoads();
   for (const poi of ENTER) {
     const b = POIat(poi);
@@ -2083,7 +2267,8 @@ export function build(scene) {
     }
   }
   const r = rng(11);
-  const chunks = new Map();
+  const supers = new Map();
+  const opens = [];
   const group = new THREE.Group();
   for (const b of MAP.buildings) {
     b.x0 = b.y0 = Infinity;
@@ -2094,34 +2279,61 @@ export function build(scene) {
       b.y0 = Math.min(b.y0, b.p[i + 1]);
       b.y1 = Math.max(b.y1, b.p[i + 1]);
     }
-    let L;
-    if (b.enter) {
-      L = {low: lists(), up: lists()};
-      b.lists = L;
-    } else {
-      const k = Math.floor((b.x0 + b.x1) / 2 / 120) * 1000 + Math.floor((b.y0 + b.y1) / 2 / 120);
-      if (!chunks.has(k)) {
-        chunks.set(k, lists());
-      }
-      L = {low: chunks.get(k), up: chunks.get(k)};
+    const cx = (b.x0 + b.x1) / 2;
+    const cy = (b.y0 + b.y1) / 2;
+    const k = Math.floor(cx / SUPER) * 1000 + Math.floor(cy / SUPER);
+    if (!supers.has(k)) {
+      supers.set(k, {subs: new Map(), ups: [], box: [Infinity, Infinity, -Infinity, -Infinity]});
     }
+    const S = supers.get(k);
+    const j = Math.floor(cx / SUB) * 1000 + Math.floor(cy / SUB);
+    if (!S.subs.has(j)) {
+      S.subs.set(j, subLists());
+    }
+    const C = S.subs.get(j);
+    const low = target(C);
+    // the floors above of a house you can walk into hide while you are in
+    const up = b.enter ? {mid: list(), cast: list(), both: list(), wall: list(), detail: list(), shadeless: list()} : null;
+    const L = {low, up: up ? target(up) : low, far: C.far, vfar: C.vfar};
     building(L, b, r);
     fileHouse(b);
+    grow(S.box, b);
+    grow(C.box, b);
+    if (up) {
+      S.ups.push(up);
+      opens.push({b, up, S});
+    }
   }
-  for (const l of chunks.values()) {
-    addMeshes(l, group);
+  for (const S of supers.values()) {
+    const subs = [...S.subs.values()];
+    const chunk = {
+      far: meshOr([...subs.flatMap(C => [C.far, C.wall, C.both]), ...S.ups.flatMap(up => [up.wall, up.both])], false),
+      vfar: meshOr([...subs.flatMap(C => [C.vfar, C.both]), ...S.ups.map(up => up.both)], false),
+      box: S.box, close: false, wide: false, subs: [],
+    };
+    chunk.far.name = 'far';
+    chunk.vfar.name = 'vfar';
+    group.add(chunk.far, chunk.vfar);
+    for (const C of subs) {
+      const sub = {mid: shadowFirst([C.wall, C.both, C.cast], [C.mid]), detail: shadowFirst([C.detail], [C.shadeless]), box: C.box, close: false};
+      sub.mid.visible = sub.detail.visible = false;
+      sub.mid.name = 'mid';
+      sub.detail.name = 'detail';
+      group.add(sub.mid, sub.detail);
+      chunk.subs.push(sub);
+    }
+    CHUNKS.push(chunk);
+    S.chunk = chunk;
   }
-  for (const b of MAP.buildings.filter(b => b.enter)) {
-    const inner = lists();
-    furnish(inner, b, r);
-    const low = new THREE.Group();
-    const up = new THREE.Group();
-    addMeshes(b.lists.low, low);
-    addMeshes(inner, low);
-    addMeshes(b.lists.up, up);
-    group.add(low, up);
-    OPEN.push({b, up});
-    delete b.lists;
+  for (const {b, up, S} of opens) {
+    const inner = list();
+    furnish(target({mid: inner, cast: inner, both: inner, wall: inner, detail: inner, shadeless: inner}), b, r);
+    const o = {b, chunk: S.chunk, up: meshOr([up.mid, up.cast, up.wall, up.both, up.detail, up.shadeless]), inner: meshOr([inner]), hit: false};
+    o.up.visible = o.inner.visible = false;
+    o.up.name = 'up';
+    o.inner.name = 'inner';
+    group.add(o.up, o.inner);
+    OPEN.push(o);
   }
   scene.add(group);
   smoke = smokePuffs();
@@ -2130,9 +2342,9 @@ export function build(scene) {
   scene.add(light);
   // learn where the camera is, to lift the roof when it slips into a house
   smoke.onBeforeRender = (renderer, scene, camera) => eye.copy(camera.position);
-  let tris = 0;
-  group.traverse(o => o.isMesh && (tris += o.geometry.attributes.position.count / 3));
-  console.log(`houses: ${tris} triangles in ${group.children.length} groups`);
+  const tris = {};
+  group.traverse(o => o.isMesh && (tris[o.name] = (tris[o.name] || 0) + o.geometry.attributes.position.count / 3));
+  console.log(`houses: ${CHUNKS.length} chunks, triangles ${JSON.stringify(tris)}`);
 }
 
 /**
@@ -2184,13 +2396,30 @@ export function update(x, y) {
   const now = performance.now();
   clock += Math.min(0.1, (now - last) / 1000);
   last = now;
+  for (const c of CHUNKS) {
+    const d = away(c.box, x, y);
+    c.close = d < NEAR + (c.close ? HYST : 0);
+    c.wide = d > VFAR - (c.wide ? HYST : 0);
+    c.far.visible = !c.close && !c.wide;
+    c.vfar.visible = c.wide;
+    for (const sub of c.subs) {
+      const d = away(sub.box, x, y);
+      sub.close = c.close && d < DETAIL + (sub.close ? HYST : 0);
+      sub.mid.castShadow = d < SHADOW;
+      sub.mid.visible = c.close;
+      sub.detail.visible = sub.close;
+    }
+  }
   let inside = null;
   for (const o of OPEN) {
     const b = o.b;
-    const hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
+    o.hit = (x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
       (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < roofZ(b.R, eye.x, eye.z) + 0.4 && pip(eye.x, eye.z, b.p));
-    o.up.visible = !hit;
-    if (hit) {
+    o.up.visible = o.chunk.close && !o.hit;
+    o.inner.visible = away([b.x0, b.y0, b.x1, b.y1], x, y) < INSIDE;
+    // under its roof the inside lies in shade anyway
+    o.inner.castShadow = o.hit;
+    if (o.hit) {
       inside = b;
     }
   }
@@ -2200,12 +2429,7 @@ export function update(x, y) {
       light.position.set(inside.hearth[0], inside.hearth[1] + 1.5, inside.hearth[2]);
     }
   }
-  for (const [mesh, mx, my] of DETAIL) {
-    mesh.visible = Math.abs(mx - x) < 260 && Math.abs(my - y) < 260;
-  }
-  if (MATS) {
-    MATS.glow.color.setScalar(0.85 + Math.random() * 0.2);
-  }
+  flicker.value = 0.85 + Math.random() * 0.2;
   if (smoke) {
     // puffs only near the hero, the rest wait
     const pos = smoke.geometry.attributes.position;
@@ -2235,7 +2459,7 @@ export function update(x, y) {
  * @param {!THREE.Vector3} pos The camera, moved in place.
  */
 export function clampCamera(head, pos) {
-  for (const {b, up} of OPEN) {
+  for (const {b, hit} of OPEN) {
     const x0 = Math.min(head.x, pos.x);
     const x1 = Math.max(head.x, pos.x);
     const z0 = Math.min(head.z, pos.z);
@@ -2243,7 +2467,7 @@ export function clampCamera(head, pos) {
     if (x1 < b.x0 || x0 > b.x1 || z1 < b.y0 || z0 > b.y1 || !b.F) {
       continue;
     }
-    const top = up.visible ? b.top : b.F.base + b.F.sh;
+    const top = hit ? b.F.base + b.F.sh : b.top;
     const w = b.walls;
     let best = 1;
     for (let i = 0; i < w.length; i += 4) {
