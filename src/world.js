@@ -1078,6 +1078,8 @@ function terrain() {
 
 // -------------------------------------------------------------------- water
 
+// The light of the sun, coming from the south-west in the late afternoon.
+export const SUN = new THREE.Vector3(-0.62, 0.55, 0.56).normalize();
 const NOISE = paint.noiseTexture();
 const WATER_MAT = new THREE.ShaderMaterial({
   uniforms: THREE.UniformsUtils.merge([
@@ -1085,7 +1087,7 @@ const WATER_MAT = new THREE.ShaderMaterial({
     {
       time: {value: 0},
       ripples: {value: null},
-      sunDir: {value: new THREE.Vector3(-0.55, 0.72, 0.42).normalize()},
+      sunDir: {value: null},
       sunColor: {value: new THREE.Color('#fff0d0')},
       skyColor: {value: new THREE.Color('#a8c4dc')},
       deep: {value: new THREE.Color('#163f5e')},
@@ -1098,6 +1100,7 @@ const WATER_MAT = new THREE.ShaderMaterial({
   fog: true,
 });
 WATER_MAT.uniforms.ripples.value = paint.rippleTexture();
+WATER_MAT.uniforms.sunDir.value = SUN;
 
 // The water grid: one vertex every WS metres.
 const WS = 2;
@@ -1222,8 +1225,6 @@ function ditches(pos, depth, flow, index) {
 
 // ---------------------------------------------------------------------- sky
 
-// The light of the sun, coming from the south-west in the late afternoon.
-export const SUN = new THREE.Vector3(-0.55, 0.72, 0.42).normalize();
 const SKY_UNIFORMS = {
   top: {value: new THREE.Color('#2a63b8')},
   horizon: {value: new THREE.Color('#bcd4dc')},
