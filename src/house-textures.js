@@ -1406,6 +1406,40 @@ function shield(s, name, style) {
 }
 
 /**
+ * A window lit from inside: warm light, brightest low in the middle, and
+ * lead bars or the dark edge of a hole.
+ * @param {!Object} s
+ * @param {string} name
+ * @param {boolean} bars
+ */
+function litPane(s, name, bars) {
+  const [x, y, w, h] = place(s, name, 128, 192);
+  const {g} = s;
+  clip(s, [x, y, w, h]);
+  const glow = g.createRadialGradient(x + w / 2, y + h * 0.75, 4, x + w / 2, y + h * 0.6, h * 0.75);
+  glow.addColorStop(0, '#ffe8a0');
+  glow.addColorStop(0.45, '#f0a040');
+  glow.addColorStop(1, '#8a3a10');
+  g.fillStyle = glow;
+  g.fillRect(x, y, w, h);
+  // a shadow of something inside
+  g.fillStyle = 'rgba(80,30,8,0.45)';
+  g.beginPath();
+  g.ellipse(x + w * 0.3, y + h * 0.85, w * 0.22, h * 0.3, 0, 0, TAU);
+  g.fill();
+  if (bars) {
+    g.fillStyle = '#3a2410';
+    g.fillRect(x + w / 2 - 4, y, 8, h);
+    g.fillRect(x, y + h / 3 - 3, w, 7);
+    g.fillRect(x, y + (2 * h) / 3 - 3, w, 7);
+  }
+  g.strokeStyle = 'rgba(40,20,8,0.9)';
+  g.lineWidth = 14;
+  g.strokeRect(x, y, w, h);
+  done(s);
+}
+
+/**
  * A shop sign: a board in a dark frame with a painted picture.
  * @param {!Object} s
  * @param {string} name
@@ -1714,6 +1748,8 @@ function paintThings() {
   dabs(s, rect, 40, 3, 7, ['#2a4a18', '#5a8a30', '#4a7028'], 0.9);
   dabs(s, rect, 26, 3, 5, ['#e02818', '#f04030', '#ffd040', '#f0f0e0', '#c02060'], 1);
   done(s);
+  litPane(s, 'litPane', true);
+  litPane(s, 'litHole', false);
   sign(s, 'signMug', 'mug');
   sign(s, 'signMeat', 'meat');
   sign(s, 'signBread', 'bread');

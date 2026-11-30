@@ -895,6 +895,9 @@ function walls(L, b, q, R, H, F, front, r) {
         piece(out.w, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
         if (role === 'win' && !row.gable) {
           windowFrame(H, fam, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
+          if (tile !== 'winShut' && tile !== 'planksWin' && r() < 0.22) {
+            litPane(H, fam, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, mirror);
+          }
         }
         if (role === 'door') {
           doorFrame(H, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
@@ -995,6 +998,35 @@ function windowFrame(H, fam, A, dir, nrm, off, c0, c1, z0, sh) {
   box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
   // flowers spilling over the edge
   quadT(H.d, p(sm - hw, 0.39, zb - 0.1), p(sm + hw, 0.39, zb - 0.1), p(sm + hw, 0.41, zb + 0.16), p(sm - hw, 0.41, zb + 0.16), 'flowers');
+}
+
+/**
+ * Lays a pane of warm light over a painted window, as if a fire burned
+ * inside.
+ * @param {!Object} H
+ * @param {string} fam
+ * @param {!Array<number>} A
+ * @param {!Array<number>} dir
+ * @param {!Array<number>} nrm
+ * @param {number} off
+ * @param {number} c0
+ * @param {number} c1
+ * @param {number} z0
+ * @param {number} sh
+ * @param {boolean} mirror
+ */
+function litPane(H, fam, A, dir, nrm, off, c0, c1, z0, sh, mirror) {
+  const [wf, f0, f1] = PANES[fam] || PANES.fach;
+  if (fam === 'stone' && H.slits) {
+    return;
+  }
+  const sm = (c0 + c1) / 2;
+  const hw = (c1 - c0) * (wf - 0.03);
+  const zb = z0 + sh * (f0 + 0.015);
+  const zt = z0 + sh * (f1 - 0.015);
+  const p = (s, h) => [A[0] + dir[0] * s + nrm[0] * (off + 0.02), h, A[1] + dir[1] * s + nrm[1] * (off + 0.02)];
+  const a = mirror ? 1 : 0;
+  quadT(H.lit, p(sm - hw, zb), p(sm + hw, zb), p(sm + hw, zt), p(sm - hw, zt), fam === 'adobe' ? 'litHole' : 'litPane', WHITE, 1, [a, 0, 1 - a, 1]);
 }
 
 /**
@@ -1600,6 +1632,7 @@ function building(L, b, r) {
   }
   const H = styleOf(b, r);
   H.d = b.enter ? L.up.t : L.low.d;
+  H.lit = L.low.lit;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
   const top = Math.max(base + 2.4, hi + b.h);
   const n = b.k === 't' ? Math.round((top - base) / 3.5) : clamp(Math.round((top - base) / 3), 1, 4);
@@ -1866,7 +1899,7 @@ function buildingAt(x, y) {
  * Lists for both atlases and the flames.
  * @return {!Object}
  */
-const lists = () => ({w: list(), t: list(), g: list(), d: list()});
+const lists = () => ({w: list(), t: list(), g: list(), d: list(), lit: list()});
 
 /** Meshes of small things, shown only near the hero: [mesh, x, y]. */
 const DETAIL = [];
@@ -1879,7 +1912,7 @@ let MATS = null;
  * @param {!THREE.Group} group
  */
 function addMeshes(l, group) {
-  for (const [m, mat, shadows] of [[l.w, MATS.walls, true], [l.t, MATS.things, true], [l.g, MATS.glow, false], [l.d, MATS.things, true]]) {
+  for (const [m, mat, shadows] of [[l.w, MATS.walls, true], [l.t, MATS.things, true], [l.g, MATS.glow, false], [l.d, MATS.things, true], [l.lit, MATS.lit, false]]) {
     const mesh = meshOf(m, mat, shadows);
     if (mesh) {
       group.add(mesh);
@@ -1905,6 +1938,7 @@ export function build(scene) {
     walls: tintedMaterial(atlas.walls),
     things: tintedMaterial(atlas.things),
     glow: new THREE.MeshBasicMaterial({vertexColors: true, side: THREE.DoubleSide, fog: true}),
+    lit: new THREE.MeshBasicMaterial({map: atlas.things, vertexColors: true, side: THREE.DoubleSide}),
   };
   fileRoads();
   for (const poi of ENTER) {
