@@ -62,14 +62,47 @@ function file(grid, k, v) {
   grid.get(k).push(v);
 }
 
+/**
+ * Whether one can stand at a point: not in a house, not in a pond unless on
+ * a bridge or the dock.
+ * @param {number} x
+ * @param {number} y
+ * @return {boolean}
+ */
+function walkable(x, y) {
+  const [px, py] = pushOut(x, y, 0.3);
+  if (Math.abs(px - x) + Math.abs(py - y) > 1e-3) {
+    return false;
+  }
+  return !inWater(x, y) || standAt(x, y) - groundAt(x, y) > 0.1;
+}
+
+/**
+ * Whether a road between two nodes can be walked all along (some footpaths
+ * of the map cut through houses as they are drawn here).
+ * @param {number} a
+ * @param {number} b
+ * @return {boolean}
+ */
+function open(a, b) {
+  const [ax, ay, bx, by] = [NODES[a * 2], NODES[a * 2 + 1], NODES[b * 2], NODES[b * 2 + 1]];
+  const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2);
+  for (let i = 0; i <= n; i++) {
+    if (!walkable(ax + ((bx - ax) * i) / n, ay + ((by - ay) * i) / n)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /** Links the road nodes and files them and the edges in grids. */
 function buildRoads() {
-  for (let n = 0; n < COUNT; n++) {
-    file(NODE_GRID, cell(Math.floor(NODES[n * 2] / CELL), Math.floor(NODES[n * 2 + 1] / CELL)), n);
-  }
   const E = MAP.edges;
   for (let i = 0; i < E.length; i += 4) {
     const [a, b, , w] = [E[i], E[i + 1], E[i + 2], E[i + 3]];
+    if (!open(a, b)) {
+      continue;
+    }
     LINKS[a].push(b, w);
     LINKS[b].push(a, w);
     const x0 = Math.floor(Math.min(NODES[a * 2], NODES[b * 2]) / CELL);
@@ -80,6 +113,12 @@ function buildRoads() {
       for (let iy = y0; iy <= y1; iy++) {
         file(EDGE_GRID, cell(ix, iy), i);
       }
+    }
+  }
+  // only nodes one can walk on from
+  for (let n = 0; n < COUNT; n++) {
+    if (LINKS[n].length) {
+      file(NODE_GRID, cell(Math.floor(NODES[n * 2] / CELL), Math.floor(NODES[n * 2 + 1] / CELL)), n);
     }
   }
 }
@@ -332,7 +371,8 @@ function route(a, tx, ty) {
     }
     const len = Math.hypot(nx, ny) || 1;
     const off = a.side * Math.max(0, Math.min(2.5, w / 2 - 0.7));
-    pts.push(x + (nx / len) * off, y + (ny / len) * off);
+    const [sx, sy] = [x + (nx / len) * off, y + (ny / len) * off];
+    pts.push(...(walkable(sx, sy) ? [sx, sy] : [x, y]));
   }
   pts.push(tx, ty);
   a.path = pts;
@@ -389,7 +429,7 @@ let PILES = [];
 // Gates: where a guard stands and which way he looks.
 const GATES = [];
 // Seats on benches by the club and the church, and at the camp fire.
-const SEATS = {club: [], church: [], camp: []};
+const SEATS = {club: [], inn: [], church: [], camp: []};
 // Tag playgrounds: the area and free points in it.
 const PLAYS = {};
 // The wheat field: free points in it.
@@ -480,7 +520,8 @@ function survey() {
     const r = nearestRoad(x, y);
     const d = Math.hypot(r.x - x, r.y - y) || 1;
     const [dx, dy] = [(r.x - x) / d, (r.y - y) / d];
-    const [vx, vy] = freeSpot(x - dx * 1.9, y - dy * 1.9, 0.4);
+    // behind the counter, beside the stock (the stall's +x is (dy, -dx))
+    const [vx, vy] = [x - dx * 0.25 - dy * 0.6, y - dy * 0.25 + dx * 0.6];
     STALLS.push({x: vx, y: vy, face: Math.atan2(dx, dy), cx: x + dx * 2.3, cy: y + dy * 2.3, back: Math.atan2(-dx, -dy)});
   }
   const camp = CAMPS.slice().sort((p, q) => Math.hypot(p[0] - SQUARE[0], p[1] - SQUARE[1]) - Math.hypot(q[0] - SQUARE[0], q[1] - SQUARE[1]))[0];
@@ -625,6 +666,11 @@ function furniture(m, kind, x, y, ux, uy, seats) {
       seats.push(seat(p(s, t, 0), nx * out, ny * out));
     }
   }
+  if (kind === 'table') {
+    // fill the benches face to face
+    const [a, b, c, d] = seats.splice(-4);
+    seats.push(a, c, b, d);
+  }
   if (kind === 'bench') {
     for (const z of [0.68, 0.84]) {
       beam(m, p(-half, -0.18, z), p(half, -0.18, z), 0.1, wood);
@@ -644,8 +690,10 @@ function furniture(m, kind, x, y, ux, uy, seats) {
     beam(m, p(s, -0.2, 0), p(s, 0.2, 0.74), 0.04, iron);
     beam(m, p(s, 0.2, 0), p(s, -0.2, 0.74), 0.04, iron);
   }
-  for (const s of [-0.7, 0, 0.7]) {
-    fileTrunk(x + ux * s, y + uy * s, 0.45);
+  for (const s of [-0.8, 0, 0.8]) {
+    for (const t of [-0.62, 0, 0.62]) {
+      fileTrunk(x + ux * s + nx * t, y + uy * s + ny * t, 0.4);
+    }
   }
 }
 
@@ -661,8 +709,8 @@ function seat(at, fx, fy) {
 }
 
 /**
- * Sets out the beer table by the club, the bench by the church and a log at
- * the camp fire.
+ * Sets out beer tables by the club and the Grüner Baum, the bench by the
+ * church and a log at the camp fire.
  * @param {!THREE.Scene} scene
  */
 function furnish(scene) {
@@ -670,6 +718,9 @@ function furnish(scene) {
   const club = spotFor('club');
   const [tx, ty] = freeSpot(club.x + club.ux * 3, club.y + club.uy * 3, 1.5);
   furniture(m, 'table', tx, ty, club.ux, club.uy, SEATS.club);
+  const inn = spotFor('inn');
+  const [ix, iy] = freeSpot(inn.x - inn.ux * 4 + Math.sin(inn.face) * 0.6, inn.y - inn.uy * 4 + Math.cos(inn.face) * 0.6, 1.5);
+  furniture(m, 'table', ix, iy, inn.ux, inn.uy, SEATS.inn);
   const church = spotFor('church');
   const [bx, by] = freeSpot(church.x - church.ux * 6, church.y - church.uy * 6, 1.1);
   // the back to the church, looking at the road
@@ -856,6 +907,7 @@ function setPost(a, post) {
     post = {x, y, face: rand() * TAU, act: '', hold: null};
   }
   a.post = post;
+  a.fixed = ['vendor', 'seat', 'fish', 'guard', 'camp'].includes(a.def.job);
   a.x = post.x;
   a.y = post.y;
   a.face = post.face;
@@ -1155,8 +1207,8 @@ function step(a, dt) {
  * @param {!Array<!Object>} npcs
  */
 function avoid(a, close, me, npcs) {
-  // seated, working and guarding people stay put
-  if (a.mode === 'stay' && a.act && a.act !== 'mug' && a.act !== 'basket') {
+  // seated, working, selling and guarding people stay put
+  if (a.mode === 'stay' && (a.fixed || (a.act && a.act !== 'mug' && a.act !== 'basket'))) {
     return;
   }
   for (const o of close) {
@@ -1169,9 +1221,6 @@ function avoid(a, close, me, npcs) {
   }
   // step aside for the hero
   shove(a, me.x, me.y, 1.25, 1);
-  if (a.mode === 'walk' || a.play) {
-    [a.x, a.y] = pushOut(a.x, a.y, 0.35);
-  }
 }
 
 /**
@@ -1244,7 +1293,7 @@ function playTag(a, dt) {
     if (!a.goal || a.fleeing !== it || Math.hypot(a.goal[0] - a.x, a.goal[1] - a.y) < 1) {
       let best = null;
       for (let i = 0; i < 6; i++) {
-        const q = pick(p.pts);
+        const q = reachable(a, p.pts);
         if (!best || Math.hypot(q[0] - it.x, q[1] - it.y) > Math.hypot(best[0] - it.x, best[1] - it.y)) {
           best = q;
         }
@@ -1257,7 +1306,7 @@ function playTag(a, dt) {
   }
   a.fleeing = null;
   if (!a.goal || Math.hypot(a.goal[0] - a.x, a.goal[1] - a.y) < 0.5) {
-    a.goal = pick(p.pts);
+    a.goal = reachable(a, p.pts);
     a.left = rand() * 3;
     if (rand() < 0.3) {
       a.act = 'cheer';
@@ -1266,6 +1315,22 @@ function playTag(a, dt) {
     return;
   }
   run(a, a.goal[0], a.goal[1], 1.4, dt);
+}
+
+/**
+ * A point a kid can run to straight, or any if none of a few tried is.
+ * @param {!Object} a
+ * @param {!Array<!Array<number>>} pts
+ * @return {!Array<number>}
+ */
+function reachable(a, pts) {
+  for (let i = 0; i < 5; i++) {
+    const q = pick(pts);
+    if (clear(a.x, a.y, q[0], q[1])) {
+      return q;
+    }
+  }
+  return pick(pts);
 }
 
 /**
@@ -1290,7 +1355,7 @@ function run(a, x, y, pace, dt) {
     a.x = nx;
     a.y = ny;
   } else {
-    a.goal = pick(a.play.pts);
+    a.goal = reachable(a, a.play.pts);
   }
   a.speed = pace;
   turn(a, Math.atan2(dx, dy), dt);
@@ -1540,6 +1605,8 @@ function draw(a, dt, camera) {
     return;
   }
   lod(m, Math.hypot(a.x - camera.position.x, a.y - camera.position.z));
+  // the sun's shadow map only reaches so far round the hero
+  m.mesh.castShadow = a.dist < 60;
   m.root.position.set(a.x, standAt(a.x, a.y), a.y);
   m.root.rotation.y = a.face;
   m.act = a.waveT > 0 ? (a.def.group === 'kid' ? 'cheer' : 'wave') : a.act;
@@ -1569,6 +1636,11 @@ export function update(dt) {
   }
   for (const a of close) {
     avoid(a, close, me, wow.npcs);
+  }
+  for (const a of agents) {
+    if (a.dist < SHOW && (a.mode === 'walk' || a.play)) {
+      [a.x, a.y] = pushOut(a.x, a.y, 0.35);
+    }
   }
   helloGap -= dt;
   startChats(close);

@@ -42,6 +42,9 @@ const VILLAGE = [
   'kindergarten', 'schreinerei', 'club', 'dentist', 'linsner', 'market', 'market', 'lavite', 'cemetery', 'drinks',
 ];
 
+// The middle of the village.
+const CENTRE = ['church', 'townhall', 'market', 'market', 'adler', 'inn', 'maras', 'schreinerei', 'bank', 'dentist', 'linsner'];
+
 // Everybody. name and title make the plate (no name: the title alone, in
 // the plate's name line); group picks what they say (see ambient-talk.js);
 // job and its fields what they do:
@@ -49,8 +52,8 @@ const VILLAGE = [
 //   (with homeHold and homeAct there);
 // - vendor: stand behind market stall `stall`;
 // - stand: stay at a POI's door (`at`), doing act with hold;
-// - seat: sit at the beer table by the club, the bench by the church or the
-//   camp fire;
+// - seat: sit at the beer table by the club or the Grüner Baum, the bench
+//   by the church or the camp fire;
 // - haul: work at `from` (a woodpile or a POI) with tool and work act, carry
 //   load to one of `to`, and again;
 // - guard: stand by village gate `gate`; patrol: walk between gates;
@@ -69,8 +72,8 @@ export const CAST = [
     says: ['Mechanic Monkeys: mir richten alles. Sogar Wagenräder.', 'Wer hat scho\' wieder sein Karren in Graben g\'fahren?', 'Des quietscht? Des muss so.']},
   {name: 'Josef', title: 'Schwallclub', look: 'josef', group: 'club', job: 'stroll', home: 'schreinerei', homeHold: 'hammer', homeAct: 'hammer', places: ['club', 'club', 'adler', 'linsner'],
     says: ['Wer misst, misst Mist. I mess zweimal.', 'Des Holz is guat, des wird a schöner Tisch.', 'Eiche hält ewig.']},
-  {title: 'Schwallclub', look: 'man3', group: 'club', job: 'seat', seat: 'club', hold: 'mug'},
-  {title: 'Schwallclub', look: 'man2', group: 'club', job: 'seat', seat: 'club', hold: 'mug'},
+  {name: 'Stammgast', title: 'Schwallclub', look: 'man3', group: 'club', job: 'seat', seat: 'club', hold: 'mug'},
+  {name: 'Stammgast', title: 'Schwallclub', look: 'man2', group: 'club', job: 'seat', seat: 'club', hold: 'mug'},
 
   // the cast from the village
   {name: 'Doris', look: 'doris', group: 'villager', job: 'stroll', home: 'schul22', places: ['bakery', 'church', 'butcher', 'market', 'cemetery'], hold: 'basket',
@@ -93,6 +96,17 @@ export const CAST = [
   {title: 'Dorfbewohnerin', look: 'woman4', group: 'villager', job: 'stroll', places: VILLAGE, hold: 'bread'},
   {title: 'Dorfbewohner', look: 'man1', group: 'villager', job: 'stroll', places: VILLAGE},
   {title: 'Dorfbewohnerin', look: 'woman2', group: 'villager', job: 'stroll', places: VILLAGE, hold: 'basket'},
+  {title: 'Dorfbewohner', look: 'man2', group: 'villager', job: 'stroll', places: CENTRE},
+  {title: 'Dorfbewohnerin', look: 'woman4', group: 'villager', job: 'stroll', places: CENTRE, hold: 'basket'},
+  {title: 'Dorfbewohner', look: 'man3', group: 'villager', job: 'stroll', places: CENTRE},
+  {title: 'Dorfbewohnerin', look: 'woman1', group: 'villager', job: 'stroll', places: CENTRE, hold: 'bread'},
+  {title: 'Dorfbewohnerin', look: 'woman2', group: 'villager', job: 'stroll', places: ['market', 'market', 'church', 'bakery'], hold: 'basket'},
+  {title: 'Dorfbewohner', look: 'man1', group: 'villager', job: 'stroll', places: ['market', 'market', 'adler', 'inn']},
+  {title: 'Dorfbewohner', look: 'man3', group: 'villager', job: 'stand', at: 'adler', act: 'mug', hold: 'mug'},
+  {title: 'Dorfbewohner', look: 'man4', group: 'villager', job: 'stand', at: 'adler', act: ''},
+  {title: 'Gast', look: 'man1', group: 'villager', job: 'seat', seat: 'inn', hold: 'mug'},
+  {title: 'Gast', look: 'woman2', group: 'villager', job: 'seat', seat: 'inn', hold: 'mug'},
+  {title: 'Gast', look: 'man2', group: 'villager', job: 'seat', seat: 'inn', hold: 'mug'},
   {title: 'Dorfbewohner', look: 'man4', group: 'villager', job: 'seat', seat: 'church'},
   {title: 'Dorfbewohnerin', look: 'woman3', group: 'villager', job: 'seat', seat: 'church'},
   {title: 'Dorfbewohnerin', look: 'woman1', group: 'villager', job: 'stand', at: 'bakery', act: '', hold: 'bread'},

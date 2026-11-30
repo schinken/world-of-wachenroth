@@ -2764,19 +2764,18 @@ function act(m, dt, still) {
     case 'guard':
       pose(m, GUARD, k);
       return;
-    case 'mug': {
-      // a long pull every few seconds
-      const sip = clamp01(Math.sin(((t % 7) / 7) * TAU) * 3 - 2.2);
-      pose(m, MUG, k);
-      pose(m, [['armR', 'x', -0.75], ['armR', 'z', 0.25], ['foreR', 'x', -2.4], ['head', 'x', -0.35]], k * sip);
+    case 'mug':
+      sip(m, k, t);
       return;
-    }
     case 'toast':
       pose(m, [['armR', 'x', -1.3], ['armR', 'z', 0.3], ['foreR', 'x', -0.3], ['head', 'x', -0.2]], k);
       return;
     case 'sit':
       pose(m, SIT, k);
       m.b.hips.position.y -= (m.seat ?? 0.45) * k;
+      if (m.held && m.held.name === 'mug') {
+        sip(m, k, t);
+      }
       return;
     case 'chop':
       // swing an axe down onto the block, again and again
@@ -2816,6 +2815,18 @@ function act(m, dt, still) {
       return;
     }
   }
+}
+
+/**
+ * Holds a Seidla, with a long pull every few seconds.
+ * @param {!Object} m
+ * @param {number} k
+ * @param {number} t Seconds into the act.
+ */
+function sip(m, k, t) {
+  const pull = clamp01(Math.sin(((t % 7) / 7) * TAU) * 3 - 2.2);
+  pose(m, MUG, k);
+  pose(m, [['armR', 'x', -0.75], ['armR', 'z', 0.25], ['foreR', 'x', -2.4], ['head', 'x', -0.35]], k * pull);
 }
 
 /**
