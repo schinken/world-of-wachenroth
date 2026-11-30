@@ -1030,7 +1030,7 @@ function skeleton(b, seed, size) {
  * @param {!Array<number>} e
  * @param {number} r
  */
-function stake(b, a, e, r) {
+function stake(b, a, e, r, bone = false) {
   const d = [e[0] - a[0], e[1] - a[1], e[2] - a[2]];
   const len = Math.hypot(...d);
   const t = 1 - (r * 3) / len;
@@ -1038,6 +1038,11 @@ function stake(b, a, e, r) {
   const tip = 1 - (r * 1.1) / len;
   const cap = [a[0] + d[0] * tip, a[1] + d[1] * tip, a[2] + d[2] * tip];
   log(b, a, mid, r, r * 0.95, T.PALE, WHITE, 6, null);
+  if (bone) {
+    // a pale point carved like a tusk
+    sweep(b, [mid, [e[0] + d[0] * 0.08, e[1] + d[1] * 0.08 + r, e[2] + d[2] * 0.08]], [r * 0.95, 0.004], 6, T.TUSK);
+    return;
+  }
   sweep(b, [mid, cap], [r * 0.95, r * 0.38], 6, T.PALE, tint('#fff0d8', 1.15));
   sweep(b, [cap, e], [r * 0.4, 0.004], 5, T.IRON);
 }
@@ -1520,26 +1525,34 @@ function tiki(b, f, seed) {
  * @param {!Object} b
  * @param {number} seed
  */
-function lanternPost(b, seed) {
+function lanternPost(b, seed, spooky = false) {
   const r = rng(seed);
   const h = 3.2;
+  if (spooky) {
+    // a dark iron lamp post with a cold purple light
+    lathe(b, new THREE.Matrix4(), [[0.18, -0.2], [0.16, 0.3], [0.07, 0.45], [0.06, h - 0.9], [0.09, h - 0.8]], 6, T.IRON);
+    lantern(b, at(0, h - 0.8, 0, 0.4), '#c070ff');
+    sweep(b, [[0, h - 0.18, 0], [0, h + 0.25, 0]], [0.04, 0.002], 4, T.IRON);
+    return;
+  }
   log(b, [0, -0.3, 0], [0.08, h, 0], 0.1, 0.08);
   beam(b, [0.0, h - 0.2, 0], [1.0, h - 0.15, 0], 0.09, 0.09, T.BOARD);
   beam(b, [0.05, h - 0.95, 0], [0.6, h - 0.2, 0], 0.07, 0.07, T.BOARD);
   lashing(b, [0.06, h - 0.2, 0], 0.09);
   const lx = 0.85;
   rope(b, [lx, h - 0.15, 0], [lx, h - 0.55, 0], 0, 0.02);
-  lantern(b, at(lx, h - 1.05, 0, r()));
+  lantern(b, at(lx, h - 1.05, 0, r()), '#ffd080');
 }
 
 /**
  * A small iron lantern with glowing panes, its feet at the origin.
  * @param {!Object} b
  * @param {!THREE.Matrix4} m
+ * @param {string=} light Colour of the light.
  */
-function lantern(b, m) {
+function lantern(b, m, light = '#ffd080') {
   const l = bag();
-  box(l, at(0, 0.06, 0), 0.24, 0.32, 0.24, T.BRASS, tint('#ffd080'), 1.6);
+  box(l, at(0, 0.06, 0), 0.24, 0.32, 0.24, T.BRASS, tint(light), 1.6);
   box(l, new THREE.Matrix4(), 0.3, 0.07, 0.3, T.IRON);
   for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
     box(l, at(x * 0.13, 0.05, z * 0.13), 0.04, 0.36, 0.04, T.IRON);
@@ -1869,7 +1882,8 @@ function roost(b, seed) {
  */
 function fencePost(b, seed) {
   const r = rng(seed);
-  log(b, [0, -0.3, 0], [(r() - 0.5) * 0.12, 1.25 + r() * 0.3, (r() - 0.5) * 0.12], 0.09, 0.075, T.BARK, WHITE, 5);
+  log(b, [0, -0.3, 0], [(r() - 0.5) * 0.08, 1.15 + r() * 0.2, (r() - 0.5) * 0.08], 0.13, 0.11, T.PALE, WHITE, 6);
+  sweep(b, [[0, 1.2, 0], [0, 1.4, 0]], [0.11, 0.02], 6, T.PALE);
 }
 
 /**
@@ -1955,7 +1969,7 @@ const KINDS = [
   ['dummy', 2],
   ['torch', 3],
   ['tiki', 3],
-  ['lanternPost', 2],
+  ['lanternPost', 3],
   ['well', 1],
   ['stall', 4],
   ['mushrooms', 4],
@@ -1975,6 +1989,8 @@ const KINDS = [
   ['hideWall', 3],
   ['tusks', 6],
   ['bannerLine', 2],
+  ['pavilion', 3],
+  ['grave', 3],
 ];
 
 const TEMPLATES = new Map();
@@ -2058,7 +2074,7 @@ function template(name, v) {
       tiki(b, f, seed);
       break;
     case 'lanternPost':
-      lanternPost(b, seed);
+      lanternPost(b, seed, v === 2);
       break;
     case 'well':
       well(b);
@@ -2113,6 +2129,12 @@ function template(name, v) {
       break;
     case 'bannerLine':
       bannerLine(b, 8 + v * 4);
+      break;
+    case 'pavilion':
+      pavilion(b, seed);
+      break;
+    case 'grave':
+      grave(b, v);
       break;
     case 'sacks':
       for (let k = 0; k < 2 + v; k++) {
@@ -2855,6 +2877,8 @@ function camp(cx, cy, seed, banners) {
     ['torch', 0, 0.3, 4.6],
     ['torch', 1, 0.3, 4.6],
     ['bale', 0, 0.8, 11],
+    ['pavilion', seed % 3, 3.2, 10],
+    ['pavilion', (seed + 1) % 3, 3.2, 11],
   ];
   for (const [name, v, rad, d] of extras) {
     for (let tries = 0; tries < 6; tries++) {
@@ -2863,7 +2887,10 @@ function camp(cx, cy, seed, banners) {
       const y = cy + Math.sin(a) * d;
       if (free(x, y, rad, 1)) {
         place(name, v, x, y, name === 'dummy' || name === 'weaponRack' ? facing(cx - x, cy - y) : r() * TAU);
-        claim(x, y, rad, rad > 0.4);
+        claim(x, y, rad, rad > 0.4 && name !== 'pavilion');
+        if (name === 'pavilion') {
+          fileTrunk(x, y, 0.15);
+        }
         break;
       }
     }
@@ -3000,17 +3027,25 @@ function market() {
   let wells = 0;
   let lines = 0;
   for (const [x, y] of spots) {
-    if (stalls < 5 && free(x, y, 2.2, 0.4)) {
+    if (stalls < 5 && free(x, y, 3, 0.4)) {
       const t = nearestRoad(x, y);
       place('stall', stalls % 4, x, y, facing(t[0] - x, t[1] - y));
-      claim(x, y, 2.2, true);
+      claim(x, y, 3);
+      fileTrunk(x, y, 1.6);
       stalls++;
       continue;
     }
-    if (lines < 2 && stalls >= 2 && free(x, y, 1.2, 0.3)) {
-      const t = nearestRoad(x, y);
-      place('bannerLine', 1, x, y, along(t[0] - x, t[1] - y) + Math.PI / 2);
-      claim(x, y, 1.2);
+    const t = nearestRoad(x, y);
+    const len = Math.hypot(t[0] - x, t[1] - y) || 1;
+    // along the road: the line runs parallel to it
+    const [ax, ay] = [-(t[1] - y) / len, (t[0] - x) / len];
+    if (lines < 2 && stalls >= 2 && free(x, y, 1, 0.3) && free(x + ax * 6, y + ay * 6, 0.5, 0.3) && free(x - ax * 6, y - ay * 6, 0.5, 0.3)) {
+      place('bannerLine', 1, x, y, along(ax, ay));
+      for (let s = -6; s <= 6; s += 2) {
+        claim(x + ax * s, y + ay * s, 0.6);
+      }
+      fileTrunk(x + ax * 6, y + ay * 6, 0.2);
+      fileTrunk(x - ax * 6, y - ay * 6, 0.2);
       lines++;
       continue;
     }
@@ -3163,8 +3198,8 @@ function fences(r) {
       const dx = road.p[i + 2] - road.p[i];
       const dy = road.p[i + 3] - road.p[i + 1];
       const len = Math.hypot(dx, dy);
-      for (let s = 0; s < len; s += 4.5) {
-        walked += 4.5;
+      for (let s = 0; s < len; s += 3) {
+        walked += 3;
         if (walked > stretch) {
           walked = 0;
           on = !on;
@@ -3179,14 +3214,22 @@ function fences(r) {
           prev = null;
           continue;
         }
-        const v = Math.floor(r() * 4);
-        place('fencePost', v, x, y, r() * TAU);
-        claim(x, y, 0.2);
         const g = groundAt(x, y);
-        if (prev && Math.hypot(prev[0] - x, prev[2] - y) < 6) {
-          rope(chunk(x, y).b, prev, [x, g + 1.05, y], 0.25, 0.03);
+        if (!prev && r() < 0.3 && free(x + nx * side * 0.5, y + ny * side * 0.5, 0.3, 0.6)) {
+          // a lantern on a post where the fence starts
+          place('lanternPost', 0, x + nx * side * 0.5, y + ny * side * 0.5, along(-nx * side, -ny * side));
+          fileTrunk(x + nx * side * 0.5, y + ny * side * 0.5, 0.15);
         }
-        prev = [x, g + 1.05, y];
+        place('fencePost', Math.floor(r() * 4), x, y, r() * TAU);
+        claim(x, y, 0.2);
+        fileTrunk(x, y, 0.15);
+        if (prev && Math.hypot(prev[0] - x, prev[2] - y) < 4.5) {
+          const c = chunk(x, y).b;
+          for (const h of [0.45, 0.95]) {
+            beam(c, [prev[0], prev[1] + h + (r() - 0.5) * 0.08, prev[2]], [x, g + h + (r() - 0.5) * 0.08, y], 0.1, 0.17, T.PALE, tint('#ffffff', 0.85 + r() * 0.25));
+          }
+        }
+        prev = [x, g, y];
       }
     }
   }
@@ -3488,6 +3531,7 @@ export function build(scene) {
   roostTower();
   signposts();
   lanterns(r);
+  cemetery(r);
   yards(r);
   fences(r);
   wilds(r);
@@ -3552,16 +3596,19 @@ export function lineup(scene) {
  */
 function spikeRow(b, len, seed) {
   const r = rng(seed);
-  const n = Math.max(2, Math.round(len / 0.42));
+  const n = Math.max(2, Math.round(len / 0.36));
   for (let k = 0; k <= n; k++) {
     const x = -len / 2 + (k / n) * len;
-    const h = (k % 3 === 0 ? 2.5 : 2.0) + r() * 0.35;
-    stake(b, [x, -0.3, (r() - 0.5) * 0.08], [x + (r() - 0.5) * 0.12, h, (r() - 0.5) * 0.2], 0.17 + r() * 0.03);
+    const h = (k % 4 === 0 ? 2.7 : 2.1) + r() * 0.35;
+    const lean = 0.1 + r() * 0.12;
+    stake(b, [x, -0.3, 0], [x + (r() - 0.5) * 0.1, h, lean], 0.19 + r() * 0.03, k % 4 === 0);
   }
-  for (const y of [0.55, 1.45]) {
-    for (const z of [-0.19, 0.19]) {
-      log(b, [-len / 2 - 0.1, y, z], [len / 2 + 0.1, y + 0.03, z], 0.04, 0.04, T.ROPE, WHITE, 4, null);
-    }
+  for (const y of [0.6, 1.5]) {
+    log(b, [-len / 2 - 0.1, y, 0.24], [len / 2 + 0.1, y + 0.03, 0.24], 0.045, 0.045, T.ROPE, WHITE, 4, null);
+  }
+  // bone spikes jutting out at the foot
+  for (let x = -len / 2 + 0.6; x < len / 2; x += 1.4 + r()) {
+    sweep(b, [[x, 0.6, 0.15], [x + (r() - 0.5) * 0.3, 1.1, 1.0 + r() * 0.3]], [0.09, 0.004], 5, T.TUSK);
   }
 }
 
@@ -3716,3 +3763,93 @@ function smokeMesh(feet) {
 
 // Where campfires burn, for the smoke.
 const SMOKE = [];
+
+/**
+ * A sunshade of red hide on a pole: a round canopy on ribs whose ends
+ * stick out as spikes.
+ * @param {!Object} b
+ * @param {number} seed
+ */
+function pavilion(b, seed) {
+  const r = rng(seed);
+  const R = 2.4 + r() * 0.5;
+  const h = 2.9;
+  log(b, [0, -0.3, 0], [0, h + 0.7, 0], 0.11, 0.09, T.PALE);
+  lathe(b, at(0, h, 0), [[R, -0.35], [R * 0.85, -0.1], [R * 0.5, 0.35], [0.15, 0.6], [0.05, 0.7]], 10, T.RED_HIDE);
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * TAU;
+    const c = Math.cos(a);
+    const s2 = Math.sin(a);
+    // a rib along the canopy, out past its edge into a spike
+    sweep(b, [[c * 0.15, h + 0.62, s2 * 0.15], [c * R * 0.5, h + 0.4, s2 * R * 0.5], [c * R * 0.86, h - 0.1, s2 * R * 0.86], [c * (R + 0.45), h - 0.32, s2 * (R + 0.45)]], [0.05, 0.05, 0.045, 0.004], 4, k % 2 ? T.TUSK : T.PALE);
+  }
+  sweep(b, [[0, h + 0.65, 0], [0, h + 1.4, 0]], [0.08, 0.003], 5, T.TUSK);
+  // ropes down to pegs
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * TAU + 0.3;
+    const p = [Math.cos(a) * (R + 0.9), 0.05, Math.sin(a) * (R + 0.9)];
+    rope(b, [Math.cos(a) * R * 0.95, h - 0.3, Math.sin(a) * R * 0.95], p, 0.05, 0.02);
+    stake(b, [p[0], -0.2, p[2]], [p[0], 0.3, p[2]], 0.05);
+  }
+}
+
+/**
+ * A gravestone: a rounded slab, a cross or a small obelisk, a bit
+ * sunken and askew.
+ * @param {!Object} b
+ * @param {number} v
+ */
+function grave(b, v) {
+  const stone = tint('#f0f0ff', 1.35);
+  if (v === 0) {
+    box(b, at(0, -0.2, 0), 0.7, 1.1, 0.18, T.STONE, stone);
+    lathe(b, at(0, 0.9, 0, 0, [1, 1, 0.26], Math.PI / 2), [[0.35, -0.35], [0.35, 0.35]], 8, T.STONE, stone, null);
+  } else if (v === 1) {
+    box(b, at(0, -0.2, 0), 0.16, 1.5, 0.14, T.STONE, stone);
+    box(b, at(0, 0.85, 0), 0.7, 0.16, 0.14, T.STONE, stone);
+  } else {
+    box(b, at(0, -0.1, 0), 0.6, 0.3, 0.6, T.STONE, stone);
+    lathe(b, at(0, 0.2, 0), [[0.24, 0], [0.2, 1.0], [0.01, 1.3]], 4, T.STONE, stone);
+  }
+  // the mound of the grave in front
+  blob(b, at(0, -0.15, 0.9, 0, [0.45, 0.25, 0.85]), 0, 0.03, v, T.MOSS);
+}
+
+/**
+ * Rows of gravestones and purple lamps on the cemetery.
+ * @param {function(): number} r
+ */
+function cemetery(r) {
+  for (const a of MAP.areas.filter(ar => ar.k === 'cem')) {
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i < a.p.length; i += 2) {
+      x0 = Math.min(x0, a.p[i]);
+      x1 = Math.max(x1, a.p[i]);
+      y0 = Math.min(y0, a.p[i + 1]);
+      y1 = Math.max(y1, a.p[i + 1]);
+    }
+    for (let y = y0 + 2; y < y1; y += 3.2) {
+      for (let x = x0 + 2; x < x1; x += 2.2) {
+        const px = x + (r() - 0.5) * 0.6;
+        const py = y + (r() - 0.5) * 0.4;
+        if (!pip(px, py, a.p) || r() < 0.55 || !free(px, py, 0.7, 0.4)) {
+          continue;
+        }
+        place('grave', Math.floor(r() * 3), px, py, (r() - 0.5) * 0.3, 0.9 + r() * 0.3, null, 0.25);
+        claim(px, py, 0.7);
+        fileTrunk(px, py, 0.3);
+      }
+    }
+    for (let k = 0; k < 40; k++) {
+      const p = inArea(a, r);
+      if (p && free(p[0], p[1], 0.5, 0.3)) {
+        place('lanternPost', 2, p[0], p[1], r() * TAU);
+        claim(p[0], p[1], 0.5);
+        fileTrunk(p[0], p[1], 0.18);
+      }
+    }
+  }
+}
