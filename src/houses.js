@@ -638,8 +638,12 @@ function styleOf(b, r) {
       break;
     case 't':
     case 's':
-      H.ground = H.upper = H.gable = b.k === 't' ? 'stone' : 'logs';
+      H.ground = H.upper = H.gable = b.k === 't' ? 'stone' : 'adobe';
+      H.plaster = lin(pick(['#f4ece0', '#ece4d8', '#f0e0c8'], r));
       H.roof = b.k === 't' ? 'iron' : 'hide';
+      H.hides = HIDES.r;
+      H.bands = true;
+      H.post = 'logRope';
       H.slits = true;
       H.bayW = 2.2;
       break;
@@ -1078,7 +1082,7 @@ function piece(m, rect, lines, A, dir, nrm, off, c0, c1, z0, sh, tile, tint, mir
 function corners(L, q, R, H, F, reach) {
   const n = q.length;
   for (let i = 0; i < n; i++) {
-    if (reach[i] < 0.2) {
+    if (reach[i] < 0.2 || (H.round && i % 3)) {
       continue;
     }
     const c = q[i];
@@ -1321,11 +1325,11 @@ function edgeFrame(q, i) {
 function landmark(L, b, q, R, H, F, r) {
   const up = L.up.t;
   const D = b.door;
-  if (b.k === 't') {
+  if (b.k === 't' || b.k === 's') {
     const zc = R.e - 0.2;
     for (let i = 0; i < q.length; i++) {
       const E = edgeFrame(q, i);
-      if (E.len > 3) {
+      if (b.k === 's' ? i % 3 === 0 : E.len > 3) {
         hangBanner(up, E, E.len / 2, zc - 0.6, r, Math.min(6, F.sh * 2), 0.9);
       }
       // a great tusk out of every corner
@@ -1607,6 +1611,20 @@ function building(L, b, r) {
     H.jetty = 0;
   }
   let R = roofFrame(b, q, top, r);
+  if (b.k === 's') {
+    // silos become round towers of white clay
+    q = ellipse(R, 12);
+    R = roofFrame(b, q, top, r);
+    R.ru = (R.u1 - R.u0) / 2;
+    R.rv = (R.v1 - R.v0) / 2;
+    R.rad = Math.max(R.ru, R.rv);
+    R.rise = R.rad * 1.4 + 1;
+    R.o = 0.4;
+    H.round = true;
+    H.winEvery = 4;
+    H.bayW = 1.2;
+    H.bands = r() < 0.5;
+  }
   if (!b.enter && 'hdy'.includes(b.k) && b.a < 70 && q.length <= 6 && r() < 0.45) {
     q = hut(b, R, H, r);
     R = roofFrame(b, q, top, r);
@@ -1646,7 +1664,7 @@ function building(L, b, r) {
   roof(L.up.t, b, q, R, H, r);
   doorway(L, b, H, F, r);
   trimmings(L, b, q, R, H, F, r);
-  if (b.enter || b.k === 't' || b.k === 'c') {
+  if (b.enter || b.k === 't' || b.k === 's' || b.k === 'c') {
     landmark(L, b, q, R, H, F, r);
   }
   if (b.k !== 'o' && !b.enter) {
@@ -1681,9 +1699,18 @@ function hut(b, R, H, r) {
   H.post = 'log';
   H.bands = false;
   H.winEvery = 3;
+  return ellipse(R, 10);
+}
+
+/**
+ * The ellipse inside the box of a roof frame, as an outline.
+ * @param {!Object} R
+ * @param {number} n Corners.
+ * @return {!Array<!Array<number>>}
+ */
+function ellipse(R, n) {
   const ru = (R.u1 - R.u0) / 2;
   const rv = (R.v1 - R.v0) / 2;
-  const n = 10;
   const q = [];
   for (let k = 0; k < n; k++) {
     const a = (k / n) * TAU;
