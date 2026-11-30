@@ -188,14 +188,18 @@ function plant(beds, kind, x, y, w, h, r, tint) {
 
 /**
  * A tree of the woods: firs and oaks, now and then a lime, an autumn oak or
- * a dead one.
+ * a dead one. Firs gather in stands of their own.
  * @param {function(): number} r
+ * @param {number} x
+ * @param {number} y
  * @return {string}
  */
-function woodsTree(r) {
-  const p = r();
-  if (p < 0.34) return 'fir';
-  if (p < 0.46) return 'fir2';
+function woodsTree(r, x, y) {
+  const stand = hash(Math.floor(x / 70), Math.floor(y / 70) + 99);
+  if (r() < stand * 0.9) {
+    return r() < 0.7 ? 'fir' : 'fir2';
+  }
+  const p = r() * 0.54 + 0.46;
   if (p < 0.7) return 'oak';
   if (p < 0.82) return 'oak2';
   if (p < 0.91) return 'lime';
@@ -279,6 +283,8 @@ function girth(kind) {
  * @return {boolean}
  */
 function tree(beds, kind, x, y, h, r) {
+  // firs tower over the oaks
+  h *= kind === 'fir' || kind === 'fir2' ? 1.3 : 1;
   const w = h * girth(kind) * (0.88 + r() * 0.24);
   const tint = kind === 'steppe2' ? [1.2, 0.98, 0.62] : kind === 'dead' ? [0.9, 0.9, 0.95] : undefined;
   plant(beds, kind, x, y, w, h, r, tint);
@@ -332,14 +338,14 @@ function trees(beds) {
     const [x, y] = [t[i], t[i + 1]];
     const land = landAt(x, y);
     const h = Math.min(26, Math.max(6, t[i + 2] || 9 + r() * 7));
-    const kind = land === 'forest' ? woodsTree(r) : villageTree(r, land);
+    const kind = land === 'forest' ? woodsTree(r, x, y) : villageTree(r, land);
     tree(beds, kind, x, y, kind === 'apple' ? Math.min(h, 6 + r() * 3) : h, r);
   }
   const woods = (x, y) => landAt(x, y) === 'forest';
   for (const a of MAP.areas) {
     switch (a.k) {
       case 'forest':
-        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r), x, y, 12 + r() * 9, r));
+        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r, x, y), x, y, 12 + r() * 9, r));
         sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.7 ? 'bush' : 'shrub', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
         sow(a.p, 30, 0.3, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, 'stump', x, y, 1.2 + r() * 0.8, 1 + r() * 0.6, r));
         sow(a.p, 34, 0.3, r, (x, y) => woods(x, y) && free(x, y, 3) && plant(beds, 'log', x, y, 4 + r() * 3, 4 + r() * 3, r));

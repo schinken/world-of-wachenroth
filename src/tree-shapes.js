@@ -355,7 +355,8 @@ function fir(seed, far, slim = 1) {
       const lift = 0.1 + r() * 0.08;
       const p0 = v3(0, y, 0);
       const p1 = v3(0, y + R * lift, 0).addScaledVector(out, R * 0.5);
-      const p2 = v3(0, y - R * (0.38 + r() * 0.12), 0).addScaledVector(out, R);
+      // seen from afar the boughs hang steeper, so they still show side-on
+      const p2 = v3(0, y - R * (far ? 0.75 : 0.38 + r() * 0.12), 0).addScaledVector(out, R * (far ? 0.9 : 1));
       const spine = far ? [p0, p2] : [p0, p1, p2];
       // the bough is a little tilted, so its top faces the sky
       const half = side.clone().multiplyScalar(R * (far ? 0.75 : 0.55)).add(v3(0, -R * 0.08, 0));
@@ -365,6 +366,7 @@ function fir(seed, far, slim = 1) {
         ao,
         sway: [0.05, 0.6],
         widths: far ? [0.5, 1] : [0.45, 1, 0.9],
+        solid: far,
       });
     }
   }
