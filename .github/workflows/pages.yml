@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: read # deploy-pages reads the artifact's metadata
   contents: read
   pages: write
   id-token: write
