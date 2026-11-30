@@ -22,7 +22,7 @@
       // ?atlas shows the painted atlas instead. Move the camera with
       // view(x, y, z, lookX, lookY, lookZ).
       import * as THREE from 'three';
-      import {KINDS, plantMaterial, shapeOf} from '../src/tree-shapes.js';
+      import {KINDS, bakeImpostors, impostorMaterials, impostorShape, plantMaterial, shapeOf} from '../src/tree-shapes.js';
       import {paintAtlas} from '../src/tree-textures.js';
 
       if (location.search.includes('atlas')) {
@@ -52,21 +52,32 @@
         ground.receiveShadow = true;
         scene.add(ground);
         const SIZES = {oak: 16, oak2: 16, lime: 18, autumn: 15, apple: 7, fir: 20, fir2: 22, steppe: 9, steppe2: 8, dead: 10, palm: 10, bramble: 4, bush: 2.2, shrub: 1.8, drybush: 1.6, stump: 1.4, log: 5, fern: 1.2, jungle: 1.6, grass: 0.8, flowers: 0.7, hay: 0.8, mushroom: 0.5, reed: 1.6, lily: 1.6, palisade: 1};
-        const near = plantMaterial('near', 1e5);
-        const far = plantMaterial('far', 0);
+        // full shapes in front, their far cards right behind each
+        const near = plantMaterial('near');
+        const FAR = KINDS.filter(k => !['stump', 'log', 'fern', 'jungle', 'grass', 'flowers', 'hay', 'mushroom', 'reed', 'lily'].includes(k));
+        const shapes = new Map(KINDS.map(k => [k, shapeOf(k, false)]));
+        const bake = (window.bake = bakeImpostors(FAR, k => shapes.get(k)));
+        const [imp, impDepth] = impostorMaterials(bake, {value: new THREE.Vector2(0, 0)});
         let x = -KINDS.length * 7;
         window.at = {};
+        const m4 = (px, pz, s) => new THREE.Matrix4().compose(new THREE.Vector3(px, 0, pz), new THREE.Quaternion(), new THREE.Vector3(s, s, s));
         for (const kind of KINDS) {
           const s = SIZES[kind];
           window.at[kind] = [x, s];
-          for (const [mat, isFar, z] of [[near, false, 0], [far, true, -30]]) {
-            const mesh = new THREE.InstancedMesh(shapeOf(kind, isFar), mat, 1);
-            mesh.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(x, 0, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)));
-            mesh.castShadow = true;
-            scene.add(mesh);
-            if (kind === KINDS[0]) {
-              console.log('tris', kind, isFar, mesh.geometry.index.count / 3);
-            }
+          const mesh = new THREE.InstancedMesh(shapes.get(kind), near, 1);
+          mesh.setMatrixAt(0, m4(x, 0, s));
+          mesh.castShadow = true;
+          scene.add(mesh);
+          const k = FAR.indexOf(kind);
+          if (k >= 0) {
+            const geo = impostorShape();
+            geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array([k, 0, 1e6]), 3));
+            const card = new THREE.InstancedMesh(geo, imp, 1);
+            card.setMatrixAt(0, m4(x, -30, s));
+            card.setColorAt(0, new THREE.Color(1, 1, 1));
+            card.castShadow = true;
+            card.customDepthMaterial = impDepth;
+            scene.add(card);
           }
           x += Math.max(5, s * 1.1);
         }
@@ -81,7 +92,7 @@
           const [x, s] = window.at[kind];
           window.view(x + s * 0.3, s * h, s * d, x, s * 0.5, 0);
         };
-        window.tris = Object.fromEntries(KINDS.map(k => [k, [shapeOf(k, false).index.count / 3, shapeOf(k, true).index.count / 3]]));
+        window.tris = Object.fromEntries(KINDS.map(k => [k, shapes.get(k).index.count / 3]));
         renderer.setAnimationLoop(() => renderer.render(scene, camera));
       }
     </script>

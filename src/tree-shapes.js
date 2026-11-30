@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import {atlasTexture, barkUV, cellUV, rng} from './tree-textures.js';
+import {atlasTexture, barkUV, cellUV, mipmapsOf, rng} from './tree-textures.js';
 
 const TAU = Math.PI * 2;
 const UP = new THREE.Vector3(0, 1, 0);
@@ -917,17 +917,33 @@ export function shapeOf(kind, far) {
 let atlas = null;
 
 /**
+ * Softer light for plants: both faces of a card share one normal, and the
+ * light wraps round.
+ * @param {string} frag Fragment shader.
+ * @return {string}
+ */
+function softLight(frag) {
+  return frag.replace(
+    '#include <lights_lambert_pars_fragment>',
+    THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
+      'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
+      'float dotNL = saturate( dot( geometryNormal, directLight.direction ) * 0.6 + 0.4 );'
+    )
+  );
+}
+
+/**
  * The material all plants share: the painted atlas, cut out where it is
- * clear, lit on both sides alike and swaying in the wind. Near shapes fold
- * away beyond a distance to the camera and far shapes within it, so they
- * hand over plant by plant; ground cover shrinks into the ground instead.
- * @param {string} mode 'near', 'far' or 'cover'.
- * @param {number} near Distance where near shapes end.
+ * clear, lit on both sides alike and swaying in the wind. Ground cover
+ * shrinks into the ground towards a distance; the bake modes paint the
+ * colour or the facing of a plant for its far picture.
+ * @param {string} mode 'near', 'cover', 'bake-color' or 'bake-normal'.
+ * @param {number=} near Where ground cover is gone.
  * @return {!THREE.Material}
  */
-export function plantMaterial(mode, near) {
+export function plantMaterial(mode, near = 0) {
   atlas ||= atlasTexture();
-  const mat = new THREE.MeshLambertMaterial({map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true});
+  const mat = new THREE.MeshLambertMaterial({map: atlas, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true, fog: !mode.startsWith('bake')});
   mat.onBeforeCompile = shader => {
     shader.uniforms.uTime = {
       get value() {
@@ -950,8 +966,7 @@ uniform float uNear;`
         `#include <begin_vertex>
 {
   vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  float d = distance(root.xz, cameraPosition.xz);
-  ${foldCode(mode)}
+  ${mode === 'cover' ? 'transformed *= smoothstep(uNear, uNear * 0.75, distance(root.xz, cameraPosition.xz));' : ''}
   vEdge = 1.0;
   if (dot(face, face) > 0.0) {
     vec3 fw = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * face);
@@ -963,35 +978,251 @@ uniform float uNear;`
   transformed.z += sway * 0.010 * sin(uTime * 1.3 + ph * 1.3);
 }`
       );
-    // both faces of a card share one normal, and light wraps softly round
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = softLight(shader.fragmentShader)
       .replace('#include <common>', '#include <common>\nvarying float vEdge;')
       // cards seen edge-on wear away from their edges
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.1, 0.45, vEdge);')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
-      .replace(
-        '#include <lights_lambert_pars_fragment>',
-        THREE.ShaderChunk.lights_lambert_pars_fragment.replace(
-          'float dotNL = saturate( dot( geometryNormal, directLight.direction ) );',
-          'float dotNL = saturate( dot( geometryNormal, directLight.direction ) * 0.6 + 0.4 );'
-        )
-      );
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${bakeCode(mode)}`);
   };
   mat.customProgramCacheKey = () => `plant-${mode}`;
   return mat;
 }
 
 /**
- * The shader line that folds plants away by distance.
+ * The last shader line for baking: plain colour, or the facing as colour.
  * @param {string} mode
  * @return {string}
  */
-function foldCode(mode) {
+function bakeCode(mode) {
   switch (mode) {
-    case 'near':
-      return 'if (d > uNear) transformed = vec3(0.0);';
-    case 'far':
-      return 'if (d < uNear) transformed = vec3(0.0);';
+    case 'bake-color':
+      return 'gl_FragColor = vec4(diffuseColor.rgb, 1.0);';
+    case 'bake-normal':
+      return 'gl_FragColor = vec4(normal * 0.5 + 0.5, 1.0);';
   }
-  return 'transformed *= smoothstep(uNear, uNear * 0.75, d);';
+  return '';
+}
+
+// Far pictures: pixels per side of one picture, pictures per atlas row, and
+// pictures per kind (front, side, top).
+const TILE = 256;
+const COLS = 8;
+const VIEWS = 3;
+
+/**
+ * Paints each kind from the front, the side and above into two atlases,
+ * one of colour and one of facing, in a WebGL context of its own that is
+ * thrown away afterwards. Far plants are cards showing these pictures.
+ * @param {!Array<string>} kinds
+ * @param {function(string): !THREE.BufferGeometry} shape
+ * @return {!Object} color and normal textures; boxes: per kind half the
+ *     width across x and across z, the bottom and the top; tops: per kind the
+ *     height of the top card, as a share of the box.
+ */
+export function bakeImpostors(kinds, shape) {
+  const rows = Math.ceil((kinds.length * VIEWS) / COLS);
+  const [w, h] = [COLS * TILE, rows * TILE];
+  const renderer = new THREE.WebGLRenderer({alpha: true});
+  const scene = new THREE.Scene();
+  const cam = new THREE.OrthographicCamera();
+  const boxes = kinds.map(kind => boxOf(shape(kind)));
+  const out = {boxes: boxes.map(b => b.slice(0, 4)), tops: boxes.map(b => b[4]), cols: COLS, rows};
+  for (const pass of ['color', 'normal']) {
+    const rt = new THREE.WebGLRenderTarget(w, h, {colorSpace: pass === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace});
+    rt.scissorTest = true;
+    // the colour of the leaves, so edges blend into green, not black
+    renderer.setClearColor(pass === 'color' ? '#3d5226' : '#8080ff', 0);
+    const mat = plantMaterial(`bake-${pass}`);
+    kinds.forEach((kind, k) => {
+      const mesh = new THREE.InstancedMesh(shape(kind), mat, 1);
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      const [bx, bz, y0, y1] = boxes[k];
+      for (let view = 0; view < VIEWS; view++) {
+        const t = k * VIEWS + view;
+        rt.viewport.set((t % COLS) * TILE, Math.floor(t / COLS) * TILE, TILE, TILE);
+        rt.scissor.copy(rt.viewport);
+        aim(cam, view, bx, bz, y0, y1);
+        renderer.setRenderTarget(rt);
+        renderer.clear();
+        renderer.render(scene, cam);
+      }
+      scene.remove(mesh);
+    });
+    const px = new Uint8Array(w * h * 4);
+    renderer.readRenderTargetPixels(rt, 0, 0, w, h, px);
+    const tex = new THREE.DataTexture(px, w, h);
+    tex.mipmaps = mipmapsOf(px, w, h, pass === 'color' ? 1.3 : 1);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.colorSpace = pass === 'color' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.needsUpdate = true;
+    out[pass] = tex;
+    rt.dispose();
+    mat.dispose();
+  }
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return out;
+}
+
+/**
+ * Points the bake camera at a shape: from the front (looking down -z), the
+ * side (down -x) or above (down -y, with -z up in the picture).
+ * @param {!THREE.OrthographicCamera} cam
+ * @param {number} view
+ * @param {number} bx
+ * @param {number} bz
+ * @param {number} y0
+ * @param {number} y1
+ */
+function aim(cam, view, bx, bz, y0, y1) {
+  const top = view === 2;
+  const half = view === 1 ? bz : bx;
+  Object.assign(cam, {left: -half, right: half, bottom: top ? -bz : y0, top: top ? bz : y1, near: 0.01, far: 20});
+  cam.up.set(0, top ? 0 : 1, top ? -1 : 0);
+  cam.position.set(view === 1 ? 10 : 0, top ? 10 : 0, view === 0 ? 10 : 0);
+  cam.lookAt(0, 0, 0);
+  cam.updateProjectionMatrix();
+}
+
+/**
+ * The box a shape fills, a little grown: half its width across x and
+ * across z, its bottom and its top; and where it is widest, as a share of
+ * its height, for the card seen from above.
+ * @param {!THREE.BufferGeometry} geo
+ * @return {!Array<number>}
+ */
+function boxOf(geo) {
+  const p = geo.attributes.position.array;
+  let [bx, bz, y0, y1, wide, at] = [0, 0, Infinity, -Infinity, 0, 0];
+  for (let i = 0; i < p.length; i += 3) {
+    bx = Math.max(bx, Math.abs(p[i]));
+    bz = Math.max(bz, Math.abs(p[i + 2]));
+    y0 = Math.min(y0, p[i + 1]);
+    y1 = Math.max(y1, p[i + 1]);
+    if (p[i] ** 2 + p[i + 2] ** 2 > wide) {
+      [wide, at] = [p[i] ** 2 + p[i + 2] ** 2, p[i + 1]];
+    }
+  }
+  const m = (y1 - y0) * 0.03;
+  return [bx + m, bz + m, y0 - m, y1 + m, (at - y0 + m) / (y1 - y0 + 2 * m)];
+}
+
+/**
+ * Three cards, a unit in size: one across x facing z, one across z facing
+ * x, one lying flat; the shader sizes them to the pictures of each plant.
+ * Each card knows its right, which is the picture's right.
+ * @return {!THREE.BufferGeometry}
+ */
+export function impostorShape() {
+  const m = {pos: [], nor: [], uv: [], card: [], right: [], idx: []};
+  const cards = [
+    // corner from u, v; facing; right
+    [(s, t) => [s, t, 0], [0, 0, 1], [1, 0, 0]],
+    [(s, t) => [0, t, -s], [1, 0, 0], [0, 0, -1]],
+    [(s, t) => [s, 0, -t], [0, 1, 0], [1, 0, 0]],
+  ];
+  cards.forEach(([corner, facing, right], card) => {
+    const base = m.pos.length / 3;
+    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      m.pos.push(...corner(u * 2 - 1, card === 2 ? v * 2 - 1 : v));
+      m.nor.push(...facing);
+      m.right.push(...right);
+      m.uv.push(u, v);
+      m.card.push(card);
+    }
+    m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(m.nor, 3));
+  geo.setAttribute('right', new THREE.Float32BufferAttribute(m.right, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(m.uv, 2));
+  geo.setAttribute('card', new THREE.Float32BufferAttribute(m.card, 1));
+  geo.setIndex(m.idx);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.3);
+  return geo;
+}
+
+/**
+ * Sizes the far cards to their pictures in a vertex shader, points them at
+ * the pictures, and folds away those within imp.y of the centre, where the
+ * full plant stands, or beyond imp.z.
+ * @param {!Object} shader
+ * @param {!Object} bake
+ * @param {!Object} centre
+ */
+function cardVertex(shader, bake, centre) {
+  const n = bake.boxes.length;
+  shader.uniforms.uBox = {value: bake.boxes.map(b => new THREE.Vector4(...b))};
+  shader.uniforms.uTop = {value: bake.tops};
+  shader.uniforms.uGrid = {value: new THREE.Vector2(bake.cols, bake.rows)};
+  shader.uniforms.uCentre = centre;
+  shader.vertexShader = shader.vertexShader
+    .replace(
+      '#include <common>',
+      `#include <common>
+attribute vec3 imp;
+attribute float card;
+attribute vec3 right;
+varying vec3 vRight;
+uniform vec4 uBox[${n}];
+uniform float uTop[${n}];
+uniform vec2 uGrid;
+uniform vec2 uCentre;`
+    )
+    .replace(
+      '#include <begin_vertex>',
+      `int kind = int(imp.x + 0.5);
+vec4 box = uBox[kind];
+vec3 transformed = vec3(position.x * box.x, mix(box.z, box.w, card > 1.5 ? uTop[kind] : position.y), position.z * box.y);
+float tile = imp.x * ${VIEWS}.0 + card;
+vMapUv = (vec2(mod(tile, uGrid.x), floor(tile / uGrid.x)) + uv) / uGrid;
+vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
+{
+  vec4 root = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  float d = distance(root.xz, uCentre);
+  if (d < imp.y || d > imp.z) transformed = vec3(0.0);
+}`
+    );
+}
+
+/**
+ * The material of far plants: cards showing the baked pictures, lit by the
+ * baked facing so they shade like the plants they stand for. Each plant
+ * shows the pictures of its kind (instance attribute imp.x). Also gives the
+ * material for their shadows.
+ * @param {!Object} bake From bakeImpostors.
+ * @param {!Object} centre A uniform: where the full plants are centred.
+ * @return {!Array<!THREE.Material>} The material and its shadow material.
+ */
+export function impostorMaterials(bake, centre) {
+  // the tint comes per plant, the light is in the picture
+  const mat = new THREE.MeshLambertMaterial({map: bake.color, alphaTest: 0.5, side: THREE.DoubleSide});
+  mat.onBeforeCompile = shader => {
+    cardVertex(shader, bake, centre);
+    shader.uniforms.uNormals = {value: bake.normal};
+    shader.fragmentShader = softLight(shader.fragmentShader)
+      .replace('#include <common>', '#include <common>\nuniform sampler2D uNormals;\nvarying vec3 vRight;')
+      // cards seen edge-on wear away from their edges
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.1, 0.45, abs(dot(normalize(vNormal), normalize(vViewPosition))));')
+      // the baked facing, turned from the card into the view
+      .replace(
+        '#include <normal_fragment_begin>',
+        `float faceDirection = gl_FrontFacing ? 1.0 : -1.0;
+vec3 F = normalize(vNormal);
+vec3 R = normalize(vRight);
+vec3 baked = texture2D(uNormals, vMapUv).xyz * 2.0 - 1.0;
+vec3 normal = normalize(R * baked.x + cross(F, R) * baked.y + F * baked.z * faceDirection);
+vec3 nonPerturbedNormal = normal;`
+      );
+  };
+  mat.customProgramCacheKey = () => 'plant-impostor';
+  const depth = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: bake.color, alphaTest: 0.5});
+  depth.onBeforeCompile = shader => cardVertex(shader, bake, centre);
+  depth.customProgramCacheKey = () => 'plant-impostor-depth';
+  return [mat, depth];
 }

@@ -7,12 +7,10 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {plantMaterial, shapeOf} from './tree-shapes.js';
+import {bakeImpostors, impostorMaterials, impostorShape, plantMaterial, shapeOf} from './tree-shapes.js';
 import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearHouse} from './world.js';
 
 const TAU = Math.PI * 2;
-// Detailed shapes within this distance of the camera, a few cards beyond.
-const NEAR = 110;
 // Ground cover grows within this distance.
 const COVER = 70;
 const CHUNK = 128;
@@ -476,6 +474,55 @@ function along(p, step, fn) {
 
 // ------------------------------------------------------------------ meshes
 
+/**
+ * Within this distance of the camera a plant stands as its full shape;
+ * beyond it, as crossed cards with its picture.
+ * @param {string} kind
+ * @return {number}
+ */
+function ring(kind) {
+  switch (kind) {
+    case 'bush':
+    case 'shrub':
+    case 'drybush':
+    case 'palisade':
+      return 45;
+    case 'stump':
+    case 'log':
+      return 50;
+  }
+  return 60;
+}
+
+/**
+ * How far away the cards of a kind are drawn; 0 for kinds without cards,
+ * which end at their ring.
+ * @param {string} kind
+ * @return {number}
+ */
+function farReach(kind) {
+  switch (kind) {
+    case 'stump':
+    case 'log':
+      return 0;
+    case 'bush':
+    case 'shrub':
+    case 'drybush':
+      return 320;
+    case 'palisade':
+      return 450;
+  }
+  return Infinity;
+}
+
+// Plants are filed in cells of this size, to find those round the camera.
+const CELL = 32;
+// Cards stand in chunks of this size, so those out of view are skipped.
+const FAR_CHUNK = 400;
+// The full plants are refilled when the camera has moved this far.
+const STEP = 6;
+
+const SHAPES = new Map();
 const MATS = new Map();
 
 /**
@@ -485,114 +532,146 @@ const MATS = new Map();
  */
 function material(mode) {
   if (!MATS.has(mode)) {
-    MATS.set(mode, plantMaterial(mode, mode === 'cover' ? COVER : NEAR));
+    MATS.set(mode, plantMaterial(mode, COVER));
   }
   return MATS.get(mode);
 }
 
 /**
- * Many copies of one shape, placed relative to an origin.
- * @param {!THREE.BufferGeometry} geo
- * @param {!THREE.Material} mat
- * @param {!Array<!Array<number>>} list
- * @param {!THREE.Vector3} o
- * @return {!THREE.InstancedMesh}
+ * The full shape of a kind, built once.
+ * @param {string} kind
+ * @return {!THREE.BufferGeometry}
  */
-function instances(geo, mat, list, o) {
-  const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+function shape(kind) {
+  if (!SHAPES.has(kind)) {
+    SHAPES.set(kind, shapeOf(kind, false));
+  }
+  return SHAPES.get(kind);
+}
+
+/**
+ * The placement of each plant: a matrix and a tint per plant.
+ * @param {!Array<!Array<number>>} list
+ * @param {!THREE.Vector3=} o Origin the matrices are relative to.
+ * @return {!Object} mats (16 per plant) and cols (3 per plant).
+ */
+function placements(list, o = new THREE.Vector3()) {
+  const mats = new Float32Array(list.length * 16);
+  const cols = new Float32Array(list.length * 3);
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
-  const c = new THREE.Color();
   const p = new THREE.Vector3();
   const s = new THREE.Vector3();
   list.forEach(([x, y, z, w, h, turn, tr, tg, tb], i) => {
     e.set((hash(i, 3) - 0.5) * 0.06, turn, (hash(i, 4) - 0.5) * 0.06);
     m4.compose(p.set(x - o.x, z - o.y, y - o.z), q.setFromEuler(e), s.set(w, h, w));
-    mesh.setMatrixAt(i, m4);
-    mesh.setColorAt(i, c.setRGB(tr, tg, tb));
+    m4.toArray(mats, i * 16);
+    cols.set([tr, tg, tb], i * 3);
   });
-  mesh.position.copy(o);
-  mesh.computeBoundingSphere();
-  return mesh;
+  return {mats, cols};
 }
 
 /**
- * Splits plants into square chunks of the map.
- * @param {!Array<!Array<number>>} list
- * @param {number} size
- * @return {!Array<!Array<!Array<number>>>}
- */
-function chunked(list, size) {
-  const chunks = new Map();
-  for (const it of list) {
-    const k = cellKey(Math.floor(it[0] / size), Math.floor(it[1] / size));
-    chunks.has(k) || chunks.set(k, []);
-    chunks.get(k).push(it);
-  }
-  return [...chunks.values()];
-}
-
-/**
- * How far away small plants are still drawn at all.
- * @param {string} kind
- * @return {number}
- */
-function reach(kind) {
-  switch (kind) {
-    case 'bush':
-    case 'shrub':
-    case 'drybush':
-    case 'stump':
-    case 'log':
-      return 320;
-  }
-  return Infinity;
-}
-
-/**
- * A level of detail that shows a mesh within a distance of its chunk and
- * nothing beyond.
- * @param {!THREE.Object3D} mesh
- * @param {!THREE.Vector3} o The chunk's centre.
- * @param {number} upTo
- * @return {!THREE.Object3D}
- */
-function within(mesh, o, upTo) {
-  if (upTo === Infinity) {
-    return mesh;
-  }
-  const lod = new THREE.LOD();
-  lod.position.copy(o);
-  mesh.position.set(0, 0, 0);
-  lod.addLevel(mesh, 0);
-  lod.addLevel(new THREE.Object3D(), upTo);
-  return lod;
-}
-
-/**
- * Puts the plants of one kind into the scene in chunks: small chunks of
- * detailed shapes near the camera, big chunks of cheap shapes everywhere.
- * The shader hands over plant by plant.
+ * The full plants of one kind: one mesh, refilled with those round the
+ * camera.
  * @param {!THREE.Group} group
  * @param {string} kind
  * @param {!Array<!Array<number>>} list
- * @return {!Array<number>} Triangles of the near and of the far shape.
+ * @return {!Object}
  */
-function scatter(group, kind, list) {
-  const near = shapeOf(kind, false);
-  const far = shapeOf(kind, true);
-  for (const items of chunked(list, CHUNK)) {
-    const o = centre(items[0], CHUNK);
-    const detail = instances(near, material('near'), items, o);
-    detail.castShadow = true;
-    group.add(within(detail, o, NEAR + CHUNK * 0.75));
+function nearSet(group, kind, list) {
+  const {mats, cols} = placements(list);
+  const cells = new Map();
+  list.forEach(([x, y], i) => {
+    const k = cellKey(Math.floor(x / CELL), Math.floor(y / CELL));
+    cells.has(k) || cells.set(k, []);
+    cells.get(k).push(i);
+  });
+  const mesh = new THREE.InstancedMesh(shape(kind), material('near'), list.length);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+  mesh.frustumCulled = false;
+  mesh.castShadow = true;
+  mesh.count = 0;
+  mesh.visible = false;
+  group.add(mesh);
+  return {mesh, list, mats, cols, cells, ring: ring(kind)};
+}
+
+/**
+ * Fills a set of full plants with those within its ring of a point.
+ * @param {!Object} set From nearSet.
+ * @param {number} cx
+ * @param {number} cy
+ */
+function refillNear(set, cx, cy) {
+  const {mesh, list, mats, cols, cells} = set;
+  const r = set.ring;
+  const m = mesh.instanceMatrix.array;
+  const c = mesh.instanceColor.array;
+  let n = 0;
+  for (let j = Math.floor((cy - r) / CELL); j <= Math.floor((cy + r) / CELL); j++) {
+    for (let i = Math.floor((cx - r) / CELL); i <= Math.floor((cx + r) / CELL); i++) {
+      for (const k of cells.get(cellKey(i, j)) || []) {
+        if ((list[k][0] - cx) ** 2 + (list[k][1] - cy) ** 2 >= r * r) {
+          continue;
+        }
+        m.set(mats.subarray(k * 16, k * 16 + 16), n * 16);
+        c.set(cols.subarray(k * 3, k * 3 + 3), n * 3);
+        n++;
+      }
+    }
   }
-  for (const items of chunked(list, CHUNK * 2)) {
-    const o = centre(items[0], CHUNK * 2);
-    group.add(within(instances(far, material('far'), items, o), o, reach(kind) + CHUNK));
+  mesh.count = n;
+  mesh.visible = n > 0;
+  mesh.instanceMatrix.clearUpdateRanges();
+  mesh.instanceMatrix.addUpdateRange(0, n * 16);
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.clearUpdateRanges();
+  mesh.instanceColor.addUpdateRange(0, n * 3);
+  mesh.instanceColor.needsUpdate = true;
+}
+
+/**
+ * The far plants: crossed cards with baked pictures, every kind together
+ * in big chunks, so the whole map takes a handful of draws.
+ * @param {!THREE.Group} group
+ * @param {!Map<string, !Array<!Array<number>>>} beds
+ * @param {!Object} centre The uniform where the full plants are centred.
+ */
+function farCards(group, beds, centre) {
+  const kinds = [...beds.keys()].filter(kind => farReach(kind) > 0);
+  const t0 = performance.now();
+  const bake = bakeImpostors(kinds, shape);
+  window.bakeMs = Math.round(performance.now() - t0);
+  const [mat, depth] = impostorMaterials(bake, centre);
+  const all = [];
+  kinds.forEach((kind, k) => {
+    for (const it of beds.get(kind)) {
+      all.push([it, k, ring(kind), farReach(kind)]);
+    }
+  });
+  const chunks = new Map();
+  for (const a of all) {
+    const key = cellKey(Math.floor(a[0][0] / FAR_CHUNK), Math.floor(a[0][1] / FAR_CHUNK));
+    chunks.has(key) || chunks.set(key, []);
+    chunks.get(key).push(a);
   }
-  return [near.index.count / 3, far.index.count / 3];
+  const base = impostorShape();
+  for (const items of chunks.values()) {
+    const o = centreOf(items[0][0], FAR_CHUNK);
+    const {mats, cols} = placements(items.map(a => a[0]), o);
+    const geo = base.clone();
+    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, near, far]) => [k, near, far === Infinity ? 1e6 : far])), 3));
+    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+    mesh.instanceMatrix.array.set(mats);
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(cols, 3);
+    mesh.position.copy(o);
+    mesh.computeBoundingSphere();
+    mesh.castShadow = true;
+    mesh.customDepthMaterial = depth;
+    group.add(mesh);
+  }
 }
 
 /**
@@ -601,7 +680,7 @@ function scatter(group, kind, list) {
  * @param {number} size
  * @return {!THREE.Vector3}
  */
-function centre(it, size) {
+function centreOf(it, size) {
   const x = (Math.floor(it[0] / size) + 0.5) * size;
   const y = (Math.floor(it[1] / size) + 0.5) * size;
   return new THREE.Vector3(x, groundAt(x, y), y);
@@ -686,9 +765,9 @@ function waterAt(x, y) {
 }
 
 /**
- * Ground cover round the camera: one mesh per kind, refilled whenever the
- * camera has moved a few metres.
+ * Ground cover round the camera: one mesh per kind.
  * @param {!THREE.Group} group
+ * @return {function(number, number)} Refills the cover round a point.
  */
 function cover(group) {
   const reach = Math.ceil(COVER / COVER_STEP);
@@ -696,7 +775,7 @@ function cover(group) {
   const meshes = COVER_KINDS.map(kind => {
     const mesh = new THREE.InstancedMesh(shapeOf(kind, false), material('cover'), max);
     mesh.frustumCulled = false;
-    mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     mesh.count = 0;
     group.add(mesh);
     return mesh;
@@ -740,28 +819,18 @@ function cover(group) {
       }
     }
     for (const mesh of meshes) {
+      mesh.visible = mesh.count > 0;
       mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) {
-        mesh.instanceColor.needsUpdate = true;
-      }
+      mesh.instanceColor.needsUpdate = true;
     }
-    // the first mesh must stay drawn, as it watches the camera for all
-    meshes[0].count ||= 1;
   }
-  let last = [Infinity, Infinity];
-  meshes[0].count = 1;
-  meshes[0].onBeforeRender = (renderer, scene, camera) => {
-    const {x, z} = camera.position;
-    if (Math.hypot(x - last[0], z - last[1]) < 6) {
-      return;
-    }
-    last = [x, z];
-    refill(x, z);
-  };
+  return refill;
 }
 
 /**
- * Builds trees, palisades, hedges and ground cover into the scene.
+ * Builds trees, palisades, hedges and ground cover into the scene. Full
+ * plants and ground cover follow the camera, refilled before a frame when it
+ * has moved a few metres.
  * @param {!THREE.Scene} scene
  */
 export function build(scene) {
@@ -772,13 +841,32 @@ export function build(scene) {
   fences(beds);
   const group = new THREE.Group();
   const stats = {};
+  const sets = [];
   for (const [kind, list] of beds) {
-    const [near, far] = scatter(group, kind, list);
-    stats[kind] = [list.length, near, far];
+    sets.push(nearSet(group, kind, list));
+    stats[kind] = [list.length, shape(kind).index.count / 3];
   }
-  cover(group);
+  const centre = {value: new THREE.Vector2(1e9, 1e9)};
+  farCards(group, beds, centre);
+  const refillCover = cover(group);
   scene.add(group);
-  // for the shot tool: plants, near and far triangles per kind, build time
+  let [lx, ly] = [Infinity, Infinity];
+  const before = scene.onBeforeRender;
+  scene.onBeforeRender = function (renderer, sc, camera, ...rest) {
+    before.call(this, renderer, sc, camera, ...rest);
+    const {x, z} = camera.position;
+    if (Math.hypot(x - lx, z - ly) < STEP) {
+      return;
+    }
+    [lx, ly] = [x, z];
+    centre.value.set(x, z);
+    for (const set of sets) {
+      refillNear(set, x, z);
+    }
+    refillCover(x, z);
+  };
+  // for the shot tool: plants and triangles per kind, build time
   window.plantStats = {ms: Math.round(performance.now() - t0), kinds: stats};
   window.plants = group;
+  group.userData.centre = centre;
 }
