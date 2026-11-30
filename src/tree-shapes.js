@@ -270,11 +270,11 @@ function broadleaf(cell, seed, far, tall = 1) {
   const ao = [0.6, 1.08, crown.y - 0.3 * tall, crown.y + 0.32 * tall];
   if (far) {
     // three crossed cards and one on top
-    for (let i = 0; i < 3; i++) {
-      const a = (i / 3) * Math.PI + r() * 0.3;
-      card(m, crown, v3(Math.cos(a), 0, Math.sin(a)), 0.5, 0, cell, {center: crown.clone().add(v3(0, -0.4, 0)), lift: 0.3, ao, sway: [0.5, 0.5], aspect: 0.75 * tall});
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI + r() * 0.3;
+      card(m, crown, v3(Math.cos(a), 0, Math.sin(a)), 0.58, 0, cell, {center: crown.clone().add(v3(0, -0.4, 0)), lift: 0.3, ao, sway: [0.5, 0.5], aspect: 0.72 * tall});
     }
-    card(m, crown.clone().add(v3(0, 0.08, 0)), v3(0, 1, 0.3), 0.45, 0, cell, {center: crown, lift: 0.6, ao, sway: [0.5, 0.5]});
+    card(m, crown.clone().add(v3(0, 0.08, 0)), v3(0, 1, 0.3), 0.5, 0, cell, {center: crown, lift: 0.6, ao, sway: [0.5, 0.5]});
     return geometryOf(m);
   }
   // round the trunk off between the limbs
@@ -482,10 +482,13 @@ function dead(seed, far) {
 function bush(cell, seed) {
   const r = rng(seed);
   const m = newShape();
-  const c = v3(0, 0.5, 0);
-  for (const d of ballPoints(8, r)) {
-    const at = c.clone().add(v3(d.x * 0.28, Math.max(-0.1, d.y * 0.22), d.z * 0.28));
-    card(m, at, d.clone().add(v3(r() - 0.5, r() * 0.3, r() - 0.5)), 0.38, (r() - 0.5) * 0.6, cell, {center: v3(0, 0.2, 0), lift: 0.3, ao: [0.5, 1.05, 0.1, 0.9], sway: [0.2, 0.4]});
+  const c = v3(0, 0.48, 0);
+  for (const d of ballPoints(13, r)) {
+    if (d.y < -0.6) {
+      continue;
+    }
+    const at = c.clone().add(v3(d.x * 0.3, d.y * 0.24, d.z * 0.3));
+    card(m, at, d.clone().add(v3(r() - 0.5, 0, r() - 0.5).multiplyScalar(0.5)), 0.3, (r() - 0.5) * 1.2, cell, {center: v3(0, 0.25, 0), lift: 0.4, ao: [0.5, 1.05, 0.1, 0.9], sway: [0.2, 0.4]});
   }
   return geometryOf(m);
 }
@@ -934,7 +937,7 @@ uniform float uNear;`
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vEdge;')
       // cards seen edge-on wear away from their edges
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.08, 0.42, vEdge);')
+      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= smoothstep(0.15, 0.55, vEdge);')
       .replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', ''))
       .replace(
         '#include <lights_lambert_pars_fragment>',

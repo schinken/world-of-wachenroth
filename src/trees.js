@@ -265,7 +265,7 @@ function girth(kind) {
     case 'bramble':
       return 1;
   }
-  return 0.8;
+  return 0.92;
 }
 
 /**
