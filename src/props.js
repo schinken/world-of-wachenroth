@@ -1264,17 +1264,15 @@ function hut(b) {
   const R = 3;
   lathe(b, new THREE.Matrix4(), [[R, -0.2], [R * 1.02, 1.0], [R, 1.7]], 12, T.RED_WOOD);
   lathe(b, new THREE.Matrix4(), [[R + 0.25, 1.55], [R * 0.95, 2.4], [R * 0.75, 3.2], [R * 0.4, 3.9], [0.3, 4.15]], 12, T.HIDE, WHITE, T.HIDE_DARK);
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI + 0.4;
-    const path = [];
-    for (let j = 0; j <= 10; j++) {
-      const t = j / 10;
-      const ang = (t - 0.5) * Math.PI * 1.08;
-      const rr = R * 1.06 * Math.abs(Math.sin(ang));
-      const s = Math.sign(ang) || 1;
-      path.push([Math.cos(a) * rr * s, 1.4 + Math.cos(ang) * 2.95, Math.sin(a) * rr * s]);
-    }
-    sweep(b, path, path.map(() => 0.1), 5, T.BARK);
+  // ribs bent up over the dome, their ends crossing above it like horns
+  const dome = [[R + 0.3, 1.5], [R * 0.98, 2.4], [R * 0.78, 3.2], [R * 0.42, 3.95], [0, 4.3]];
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * TAU + 0.25;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const path = dome.map(([rr, y]) => [c * (rr + 0.1), y + 0.08, s * (rr + 0.1)]);
+    path.push([-c * 0.35, 4.9, -s * 0.35], [-c * 0.8, 5.5, -s * 0.8]);
+    sweep(b, path, path.map((_, j) => (j < 5 ? 0.11 : j === 5 ? 0.08 : 0.01)), 5, k % 2 ? T.TUSK : T.PALE);
   }
   sweep(b, [[0, 4.1, 0], [0, 5.4, 0]], [0.14, 0.002], 6, T.IRON);
   // a log band around the foot of the roof
