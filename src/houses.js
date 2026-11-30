@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
 import {WHITE, barrel, beam, box, clipHalf, curve, flame, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
-import {furnish} from './interiors.js';
+import {furnish, inset} from './interiors.js';
 import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
@@ -1704,6 +1704,8 @@ function building(L, b, r) {
     R.rise = clamp(R.rad * 1.6, 3, 7);
   }
   b.top = R.e + R.rise + 1.5;
+  // the outline under the eaves, for keeping the camera out from under them
+  b.eave = inset(q, -R.o).flat();
   // the street side: the long wall nearest a road
   let front = -1;
   let best = Infinity;

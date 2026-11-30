@@ -81,7 +81,7 @@ export function furnish(m, b, r) {
  * @param {number} d
  * @return {!Array<!Array<number>>}
  */
-function inset(q, d) {
+export function inset(q, d) {
   const n = q.length;
   return q.map((c, i) => {
     const a = q[(i + n - 1) % n];
