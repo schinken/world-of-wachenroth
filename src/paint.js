@@ -628,6 +628,59 @@ export function redEarth() {
 }
 
 /**
+ * Cobblestones as in the old villages of the Eastern Kingdoms: rounded,
+ * irregular stones of grey, beige and brown, lit from the top left, with
+ * dark earth in the joints. The alpha is each stone's height, 0 in the
+ * joints; low stones are the first to wear away at a road's edge.
+ * @return {!THREE.Texture}
+ */
+export function cobbles() {
+  const v = voronoi(11, 91);
+  const grain = tileNoise(N, 40, 3, 21);
+  const big = tileNoise(N, 3, 3, 22);
+  const wx = tileNoise(N, 7, 2, 23);
+  const wy = tileNoise(N, 7, 2, 24);
+  const palette = ['#9a8c78', '#a8957a', '#8c7f70', '#ab9a7e', '#94826a', '#857d72', '#a08c70', '#8e7a62'].map(rgb);
+  const gap = rgb('#5a4330');
+  const out = new Uint8Array(N * N * 4);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const k = y * N + x;
+      // look the stones up a little off: knobbly outlines, not straight cuts
+      const sx = (x + Math.round((wx[k] - 0.5) * 34) + N) % N;
+      const sy = (y + Math.round((wy[k] - 0.5) * 34) + N) % N;
+      const q = sy * N + sx;
+      const id = v.id[q];
+      const p = palette[id % palette.length];
+      const rand = hash(id, 5);
+      const edge = v.f2[q] - v.f1[q];
+      // a domed stone, lit from the top left: bright on that side, falling
+      // off into shade towards the joint on the other
+      const dome = smooth(clamp01((edge - 6) / 28));
+      const radius = v.f1[q] + edge / 2;
+      const facing = (v.dx[q] + v.dy[q]) / (radius * 1.41);
+      const shade = (0.86 + rand * 0.2 + (grain[k] - 0.5) * 0.2 + (big[k] - 0.5) * 0.16 + facing * 0.24) * (0.7 + 0.3 * dome);
+      // the earth in the joints
+      const t = smooth(clamp01((edge - 4) / 6));
+      for (let ch = 0; ch < 3; ch++) {
+        const stone = Math.min(255, p[ch] * shade);
+        out[k * 4 + ch] = gap[ch] * (0.8 + grain[k] * 0.4) + (stone - gap[ch] * (0.8 + grain[k] * 0.4)) * t;
+      }
+      out[k * 4 + 3] = 255 * t * (0.3 + 0.7 * dome) * (0.5 + 0.5 * rand);
+    }
+  }
+  const t = new THREE.DataTexture(out, N, N);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  t.anisotropy = 8;
+  t.needsUpdate = true;
+  return t;
+}
+
+/**
  * Four channels of tileable noise at growing sizes, for blending and
  * breaking up repetition in the shaders.
  * @return {!THREE.DataTexture}

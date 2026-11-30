@@ -788,11 +788,17 @@ function paintGround() {
       stroke(g, road.p, '#5d5650', 4);
     } else if (SMALL_WAYS.includes(road.t)) {
       stroke(g, road.p, '#735434', road.w * 0.9);
+    } else if (paved(road, road.p[0], road.p[1], []) > 0.5) {
+      // cobbles
+      stroke(g, road.p, '#6a5e4c', road.w + 2);
+      stroke(g, road.p, '#a89c86', road.w);
     } else {
       stroke(g, road.p, '#6a4e30', road.w + 2);
       stroke(g, road.p, '#a8865a', road.w);
     }
   }
+  g.fillStyle = '#b4aa96';
+  g.fill(outline(SQUARE));
   g.save();
   const rim = new Path2D();
   rim.rect(...all);
@@ -924,6 +930,164 @@ function roads(g, which, width) {
   }
 }
 
+// The middle of the village, between the church and the Rathaus.
+const CENTRE = [1480, 992];
+// The town square in front of the church and the Rathaus, as paved in the
+// aerial photo: the church's forecourt, the junction, the yard north of the
+// Rathaus and the wide pavement east along the Hauptstraße.
+const SQUARE = [
+  1410, 996, 1452, 994, 1478, 994, 1487, 985, 1488, 967, 1521, 966, 1522, 987, 1580, 985,
+  1580, 997, 1530, 999, 1505, 1002, 1490, 1005, 1470, 1009, 1410, 1009,
+];
+// How far out from the centre lanes are still cobbled, in metres: fully
+// up to the first, earth beyond the second.
+const COBBLED = [200, 320];
+
+/**
+ * Turns the ways so that ways meeting end to end run the same way, so the
+ * side of the road does not flip where one way ends and the next begins.
+ * @param {!Array<!Object>} ways
+ * @return {!Array<!Array<number>>} The point lists, some reversed.
+ */
+function orient(ways) {
+  const key = (p, i) => `${Math.round(p[i])},${Math.round(p[i + 1])}`;
+  const ends = new Map();
+  ways.forEach((w, n) => {
+    for (const k of [key(w.p, 0), key(w.p, w.p.length - 2)]) {
+      ends.set(k, [...(ends.get(k) || []), n]);
+    }
+  });
+  const pts = ways.map(() => null);
+  const reverse = p => p.flatMap((_, i) => (i % 2 ? [] : [p[p.length - 2 - i], p[p.length - 1 - i]]));
+  ways.forEach((w, first) => {
+    if (pts[first]) {
+      return;
+    }
+    pts[first] = w.p;
+    const todo = [first];
+    while (todo.length) {
+      const p = pts[todo.pop()];
+      // a way leaving where this one ends should start there; one arriving
+      // where this one starts should end there
+      for (const [at, startHere] of [[key(p, p.length - 2), true], [key(p, 0), false]]) {
+        for (const n of ends.get(at) || []) {
+          if (pts[n]) {
+            continue;
+          }
+          const q = ways[n].p;
+          pts[n] = (key(q, 0) === at) === startHere ? q : reverse(q);
+          todo.push(n);
+        }
+      }
+    }
+  });
+  return pts;
+}
+
+/**
+ * Where the ways cross the rivers and streams: the bridges.
+ * @return {!Array<!Array<number>>}
+ */
+function crossings() {
+  const out = [];
+  const rivers = MAP.roads.filter(r => r.t === 'river' || r.t === 'stream');
+  for (const r of MAP.roads.filter(r => !WATERWAYS.includes(r.t) && r.t !== 'rail')) {
+    for (let i = 0; i + 3 < r.p.length; i += 2) {
+      const [ax, ay, bx, by] = r.p.slice(i, i + 4);
+      for (const w of rivers) {
+        for (let j = 0; j + 3 < w.p.length; j += 2) {
+          const [cx, cy, dx, dy] = w.p.slice(j, j + 4);
+          const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
+          if (!den) {
+            continue;
+          }
+          const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
+          const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
+          if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+            out.push([ax + (bx - ax) * t, ay + (by - ay) * t]);
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * How cobbled a way is at a point, 0 to 1: the main roads everywhere, lanes
+ * and footpaths in the middle of the village, every way near a bridge.
+ * @param {!Object} road
+ * @param {number} x
+ * @param {number} y
+ * @param {!Array<!Array<number>>} bridges
+ * @return {number}
+ */
+function paved(road, x, y, bridges) {
+  const d = Math.hypot(x - CENTRE[0], y - CENTRE[1]);
+  const town = clamp((COBBLED[1] - d) / (COBBLED[1] - COBBLED[0]), 0, 1);
+  const bridge = Math.max(0, ...bridges.map(b => 1 - Math.hypot(x - b[0], y - b[1]) / 22));
+  let pave = 0;
+  if (road.t === 'secondary' || road.t === 'tertiary') {
+    // kerbstones only in the village
+    pave = 0.8 + 0.2 * town;
+  } else if (road.t === 'track') {
+    pave = 0;
+  } else if (SMALL_WAYS.includes(road.t)) {
+    pave = clamp((COBBLED[0] - 40 - d) / 60, 0, 0.9);
+  } else if (road.t === 'service') {
+    pave = town * 0.8;
+  } else {
+    pave = town;
+  }
+  return Math.max(pave, clamp(bridge * 1.5, 0, 0.85));
+}
+
+/**
+ * The splat map's knowledge of the ways, pixel by pixel from the nearest
+ * way: which side of its middle and how far (128 in the middle, 1 and 255 at
+ * the edges and beyond), and what it is made of (0 a farm track, 128 bare
+ * earth, 255 cobbles). Across a way the side runs straight, so the texture
+ * filter keeps ruts and kerbs sharp on narrow ways.
+ * @return {!Object} {across, kind}
+ */
+function wayField() {
+  const across = new Uint8Array(SW * SH).fill(128);
+  const kind = new Uint8Array(SW * SH).fill(128);
+  const best = new Float32Array(SW * SH).fill(Infinity);
+  const ways = MAP.roads.filter(r => !WATERWAYS.includes(r.t) && r.t !== 'rail');
+  const bridges = crossings();
+  const mx = W / SW;
+  const my = H / SH;
+  orient(ways).forEach((p, n) => {
+    const road = ways[n];
+    const half = (SMALL_WAYS.includes(road.t) ? road.w * 0.9 + 0.4 : road.w + 1.2) / 2;
+    const reach = half + 4;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const i0 = Math.max(0, Math.floor((Math.min(p[i], p[i + 2]) - reach) / mx));
+      const i1 = Math.min(SW - 1, Math.ceil((Math.max(p[i], p[i + 2]) + reach) / mx));
+      const j0 = Math.max(0, Math.floor((Math.min(p[i + 1], p[i + 3]) - reach) / my));
+      const j1 = Math.min(SH - 1, Math.ceil((Math.max(p[i + 1], p[i + 3]) + reach) / my));
+      for (let j = j0; j <= j1; j++) {
+        for (let ii = i0; ii <= i1; ii++) {
+          const x = (ii + 0.5) * mx;
+          const y = (j + 0.5) * my;
+          const k = j * SW + ii;
+          const [d] = toSegment(x, y, p, i);
+          if (d > reach || d >= best[k]) {
+            continue;
+          }
+          best[k] = d;
+          const cross = (p[i + 2] - p[i]) * (y - p[i + 1]) - (p[i + 3] - p[i + 1]) * (x - p[i]);
+          across[k] = 128 + Math.round(127 * Math.min(1, d / half) * (cross < 0 ? -1 : 1));
+          const pave = paved(road, x, y, bridges);
+          kind[k] = road.t === 'track' && pave < 0.05 ? 0 : 128 + Math.round(127 * pave);
+        }
+      }
+    }
+  });
+  return {across, kind};
+}
+
 /**
  * Paints the splat maps from the land use: how much dirt, crops, forest
  * floor, yard and river bank lies where, which way the furrows run, and the
@@ -939,14 +1103,9 @@ function splatMaps() {
   const dirt = soften(layer(g, g => {
     roads(g, r => isWay(r) && r.t !== 'rail', r => (SMALL_WAYS.includes(r.t) ? r.w * 0.9 + 0.4 : r.w + 1.2));
     roads(g, r => r.t === 'rail', () => 3.5);
+    g.fill(outline(SQUARE));
   }), 1);
-  // how far from the middle of a road a point lies: 255 in the middle
-  const middle = soften(layer(g, g => {
-    for (let k = 1; k <= 10; k++) {
-      g.strokeStyle = `rgb(${k * 25},0,0)`;
-      roads(g, r => isWay(r) && r.t !== 'rail' && !SMALL_WAYS.includes(r.t), r => (r.w + 1.2) * (1 - (k - 1) / 10));
-    }
-  }), 1);
+  const way = wayField();
   const yard = soften(layer(g, g => {
     g.drawImage(solid(YARDS), 0, 0, YARDS.width, YARDS.height);
     g.lineWidth = 5;
@@ -1007,11 +1166,14 @@ function splatMaps() {
     a[i * 4 + 2] = w * 255;
     a[i * 4 + 3] = y * 255;
     b[i * 4] = bank[i];
-    b[i * 4 + 2] = middle[i];
+    b[i * 4 + 2] = way.across[i];
+    b[i * 4 + 3] = way.kind[i];
     // furrows run one way per field
     b[i * 4 + 1] = hash(farm[i], Math.round(kind[i] / 40)) * 255;
   }
-  const tint = tintMap(g);
+  // the town square, soft at its edges, in the tint's alpha
+  const square = soften(layer(g, g => g.fill(outline(SQUARE))), 1);
+  const tint = tintMap(g, square);
   return [data(a), data(b), tint];
 }
 
@@ -1019,9 +1181,10 @@ function splatMaps() {
  * The colour of the grass and the crops: greens of the meadows, golden
  * stubble and the five kinds of field.
  * @param {!CanvasRenderingContext2D} g
+ * @param {!Uint8Array} square Goes into the alpha.
  * @return {!THREE.Texture}
  */
-function tintMap(g) {
+function tintMap(g, square) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = 'rgb(128,128,128)';
   g.fillRect(0, 0, SW, SH);
@@ -1036,7 +1199,11 @@ function tintMap(g) {
   // stubble, olive, fresh, middle and dark green
   const kinds = ['#cf9a3e', '#7a6c1c', '#4e7a1c', '#3c621a', '#2a4818'];
   FIELDS.forEach((img, k) => g.drawImage(solid(img, kinds[k]), 0, 0, img.width * 2, img.height * 2));
-  return data(new Uint8Array(g.getImageData(0, 0, SW, SH).data.buffer));
+  const px = new Uint8Array(g.getImageData(0, 0, SW, SH).data.buffer);
+  for (let i = 0; i < square.length; i++) {
+    px[i * 4 + 3] = square[i];
+  }
+  return data(px);
 }
 
 /**
@@ -1256,7 +1423,9 @@ function terrain() {
     tCrop: {value: paint.crops()},
     tForest: {value: paint.forest()},
     tRed: {value: paint.redEarth()},
+    tCobble: {value: paint.cobbles()},
     tNoise: {value: NOISE},
+    centre: {value: new THREE.Vector2(...CENTRE)},
     tSplatA: {value: splatA},
     tSplatB: {value: splatB},
     tTint: {value: tint},
