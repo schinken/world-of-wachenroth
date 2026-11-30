@@ -67,3 +67,22 @@ for (let n = 0; n < 64; n++) {
   }
 }
 console.log('music ok');
+
+// the sound effects: where a sound sits, what the hero walks on
+const {spatial, surface, ambientSound, SOUNDS} = await import('../src/sfx.js');
+assert.equal(spatial(0, 100, 0), null, 'too far is not heard');
+assert.ok(spatial(0, 2, 0)[0] > 0.95, 'close is near full loudness');
+assert.ok(spatial(0, 40, 0)[0] < spatial(0, 20, 0)[0], 'farther is quieter');
+// the camera looks south (yaw 0): east is on its left, west on its right
+assert.ok(spatial(10, 0, 0)[1] < -0.5, 'east is left looking south');
+assert.ok(spatial(-10, 0, 0)[1] > 0.5, 'west is right looking south');
+assert.ok(spatial(0, 10, Math.PI / 2)[1] > 0.5, 'south is right looking east (as the D key walks)');
+assert.ok(Math.abs(spatial(0, 10, 0)[1]) < 1e-9, 'straight ahead is in the middle');
+assert.equal(surface({deck: true, water: true}), 'wood', 'a bridge over a river is planks');
+assert.equal(surface({house: true, stone: true}), 'wood', 'inside a house is planks');
+assert.equal(surface({water: true, stone: true}), 'water');
+assert.equal(surface({stone: true}), 'stone');
+assert.equal(surface({}), 'grass');
+assert.ok(ambientSound('wolf-howl') && ambientSound('crow') && !ambientSound('hit') && !ambientSound('wolf-bite'));
+assert.equal(new Set(SOUNDS).size, SOUNDS.length);
+console.log('sfx ok');

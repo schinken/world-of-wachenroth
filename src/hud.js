@@ -3,6 +3,7 @@
  * the quest tracker, the minimap, name plates, combat text and dialogs.
  */
 
+import * as sfx from './sfx.js';
 import {ground, onGround, PX} from './world.js';
 
 const $ = id => document.getElementById(id);
@@ -109,6 +110,9 @@ export function actions(slots) {
  * @param {string=} kind 'quest', 'xp', 'combat', 'system'
  */
 export function log(text, kind = 'system') {
+  if (kind === 'say' || kind === 'guild') {
+    sfx.play('chat');
+  }
   const line = document.createElement('div');
   line.className = kind;
   line.textContent = text;
@@ -127,6 +131,9 @@ let warnTimer = 0;
  * @param {boolean=} error
  */
 export function warn(text, error = false) {
+  if (error) {
+    sfx.play('error');
+  }
   const el = $('warn');
   el.textContent = text;
   el.className = error ? 'error show' : 'show';
@@ -235,6 +242,9 @@ export function tracker(list) {
  */
 export function dialog(d) {
   const el = $('dialog');
+  if (el.hidden === !!d) {
+    sfx.play(d ? 'open' : 'close');
+  }
   el.hidden = !d;
   if (!d) {
     return;
