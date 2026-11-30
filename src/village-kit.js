@@ -220,10 +220,11 @@ export function wall(m, A, B, z0, zA, zB, bayW, bayH, pick, tint = WHITE, out = 
       };
       const f0 = foot(s0);
       const f1 = foot(s1);
+      // seen from outside, A lies on the right: the tile runs from B to A
       poly(
         m,
         [P(s0, f0), P(s1, f1), P(s1, h1), P(s0, h0)],
-        [uvIn(tile, 0, T(f0)), uvIn(tile, 1, T(f1)), uvIn(tile, 1, T(h1)), uvIn(tile, 0, T(h0))],
+        [uvIn(tile, 1, T(f0)), uvIn(tile, 0, T(f1)), uvIn(tile, 0, T(h1)), uvIn(tile, 1, T(h0))],
         tint,
         [0.9, 0.9, 1, 1].map(v => v * shadeOf(nx, ny))
       );

@@ -1062,13 +1062,14 @@ function goodsRow(x, base, w, kind) {
 
 /** A shop window full of goods in a dark wooden frame. */
 function shopWindow() {
-  const b = place('shopWin', 512, 256);
+  // as tall as a bay of the shop floor, 2.6 m by 3.6 m
+  const b = place('shopWin', 256, 352);
   const [x, y, w, h] = b;
   grain([x, y, w, h], '#5a3a20');
-  const gx = x + 20;
-  const gy = y + 20;
-  const gw = w - 40;
-  const gh = h - 56;
+  const gx = x + 14;
+  const gy = y + 40;
+  const gw = w - 28;
+  const gh = h - 96;
   P.g.fillStyle = '#241a14';
   P.g.fillRect(gx, gy, gw, gh);
   // shelves of goods behind the glass, warm light
@@ -1077,8 +1078,8 @@ function shopWindow() {
   warm.addColorStop(1, 'rgba(120,70,30,0.2)');
   P.g.fillStyle = warm;
   P.g.fillRect(gx, gy, gw, gh);
-  for (const [row, kind] of [[0, 'jars'], [1, 'boxes'], [2, 'fruit']]) {
-    const sy = gy + 52 + row * 60;
+  for (const [row, kind] of [[0, 'jars'], [1, 'bottles'], [2, 'boxes'], [3, 'fruit']]) {
+    const sy = gy + 52 + row * 54;
     P.g.fillStyle = '#6a4a2a';
     P.g.fillRect(gx, sy, gw, 7);
     goodsRow(gx + 4, sy, gw - 8, kind);
@@ -1086,14 +1087,12 @@ function shopWindow() {
   // reflections and mullion
   P.g.fillStyle = 'rgba(255,255,255,0.18)';
   P.g.beginPath();
-  P.g.moveTo(gx + 40, gy + gh);
-  P.g.lineTo(gx + 160, gy);
-  P.g.lineTo(gx + 210, gy);
-  P.g.lineTo(gx + 90, gy + gh);
+  P.g.moveTo(gx + 20, gy + gh);
+  P.g.lineTo(gx + 120, gy);
+  P.g.lineTo(gx + 150, gy);
+  P.g.lineTo(gx + 50, gy + gh);
   P.g.fill();
-  P.g.fillStyle = '#4a3018';
-  P.g.fillRect(gx + gw / 2 - 5, gy, 10, gh);
-  bevel(x + 8, y + h - 34, w - 16, 26, '#6a4a2a', 4);
+  bevel(x + 8, y + h - 56, w - 16, 26, '#6a4a2a', 4);
   rivets(x + 10, y + 10, x + w - 10, y + 10, 10, 4);
   mask(b, false);
   done();
@@ -1101,32 +1100,32 @@ function shopWindow() {
 
 /** A shop door: two glass leaves in dark wood, an iron handle. */
 function shopDoor() {
-  const b = place('shopDoor', 256, 256);
+  const b = place('shopDoor', 256, 352);
   const [x, y, w, h] = b;
   grain([x, y, w, h], '#5a3a20');
   for (const px of [x + 22, x + 132]) {
     P.g.fillStyle = '#1e1812';
-    P.g.fillRect(px, y + 22, 102, h - 22);
-    const warm = P.g.createLinearGradient(0, y + 22, 0, y + h);
+    P.g.fillRect(px, y + 96, 102, h - 96);
+    const warm = P.g.createLinearGradient(0, y + 96, 0, y + h);
     warm.addColorStop(0, 'rgba(255,200,120,0.25)');
     warm.addColorStop(1, 'rgba(255,170,80,0.55)');
     P.g.fillStyle = warm;
-    P.g.fillRect(px, y + 22, 102, h - 22);
+    P.g.fillRect(px, y + 96, 102, h - 96);
     P.g.fillStyle = 'rgba(255,255,255,0.15)';
-    P.g.fillRect(px + 10, y + 30, 18, h - 40);
+    P.g.fillRect(px + 10, y + 104, 18, h - 114);
     P.g.fillStyle = '#c0a060';
-    P.g.fillRect(px + (px > x + 100 ? 8 : 86), y + 120, 8, 50);
+    P.g.fillRect(px + (px > x + 100 ? 8 : 86), y + 210, 8, 50);
   }
   // opening hours plate: open day and night
   P.g.fillStyle = '#1f4fa8';
   P.g.beginPath();
-  P.g.arc(x + 74, y + 80, 30, 0, TAU);
+  P.g.arc(x + 74, y + 160, 30, 0, TAU);
   P.g.fill();
   P.g.fillStyle = '#f2d23e';
   P.g.beginPath();
-  P.g.arc(x + 74, y + 80, 25, 0, TAU);
+  P.g.arc(x + 74, y + 160, 25, 0, TAU);
   P.g.fill();
-  letters('24', x + 74, y + 82, 30, '#1f4fa8', '#f8f0c0');
+  letters('24', x + 74, y + 162, 30, '#1f4fa8', '#f8f0c0');
   mask(b, false);
   done();
 }

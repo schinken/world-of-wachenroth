@@ -879,7 +879,7 @@ function playHut(s, x, y, r) {
 
 // ------------------------------------------------------------- the hall
 
-const HALL_RED = '#8a3a2c';
+const HALL_RED = '#7e3a2c';
 
 /**
  * The Ebrachtalhalle: a big hall (LoD2: ridge 11 m, eaves 6 m, about 26 m
@@ -954,6 +954,18 @@ function buildHall(s, r) {
     }
     if (doorHere) {
       hallDoor(s, E, fe, r);
+    }
+    // banners of the hall under the eaves of the long walls, torches between
+    if (!foyer && E.len > 15 && Math.abs(topAt(...A) - topAt(...B)) < 0.1) {
+      for (let t = 6; t < E.len - 4; t += 12) {
+        const p = along(E, t, 0.3, e - 0.45);
+        quadT(s.detail, [p[0] + E.d[0] * 0.55, p[1] - 2.4, p[2] + E.d[1] * 0.55], [p[0] - E.d[0] * 0.55, p[1] - 2.4, p[2] - E.d[1] * 0.55], [p[0] - E.d[0] * 0.55, p[1], p[2] - E.d[1] * 0.55], [p[0] + E.d[0] * 0.55, p[1], p[2] + E.d[1] * 0.55], 'bannerHall', lin('#a02818'), 1);
+        bar(s.detail, along(E, t - 0.7, 0.3, e - 0.4), along(E, t + 0.7, 0.3, e - 0.4), 0.1, 'woodDark');
+        const tp = along(E, t + 6, 0.5, base + 2.6);
+        bar(s.detail, along(E, t + 6, 0.05, base + 2.4), tp, 0.1, 'dark');
+        rod(s.detail, [tp[0], tp[1] - 0.1, tp[2]], [tp[0], tp[1] + 0.15, tp[2]], 0.22, 0.32, 5, 'iron', lin('#4a4440'));
+        flame(s.detail, [tp[0], tp[1] + 0.12, tp[2]], 0.13);
+      }
     }
   }
   // the main roof: red hides on log ribs
