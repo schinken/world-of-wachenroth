@@ -10,6 +10,8 @@ import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
 import * as music from './music.js';
+import * as sfx from './sfx.js';
+import * as soundscape from './soundscape.js';
 import * as volume from './volume.js';
 import * as worksYard from './works-yard.js';
 import * as village from './landmark-village.js';
@@ -714,6 +716,7 @@ function heavyBlow() {
   me.gcd = 1.5;
   me.strikeCd = 4;
   me.auto = true;
+  sfx.play('swing');
   strike(me.model);
   hurt(t, Math.round(roll(weapon()) * 1.6 + 6), true);
 }
@@ -726,6 +729,7 @@ function bandage() {
   }
   me.bandageCd = 40;
   me.heal = me.maxHp * 0.4;
+  sfx.play('bandage');
   hud.log('Du legst einen Verband an.', 'combat');
 }
 
@@ -737,10 +741,12 @@ function bandage() {
  */
 function hurt(m, dmg, special = false) {
   if (m.dead || m.state === 'home') {
+    sfx.play('miss', m.x, m.y);
     hud.warn('Ausgewichen');
     return;
   }
   const crit = Math.random() < 0.1;
+  sfx.play(crit || special ? 'crit' : 'hit', m.x, m.y);
   const n = crit ? dmg * 2 : dmg;
   m.hp -= n;
   m.state = 'fight';
@@ -761,6 +767,7 @@ function hurt(m, dmg, special = false) {
 function die(m) {
   m.dead = true;
   m.state = 'dead';
+  sfx.play(`${m.kind}-die`, m.x, m.y);
   m.hp = 0;
   me.auto = false;
   const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.elite ? 3 : 1));
@@ -802,6 +809,7 @@ function gainXp(n) {
     me.level++;
     me.maxHp = maxHp(me.level);
     me.hp = me.maxHp;
+    sfx.play('levelup');
     hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
     if (inGuild()) {
       setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
@@ -823,6 +831,8 @@ function hitMe(m) {
   me.calm = 0;
   me.cast = null;
   strike(m.model);
+  sfx.play(`${m.kind}-bite`, m.x, m.y);
+  sfx.play('hurt');
   const at = screenAt(me.x, me.y, 2.6);
   if (at) {
     hud.float(at[0], at[1], `-${dmg}`, 'hurt');
@@ -830,6 +840,7 @@ function hitMe(m) {
   if (me.hp <= 0) {
     me.hp = 0;
     me.dead = true;
+    sfx.play('die');
     me.auto = false;
     me.model.fallen = 1;
     hud.dead(true);
@@ -898,6 +909,7 @@ let talking = null;
  */
 function take(npc, q) {
   Q.accept(log, q.id);
+  sfx.play('quest-take');
   hud.log(`Quest angenommen: ${q.title}`, 'quest');
   refresh();
   hud.dialog(null);
@@ -913,6 +925,7 @@ function handIn(npc, q) {
   if (!Q.finish(log, q.id)) {
     return;
   }
+  sfx.play('quest-done');
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
   gainXp(q.xp);
   if (q.sword) {
@@ -1048,6 +1061,7 @@ function guildSay(text, who) {
 
 /** The hero joins the Schwallclub. */
 function joinGuild() {
+  sfx.play('guild');
   hud.log(`Du bist der Gilde <${Q.GUILD.name}> beigetreten.`, 'guild');
   hud.banner(`<${Q.GUILD.name}>`, 'Willkommen in der Gilde! (G: Mitglieder)');
   setTimeout(() => guildSay(`Servus ${me.name}! Willkommen im Club!`, 'Mara'), 2000);
@@ -1168,6 +1182,7 @@ function fightHero(dt) {
   if (me.auto && t && !t.dead && me.swing <= 0 && distTo(t) <= reach(t)) {
     me.swing = 2.2;
     me.rage = Math.min(100, me.rage + 9);
+    sfx.play('swing');
     strike(me.model);
     hurt(t, roll(weapon()));
   }
@@ -1178,6 +1193,7 @@ function fightHero(dt) {
       me.cast = null;
       if (wanted(it.what) && !it.away) {
         it.away = 30;
+        sfx.play('gathered');
         for (const q of Q.credit(log, it.what)) {
           progressed(q);
         }
@@ -1220,6 +1236,7 @@ function moveBeasts(dt) {
       }
       if (!me.dead && d < m.aggro && me.level <= m.level + 4) {
         m.state = 'fight';
+        sfx.play(`${m.kind}-aggro`, m.x, m.y);
         hud.log(`${m.name} greift dich an!`, 'combat');
       }
     } else if (m.state === 'fight') {
@@ -1414,6 +1431,7 @@ function frame(now) {
     worksYard.update(dt);
     vehicles.update(dt);
     ambient.update(dt);
+    soundscape.update(dt);
     placeCamera();
     drawHud(now);
     saved += dt;
@@ -1487,6 +1505,6 @@ view.pitch = 0.45;
 requestAnimationFrame(frame);
 
 // for testing from the console
-window.wow = {renderer, scene, camera, me, mobs, npcs, items, view, get log() {
+window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, get log() {
   return log;
 }, start, Q, gainXp};

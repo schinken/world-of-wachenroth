@@ -242,8 +242,12 @@ export function play(name, x, y) {
   } else if (ends.length >= MAX + 4) {
     return;
   }
+  STATS[name] = (STATS[name] || 0) + 1;
   voice(name, t, gain, pan, ambientSound(name) ? around : shots);
 }
+
+// How often each sound played, for tools.
+export const STATS = {};
 
 /**
  * Builds one sound into its own little bus and lets it stop itself.
