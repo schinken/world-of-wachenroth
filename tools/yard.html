@@ -41,6 +41,10 @@
   const before = scene.children.length;
   yard.build(scene);
   const mine = scene.children.slice(before);
+  // the box test that keeps the stock apart
+  const O = yard.overlap;
+  const ok = O([0, 0, 0, 1, 1], [1.9, 0, 0, 1, 1]) && !O([0, 0, 0, 1, 1], [2.1, 0, 0, 1, 1]) && O([0, 0, Math.PI / 4, 1, 1], [1.85, 0, 0, 0.5, 0.5]) && !O([0, 0, Math.PI / 4, 1, 1], [2.0, 0, 0, 0.5, 0.5]);
+  console[ok ? 'log' : 'error']('works yard check', ok ? 'ok' : 'FAILED');
   vehicles.build(scene);
   let t = 0;
   window.look = (x, y, yaw = 0, pitch = 0.3, dist = 16, hero) => {

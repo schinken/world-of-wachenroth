@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {GLOW, WHITE, drum, lin, list, meshOf, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
-import {TAU, cover, heap} from './village-kit.js';
+import {TAU, cover} from './village-kit.js';
 import {fileTrunk, groundAt, nearDoor, pip, rng} from './world.js';
 import {paintYard, puff} from './works-yard-paint.js';
 
@@ -151,7 +151,7 @@ export function build(scene) {
     cover(GROUND, q, 'yardConc', '#c4c2bc', R, 4, 0.08);
   }
   for (const [x, y, rad, h, hex, st, a] of HEAPS) {
-    heap(MAIN, x, y, rad, h, hex, R, st, a);
+    pile(MAIN, x, y, rad, h, hex, st, a);
     fileTrunk(x, y, rad * 0.8);
     hold(x, y, rad * 0.75);
   }
@@ -345,7 +345,7 @@ function circles(x, y, a, L, W) {
  * @param {!Array<number>} B
  * @return {boolean}
  */
-function overlap(A, B) {
+export function overlap(A, B) {
   for (const a of [A[2], A[2] + Math.PI / 2, B[2], B[2] + Math.PI / 2]) {
     const c = Math.cos(a);
     const s = Math.sin(a);
@@ -1158,6 +1158,49 @@ function blockWall(x, y, a, n, rows) {
   return true;
 }
 
+/**
+ * A heap of sand or gravel: a lumpy cone of rings, the grain tile going
+ * four times round so it stays fine on a big heap.
+ * @param {!Object} m
+ * @param {number} x
+ * @param {number} y
+ * @param {number} rad
+ * @param {number} h
+ * @param {string} hex
+ * @param {number=} stretch Longer along the angle by this factor.
+ * @param {number=} a
+ */
+function pile(m, x, y, rad, h, hex, stretch = 1, a = 0) {
+  const n = 16;
+  const rings = 5;
+  const g = groundAt(x, y) - 0.3;
+  const wob = Array.from({length: n}, () => 0.9 + R() * 0.2);
+  const P = (k, j) => {
+    const f = j / rings;
+    const rr = j === rings ? 0 : rad * (1 - f) * wob[k % n] * (0.96 + 0.08 * Math.sin(k * 2.3 + j));
+    const t = (k / n) * TAU;
+    const [px, py] = off(x, y, a, Math.cos(t) * rr * stretch, Math.sin(t) * rr);
+    // a cone at the angle of repose, its crest a little rounded
+    const up = j === rings ? 1 : Math.min(0.97, f * (1 + 0.15 * f));
+    return [px, (j ? g : Math.min(g, groundAt(px, py) - 0.2)) + h * up, py];
+  };
+  const tint = lin(hex);
+  for (let j = 0; j < rings; j++) {
+    const t0 = j / rings;
+    const t1 = (j + 1) / rings;
+    const lo = 0.8 + 0.04 * j;
+    const hi = lo + 0.04;
+    for (let k = 0; k < n; k++) {
+      const s0 = (k % 4) / 4;
+      if (j === rings - 1) {
+        poly(m, [P(k, j), P(k + 1, j), P(k, rings)], [uvIn('heap', s0, t0), uvIn('heap', s0 + 0.25, t0), uvIn('heap', s0 + 0.125, 1)], tint, [lo, lo, hi]);
+        continue;
+      }
+      quadT(m, P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1), 'heap', tint, [lo, lo, hi, hi], [s0, t0, s0 + 0.25, t1]);
+    }
+  }
+}
+
 // ------------------------------------------------------------------ workers' things
 
 /**
@@ -1522,7 +1565,7 @@ function siteMixer(x, y, a) {
   const [hx, hy] = off(x, y, a, 0.4, 2.3);
   if (take(hx, hy, 0, 2.2, 2.2, {loose: true})) {
     const hg = groundAt(hx, hy);
-    heap(C.near, hx, hy, 1.1, 0.7, '#d8c088', R, 1.2, a);
+    pile(C.near, hx, hy, 1.1, 0.7, '#d8c088', 1.2, a);
     tool(C.near, [hx + 0.2, hg + 0.5, hy - 0.1], [hx + 0.35, hg + 1.55, hy - 0.4], 'shovel');
   }
   const [bx, by] = off(x, y, a, 2.5, -0.6);
@@ -1906,7 +1949,7 @@ function midYard() {
   }
   aFrame(1420, 1182, a, 6);
   if (take(1440, 1178, 0.1, 6.4, 5.4, {loose: true, wall: 0.4, gap: 0})) {
-    heap(MAIN, 1440, 1178, 2.7, 1.8, '#ecebe6', R, 1.2, 0.1);
+    pile(MAIN, 1440, 1178, 2.7, 1.8, '#ecebe6', 1.2, 0.1);
     fileTrunk(1440, 1178, 2.1);
     const hg = groundAt(1437.6, 1179.6);
     tool(C.near, [1437.6, hg + 0.8, 1179.6], [1437.1, hg + 1.8, 1180.2], 'shovel');
@@ -2079,6 +2122,8 @@ function gate() {
       fileTrunk(tx, ty, 0.25);
     }
   }
+  // the paved square by the street, Röckelein's own stones
+  cover(GROUND, [[1592, 1106], [1608, 1104.5], [1614, 1110], [1612, 1121], [1605, 1130], [1598, 1129], [1590, 1118]], 'paversTop', '#d8d2c8', R, 1.6, 0.05);
   sampleGarden(1603, 1113, -0.05);
 }
 
@@ -2096,8 +2141,15 @@ function sampleGarden(x, y, a) {
   const g = groundAt(x, y);
   for (const [hex, u, v] of [['#b86a4a', -3, -1.2], ['#5a5a5e', 0, -1.2], ['#d4cfc4', 3, -1.2], ['#a89070', -1.5, 1.6], ['#7a7a80', 1.5, 1.6]]) {
     const [px, py] = off(x, y, a, u, v);
-    const z = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => groundAt(...off(px, py, a, i * 1.3, j * 1.2))));
-    cub(C.near, px, py, z - 0.3, a, 2.6, 2.4, 0.36, {side: 'conc', top: 'paversTop', tint: lin(hex), st: [0, 0, 1, 0.2]});
+    const z = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => groundAt(...off(px, py, a, i * 1.3, j * 1.2)))) + 0.1;
+    cub(C.near, px, py, z - 0.4, a, 2.6, 2.4, 0.4, {side: 'conc', noTop: true, st: [0, 0, 1, 0.2]});
+    // the top in squares, so the stones keep their size
+    for (let i = 0; i < 3; i++) {
+      for (let j = 0; j < 3; j++) {
+        const Q = (di, dj) => at3(px, py, a, -1.3 + ((i + di) * 2.6) / 3, -1.2 + ((j + dj) * 2.4) / 3, z);
+        quadT(C.near, Q(0, 0), Q(1, 0), Q(1, 1), Q(0, 1), 'paversTop', lin(hex), 1);
+      }
+    }
   }
   for (let k = 0; k < 9; k++) {
     const t = -0.9 + (k / 8) * 1.8;

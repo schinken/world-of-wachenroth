@@ -1174,8 +1174,10 @@ function heapTile() {
   const b = place('heap', 256, 256);
   P.g.fillStyle = '#d4d0c8';
   P.g.fillRect(...b);
-  dabs(b, 500, 1, 4, ['#a8a49c', '#ecebe4', '#8a867e', '#c0bcb4'], 0.7);
-  strokes(b, 40, 30, 3, 0.1, ['#ecebe4', '#9a968e'], 0.3);
+  dabs(b, 60, 10, 30, ['#c4c0b8', '#e0ddd6'], 0.3);
+  dabs(b, 2200, 0.6, 1.8, ['#a8a49c', '#f0efe8', '#8a867e', '#c0bcb4'], 0.6);
+  // runnels where grains slid down the slope
+  strokes(b, 50, 26, 2, Math.PI / 2, ['#eeede6', '#a8a49c'], 0.3);
   mask(b, true);
   done();
 }
