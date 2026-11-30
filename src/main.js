@@ -509,18 +509,21 @@ function placeCamera() {
     head.y + Math.sin(view.pitch) * view.dist,
     head.z - Math.cos(view.yaw) * back
   );
-  // pull the camera in front of walls and roofs
-  for (let t = 1; t < view.dist; t += 0.5) {
+  // pull the camera in front of walls and roofs; the title's fly-over
+  // circles high above them
+  for (let t = 1; running && t < view.dist; t += 0.5) {
     const k = t / view.dist;
     if (world.indoors(head.x + (pos.x - head.x) * k, head.z + (pos.z - head.z) * k, head.y + (pos.y - head.y) * k)) {
       pos.lerpVectors(head, pos, Math.max(0.3, t - 0.6) / view.dist);
       break;
     }
   }
-  houses.clampCamera(head, pos);
-  homes.clampCamera(head, pos);
-  village.clampCamera(head, pos);
-  murk.clampCamera(head, pos);
+  if (running) {
+    houses.clampCamera(head, pos);
+    homes.clampCamera(head, pos);
+    village.clampCamera(head, pos);
+    murk.clampCamera(head, pos);
+  }
   pos.y = Math.max(pos.y, groundAt(pos.x, pos.z) + 0.8);
   camera.position.copy(pos);
   // too close to see past: look through your own head
