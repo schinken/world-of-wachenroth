@@ -1306,6 +1306,31 @@ export function model(name, low) {
       out = fireEngine();
   }
   LOW = false;
+  return grown(out);
+}
+
+// Everything is built a size too big, the way the world is: next to an orc
+// a machine built true to size looks like a toy.
+const SCALE = 1.25;
+
+/**
+ * Scales a built model by SCALE, its parts and measures with it.
+ * @param {!Object} out
+ * @return {!Object}
+ */
+function grown(out) {
+  out.body.pos = out.body.pos.map(v => v * SCALE);
+  for (const p of out.parts) {
+    p.at = p.at.map(v => v * SCALE);
+    if (p.spin === 'road') {
+      p.rate /= SCALE;
+    }
+  }
+  out.stacks = out.stacks.map(q => q.map(v => v * SCALE));
+  out.len *= SCALE;
+  out.wid *= SCALE;
+  out.hook = out.hook && out.hook.map(v => v * SCALE);
+  out.bar = out.bar && out.bar * SCALE;
   return out;
 }
 
@@ -1325,5 +1350,6 @@ export function partBag(key, low) {
     out = wheelBag(+r, +w, color, type);
   }
   LOW = false;
+  out.pos = out.pos.map(v => v * SCALE);
   return out;
 }

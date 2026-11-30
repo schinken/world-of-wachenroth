@@ -23,7 +23,7 @@ const FAR = 200;
 const NEAR = 55;
 // The roads each driver keeps to.
 const TOWN_ROADS = ['residential', 'living_street', 'unclassified', 'tertiary', 'secondary'];
-const FIELD_ROADS = ['track', 'unclassified'];
+const FIELD_ROADS = ['track', 'unclassified', 'tertiary', 'secondary'];
 
 // Every machine: its model, where it is, and its instances in the batch.
 export const VEHICLES = [];
@@ -287,10 +287,14 @@ function around(x, y, reach, step) {
  */
 function park(name, x, y, a, reach = 14) {
   const m = spec(name);
-  for (const [px, py] of around(x, y, reach, 1.2)) {
-    for (const da of [0, Math.PI, 0.4, -0.4, Math.PI / 2, -Math.PI / 2]) {
-      if (fits(px, py, a + da, m)) {
-        return settle(make(name, px, py, a + da));
+  const spots = around(x, y, reach, 1.2);
+  // the heading asked for (or turned round) anywhere in reach first
+  for (const turns of [[0, Math.PI], [0.4, -0.4, Math.PI / 2, -Math.PI / 2]]) {
+    for (const [px, py] of spots) {
+      for (const da of turns) {
+        if (fits(px, py, a + da, m)) {
+          return settle(make(name, px, py, a + da));
+        }
       }
     }
   }
@@ -350,8 +354,41 @@ for (let e = 0; e < MAP.edges.length; e += 4) {
   LINKS[b].push([a, road, w]);
 }
 
+const CORES = new Map();
+
 /**
- * The node nearest to a point on one of the given kinds of road.
+ * The junctions of the given kinds of road that lie on a loop: what is left
+ * after pruning every dead end, again and again. Drivers keep to these, so
+ * they never have to turn round.
+ * @param {!Array<string>} kinds
+ * @return {!Set<number>}
+ */
+function core(kinds) {
+  const key = kinds.join();
+  if (CORES.has(key)) {
+    return CORES.get(key);
+  }
+  const ways = LINKS.map((list, i) => new Set(list.filter(([to, r]) => to !== i && kinds.includes(MAP.roads[r].t)).map(([to]) => to)));
+  const left = new Set(ways.keys());
+  const loose = [...left].filter(i => ways[i].size < 2);
+  while (loose.length) {
+    const i = loose.pop();
+    if (!left.delete(i)) {
+      continue;
+    }
+    for (const j of ways[i]) {
+      ways[j].delete(i);
+      if (ways[j].size < 2) {
+        loose.push(j);
+      }
+    }
+  }
+  CORES.set(key, left);
+  return left;
+}
+
+/**
+ * The node nearest to a point on a loop of the given kinds of road.
  * @param {number} x
  * @param {number} y
  * @param {!Array<string>} kinds
@@ -360,10 +397,7 @@ for (let e = 0; e < MAP.edges.length; e += 4) {
 function nearNode(x, y, kinds) {
   let best = -1;
   let bd = Infinity;
-  for (let i = 0; i < LINKS.length; i++) {
-    if (!LINKS[i].some(([, r]) => kinds.includes(MAP.roads[r].t))) {
-      continue;
-    }
+  for (const i of core(kinds)) {
     const d = Math.hypot(N[2 * i] - x, N[2 * i + 1] - y);
     if (d < bd) {
       bd = d;
@@ -399,14 +433,16 @@ function lineKerbs(r, count, box) {
     const ux = (x1 - x0) / len;
     const uy = (y1 - y0) / len;
     const side = flip ? -1 : 1;
-    const off = w / 2 + 1.05;
+    const name = `buggy:${(r() * CAR_COLORS.length) | 0}`;
+    const m = spec(name);
+    // on the verge, clear of the lane the drivers keep to
+    const off = Math.max(w / 2 + 1.05, laneOffset(w) + m.wid + 0.3);
     const x = x0 + (x1 - x0) * t - uy * off * side;
     const y = y0 + (y1 - y0) * t + ux * off * side;
     // away from junctions, where cars turn
     const nearJunction = [a, b].some(n => LINKS[n].length > 2 && Math.hypot(N[2 * n] - x, N[2 * n + 1] - y) < 12);
-    const name = `buggy:${(r() * CAR_COLORS.length) | 0}`;
     const heading = Math.atan2(uy, ux) + (flip ? Math.PI : 0);
-    if (nearJunction || !fits(x, y, heading, spec(name))) {
+    if (nearJunction || !fits(x, y, heading, m)) {
       continue;
     }
     settle(make(name, x, y, heading));
@@ -584,6 +620,13 @@ function turnAround(pts, wait) {
 }
 
 /**
+ * How far right of a road's middle its drivers keep.
+ * @param {number} w The road's width.
+ * @return {number}
+ */
+const laneOffset = w => Math.min(Math.max(w / 4, 1.1), 2);
+
+/**
  * Adds the next stretch to a machine's path when what is left runs short.
  * @param {!Object} v
  */
@@ -598,7 +641,11 @@ function extend(v) {
   }
   while (rt.pts.length < 10) {
     const from = rt.node;
-    const options = LINKS[from].filter(([to, road]) => to !== rt.last && rt.kinds.includes(MAP.roads[road].t));
+    const loop = core(rt.kinds);
+    const roads = LINKS[from].filter(([to, road]) => to !== rt.last && loop.has(to) && rt.kinds.includes(MAP.roads[road].t));
+    // no hairpins where there is another way on
+    const smooth = roads.filter(([to]) => rt.last < 0 || turnAt(rt.last, from, to) < 1.9);
+    const options = smooth.length ? smooth : roads;
     let pick = null;
     if (!options.length) {
       // a dead end: turn round
@@ -614,7 +661,7 @@ function extend(v) {
     }
     rt.seed++;
     const [to, , w] = pick;
-    const off = Math.min(Math.max(w / 4, 1.1), 2);
+    const off = laneOffset(w);
     const [x0, y0, x1, y1] = [N[2 * from], N[2 * from + 1], N[2 * to], N[2 * to + 1]];
     const len = Math.hypot(x1 - x0, y1 - y0) || 1;
     const ux = (x1 - x0) / len;
@@ -627,6 +674,18 @@ function extend(v) {
     rt.last = from;
     rt.node = to;
   }
+}
+
+/**
+ * How sharply a road turns at a junction: 0 straight on, PI back.
+ * @param {number} a The node coming from.
+ * @param {number} b The junction.
+ * @param {number} c The node going to.
+ * @return {number}
+ */
+function turnAt(a, b, c) {
+  const d = Math.atan2(N[2 * c + 1] - N[2 * b + 1], N[2 * c] - N[2 * b]) - Math.atan2(N[2 * b + 1] - N[2 * a + 1], N[2 * b] - N[2 * a]);
+  return Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
 }
 
 /**
@@ -711,7 +770,8 @@ function step(v, dt) {
   const want = Math.max(-0.6, Math.min(0.6, Math.atan2(2 * base * Math.sin(alpha), look)));
   v.steer += Math.max(-dt * 1.2, Math.min(dt * 1.2, want - v.steer));
   // speed: slower in bends, stopping short of anyone in the way
-  let target = rt.top * (1 - 0.6 * Math.min(1, Math.abs(v.steer) / 0.5));
+  // creep round a point that is far off to the side
+  let target = rt.top * (1 - 0.6 * Math.min(1, Math.abs(v.steer) / 0.5)) * Math.max(0.25, Math.cos(alpha));
   if (rt.wait > 0) {
     rt.wait -= dt;
     target = 0;
@@ -859,6 +919,12 @@ function populate() {
   // and one mixer going to and fro between them
   const [wx, wy] = POI.works;
   const [dx, dy] = POI.depot;
+  const mixer = make('mixer', 0, 0, 0);
+  shuttle(mixer, [[wx + 5, wy + 12], [wx + 45, wy + 14], [dx - 40, dy + 6], [dx - 5, dy + 4]], 3.2, 8);
+  // nothing parks in its way
+  for (const [x, y] of mixer.route.loop) {
+    TAKEN.push([x, y, 2.5]);
+  }
   park('mixer', wx + 12, wy + 2, 0);
   park('dumper', wx + 25, wy + 6, 0.3);
   park('mixer', dx - 8, dy - 6, Math.PI);
@@ -877,8 +943,6 @@ function populate() {
   lineKerbs(r, 14, [1250, 700, 1950, 1250]);
   lineKerbs(r, 3, [1680, 430, 1880, 600]);
   // the drivers
-  const mixer = make('mixer', 0, 0, 0);
-  shuttle(mixer, [[wx + 5, wy + 12], [wx + 45, wy + 14], [dx - 40, dy + 6], [dx - 5, dy + 4]], 3.2, 8);
   drive(make('buggy:3', 1505, 985, 0), TOWN_ROADS, 5.5, 260);
   drive(make('buggy:0', 1740, 520, 0), TOWN_ROADS, 5, 160);
   const tractor = make('tractor', 1600, 1180, 0);
@@ -916,8 +980,11 @@ export function update(dt) {
     if (v.lod === 2) {
       continue;
     }
-    if (v.route || v.tow || v.m.parts.some(p => p.spin === 'time')) {
+    if (v.route || v.m.parts.some(p => p.spin === 'time')) {
       pose(v);
+    }
+    if (v.tow) {
+      pose(v.tow);
     }
     // smoke from the stacks, more while driving
     v.puff -= dt * (v.speed > 0.2 ? 2.6 : v.route ? 1.2 : 0.4);
