@@ -1544,7 +1544,7 @@ function paintGround() {
     const by = b[1] + 64 + (P.r() - 0.5) * 50;
     const br = 10 + P.r() * 22;
     const grad = g.createRadialGradient(bx, by, 1, bx, by, br);
-    grad.addColorStop(0, 'rgba(30,26,22,0.7)');
+    grad.addColorStop(0, 'rgba(30,26,22,0.42)');
     grad.addColorStop(0.7, 'rgba(60,40,70,0.35)');
     grad.addColorStop(1, 'rgba(40,30,20,0)');
     g.fillStyle = grad;

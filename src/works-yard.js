@@ -60,14 +60,33 @@ const CLEAR = [
 // Where the plant of village-works.js stands, so nothing lands on it:
 // gantry runways (pillars every 8 m), heaps, the bunker, belts, the pylon.
 const RUNWAYS = [
-  [1296, 1136.5, 1361, 1143], [1294, 1157, 1359, 1163.5],
-  [1365, 1150, 1500, 1164], [1362, 1172, 1497, 1186],
+  [1296, 1137.5, 1361, 1144], [1294, 1158, 1359, 1164.5],
+  [1365, 1150, 1500, 1164], [1362, 1176, 1497, 1190],
   [1540, 1150, 1604, 1132], [1546, 1171, 1610, 1153],
 ];
 const PLANT = [
-  [1192, 1086, 9], [1214, 1104, 10], [1188, 1114, 8], [1236, 1092, 8], [1240, 1120, 9], [1262, 1100, 7], [1266, 1136, 6.5],
   [1466, 1170, 5], [1478, 1172, 5], [1488, 1174, 5],
   [1594, 1126.5, 2.6],
+  [1432, 1166, 1], [1330, 1135, 1], [1574, 1166, 1], [1508, 1196, 1], [1300, 1240, 1],
+];
+
+// Heaps of sand and gravel on the west yard (DOM: low and wide, 2 to 4 m):
+// x, y, radius, height, colour, stretch, turn.
+const HEAPS = [
+  [1192, 1086, 9, 5.2, '#d8c088', 1.3, 0.3],
+  [1214, 1104, 10, 5.8, '#a8a49c', 1.2, -0.2],
+  [1188, 1114, 8, 4.6, '#e0d4b8', 1.1, 0.8],
+  [1236, 1092, 8, 4.8, '#c89a68', 1.4, 0.1],
+  [1240, 1120, 9, 6.0, '#b8b4ac', 1.2, 0.5],
+  [1262, 1100, 7, 4.2, '#d8c088', 1.3, -0.4],
+  [1266, 1136, 6.5, 3.8, '#e8e4dc', 1.1, 0.2],
+];
+// Concrete aprons over the busiest yards: by the long hall, round the
+// tower, west of the long hall.
+const APRONS = [
+  [[1365, 1127], [1500, 1145.5], [1496, 1182], [1361, 1164]],
+  [[1497, 1146], [1545, 1141], [1552, 1252], [1496, 1254]],
+  [[1288, 1100], [1363, 1110], [1361, 1164], [1286, 1160]],
 ];
 const LINES = [
   [1258, 1132, 1242, 1121, 1.2],
@@ -128,6 +147,14 @@ export function build(scene) {
     }
   }
   reserve();
+  for (const q of APRONS) {
+    cover(GROUND, q, 'yardConc', '#c4c2bc', R, 4, 0.08);
+  }
+  for (const [x, y, rad, h, hex, st, a] of HEAPS) {
+    heap(MAIN, x, y, rad, h, hex, R, st, a);
+    fileTrunk(x, y, rad * 0.8);
+    hold(x, y, rad * 0.75);
+  }
   westYard();
   northYard();
   craneYard();
@@ -1656,13 +1683,13 @@ function puffPoints() {
  */
 function westYard() {
   const yard = [[1186, 1080], [1250, 1076], [1292, 1084], [1297, 1100], [1293, 1138], [1262, 1146], [1238, 1152], [1214, 1144], [1196, 1130], [1182, 1104]];
-  cover(GROUND, yard, 'sandGround', '#e4dccb', R, 4, 0.05);
+  cover(GROUND, yard, 'sandGround', '#e4dccb', R, 3, 0.05);
   cover(GROUND, [[1290, 1086], [1339, 1083], [1366, 1090], [1363, 1110], [1288, 1100]], 'sandGround', '#d4d0c4', R, 4, 0.05);
   // under the edge of the plant's apron a little, lower than it
-  cover(GROUND, [[1361, 1163.6], [1496, 1181.6], [1494, 1195], [1477, 1196], [1477, 1189], [1468, 1191], [1467, 1194], [1447, 1192], [1373, 1182], [1374, 1178], [1369, 1177], [1368, 1181], [1352, 1179]], 'yardConc', '#cfccc4', R, 5, 0.03);
+  cover(GROUND, [[1361, 1163.6], [1496, 1181.6], [1494, 1195], [1477, 1196], [1477, 1189], [1468, 1191], [1467, 1194], [1447, 1192], [1373, 1182], [1374, 1178], [1369, 1177], [1368, 1181], [1352, 1179]], 'yardConc', '#cfccc4', R, 3, 0.05);
   // the depot yard, from the edge of the plant's apron to the offices
   const depot = [[1545.07, 1150], [1544.8, 1147.8], [1552.2, 1144.9], [1551.7, 1143.6], [1566.4, 1137.7], [1567.4, 1140.2], [1582.8, 1134.2], [1598, 1129], [1604.4, 1135], [1604.4, 1141.7], [1607, 1150], [1606, 1158], [1602, 1170], [1601, 1182], [1594, 1181], [1547.9, 1195]];
-  cover(GROUND, depot, 'yardConc', '#cfccc4', R, 5, 0.03);
+  cover(GROUND, depot, 'yardConc', '#cfccc4', R, 3, 0.05);
   blockWall(1225, 1098, 1.3, 7, 3);
   blockWall(1251, 1110, 1.2, 6, 3);
   blockWall(1202, 1122, 0.4, 6, 3);
@@ -1724,7 +1751,7 @@ function northYard() {
   pipes(1341, 1101.5, 0.1, 0.6, 3);
   pipes(1335, 1101, 0.1, 0.45, 3);
   skip(1340.6, 1146, 0.1, '#c8401c', 'scrap');
-  rebarShed(1355, 1102);
+  rebarShed(1349, 1100);
   toolRack(1364.45, 1116, Math.atan2(-26, 3) + Math.PI);
   // the boneyard by the trees: old pallets, drums, broken pieces
   for (const [x, y] of [[1302, 1126], [1306, 1132], [1300, 1137]]) {
@@ -1753,7 +1780,7 @@ function northYard() {
  */
 function rebarShed(x, y) {
   const a = (6 * Math.PI) / 180;
-  if (!take(x, y, a, 16, 7, {loose: true})) {
+  if (!take(x, y, a, 15, 7, {loose: true})) {
     return;
   }
   const g = groundAt(x, y);
@@ -1878,11 +1905,11 @@ function midYard() {
     slabStack(1397 + k * 5.4, 1179 + k * 0.55, a, 3 + Math.floor(R() * 5), 4.2, 2.2, k % 2 === 1);
   }
   aFrame(1420, 1182, a, 6);
-  if (take(1436, 1185.2, 0, 6, 6, {loose: true, wall: 0.4})) {
-    heap(MAIN, 1436, 1185.2, 3.1, 2.0, '#ecebe6', R, 1.1, 0.3);
-    fileTrunk(1436, 1185.2, 2.3);
-    const hg = groundAt(1433.6, 1183.6);
-    tool(C.near, [1433.6, hg + 0.9, 1183.6], [1433.1, hg + 1.9, 1183.0], 'shovel');
+  if (take(1440, 1178, 0.1, 6.4, 5.4, {loose: true, wall: 0.4, gap: 0})) {
+    heap(MAIN, 1440, 1178, 2.7, 1.8, '#ecebe6', R, 1.2, 0.1);
+    fileTrunk(1440, 1178, 2.1);
+    const hg = groundAt(1437.6, 1179.6);
+    tool(C.near, [1437.6, hg + 0.8, 1179.6], [1437.1, hg + 1.8, 1180.2], 'shovel');
   }
   // long beams lying north to south on timbers
   for (let k = 0; k < 8; k++) {
@@ -2082,7 +2109,7 @@ function sampleGarden(x, y, a) {
 
 /**
  * The south yard by the field: slab stacks, cages and moulds under the
- * fourth crane of the photo, a fence of site panels along the field.
+ * fourth crane of the photo.
  */
 function southYard() {
   const a = (6 * Math.PI) / 180;
@@ -2103,7 +2130,7 @@ function southYard() {
     }
     mould(u, 1252 + (u - 1300) * 0.1 + (R() - 0.5) * 0.8, a + (R() - 0.5) * 0.06, 3.8 + R() * 1.4, 2.2 + R() * 0.8, 1.0 + R() * 0.9);
   }
-  cover(GROUND, [[1283, 1222], [1294, 1222], [1336, 1226], [1347, 1221], [1357, 1222.5], [1357, 1231], [1355.5, 1245], [1355, 1264], [1292, 1259.5], [1284, 1240]], 'yardConc', '#c8c5bc', R, 5, 0.05);
+  cover(GROUND, [[1283, 1222], [1294, 1222], [1336, 1226], [1347, 1221], [1357, 1222.5], [1357, 1231], [1355.5, 1245], [1355, 1264], [1292, 1259.5], [1284, 1240]], 'yardConc', '#c8c5bc', R, 3, 0.05);
   for (let k = 0; k < 3; k++) {
     pipes(1294 + k * 3.4, 1228.5, a + Math.PI / 2, 0.55 + k * 0.1, 3);
   }
@@ -2111,7 +2138,6 @@ function southYard() {
   if (take(1306, 1258, a, 1.6, 0.8, {loose: true})) {
     barrow(C.near, 1306, 1258, a + 0.4, '#c8401c');
   }
-  fence([[1292, 1262], [1356, 1268]]);
   mark('dust', 1325, 1243, a, 30, 14, 0.5);
   for (const [x, y, t, k] of [[1318, 1250, 'puddle', 4], [1340, 1236, 'puddle2', 3], [1300, 1244, 'oil', 1.5]]) {
     mark(t, x, y, R() * 3, k, k * 0.7);
@@ -2120,48 +2146,10 @@ function southYard() {
 }
 
 /**
- * Site fence panels on concrete feet along a line.
- * @param {!Array<!Array<number>>} line
- */
-function fence(line) {
-  const grey = lin('#b8bcc0');
-  const wire = lin('#c8ccd0');
-  for (let i = 0; i + 1 < line.length; i++) {
-    const [ax, ay] = line[i];
-    const [bx, by] = line[i + 1];
-    const a = Math.atan2(by - ay, bx - ax);
-    const n = Math.floor(Math.hypot(bx - ax, by - ay) / 3.5);
-    for (let k = 0; k < n; k++) {
-      const x = ax + ((bx - ax) * (k + 0.5)) / n;
-      const y = ay + ((by - ay) * (k + 0.5)) / n;
-      if (!take(x, y, a, 3.4, 0.4, {wall: 0.2})) {
-        continue;
-      }
-      const g = groundAt(x, y);
-      const Q = (u, h) => at3(x, y, a, u, 0, g + h);
-      for (const u of [-1.7, 1.7]) {
-        const [px, py] = off(x, y, a, u, 0);
-        cub(C.near, px, py, g - 0.05, a + Math.PI / 2, 0.65, 0.2, 0.15, {side: 'conc', tint: lin('#b8b4aa')});
-      }
-      for (const [p, q] of [[Q(-1.65, 0.1), Q(-1.65, 2.0)], [Q(1.65, 0.1), Q(1.65, 2.0)], [Q(-1.65, 2.0), Q(1.65, 2.0)], [Q(-1.65, 0.15), Q(1.65, 0.15)]]) {
-        rod(MAIN, p, q, 0.05, 0.05, 4, 'steel', grey);
-      }
-      for (let j = 1; j < 14; j++) {
-        const u = -1.65 + (j * 3.3) / 14;
-        rod(C.near, Q(u, 0.15), Q(u, 2.0), 0.018, 0.018, 3, 'steel', wire);
-      }
-      for (const h of [0.7, 1.35]) {
-        rod(C.near, Q(-1.65, h), Q(1.65, h), 0.018, 0.018, 3, 'steel', wire);
-      }
-    }
-  }
-}
-
-/**
- * Light masts over the yards: tall poles with floodlights.
+ * Light masts over the heaps and the north yard, where the plant has none.
  */
 function masts() {
-  for (const [x, y, a, n] of [[1240, 1138, -2.2, 3], [1312, 1100, 0.6, 2], [1366, 1148, -0.5, 3], [1450, 1145, 1.6, 2], [1548, 1158, 2.8, 3], [1600, 1146, 2.4, 2], [1296, 1254, -0.3, 2]]) {
+  for (const [x, y, a, n] of [[1240, 1138, -2.2, 3], [1312, 1100, 0.6, 2]]) {
     if (!take(x, y, 0, 1.0, 1.0)) {
       continue;
     }
