@@ -12,7 +12,7 @@ import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearH
 
 const TAU = Math.PI * 2;
 // Ground cover grows within this distance.
-const COVER = 70;
+const COVER = 55;
 const CHUNK = 128;
 
 // ------------------------------------------------------------ land in a grid
@@ -508,9 +508,9 @@ function cardReach(kind) {
     case 'bush':
     case 'shrub':
     case 'drybush':
-      return 220;
+      return 200;
     case 'palisade':
-      return 320;
+      return 260;
   }
   return 200;
 }
@@ -527,7 +527,7 @@ function lasts(kind) {
 // Plants are filed in cells of this size, to find those round the camera.
 const CELL = 32;
 // Billboards stand in chunks of this size, so those out of view are skipped.
-const FAR_CHUNK = 600;
+const FAR_CHUNK = 1000;
 // The plants round the camera are refilled when it has moved this far.
 const STEP = 6;
 
@@ -577,7 +577,9 @@ function placements(list, o = new THREE.Vector3()) {
   const p = new THREE.Vector3();
   const s = new THREE.Vector3();
   list.forEach(([x, y, z, w, h, turn, tr, tg, tb], i) => {
-    e.set((hash(i, 3) - 0.5) * 0.06, turn, (hash(i, 4) - 0.5) * 0.06);
+    // a slight lean, the same in every ring the plant shows in
+    const [hx, hy] = [Math.round(x * 10), Math.round(y * 10)];
+    e.set((hash(hx, hy) - 0.5) * 0.06, turn, (hash(hy, hx) - 0.5) * 0.06);
     m4.compose(p.set(x - o.x, z - o.y, y - o.z), q.setFromEuler(e), s.set(w, h, w));
     m4.toArray(mats, i * 16);
     cols.set([tr, tg, tb], i * 3);
