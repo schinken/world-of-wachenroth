@@ -522,7 +522,7 @@ function toSegment(x, y, p, i) {
 
 const RIVERS = MAP.roads.filter(r => r.t === 'river' || r.t === 'stream').map(course);
 // The ponds: their water stands at the lowest point of their shore.
-const PONDS = WATER.map(a => {
+export const PONDS = WATER.map(a => {
   let level = Infinity;
   for (let i = 0; i < a.p.length; i += 2) {
     level = Math.min(level, groundAt(a.p[i], a.p[i + 1]));

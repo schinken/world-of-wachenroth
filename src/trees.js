@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {plantMaterial, shapeOf} from './tree-shapes.js';
-import {H, W, cellKey, fileTrunk, groundAt, hash, nearHouse, pip, rng} from './world.js';
+import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearHouse} from './world.js';
 
 const TAU = Math.PI * 2;
 // Detailed shapes within this distance of the camera, a few cards beyond.
@@ -422,6 +422,9 @@ function trees(beds) {
       }
     });
   }
+  // two palms leaning over the island in the village pond
+  tree(beds, 'palm', ISLAND[0] - 1.2, ISLAND[1] + 0.5, 8.5, r);
+  tree(beds, 'palm', ISLAND[0] + 1.5, ISLAND[1] - 1, 6.5, r);
 }
 
 /**
@@ -660,16 +663,6 @@ function coverAt(x, y, p) {
   return p < 0.15 ? ['hay', 0.5 + p] : null;
 }
 
-// Ponds and their water level, as the land draws them.
-const PONDS = MAP.areas
-  .filter(a => a.k === 'water')
-  .map(a => {
-    let lo = Infinity;
-    for (let i = 0; i < a.p.length; i += 2) {
-      lo = Math.min(lo, groundAt(a.p[i], a.p[i + 1]));
-    }
-    return {p: a.p, level: lo + 0.35};
-  });
 
 /**
  * The pond at a point, if any.
