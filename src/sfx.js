@@ -81,7 +81,8 @@ export function ambientSound(name) {
 // Each sound's loudness against the others, tuned with tools/sfx.js so the
 // fight sits a little above the quiet music and the world a little below.
 const TRIM = {
-  'step-stone': 0.5, 'step-wood': 0.5, 'land': 0.6, 'miss': 1.4, 'hit': 0.75, 'crit': 0.6, 'hurt': 0.6, 'die': 0.6,
+  // steps stay well under everything: the user found them far too loud
+  'step-grass': 0.4, 'step-water': 0.4, 'step-stone': 0.2, 'step-wood': 0.2, 'land': 0.35, 'miss': 1.4, 'hit': 0.75, 'crit': 0.6, 'hurt': 0.6, 'die': 0.6,
   'levelup': 0.65, 'guild': 0.3, 'open': 0.7, 'close': 0.7, 'mumble': 0.4,
   'boar-snort': 2.5, 'keiler-snort': 2.5, 'boar-grunt': 0.8, 'keiler-grunt': 0.6, 'keiler-bite': 0.8, 'keiler-die': 0.8,
   'wolf-aggro': 0.55, 'wolf-bite': 0.7,
