@@ -442,8 +442,8 @@ function paintOrc(kind = 'hero') {
 }
 
 /**
- * A round shield: planks, an iron rim with studs, the Horde's red and black
- * with a tusked skull.
+ * A round shield: planks, an iron rim with studs, a red field with a tusked
+ * skull.
  * @param {!CanvasRenderingContext2D} g
  * @param {!Array<number>} S
  * @param {function(): number} rand
