@@ -14,7 +14,7 @@
  */
 
 import {MAP} from '../map.js';
-import {GLOW, WHITE, drum, lin, poly, quadT, rod, uvIn} from './house-mesh.js';
+import {GLOW, WHITE, drum, lin, list, poly, quadT, rod, uvIn} from './house-mesh.js';
 import {at, bar, block, cover, extent, flat, frame, gable, gableZ, groundRange, heap, local, outline, pairs, sign, TAU, vary, wall} from './village-kit.js';
 import {fileTrunk, groundAt, pip} from './world.js';
 
@@ -82,14 +82,16 @@ const GANTRIES = [
 // Heaps of sand and gravel on the west yard (DOM: low and wide, 2 to 4 m),
 // a bunker of four bays by the belt.
 const HEAPS = [
-  [1192, 1086, 9, 3.4, '#d8c088', 1.3, 0.3],
-  [1214, 1104, 10, 3.8, '#a8a49c', 1.2, -0.2],
-  [1188, 1114, 8, 3.0, '#e0d4b8', 1.1, 0.8],
-  [1236, 1092, 8, 3.2, '#c89a68', 1.4, 0.1],
-  [1240, 1120, 9, 4.2, '#b8b4ac', 1.2, 0.5],
-  [1262, 1100, 7, 3.0, '#d8c088', 1.3, -0.4],
-  [1266, 1136, 6.5, 2.6, '#e8e4dc', 1.1, 0.2],
+  [1192, 1086, 9, 5.2, '#d8c088', 1.3, 0.3],
+  [1214, 1104, 10, 5.8, '#a8a49c', 1.2, -0.2],
+  [1188, 1114, 8, 4.6, '#e0d4b8', 1.1, 0.8],
+  [1236, 1092, 8, 4.8, '#c89a68', 1.4, 0.1],
+  [1240, 1120, 9, 6.0, '#b8b4ac', 1.2, 0.5],
+  [1262, 1100, 7, 4.2, '#d8c088', 1.3, -0.4],
+  [1266, 1136, 6.5, 3.8, '#e8e4dc', 1.1, 0.2],
 ];
+// A stacker belt that tips gravel onto the biggest heap.
+const STACKER = [1258, 1132, 0.6, 1242, 1121, 7.6];
 // Concrete aprons over the busiest yards: by the long hall, round the tower,
 // west of the long hall.
 const APRONS = [
@@ -131,7 +133,7 @@ export function buildWorks(s, ctx) {
   for (const [x, y, rad, h] of SILOS) {
     silo(s, x, y, rad, h);
   }
-  for (const [ax, ay, az, bx, by, bz] of BELTS) {
+  for (const [ax, ay, az, bx, by, bz] of [...BELTS, STACKER]) {
     belt(s, [ax, groundAt(ax, ay) + az, ay], [bx, groundAt(bx, by) + bz, by]);
   }
   for (const G of GANTRIES) {
@@ -598,28 +600,33 @@ function gantry(s, G, r) {
     bar(s.main, [ax, top - 0.35, ay], [bx, top - 0.35, by], 0.75, 'conc', lin('#c4c0b8'));
     bar(s.detail, [ax, top + 0.08, ay], [bx, top + 0.08, by], 0.14, 'iron', lin('#4a4440'));
   }
-  // the bridge, halfway along
-  const t = 0.55;
+  // the bridge, in a list of its own: it rides up and down the runways
+  const t = 0.5;
   const A = [G.a[0][0] + (G.a[1][0] - G.a[0][0]) * t, G.a[0][1] + (G.a[1][1] - G.a[0][1]) * t];
   const B = [G.b[0][0] + (G.b[1][0] - G.b[0][0]) * t, G.b[0][1] + (G.b[1][1] - G.b[0][1]) * t];
-  const z = groundAt(...A) + G.h + 0.6;
+  const z = Math.max(groundAt(...G.a[0]), groundAt(...G.a[1])) + G.h + 0.6;
+  const dx = G.a[1][0] - G.a[0][0];
+  const dy = G.a[1][1] - G.a[0][1];
+  const l = Math.hypot(dx, dy);
+  const M = {m: list(), d: [dx / l, dy / l], reach: l * 0.38, speed: 0.6 + r() * 0.3, phase: r() * 10, at: [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]};
   for (const off of [-0.7, 0.7]) {
-    const dx = G.a[1][0] - G.a[0][0];
-    const dy = G.a[1][1] - G.a[0][1];
-    const l = Math.hypot(dx, dy);
     const ox = (dx / l) * off;
     const oy = (dy / l) * off;
-    bar(s.main, [A[0] + ox, z, A[1] + oy], [B[0] + ox, z, B[1] + oy], 0.6, 'iron', lin(BLUE));
+    bar(M.m, [A[0] + ox, z, A[1] + oy], [B[0] + ox, z, B[1] + oy], 0.6, 'iron', lin(BLUE));
   }
   for (const P of [A, B]) {
-    block(s.main, P[0], P[1], z - 0.6, 1.4, 0.5, 0.6, Math.atan2(G.a[1][1] - G.a[0][1], G.a[1][0] - G.a[0][0]), 'hazard', WHITE, 'iron');
+    block(M.m, P[0], P[1], z - 0.6, 1.4, 0.5, 0.6, Math.atan2(dy, dx), 'hazard', WHITE, 'iron');
   }
-  const m = [(A[0] + B[0]) / 2 + (B[0] - A[0]) * 0.15, (A[1] + B[1]) / 2 + (B[1] - A[1]) * 0.15];
-  block(s.main, m[0], m[1], z + 0.2, 1.1, 0.5, 1.1, 0, 'iron', lin('#e8b818'), 'iron');
-  rod(s.detail, [m[0] - 0.2, z, m[1]], [m[0] - 0.2, z - 4, m[1]], 0.05, 0.05, 3, 'dark');
-  rod(s.detail, [m[0] + 0.2, z, m[1]], [m[0] + 0.2, z - 4, m[1]], 0.05, 0.05, 3, 'dark');
-  block(s.detail, m[0], m[1], z - 4.6, 0.35, 0.3, 0.25, 0, 'hazard', WHITE, 'iron');
+  const c = [(A[0] + B[0]) / 2 + (B[0] - A[0]) * 0.15, (A[1] + B[1]) / 2 + (B[1] - A[1]) * 0.15];
+  block(M.m, c[0], c[1], z + 0.2, 1.1, 0.5, 1.1, Math.atan2(dy, dx), 'iron', lin('#e8b818'), 'iron');
+  rod(M.m, [c[0] - 0.2, z, c[1]], [c[0] - 0.2, z - 4, c[1]], 0.05, 0.05, 3, 'dark');
+  rod(M.m, [c[0] + 0.2, z, c[1]], [c[0] + 0.2, z - 4, c[1]], 0.05, 0.05, 3, 'dark');
+  block(M.m, c[0], c[1], z - 4.6, 0.35, 0.3, 0.25, 0, 'hazard', WHITE, 'iron');
+  MOVERS.push(M);
 }
+
+/** Crane bridges that ride their runways: a list each and how they move. */
+export const MOVERS = [];
 
 /**
  * The bunker of aggregates by the belt: bays between concrete walls, each

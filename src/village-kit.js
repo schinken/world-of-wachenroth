@@ -446,7 +446,9 @@ export function heap(m, x, y, rad, h, hex, r, stretch = 1, a = 0) {
     const px = x + lx * c - ly * s;
     const py = y + lx * s + ly * c;
     // a cone with a rounded top: the slope eases off towards the crest
-    return [px, (j ? g : Math.min(g, groundAt(px, py) - 0.2)) + h * Math.sin((f * Math.PI) / 2) ** 0.8, py];
+    // a cone at the angle of repose, its crest a little rounded
+    const up = j === rings ? 1 : Math.min(0.97, f * (1 + 0.15 * f));
+    return [px, (j ? g : Math.min(g, groundAt(px, py) - 0.2)) + h * up, py];
   };
   const tint = lin(hex);
   for (let j = 0; j < rings; j++) {

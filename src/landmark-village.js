@@ -20,7 +20,7 @@ import {WHITE, barrel, flame, GLOW, lin, list, meshOf, poly, quadT, rod, spike, 
 import {POIat} from './houses.js';
 import {paintVillage} from './village-paint.js';
 import {DOWN, at, bar, block, cover, extent, flat, frame, gable, gableZ, groundRange, heap, local, outline, paveSplat, sign, TAU, vary, wall} from './village-kit.js';
-import {buildWorks, WORKS} from './village-works.js';
+import {buildWorks, MOVERS, STEAM, WORKS} from './village-works.js';
 import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from './world.js';
 
 // The points of interest whose buildings this file builds itself.
@@ -710,7 +710,8 @@ function playground(s, r) {
     picketFence(s, garden[i], garden[i + 1], r);
   }
   // a sandpit framed with logs
-  const sp = [1431, 781];
+  // north of the hedge that crosses the garden, clear of its trees
+  const sp = [1432.5, 771];
   const pit = [[sp[0] - 3, sp[1] - 2.2], [sp[0] + 3, sp[1] - 2.2], [sp[0] + 3, sp[1] + 2.2], [sp[0] - 3, sp[1] + 2.2]];
   cover(s.ground, pit, 'heap', '#e8d0a0', r, 2, 0.12);
   for (let i = 0; i < 4; i++) {
@@ -721,10 +722,10 @@ function playground(s, r) {
   heap(m, sp[0] + 1, sp[1] + 0.5, 1.2, 0.5, '#e8d0a0', r);
   bucket(m, sp[0] - 1.5, sp[1] - 0.8, '#e83a3a');
   bucket(m, sp[0] - 0.8, sp[1] + 1.2, '#3a8ae8');
-  climbTower(s, 1419.5, 777);
-  swings(s, 1443, 779);
-  seesaw(m, 1432, 772.5);
-  playHut(s, 1416.5, 786.5, r);
+  climbTower(s, 1421.5, 775.5);
+  swings(s, 1450.5, 769);
+  seesaw(m, 1441, 766.5);
+  playHut(s, 1439, 787.5, r);
   grow(s, 1410, 762, 1457, 791);
 }
 
@@ -1062,6 +1063,12 @@ export function build(scene) {
     group.add(s.mainMesh, s.detailMesh, s.groundMesh, s.upMesh, s.innerMesh);
     tris[s.name] = [s.main, s.detail, s.ground, s.up, s.inner].map(m => m.n / 3);
   }
+  for (const M of MOVERS) {
+    M.mesh = meshOf([M.m], mat) || new THREE.Group();
+    group.add(M.mesh);
+  }
+  steam = steamPuffs();
+  group.add(steam);
   scene.add(group);
   console.log(`village: ${Math.round(performance.now() - t0)} ms, triangles main/detail/ground/up/inner ${JSON.stringify(tris)}`);
 }
@@ -1077,6 +1084,33 @@ const away = (box, x, y) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math
 
 /** Whether the hero is in the shop. */
 let inShop = false;
+let steam = null;
+let clock = 0;
+let last = performance.now();
+
+/**
+ * Steam from the stacks of the works: soft white puffs that rise, swell and
+ * fade, one Points for all.
+ * @return {!THREE.Points}
+ */
+function steamPuffs() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, 'rgba(250,250,250,0.7)');
+  grad.addColorStop(0.6, 'rgba(230,230,235,0.3)');
+  grad.addColorStop(1, 'rgba(220,220,225,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const per = 8;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STEAM.length * per * 3), 3));
+  const points = new THREE.Points(geo, new THREE.PointsMaterial({map: new THREE.CanvasTexture(c), size: 3.2, transparent: true, depthWrite: false, opacity: 0.75}));
+  points.frustumCulled = false;
+  points.userData.per = per;
+  return points;
+}
 
 /**
  * Called every frame with the hero's position: small things show close by,
@@ -1085,12 +1119,38 @@ let inShop = false;
  * @param {number} y
  */
 export function update(x, y) {
+  const now = performance.now();
+  clock += Math.min(0.1, (now - last) / 1000);
+  last = now;
   for (const s of SITES) {
     const d = away(s.box, x, y);
     s.close = d < DETAIL + (s.close ? HYST : 0);
     s.detailMesh.visible = s.close;
     s.mainMesh.castShadow = d < SHADOW;
     s.detailMesh.castShadow = d < 60;
+  }
+  const works = SITES.find(s => s.name === 'works');
+  for (const M of MOVERS) {
+    // ride slowly back and forth, resting a moment at each end
+    const k = Math.max(-1, Math.min(1, Math.sin(clock * 0.08 * M.speed + M.phase) * 1.3)) * M.reach;
+    M.mesh.position.set(M.d[0] * k, 0, M.d[1] * k);
+  }
+  if (steam) {
+    const pos = steam.geometry.attributes.position;
+    const per = steam.userData.per;
+    const near = works.close;
+    STEAM.forEach(([cx, cy, cz], c) => {
+      for (let k = 0; k < per; k++) {
+        const i = c * per + k;
+        if (!near) {
+          pos.setXYZ(i, 0, -999, 0);
+          continue;
+        }
+        const t = (clock * 0.3 + k / per + c * 0.37) % 1;
+        pos.setXYZ(i, cx + t * 2.5 + Math.sin(t * 6 + c) * 0.4, cy + t * 7, cz + t * 1.2);
+      }
+    });
+    pos.needsUpdate = true;
   }
   if (!SHOP) {
     return;
