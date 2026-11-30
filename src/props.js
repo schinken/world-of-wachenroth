@@ -2325,27 +2325,19 @@ const CLUTTER = [
 const SUNK = [['rock', 0.25], ['boulder', 0.25]];
 
 /**
- * The bags of the patch of land a point lies in: full and far versions.
+ * Builds a piece on the spot, in world space, in both versions, into the
+ * bags of the patch of land it stands in.
  * @param {number} x
  * @param {number} y
- * @return {!Object}
- */
-function patch(x, y) {
-  const k = `${Math.floor(x / PATCH)},${Math.floor(y / PATCH)}`;
-  if (!PATCHES.has(k)) {
-    PATCHES.set(k, {b: bag(), low: bag()});
-  }
-  return PATCHES.get(k);
-}
-
-/**
- * Builds a piece on the spot, in world space, in both versions.
- * @param {number} x
- * @param {number} y
+ * @param {number} far Up to where it is drawn: pieces in a patch hide together.
  * @param {function(!Object)} build Adds the piece to a bag.
  */
-function onSpot(x, y, build) {
-  const p = patch(x, y);
+function onSpot(x, y, far, build) {
+  const k = `${far}:${Math.floor(x / PATCH)},${Math.floor(y / PATCH)}`;
+  if (!PATCHES.has(k)) {
+    PATCHES.set(k, {b: bag(), low: bag(), far});
+  }
+  const p = PATCHES.get(k);
   build(p.b);
   LOW = true;
   build(p.low);
@@ -2831,7 +2823,7 @@ function dock() {
   const z = deck(d, 0);
   const end = pos(span / 2 - 0.4, 1.15, z);
   const boatAt = pos(span / 2 - 1.8, 2.4, 0);
-  onSpot(mx, my, b => {
+  onSpot(mx, my, 900, b => {
     const r = rng(77);
     for (let s = -span / 2 + 0.2; s < span / 2; s += 0.42) {
       const p = pos(s, (r() - 0.5) * 0.1, z - 0.12);
@@ -3344,7 +3336,7 @@ function signposts() {
       if (free(sx, sy, 0.5, 0.4)) {
         placed.push([x, y]);
         // the boards point down the roads: build this one on the spot
-        onSpot(sx, sy, c => {
+        onSpot(sx, sy, 400, c => {
           const b = bag();
           signpost(b, ways, p);
           put(c, b, at(sx, groundAt(sx, sy), sy));
@@ -3402,7 +3394,8 @@ function fences(r) {
           for (const h of [0.45, 0.95]) {
             const [p0, p1, c] = [prev[1] + h + (r() - 0.5) * 0.08, g + h + (r() - 0.5) * 0.08, tint('#ffffff', 0.85 + r() * 0.25)];
             const [px, pz] = [prev[0], prev[2]];
-            onSpot(x, y, b => beam(b, [px, p0, pz], [x, p1, y], 0.1, 0.17, T.PALE, c));
+            // the rails hide with the fence posts
+            onSpot(x, y, 180, b => beam(b, [px, p0, pz], [x, p1, y], 0.1, 0.17, T.PALE, c));
           }
         }
         prev = [x, g, y];
@@ -3767,7 +3760,8 @@ function update(camera) {
  */
 function finish(group) {
   const kinds = new Set([...INSTANCES.map(([n, v]) => `${n}:${v}`), 'banner:0', 'brazier:0']);
-  const spots = [...PATCHES.values()].map(p => [geometryOf(p.b, (x, y, z) => y - groundAt(x, z)), p.low.pos.length ? geometryOf(p.low, (x, y, z) => y - groundAt(x, z)) : null]);
+  const height = (x, y, z) => y - groundAt(x, z);
+  const spots = [...PATCHES.values()].map(p => [geometryOf(p.b, height), p.low.pos.length ? geometryOf(p.low, height) : null, p.far]);
   let verts = 0;
   for (const k of kinds) {
     const [name, v] = k.split(':');
@@ -3798,9 +3792,9 @@ function finish(group) {
     addInstance(name, v, m);
   }
   const one = new THREE.Matrix4();
-  for (const [full, low] of spots) {
+  for (const [full, low, far] of spots) {
     const f = BATCH.addGeometry(full);
-    track('spot', f, low ? BATCH.addGeometry(low) : f, one, 60, 450);
+    track('spot', f, low ? BATCH.addGeometry(low) : f, one, 60, far);
   }
   group.add(BATCH);
   if (FIRES.pos.length) {
@@ -3822,7 +3816,7 @@ export function build(scene) {
   const givers = NPCS.map(d => freeSpot(...POI[d.poi], 1.5));
   npcSpots = givers.flatMap(([x, y]) => [[x, y, 3.5], [x + 2.5, y + 1, 1.5], [x - 2.5, y - 1.5, 1.5]]);
   BRIDGES.forEach((d, i) => {
-    onSpot(d.x, d.y, b => bridge(b, d, 13 + i));
+    onSpot(d.x, d.y, 900, b => bridge(b, d, 13 + i));
     claim(d.x, d.y, d.span / 2 + 1);
   });
   dock();
