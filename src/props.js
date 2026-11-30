@@ -3511,6 +3511,7 @@ export function brazier(x, y) {
   const group = new THREE.Group();
   group.add(meshOf(t.b, false), fire);
   group.userData.flame = fire;
+  group.userData.prop = true;
   group.position.set(x, groundAt(x, y), y);
   return group;
 }
@@ -3539,6 +3540,7 @@ export function banner(x, y) {
   }
   const group = new THREE.Group();
   group.add(meshOf(b, false));
+  group.userData.prop = true;
   group.position.set(x, groundAt(x, y) - 0.1, y);
   group.rotation.y = hash(Math.round(x), Math.round(y)) * TAU;
   return group;
