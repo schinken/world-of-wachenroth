@@ -2167,7 +2167,7 @@ const SHADOW = 100;
 const INSIDE = 45;
 
 /** Chunks: {far, vfar: meshes, box, close, wide, subs: [{mid, detail: meshes, box}]}. */
-const CHUNKS = [];
+export const CHUNKS = [];
 
 /**
  * The lists of a sub chunk.
@@ -2206,6 +2206,15 @@ function grow(box, b) {
 const away = (box, x, y) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
 
 let MAT = null;
+
+/**
+ * Turns lists into a mesh of the house material, or an empty group if
+ * there is nothing in them.
+ * @param {!Array<!Object>} lists
+ * @param {boolean=} shadows
+ * @return {!THREE.Object3D}
+ */
+const meshOr = (lists, shadows = true) => meshOf(lists, MAT, shadows) || new THREE.Group();
 let smoke = null;
 let light = null;
 
@@ -2265,15 +2274,15 @@ export function build(scene) {
   for (const S of supers.values()) {
     const subs = [...S.subs.values()];
     const chunk = {
-      far: meshOf([...subs.flatMap(C => [C.far, C.wall, C.both]), ...S.ups.flatMap(up => [up.wall, up.both])], MAT, false),
-      vfar: meshOf([...subs.flatMap(C => [C.vfar, C.both]), ...S.ups.map(up => up.both)], MAT, false),
+      far: meshOr([...subs.flatMap(C => [C.far, C.wall, C.both]), ...S.ups.flatMap(up => [up.wall, up.both])], false),
+      vfar: meshOr([...subs.flatMap(C => [C.vfar, C.both]), ...S.ups.map(up => up.both)], false),
       box: S.box, close: false, wide: false, subs: [],
     };
     chunk.far.name = 'far';
     chunk.vfar.name = 'vfar';
     group.add(chunk.far, chunk.vfar);
     for (const C of subs) {
-      const sub = {mid: meshOf([C.mid, C.wall, C.both], MAT), detail: meshOf([C.detail], MAT) || new THREE.Group(), box: C.box, close: false};
+      const sub = {mid: meshOr([C.mid, C.wall, C.both]), detail: meshOr([C.detail]), box: C.box, close: false};
       sub.mid.visible = sub.detail.visible = false;
       sub.mid.name = 'mid';
       sub.detail.name = 'detail';
@@ -2286,7 +2295,7 @@ export function build(scene) {
   for (const {b, up, S} of opens) {
     const inner = list();
     furnish(target({mid: inner, both: inner, wall: inner, detail: inner}), b, r);
-    const o = {b, chunk: S.chunk, up: meshOf([up.mid, up.wall, up.both, up.detail], MAT), inner: meshOf([inner], MAT), hit: false};
+    const o = {b, chunk: S.chunk, up: meshOr([up.mid, up.wall, up.both, up.detail]), inner: meshOr([inner]), hit: false};
     o.up.visible = o.inner.visible = false;
     o.up.name = 'up';
     o.inner.name = 'inner';
@@ -2300,15 +2309,8 @@ export function build(scene) {
   scene.add(light);
   // learn where the camera is, to lift the roof when it slips into a house
   smoke.onBeforeRender = (renderer, scene, camera) => eye.copy(camera.position);
-  const tris = {vfar: 0, far: 0, mid: 0, detail: 0};
-  for (const c of CHUNKS) {
-    tris.vfar += c.vfar.geometry.attributes.position.count / 3;
-    tris.far += c.far.geometry.attributes.position.count / 3;
-    for (const sub of c.subs) {
-      tris.mid += sub.mid.geometry.attributes.position.count / 3;
-      tris.detail += sub.detail.geometry ? sub.detail.geometry.attributes.position.count / 3 : 0;
-    }
-  }
+  const tris = {};
+  group.traverse(o => o.isMesh && (tris[o.name] = (tris[o.name] || 0) + o.geometry.attributes.position.count / 3));
   console.log(`houses: ${CHUNKS.length} chunks, triangles ${JSON.stringify(tris)}`);
 }
 
