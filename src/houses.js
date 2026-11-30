@@ -535,8 +535,11 @@ function flatRoof(m, b, q, R, H, r) {
       const x = ax + ((bx - ax) * s) / len;
       const y = ay + ((by - ay) * s) / len;
       pole(H.d, [x - nx * 0.3, z - 0.25, y - ny * 0.3], [x + nx * 0.55, z - 0.3, y + ny * 0.55], 0.22, 'log');
-      if (H.fancy < 0.5) {
-        spike(H.d, [x, z + 0.6, y], [nx * 0.3, 0.95, ny * 0.3], 0.7, 0.16, 'woodLight');
+      if (H.fancy < 0.7) {
+        // a sharpened stake leaning out
+        const top = [x + nx * 0.15, z + 0.9 + ((s * 7) % 1) * 0.3, y + ny * 0.15];
+        pole(H.d, [x - nx * 0.05, z - 0.4, y - ny * 0.05], top, 0.18, 'wood');
+        spike(H.d, top, [nx * 0.15, 0.99, ny * 0.15], 0.4, 0.17, 'woodLight');
       }
     }
   }
@@ -648,8 +651,12 @@ function styleOf(b, r) {
       H.bayW = 2.2;
       break;
     default:
-      H.ground = H.upper = H.gable = 'adobe';
-      H.post = 'log';
+      // big halls of stone with log bands, like a fortress
+      H.ground = 'stone';
+      H.upper = H.gable = pick(['adobe', 'planks'], r);
+      H.bands = true;
+      H.bayW = 2.4;
+      H.post = 'logRope';
   }
   if (b.enter && b.k === 'h') {
     // the great houses: stone below, a rich timber frame above
@@ -812,9 +819,9 @@ function roleOf(H, b, j, nb, row, gable, door, barnDoor) {
   if (gable) {
     return Math.abs(j - (nb - 1) / 2) < 0.6 && row === -1 ? 'gableWin' : 'gable';
   }
-  const barnish = 'ydgi'.includes(b.k);
+  const barnish = 'ydgim'.includes(b.k);
   if (barnish) {
-    return k > 0 && k % 3 === 1 && nb >= 3 ? 'win' : 'wall';
+    return row === 0 && k > 0 && k % 3 === 1 && nb >= 3 ? 'win' : 'wall';
   }
   if (nb >= 3 && k === 0) {
     return 'end';
