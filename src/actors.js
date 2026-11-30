@@ -354,8 +354,24 @@ function paintOrc() {
 
   // leather legs with wraps
   const L = OT.leg;
-  fill(g, L, ['#6a4826', '#4a3018', '#3a2412']);
-  strokes(g, L, ['#7a5430', '#3a2410', '#5a3a1e'], 140, 30, 3, 0, 0.4, rand);
+  fill(g, L, ['#7a5430', '#5a3a1e', '#3a2412']);
+  mottle(g, L, ['#8a6238', '#3a2410'], 30, 30, 0.35, rand);
+  g.globalAlpha = 0.25;
+  strokes(g, L, ['#9a7040', '#2a1808'], 60, 40, 2, 0, 0.3, rand);
+  g.globalAlpha = 1;
+  // creases at the knee, a side seam, a stitched patch
+  for (let i = 0; i < 3; i++) {
+    line(g, [[L[0] + 30, L[1] + 118 + i * 9], [L[0] + 64, L[1] + 112 + i * 9], [L[0] + 98, L[1] + 118 + i * 9]], '#2a1808', 3, 0.5);
+  }
+  stitches(g, L[0] + 2, L[1], L[0] + 2, L[1] + L[3] * 0.6, '#c8a878', 8);
+  stitches(g, L[0] + 34, L[1], L[0] + 34, L[1] + L[3] * 0.6, '#c8a878', 8);
+  g.fillStyle = '#8a6a44';
+  g.fillRect(L[0] + 70, L[1] + 40, 34, 30);
+  g.strokeStyle = '#d8b888';
+  g.setLineDash([4, 4]);
+  g.lineWidth = 2;
+  g.strokeRect(L[0] + 72, L[1] + 42, 30, 26);
+  g.setLineDash([]);
   roundShade(g, L, '#1a0e04', 0.5);
   for (let i = 0; i < 6; i++) {
     const y = L[1] + L[3] * (0.62 + i * 0.06);
@@ -372,8 +388,10 @@ function paintOrc() {
 
   // fur
   const F = OT.fur;
-  fill(g, F, ['#7a5a3a', '#4a3420']);
-  strokes(g, F, ['#b8946a', '#2a1a0e', '#6a4a2e', '#9a7a52'], 400, 18, 3, 0, 0.8, rand);
+  fill(g, F, ['#9a7a54', '#6a4a2e', '#3a2818']);
+  g.globalAlpha = 0.5;
+  strokes(g, F, ['#c8a478', '#4a3220', '#8a6a46'], 300, 16, 3, 0, 0.5, rand);
+  g.globalAlpha = 1;
 
   // iron: dark with bright painted rims and a sheen
   const M = OT.metal;
@@ -1368,13 +1386,17 @@ const BT = {
 function paintBoar(old) {
   const g = canvas(512);
   const rand = rng(old ? 31 : 17);
-  const back = old ? ['#1a120e', '#2e221a'] : ['#2e2018', '#5a4232'];
-  const belly = old ? ['#4a4038', '#3a2e24'] : ['#8a7a66', '#6a5442'];
-  const hairs = old ? ['#4a3e34', '#141008', '#2e241c', '#5a4a3e'] : ['#7a6048', '#2e2018', '#5a4230', '#947a5e'];
+  const back = old ? ['#1a120e', '#2e221a'] : ['#3e2614', '#7a4e2c'];
+  const belly = old ? ['#4a4038', '#3a2e24'] : ['#b89a74', '#8a6844'];
+  const hairs = old ? ['#4a3e34', '#141008', '#2e241c', '#5a4a3e'] : ['#a07a52', '#3a2414', '#7a5434', '#c49c70'];
   furTile(g, BT.body, back, belly, hairs, rand, 1.3);
   // a lighter, grizzled shoulder; the dark crest along the spine
   const B = BT.body;
-  blob(g, B[0] + 256, B[1] + 60, 200, 60, old ? '#5a5048' : '#a89478', 0.25);
+  blob(g, B[0] + 256, B[1] + 60, 200, 60, old ? '#5a5048' : '#c8a880', 0.3);
+  // painted light along the upper flanks, shade under the belly
+  for (const x of [0.32, 0.68]) {
+    blob(g, B[0] + x * B[2], B[1] + B[3] * 0.5, 60, 140, old ? '#6a5a4a' : '#d0a878', 0.18);
+  }
   line(g, [[B[0] + 256, B[1]], [B[0] + 256, B[1] + B[3]]], '#0e0804', 40, 0.5);
   if (old) {
     // old scars
@@ -1401,19 +1423,21 @@ function paintBoar(old) {
     line(g, [[H[0] + 70, H[1] + 40], [H[0] + 100, H[1] + 100]], '#9a8070', 5, 0.9);
   }
   const JW = BT.jaw;
-  fill(g, JW, [old ? '#3a2e26' : '#6a5444', old ? '#2a2018' : '#4a3a2e']);
+  fill(g, JW, [old ? '#3a2e26' : '#8a6a50', old ? '#2a2018' : '#5a4430']);
   strokes(g, JW, hairs, 200, 10, 2, 0, 0.5, rand);
   line(g, [[JW[0], JW[1] + 4], [JW[0] + JW[2], JW[1] + 4]], '#1a0e08', 6, 0.9);
   // legs: hoof at the bottom
   const L = BT.leg;
-  fill(g, L, [old ? '#2a201a' : '#4a3628', old ? '#1a1410' : '#2e2218']);
+  fill(g, L, [old ? '#2a201a' : '#6a4a30', old ? '#1a1410' : '#3a2818']);
   strokes(g, L, hairs, 80, 14, 2, 0, 0.3, rand);
   fill(g, [L[0], L[1] + L[3] * 0.82, L[2], L[3] * 0.18], ['#3a3430', '#141210']);
   line(g, [[L[0] + L[2] / 2, L[1] + L[3] * 0.84], [L[0] + L[2] / 2, L[1] + L[3]]], '#000000', 3, 0.8);
   // bristle crest
   const M = BT.mane;
-  fill(g, M, old ? ['#3a3430', '#0e0a08'] : ['#6a5a4a', '#1a120c']);
-  strokes(g, M, old ? ['#6a625a', '#000000', '#2a221c'] : ['#9a8a74', '#0a0604', '#4a3a2c'], 260, 30, 2, Math.PI, 0.3, rand);
+  fill(g, M, old ? ['#6a625a', '#3a3430', '#0e0a08'] : ['#c8a070', '#5a3a20', '#1a120c']);
+  g.globalAlpha = 0.6;
+  strokes(g, M, old ? ['#8a827a', '#000000', '#2a221c'] : ['#e0c090', '#0a0604', '#6a4a2c'], 200, 30, 2, Math.PI, 0.3, rand);
+  g.globalAlpha = 1;
   // snout disc with nostrils
   const S = BT.snout;
   fill(g, S, old ? ['#6a5450', '#4a3836'] : ['#b89088', '#8a6460']);
@@ -1525,19 +1549,10 @@ function buildBoar(old) {
     );
   }
   if (old) {
-    // bony shoulder plates and spikes down the back
+    // bone spikes grown out of the shoulders, the hide around them scarred
     for (const s of [-1, 1]) {
-      loft(
-        k,
-        [
-          {at: [0, -0.03, 0], r: 0.2},
-          {at: [0, 0.05, 0], r: 0.18},
-          {at: [0, 0.1, 0], r: 0.1},
-        ],
-        {seg: 10, tile: BT.plate, bone: 'front', matrix: aim([s * 0.3, 0.82, 0.24], [s, 0.8, 0.1]), dome: 0.3}
-      );
-      for (let i = 0; i < 3; i++) {
-        horn(k, [s * 0.36, 0.86 - i * 0.06, 0.32 - i * 0.12], [s, 0.6, -0.3], 0.16 - i * 0.03, 0.04, {tile: BT.bone, bone: 'front'});
+      for (let i = 0; i < 4; i++) {
+        horn(k, [s * 0.3, 0.98 - i * 0.07, 0.36 - i * 0.12], [s, 0.7 - i * 0.1, -0.35], 0.22 - i * 0.035, 0.045, {tile: BT.bone, bone: i < 2 ? 'front' : 'body', bend: [0, -0.3]});
       }
     }
   }
@@ -2463,9 +2478,10 @@ function animateBiped(m, dt, speed) {
     b['fore' + sd].rotation.x = -(orc ? 0.3 : 0.15) - (0.25 + 0.9 * m.run) * mv - Math.max(0, -arm) * 0.6;
   }
   if (orc) {
-    // the axe hand stays up and ready
-    b.armR.rotation.x -= 0.2;
-    b.foreR.rotation.x -= 0.25;
+    // the axe rests on the right shoulder
+    b.armR.rotation.x = -0.4 + Math.sin(ph) * 0.1 * mv;
+    b.armR.rotation.z = -0.15;
+    b.foreR.rotation.x = -1.5 + 0.03 * breathe * still;
   }
   b.loinF.rotation.x = -mv * (0.1 + 0.35 * m.run) + Math.sin(ph * 2) * 0.08 * mv;
   b.loinB.rotation.x = mv * (0.15 + 0.45 * m.run) + Math.sin(ph * 2 + 1) * 0.08 * mv;
