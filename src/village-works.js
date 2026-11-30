@@ -92,6 +92,13 @@ const HEAPS = [
 ];
 // A stacker belt that tips gravel onto the biggest heap.
 const STACKER = [1258, 1132, 0.6, 1242, 1121, 7.6];
+// Where odds and ends pile up: rebar, pallets, barrels, cable drums,
+// crates; a point and how many.
+const CLUTTER = [
+  [1358, 1104, 5], [1402, 1176, 4], [1436, 1180, 5], [1466, 1184, 3],
+  [1540, 1172, 5], [1602, 1192, 4], [1296, 1168, 4], [1322, 1172, 3], [1508, 1200, 4],
+];
+
 // Concrete aprons over the busiest yards: by the long hall, round the tower,
 // west of the long hall.
 const APRONS = [
@@ -145,6 +152,10 @@ export function buildWorks(s, ctx) {
   }
   bunker(s, r);
   stockyard(s, r);
+  pylon(s, 1594, 1126.5, -0.8);
+  for (const [x, y, n] of CLUTTER) {
+    clutter(s, x, y, n, r);
+  }
   for (const q of APRONS) {
     cover(s.ground, q, 'yardConc', '#c4c2bc', r, 5, 0.06);
   }
@@ -798,6 +809,88 @@ function pipes(s, x, y, a, r) {
     }
   }
   fileTrunk(x, y, 2);
+}
+
+/**
+ * Odds and ends heaped round a point, each kept out of the buildings:
+ * bundles of rusty rebar, stacks of empty pallets, barrels, cable drums
+ * and crates.
+ * @param {!Object} s
+ * @param {number} x
+ * @param {number} y
+ * @param {number} n
+ * @param {function(): number} r
+ */
+function clutter(s, x, y, n, r) {
+  for (let k = 0; k < n; k++) {
+    const px = x + (r() - 0.5) * 9;
+    const py = y + (r() - 0.5) * 6;
+    if (MAP.buildings.some(b => pip(px, py, b.p))) {
+      continue;
+    }
+    const g = groundAt(px, py);
+    const a = r() * TAU;
+    switch (k % 5) {
+      case 0:
+        for (let i = 0; i < 6; i++) {
+          const o = (i - 2.5) * 0.12;
+          const h = (i % 2) * 0.1;
+          rod(s.detail, [px - Math.cos(a) * 3 - Math.sin(a) * o, g + 0.1 + h, py - Math.sin(a) * 3 + Math.cos(a) * o], [px + Math.cos(a) * 3 - Math.sin(a) * o, g + 0.1 + h, py + Math.sin(a) * 3 + Math.cos(a) * o], 0.08, 0.08, 4, 'iron', lin('#8a4a24'));
+        }
+        break;
+      case 1:
+        for (let i = 0; i < 3 + Math.floor(r() * 5); i++) {
+          block(s.detail, px, py, g + i * 0.15, 0.6, 0.07, 0.5, a + (r() - 0.5) * 0.1, 'pallet', WHITE, 'planks');
+        }
+        break;
+      case 2:
+        for (let i = 0; i < 3; i++) {
+          const bx = px + Math.cos(a + i * 2.1) * 0.6;
+          const by = py + Math.sin(a + i * 2.1) * 0.6;
+          drum(s.detail, [bx, groundAt(bx, by), by], 0.33, 0.33, 0.95, 8, 'iron', lin(['#2a5ab0', '#c8401c', '#3a3c44'][i]), 'barrelTop');
+        }
+        break;
+      case 3: {
+        // a cable drum on its side
+        const c = Math.cos(a);
+        const sn = Math.sin(a);
+        rod(s.detail, [px - c * 0.45, g + 0.8, py - sn * 0.45], [px + c * 0.45, g + 0.8, py + sn * 0.45], 1.6, 1.6, 10, 'barrelTop');
+        rod(s.detail, [px - c * 0.4, g + 0.8, py - sn * 0.4], [px + c * 0.4, g + 0.8, py + sn * 0.4], 1.1, 1.1, 8, 'white', lin('#2a2a2e'));
+        break;
+      }
+      default:
+        block(s.detail, px, py, g, 0.5, 0.45, 0.5, a, 'crate', WHITE, 'crate');
+        block(s.detail, px, py, g + 0.9, 0.4, 0.35, 0.4, a + 0.4, 'crate', WHITE, 'crate');
+    }
+    fileTrunk(px, py, 0.8);
+  }
+}
+
+/**
+ * The sign at the gate on Kaspar-Röckelein-Straße: two blue iron legs, the
+ * name on a board and the red R on top, lit by a lamp.
+ * @param {!Object} s
+ * @param {number} x
+ * @param {number} y
+ * @param {number} a Which way the board faces, in radians.
+ */
+function pylon(s, x, y, a) {
+  const g = groundAt(x, y);
+  const d = [-Math.sin(a), Math.cos(a)];
+  const n = [Math.cos(a), Math.sin(a)];
+  for (const k of [-1.8, 1.8]) {
+    bar(s.main, [x + d[0] * k, g - 0.3, y + d[1] * k], [x + d[0] * k, g + 8.6, y + d[1] * k], 0.45, 'iron', lin(BLUE));
+    block(s.detail, x + d[0] * k, y + d[1] * k, g - 0.2, 0.5, 0.4, 0.5, a, 'conc', lin('#c8c4bc'));
+  }
+  sign(s.main, [x, g + 3.4, y], n, 4.4, 0.55, 'signWorks', 0.2);
+  sign(s.main, [x, g + 3.4, y], [-n[0], -n[1]], 4.4, 0.55, 'signWorks', 0.2);
+  sign(s.main, [x, g + 6.4, y], n, 3.6, 3.6, 'logoR', 0.3);
+  sign(s.main, [x, g + 6.4, y], [-n[0], -n[1]], 3.6, 3.6, 'logoR', 0.3);
+  rod(s.main, [x, g + 8.2, y], [x, g + 9.2, y], 0.9, 0.2, 6, 'iron', lin('#3a3c44'));
+  lamp(s.detail, [x + n[0] * 0.2, g + 8.2, y + n[1] * 0.2], n);
+  lamp(s.detail, [x - n[0] * 0.2, g + 8.2, y - n[1] * 0.2], [-n[0], -n[1]]);
+  fileTrunk(x + d[0] * 1.8, y + d[1] * 1.8, 0.4);
+  fileTrunk(x - d[0] * 1.8, y - d[1] * 1.8, 0.4);
 }
 
 // ------------------------------------------------------------------ offices
