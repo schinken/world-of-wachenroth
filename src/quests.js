@@ -16,37 +16,58 @@ export const NPCS = [
   },
   {
     id: 'metzger',
-    name: 'Metzger Schorsch',
-    title: 'Fleischer',
+    name: 'Metzger Braun',
+    title: 'Metzgerei Braun',
     poi: 'butcher',
     look: {shirt: '#f2f2ee', apron: true, fat: true, pants: '#3a2a1a', beard: '#8a5a30', hair: '#8a5a30'},
     chat: 'A Bratwurscht geht immer. Komm später wieder.',
   },
   {
     id: 'baeck',
-    name: 'Bäck Hannes',
-    title: 'Bäcker',
+    name: 'Der Bäck',
+    title: 'Wachenröther Bäck',
     poi: 'bakery',
     look: {shirt: '#ffffff', hat: 'toque', pants: '#d8d0c0', apron: true, hair: '#c8a060'},
     chat: 'Der Ofen ist heiß, die Brezn sind gleich fertig.',
   },
   {
     id: 'wirtin',
-    name: 'Wirtin Rosi',
-    title: 'Gasthaus',
+    name: 'Wirtin vom Grünen Baum',
+    title: 'Gasthaus Grüner Baum',
     poi: 'inn',
     look: {shirt: '#f4efe0', dress: '#2f6a3a', apron: true, hair: '#7a3a1a'},
     chat: 'Setz dich, ein Seidla geht aufs Haus. Aber nur eins!',
   },
   {
     id: 'foerster',
-    name: 'Förster Gerch',
-    title: 'Förster',
+    name: 'Der Förster',
+    title: 'Wald am Johann-Philipp-Ring',
     poi: 'forest',
     look: {shirt: '#4a6a3a', vest: '#3a4a2a', pants: '#4a3322', hat: '#3a5a2a', beard: '#6a6a6a', hair: '#6a6a6a'},
     chat: 'Im Steigerwald ist es ruhig geworden. Fast zu ruhig.',
   },
+  {
+    id: 'pasi',
+    name: 'Pasi',
+    title: 'Schwallclub',
+    poi: 'club',
+    look: {shirt: '#2a4a8a', vest: '#f2f2ee', pants: '#2a2a2a', beard: '#d8b060', hair: '#e0c070'},
+    chat: 'Perkele! Ein Seidla geht immer. Und ein K1 erst recht.',
+  },
 ];
+
+// The guild the hero joins, and who is in it.
+export const GUILD = {
+  name: 'Schwallclub',
+  members: [
+    ['Flo', 'Häuptling'],
+    ['Pasi', 'Braumeister'],
+    ['Mara', 'Schankwirtin'],
+    ['Michi', 'Hühnerwart'],
+    ['Bernhard', 'Schrauber'],
+    ['Josef', 'Zimmermann'],
+  ],
+};
 
 // The quests. A goal is killing (`kill`) or picking up (`collect`) n of
 // something, or just going to see somebody (`talk`).
@@ -58,10 +79,10 @@ export const QUESTS = [
     ender: 'metzger',
     needs: [],
     goal: {kind: 'talk', what: 'metzger', n: 1},
-    task: 'Sprich mit Metzger Schorsch in der Metzgerei.',
+    task: 'Sprich mit Metzger Braun in der Metzgerei.',
     text:
       'Na, wen ham mer denn da? Ein Ork in Wachenroth! Keine Sorge, hier wird jeder gebraucht. ' +
-      'Der Metzger Schorsch hat Ärger mit den Wildschweinen. Geh rüber zur Metzgerei, er wartet schon.',
+      'Der Metzger Braun hat Ärger mit den Wildschweinen. Geh rüber zur Metzgerei, er wartet schon.',
     done: 'Flo schickt dich? Endlich einer mit ordentlich Kraft in den Armen. Ich hab Arbeit für dich.',
     xp: 80,
   },
@@ -77,7 +98,7 @@ export const QUESTS = [
       'Die Wildsäu wühlen uns die ganzen Wiesen südlich vom Dorf um, bis runter zum Weiher. ' +
       'Und meine Bratwürste machen sich auch nicht von allein. Erleg mir zehn Stück, dann reden wir weiter.',
     done:
-      'Zehn Stück! Das gibt Bratwürste bis zur Kerwa. Der Förster Gerch droben im Steigerwald ' +
+      'Zehn Stück! Das gibt Bratwürste bis zur Kerwa. Der Förster droben im Wald am Johann-Philipp-Ring ' +
       'hat übrigens Ärger mit Wölfen. Schau mal bei ihm vorbei, ganz im Norden.',
     xp: 300,
   },
@@ -138,6 +159,24 @@ export const QUESTS = [
       'Den Alten Keiler? Allein? Respekt. Ab heute gehörst du zu Wachenroth. ' +
       'Die Kerwa wird dieses Jahr dir zu Ehren gefeiert!',
     xp: 800,
+  },
+  {
+    id: 'schwallclub',
+    title: 'Aufnahme in den Schwallclub',
+    giver: 'pasi',
+    ender: 'pasi',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'keg', n: 6, label: 'Bierfässla'},
+    task: 'Sammle 6 Bierfässla, die der Laster vom Getränke Braun verloren hat.',
+    text:
+      'Du willst in den Schwallclub? Perkele, dann musst du dich erst beweisen! ' +
+      'Der Laster vom Getränke Braun hat in der Kurve beim Getränkemarkt seine Fässla verloren. ' +
+      'Bring mir sechs davon, bevor die Wildsäu sie aussaufen.',
+    done:
+      'Sechs Fässla, und keins leer! Willkommen im Schwallclub. Ab heute trägst du unseren Namen. ' +
+      'Und jetzt: ein K1 auf den Neuen!',
+    xp: 300,
+    guild: true,
   },
 ];
 

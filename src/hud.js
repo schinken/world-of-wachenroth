@@ -49,6 +49,10 @@ export function frame(id, u) {
     el.className = cls;
   }
   setText(el.querySelector('.name'), u.name);
+  const guild = el.querySelector('.guild');
+  if (guild) {
+    setText(guild, u.guild ? `<${u.guild}>` : '');
+  }
   setText(el.querySelector('.lvl'), u.elite ? `${u.level}+` : `${u.level}`);
   setText(el.querySelector('.portrait'), u.icon);
   bar(el.querySelector('.hp'), u.hp, u.maxHp);
@@ -347,4 +351,34 @@ export function minimap(x, y, face, pins) {
   mg.fill();
   mg.stroke();
   mg.restore();
+}
+
+/**
+ * The guild window: members, their rank, and where they are. Toggles.
+ * @param {?Object} guild name and members [name, rank], or null if the hero
+ *     is in no guild.
+ */
+export function roster(guild) {
+  const el = $('roster');
+  if (!el.hidden) {
+    el.hidden = true;
+    return;
+  }
+  el.innerHTML = '';
+  const h = document.createElement('h2');
+  h.textContent = guild ? `<${guild.name}>` : 'Keine Gilde';
+  el.append(h);
+  if (!guild) {
+    const p = document.createElement('p');
+    p.textContent = 'Pasi im Schwallclub nimmt neue Mitglieder auf.';
+    el.append(p);
+  }
+  const places = ['Schwallclub', 'Grüner Baum', 'Marktschänke', 'Röckelein', 'Rathaus', 'Steigerwald'];
+  for (const [name, rank] of guild ? guild.members : []) {
+    const row = document.createElement('div');
+    row.className = 'member';
+    row.textContent = `${name} · ${rank} · ${places[(Math.random() * places.length) | 0]}`;
+    el.append(row);
+  }
+  el.hidden = false;
 }
