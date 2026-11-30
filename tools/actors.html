@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Actors preview</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #8ab;
+        font: 13px sans-serif;
+      }
+      #info {
+        position: fixed;
+        left: 8px;
+        top: 6px;
+        color: #fff;
+        text-shadow: 0 1px 2px #000;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="info"></div>
+    <script type="module">
+      // Shows the actors in a row in a lit scene. From the console or
+      // tools/shot.js: preview.show({only, speed, t, strike, fallen, yaw, cam, at}).
+      import * as THREE from 'three';
+      import {NPCS} from '../src/quests.js';
+      import * as actors from '../src/actors.js';
+
+      const renderer = new THREE.WebGLRenderer({antialias: true});
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+      document.body.append(renderer.domElement);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color('#bcd4d8');
+      scene.add(new THREE.HemisphereLight('#d6ecff', '#6b5536', 1.4));
+      const sun = new THREE.DirectionalLight('#ffe0b0', 2.6);
+      sun.position.set(-0.55, 0.72, 0.42).multiplyScalar(30);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(2048, 2048);
+      Object.assign(sun.shadow.camera, {left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 80});
+      sun.shadow.bias = -0.0004;
+      scene.add(sun);
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({color: '#6a9a3a'}));
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+      const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
+
+      const LINEUP = ['orc', ...NPCS.map(n => n.id), 'boar', 'keiler', 'wolf'];
+      let shown = [];
+
+      /**
+       * Builds one actor by name.
+       * @param {string} name
+       * @return {!Object}
+       */
+      function build(name) {
+        if (name === 'orc') return actors.makeOrc();
+        if (name === 'boar') return actors.makeBoar(false);
+        if (name === 'keiler') return actors.makeBoar(true);
+        if (name === 'wolf') return actors.makeWolf();
+        return actors.makeVillager(NPCS.find(n => n.id === name).look);
+      }
+
+      /**
+       * Shows actors posed at a moment.
+       * @param {!Object} o only (names), speed, t, strike (seconds since), fallen, yaw, cam, at
+       */
+      function show(o = {}) {
+        for (const m of shown) scene.remove(m.root);
+        const names = o.only || LINEUP;
+        const gap = o.gap || 2.2;
+        shown = names.map((name, i) => {
+          const m = build(name);
+          m.root.position.x = (i - (names.length - 1) / 2) * gap;
+          m.root.rotation.y = o.yaw || 0;
+          scene.add(m.root);
+          return m;
+        });
+        const t = o.t ?? 1;
+        const dt = 1 / 60;
+        for (const [i, m] of shown.entries()) {
+          m.fallen = 0;
+          m.time = 0;
+          let time = 0;
+          const end = t + i * (o.step || 0);
+          for (; time < end; time += dt) {
+            if (o.strike !== undefined && time <= t - o.strike && time + dt > t - o.strike) actors.strike(m);
+            if (o.fallen && time > end - 1.5) m.fallen = Math.min(1, m.fallen + dt * 3);
+            actors.animate(m, dt, o.speed || 0);
+          }
+        }
+        const span = Math.max(4, names.length * gap);
+        camera.position.set(...(o.cam || [0, span * 0.35, span * 1.25]));
+        camera.lookAt(...(o.at || [0, 0.9, 0]));
+        renderer.render(scene, camera);
+        document.getElementById('info').textContent = JSON.stringify(o) + ` calls ${renderer.info.render.calls} tris ${renderer.info.render.triangles}`;
+      }
+
+      window.preview = {show, scene, camera, renderer, actors};
+      show(Object.fromEntries(new URLSearchParams(location.search)));
+    </script>
+  </body>
+</html>
