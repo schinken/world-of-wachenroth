@@ -403,7 +403,7 @@ function plaster(s, box, grime = 1) {
     crack(s, x + r() * w, y + r() * h, 20 + r() * 50, r() * TAU, 'rgba(110,88,60,0.55)');
   }
   // now and then a patch where the plaster fell off and bricks show
-  if (grime > 1 && r() < 0.3) {
+  if (grime > 1 && r() < 0.15) {
     const px = x + 30 + r() * (w - 90);
     const py = y + 40 + r() * (h - 110);
     const pw = 34 + r() * 30;
@@ -743,6 +743,49 @@ function logWall(s, box) {
   }
 }
 
+/**
+ * A painted band of red ochre with dark zigzags, worn at the edges, as the
+ * steppe folk paint their clay walls. Tiles seamlessly across bays.
+ * @param {!Object} s
+ * @param {number} x
+ * @param {number} y
+ * @param {number} w
+ * @param {number} h
+ */
+function tribalBand(s, x, y, w, h) {
+  const {g} = s;
+  g.save();
+  g.globalAlpha = 0.85;
+  g.fillStyle = '#9a3a24';
+  g.fillRect(x, y, w, h);
+  g.fillStyle = '#2a1410';
+  g.fillRect(x, y, w, 6);
+  g.fillRect(x, y + h - 6, w, 6);
+  const step = w / 4;
+  g.beginPath();
+  for (let k = 0; k < 4; k++) {
+    const x0 = x + k * step;
+    g.moveTo(x0, y + h - 10);
+    g.lineTo(x0 + step / 2, y + 10);
+    g.lineTo(x0 + step, y + h - 10);
+    g.lineTo(x0 + step - 12, y + h - 10);
+    g.lineTo(x0 + step / 2, y + 26);
+    g.lineTo(x0 + 12, y + h - 10);
+    g.closePath();
+  }
+  g.fill();
+  g.fillStyle = '#e8d8b0';
+  for (let k = 0; k < 4; k++) {
+    g.beginPath();
+    g.arc(x + k * step + step / 2, y + h - 14, 4, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+  // weathered: plaster colour dabbed back over it
+  dabs(s, [x, y, w, h], 14, 2, 6, ['#e6dac2', '#d8c8a8'], 0.7);
+  mask(s, false, c => c.rect(x, y, w, h));
+}
+
 // --------------------------------------------------------------- wall bays
 
 const BAY_W = 256;
@@ -919,6 +962,7 @@ function bay(s, kind) {
       for (let i = 0; i < 3; i++) {
         crack(s, x + r() * w, y + r() * h, 60, r() * TAU, 'rgba(90,60,30,0.6)');
       }
+      tribalBand(s, x, y + h - 150, w, 46);
       if (kind === 'adobeWin') {
         // a deep square hole with a log lintel and a rolled-up hide
         s.g.fillStyle = '#1a100a';

@@ -876,6 +876,9 @@ function walls(L, b, q, R, H, F, front, r) {
         if (role === 'win' && !row.gable) {
           windowFrame(H, fam, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
         }
+        if (role === 'door') {
+          doorFrame(H, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
+        }
       }
       if (row.gable || H.ground === 'none') {
         continue;
@@ -971,6 +974,33 @@ function windowFrame(H, fam, A, dir, nrm, off, c0, c1, z0, sh) {
   box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
   // flowers spilling over the edge
   quadT(H.d, p(sm - hw, 0.39, zb - 0.1), p(sm + hw, 0.39, zb - 0.1), p(sm + hw, 0.41, zb + 0.16), p(sm - hw, 0.41, zb + 0.16), 'flowers');
+}
+
+/**
+ * Builds a heavy frame round a painted door: posts banded with iron, a
+ * thick lintel with spiked ends.
+ * @param {!Object} H
+ * @param {!Array<number>} A
+ * @param {!Array<number>} dir
+ * @param {!Array<number>} nrm
+ * @param {number} off
+ * @param {number} c0
+ * @param {number} c1
+ * @param {number} z0 Foot of the storey.
+ * @param {number} sh Height of the storey.
+ */
+function doorFrame(H, A, dir, nrm, off, c0, c1, z0, sh) {
+  const sm = (c0 + c1) / 2;
+  const hw = (c1 - c0) * 0.3 + 0.05;
+  const zt = z0 + sh * 0.766 + 0.08;
+  const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
+  for (const s of [-hw, hw]) {
+    rod(H.d, p(sm + s, 0.12, z0 - 0.3), p(sm + s, 0.12, zt), 0.24, 0.22, 4, 'postIron', WHITE, 1, -Math.atan2(nrm[1], nrm[0]));
+  }
+  rod(H.d, p(sm - hw - 0.45, 0.16, zt + 0.1), p(sm + hw + 0.45, 0.16, zt + 0.1), 0.32, 0.32, 6, 'log');
+  for (const e of [-1, 1]) {
+    spike(H.d, p(sm + e * (hw + 0.45), 0.16, zt + 0.1), [dir[0] * e, 0.25, dir[1] * e], 0.45, 0.2);
+  }
 }
 
 /**
@@ -1410,7 +1440,7 @@ function shieldOn(m, p, D, rad, r) {
  * @param {function(): number} r
  */
 function clutter(m, b, q, r) {
-  const n = 1 + ((r() * 3) | 0);
+  const n = 2 + ((r() * 4) | 0);
   for (let k = 0; k < n; k++) {
     const i = (r() * q.length) | 0;
     const A = q[i];
@@ -1419,41 +1449,110 @@ function clutter(m, b, q, r) {
     if (len < 2.5) {
       continue;
     }
-    const s = 0.8 + r() * (len - 1.6);
-    if (b.door && b.door.edge === i && s > b.door.s0 - 1.2 && s < b.door.s1 + 1.2) {
+    const s = 0.9 + r() * (len - 1.8);
+    if (b.door && b.door.edge === i && s > b.door.s0 - 1.5 && s < b.door.s1 + 1.5) {
       continue;
     }
     const dir = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
     const nrm = [dir[1], -dir[0]];
-    const x = A[0] + dir[0] * s + nrm[0] * 0.75;
-    const y = A[1] + dir[1] * s + nrm[1] * 0.75;
-    const g = groundAt(x, y);
-    switch ((r() * 4) | 0) {
-      case 0:
-      case 1:
-        barrel(m, [x, g, y], r);
-        if (r() < 0.5) {
-          barrel(m, [x + dir[0] * 0.8, g, y + dir[1] * 0.8], r);
-        }
-        break;
-      case 2: {
-        const c = 0.35 + r() * 0.15;
-        const ex = [dir[0] * c, 0, dir[1] * c];
-        const ez = [nrm[0] * c, 0, nrm[1] * c];
-        box(m, [x, g + c, y], ex, [0, c, 0], ez, 'crate');
-        if (r() < 0.6) {
-          box(m, [x + dir[0] * 0.15, g + c * 2 + c * 0.7, y + dir[1] * 0.15], ex.map(v => v * 0.7), [0, c * 0.7, 0], ez.map(v => v * 0.7), 'crate');
-        }
-        break;
+    const f = {dir, nrm, x: A[0] + dir[0] * s + nrm[0] * 0.75, y: A[1] + dir[1] * s + nrm[1] * 0.75};
+    f.g = groundAt(f.x, f.y) - 0.05;
+    heap(m, f, (r() * 8) | 0, r);
+  }
+}
+
+/**
+ * Adds one heap of things against a wall.
+ * @param {!Object} m
+ * @param {!Object} f Frame: x, y, g (ground), dir along the wall, nrm out.
+ * @param {number} kind
+ * @param {function(): number} r
+ */
+function heap(m, f, kind, r) {
+  const {dir, nrm} = f;
+  const P = (s, o, z) => [f.x + dir[0] * s + nrm[0] * o, f.g + z, f.y + dir[1] * s + nrm[1] * o];
+  const E = (s, o) => [dir[0] * s + nrm[0] * o, 0, dir[1] * s + nrm[1] * o];
+  switch (kind) {
+    case 0:
+      barrel(m, P(0, 0, 0), r);
+      if (r() < 0.6) {
+        barrel(m, P(0.8, -0.05, 0), r);
       }
-      default:
-        // a pile of split logs
-        for (let row = 0; row < 3; row++) {
-          for (let c = 0; c < 3 - row; c++) {
-            const o = (c - (2 - row) / 2) * 0.3;
-            pole(m, [x - dir[0] * 0.7 + nrm[0] * o, g + 0.14 + row * 0.26, y - dir[1] * 0.7 + nrm[1] * o], [x + dir[0] * 0.7 + nrm[0] * o, g + 0.14 + row * 0.26, y + dir[1] * 0.7 + nrm[1] * o], 0.28, 'log');
-          }
+      if (r() < 0.4) {
+        barrel(m, P(0.4, -0.1, 0.95), r);
+      }
+      break;
+    case 1: {
+      const c = 0.35 + r() * 0.15;
+      box(m, P(0, 0, c), E(c, 0), [0, c, 0], E(0, c), 'crate');
+      if (r() < 0.6) {
+        box(m, P(0.15, 0, c * 2.7), E(c * 0.7, 0.1), [0, c * 0.7, 0], E(-0.1, c * 0.7), 'crate');
+      }
+      box(m, P(c * 2.2, 0.1, c * 0.7), E(c * 0.7, -0.15), [0, c * 0.7, 0], E(0.15, c * 0.7), 'crate');
+      break;
+    }
+    case 2:
+      // split logs stacked under a little roof of hide
+      for (let row = 0; row < 4; row++) {
+        for (let c = 0; c < 4 - (row >> 1); c++) {
+          const o = (c - 1.5) * 0.24;
+          pole(m, P(-1, o - 0.15, 0.13 + row * 0.24), P(1, o - 0.15, 0.13 + row * 0.24), 0.24, 'log');
         }
+      }
+      for (const s of [-1.1, 1.1]) {
+        beam(m, P(s, 0.45, 0), P(s, 0.45, 1.3), 0.1, 'wood');
+      }
+      quadT(m, P(1.25, 0.65, 1.25), P(-1.25, 0.65, 1.25), P(-1.25, -0.6, 1.65), P(1.25, -0.6, 1.65), 'hide0', lin(pick(HIDES.d, r)), 0.9);
+      break;
+    case 3:
+      // grain sacks
+      for (let c = 0; c < 4; c++) {
+        const o = c < 3 ? 0 : 0.1;
+        const z = c < 3 ? 0 : 0.42;
+        const sx = c < 3 ? (c - 1) * 0.5 : -0.25;
+        rod(m, P(sx, o, z), P(sx + 0.05, o + 0.05, z + 0.6), 0.48, 0.25, 6, 'fur', lin('#d8c090', 0.9 + r() * 0.2));
+      }
+      break;
+    case 4: {
+      // a boar skull on a stake
+      pole(m, P(0, 0.3, -0.2), P(0, 0.3, 1.9), 0.12, 'woodDark');
+      spike(m, P(0, 0.3, 1.9), [0, 1, 0], 0.4, 0.12, 'woodLight');
+      skull(m, P(0, 0.4, 1.4), {dir, nrm}, 0.45);
+      break;
+    }
+    case 5:
+      // a rack of spears against the wall
+      beam(m, P(-0.8, 0.1, 1.2), P(0.8, 0.1, 1.2), 0.1, 'woodDark');
+      for (const s of [-0.8, 0.8]) {
+        beam(m, P(s, 0.1, 0), P(s, 0.1, 1.4), 0.12, 'woodDark');
+      }
+      for (let c = 0; c < 4; c++) {
+        const s = -0.55 + c * 0.37;
+        pole(m, P(s, 0.3, 0), P(s, 0, 2), 0.06, 'wood');
+        spike(m, P(s, 0, 2), [0, 0.99, -0.1], 0.4, 0.09);
+      }
+      break;
+    case 6: {
+      // a water trough hewn from a log
+      box(m, P(0, 0.1, 0.3), E(0.9, 0), [0, 0.3, 0], E(0, 0.32), 'log');
+      quadT(m, P(-0.8, -0.15, 0.58), P(0.8, -0.15, 0.58), P(0.8, 0.35, 0.58), P(-0.8, 0.35, 0.58), 'white', lin('#3a7a9a'), 1);
+      break;
+    }
+    default: {
+      // a cart wheel leaning on the wall, and a sack
+      const c = P(0, 0.15, 0.62);
+      const k = 10;
+      for (let i = 0; i < k; i++) {
+        const a0 = (i / k) * TAU;
+        const a1 = ((i + 1) / k) * TAU;
+        const p0 = [c[0] + dir[0] * Math.cos(a0) * 0.6, c[1] + Math.sin(a0) * 0.6, c[2] + dir[1] * Math.cos(a0) * 0.6];
+        const p1 = [c[0] + dir[0] * Math.cos(a1) * 0.6, c[1] + Math.sin(a1) * 0.6, c[2] + dir[1] * Math.cos(a1) * 0.6];
+        beam(m, p0, p1, 0.1, 'woodDark');
+        if (i % 2 === 0) {
+          beam(m, c, p0, 0.06, 'wood');
+        }
+      }
+      rod(m, P(0.9, 0, 0), P(0.92, 0.05, 0.6), 0.48, 0.25, 6, 'fur', lin('#c8b080'));
     }
   }
 }
