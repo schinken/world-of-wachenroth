@@ -631,7 +631,7 @@ function coverAt(x, y, p) {
     return null;
   }
   if (wet === 1) {
-    if (p < 0.35) return ['reed', 1.1 + p];
+    if (p < 0.22) return ['reed', 1 + p * 1.5];
     return p < 0.42 ? ['jungle', 1.2 + p * 2] : null;
   }
   switch (landAt(x, y)) {
