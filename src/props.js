@@ -5,8 +5,9 @@
  * lanterns, barrels, crates and sacks, hay carts, bones, rock spires and
  * boulders.
  *
- * Every prop is built from parts with painted textures out of one atlas
- * (prop-textures.js) and merged into one mesh per chunk of land.
+ * Every prop is built once from parts with painted textures out of one atlas
+ * (prop-textures.js), in full and as a coarser far version, and drawn as an
+ * instance of one batched mesh that picks the version by distance.
  */
 
 import * as THREE from 'three';
@@ -3613,8 +3614,8 @@ export let BOAR_CAMP = null;
 let BATCH = null;
 // Geometry ids of each template, full and far: "name:variant" to [full, low].
 const GEOS = new Map();
-// Each instance's level of detail: id, centre, radius, limits, state
-// (0 full, 1 far version, 2 hidden).
+// Each instance's level of detail: name, id, centre, radius, limits, state
+// (0 full, 1 far version, 2 hidden). Exported for tools/lod-diff.sh.
 export const LODS = [];
 const lastEye = new THREE.Vector3(Infinity, 0, 0);
 const eye = new THREE.Vector3();
@@ -3771,6 +3772,8 @@ function finish(group) {
     verts += full.attributes.position.count + (low ? low.attributes.position.count : 0);
   }
   // room for the banners and braziers main.js adds later
+  // ponytail: without WEBGL_multi_draw (some browsers) three draws each
+  // visible instance in its own call; merge per patch if that ever shows
   BATCH = new THREE.BatchedMesh(INSTANCES.length + spots.length + 64, verts, 0, material());
   BATCH.sortObjects = false;
   BATCH.frustumCulled = false;
