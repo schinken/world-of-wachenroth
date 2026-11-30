@@ -117,14 +117,15 @@ let log = Q.newLog();
 scene.add(me.model.root);
 
 const maxHp = level => 80 + 25 * level;
-const weapon = () => [8 + 3 * me.level, 12 + 4 * me.level];
+// The Sword of a Thousand Truths hits half as hard again.
+const weapon = () => [8 + 3 * me.level, 12 + 4 * me.level].map(v => Math.round(v * (log.done.includes('schwert') ? 1.5 : 1)));
 const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
 // ------------------------------------------------------------ villagers
 
 const flames = [];
 const npcs = Q.NPCS.map(d => {
-  const [x, y] = world.freeSpot(...POI[d.poi], 1.5);
+  const [x, y] = world.freeSpot(...(d.at || POI[d.poi]), 1.5);
   const model = makeVillager(d.look);
   scene.add(model.root);
   const [bx, by] = world.freeSpot(x + 2.5, y + 1, 0.6);
@@ -133,7 +134,7 @@ const npcs = Q.NPCS.map(d => {
   const fire = brazier(fx, fy);
   flames.push(fire.userData.flame);
   scene.add(fire);
-  const npc = {...d, x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
+  const npc = {...d, poi: d.poi || 'street', x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
   model.root.userData.owner = npc;
   return npc;
 });
@@ -221,6 +222,8 @@ const ITEM_DENS = [
   {what: 'carp', x: 1153, y: 1561, r: 0, n: 6},
   // the kegs the drinks lorry lost in the bend by the drinks market
   {what: 'keg', x: 1860, y: 1313, r: 30, n: 8},
+  // the sword in the stone, among the wolves
+  {what: 'sword', x: 1600, y: 150, r: 0, n: 1},
 ];
 
 /**
@@ -267,6 +270,31 @@ function keg() {
 }
 
 /**
+ * A glowing sword stuck in a rock.
+ * @return {!THREE.Group}
+ */
+function swordInStone() {
+  const g = new THREE.Group();
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.9, 0), new THREE.MeshLambertMaterial({color: '#7a7268', flatShading: true}));
+  rock.scale.set(1.2, 0.7, 1);
+  rock.position.y = 0.3;
+  const glow = new THREE.MeshLambertMaterial({color: '#cfe8ff', emissive: '#4a7aff', emissiveIntensity: 0.8});
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.04), glow);
+  blade.position.y = 1.2;
+  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.12), new THREE.MeshLambertMaterial({color: '#d8a830', emissive: '#4a3000'}));
+  guard.position.y = 1.95;
+  const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6), new THREE.MeshLambertMaterial({color: '#5a2a8a'}));
+  grip.position.y = 2.2;
+  const knob = new THREE.Mesh(new THREE.IcosahedronGeometry(0.09, 0), guard.material);
+  knob.position.y = 2.45;
+  for (const m of [rock, blade, guard, grip, knob]) {
+    m.castShadow = true;
+    g.add(m);
+  }
+  return g;
+}
+
+/**
  * The model of a thing to gather.
  * @param {string} what
  * @return {!THREE.Group}
@@ -277,6 +305,8 @@ function itemModel(what) {
       return bubbles();
     case 'keg':
       return keg();
+    case 'sword':
+      return swordInStone();
     default:
       return sheaf();
   }
@@ -293,6 +323,8 @@ function itemName(what) {
       return 'Karpfenschwarm';
     case 'keg':
       return 'Bierfässla';
+    case 'sword':
+      return 'Schwert der tausend Wahrheiten';
     default:
       return 'Weizengarbe';
   }
@@ -875,6 +907,9 @@ function handIn(npc, q) {
   }
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
   gainXp(q.xp);
+  if (q.sword) {
+    hud.banner('Schwert der tausend Wahrheiten', 'Dein Schaden steigt um 50 %!');
+  }
   if (q.guild) {
     joinGuild();
   } else if (inGuild() && Math.random() < 0.5) {
@@ -919,7 +954,39 @@ function gather(item) {
     hud.warn('Zu weit entfernt', true);
     return;
   }
-  me.cast = {item, t: 0, total: item.what === 'carp' ? 2.5 : 1.5, label: item.what === 'carp' ? 'Angeln' : 'Sammeln'};
+  me.cast = {item, t: 0, total: castTime(item.what), label: castLabel(item.what)};
+}
+
+/**
+ * How long gathering takes.
+ * @param {string} what
+ * @return {number} Seconds.
+ */
+function castTime(what) {
+  switch (what) {
+    case 'carp':
+      return 2.5;
+    case 'sword':
+      return 3;
+    default:
+      return 1.5;
+  }
+}
+
+/**
+ * What the cast bar says while gathering.
+ * @param {string} what
+ * @return {string}
+ */
+function castLabel(what) {
+  switch (what) {
+    case 'carp':
+      return 'Angeln';
+    case 'sword':
+      return 'Herausziehen';
+    default:
+      return 'Sammeln';
+  }
 }
 
 /** F: talk to or gather whatever is closest. */

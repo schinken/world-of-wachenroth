@@ -3816,7 +3816,7 @@ export function build(scene) {
   const t0 = performance.now();
   survey();
   findBridges();
-  const givers = NPCS.map(d => freeSpot(...POI[d.poi], 1.5));
+  const givers = NPCS.map(d => freeSpot(...(d.at || POI[d.poi]), 1.5));
   npcSpots = givers.flatMap(([x, y]) => [[x, y, 3.5], [x + 2.5, y + 1, 1.5], [x - 2.5, y - 1.5, 1.5]]);
   BRIDGES.forEach((d, i) => {
     onSpot(d.x, d.y, 900, b => bridge(b, d, 13 + i));

@@ -54,6 +54,14 @@ export const NPCS = [
     look: {shirt: '#2a4a8a', vest: '#f2f2ee', pants: '#2a2a2a', beard: '#d8b060', hair: '#e0c070'},
     chat: 'Perkele! Ein Seidla geht immer. Und ein K1 erst recht.',
   },
+  {
+    id: 'randy',
+    name: 'Randy Marsh',
+    title: 'Hat seit Tagen nicht geschlafen',
+    at: [1462, 948],
+    look: {shirt: '#4a78b8', pants: '#2a3a5a', beard: '#4a2e18', hair: '#4a2e18'},
+    chat: 'Ich spiel nur noch eine Runde. Dann geh ich ins Bett. Ehrlich.',
+  },
 ];
 
 // The guild the hero joins, and who is in it.
@@ -177,6 +185,40 @@ export const QUESTS = [
       'Und jetzt: ein K1 auf den Neuen!',
     xp: 300,
     guild: true,
+  },
+  {
+    id: 'grinden',
+    title: 'Grinden',
+    giver: 'randy',
+    ender: 'randy',
+    needs: ['welcome'],
+    goal: {kind: 'kill', what: 'boar', n: 20, label: 'Wildschweine gegrindet'},
+    task: 'Erlege 20 Wildschweine, um stark genug für das Schwert zu werden.',
+    text:
+      'Hey, du! Ja, du, der Ork! Da draußen läuft einer rum, der jeden umhaut, und keiner kann was dagegen machen. ' +
+      'Den schaffen wir nur mit dem Schwert der tausend Wahrheiten. Aber so wie wir jetzt sind, haben wir keine Chance. ' +
+      'Wir müssen grinden. Zwanzig Wildsäu auf den Wiesen, mindestens. Ich hab extra Hot Pockets gekauft.',
+    done:
+      'Zwanzig! Mein Rücken ist hin und ich glaub, ich hab seit Dienstag nicht mehr geduscht. Egal! ' +
+      'Jetzt sind wir so weit. Jetzt holen wir das Schwert.',
+    xp: 350,
+  },
+  {
+    id: 'schwert',
+    title: 'Das Schwert der tausend Wahrheiten',
+    giver: 'randy',
+    ender: 'randy',
+    needs: ['grinden'],
+    goal: {kind: 'collect', what: 'sword', n: 1, label: 'Schwert der tausend Wahrheiten'},
+    task: 'Zieh das Schwert der tausend Wahrheiten aus dem Stein im Steigerwald, bei den Wölfen.',
+    text:
+      'Droben im Steigerwald, mitten zwischen den Wölfen, steckt es in einem Stein. ' +
+      'Das Schwert der tausend Wahrheiten! Zieh es raus, bevor’s ein anderer kriegt. Ich halt hier die Stellung.',
+    done:
+      'Du hast es! Das Schwert der tausend Wahrheiten! Nimm du es, du hast es dir verdient. ' +
+      'Ich muss jetzt erst mal was essen. Und vielleicht schlafen.',
+    xp: 500,
+    sword: true,
   },
 ];
 

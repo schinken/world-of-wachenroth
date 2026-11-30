@@ -29,6 +29,8 @@ for (const [id, what, n] of [
   ['wolves', 'wolf', 6],
   ['keiler', 'keiler', 1],
   ['schwallclub', 'keg', 6],
+  ['grinden', 'boar', 20],
+  ['schwert', 'sword', 1],
 ]) {
   accept(log, id);
   for (let i = 0; i < n; i++) {
