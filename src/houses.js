@@ -333,7 +333,8 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
     }
   }
   if (H.far) {
-    farSlope(H.far, grid, cells, rimTile, rimTint);
+    farSlope(H.far, grid, cells, rimTile, rimTint, 2);
+    farSlope(H.vfar, grid, cells, rimTile, rimTint, 4);
   }
   if (ribs) {
     // a cone's slopes meet at their sides, so each draws the rib at its start
@@ -353,13 +354,14 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
 }
 
 /**
- * Every other line of a grid, and the last.
+ * Every step-th line of a grid, and the last.
  * @param {number} n
+ * @param {number} step
  * @return {!Array<number>}
  */
-function everyOther(n) {
+function everyOther(n, step) {
   const out = [];
-  for (let i = 0; i < n; i += 2) {
+  for (let i = 0; i < n; i += step) {
     out.push(i);
   }
   out.push(n);
@@ -367,21 +369,23 @@ function everyOther(n) {
 }
 
 /**
- * Adds the far version of a slope: patches two by two, the rim as one strip.
- * @param {!Object} m FAR list.
+ * Adds the far version of a slope: patches step by step merged, the rim as
+ * one strip.
+ * @param {!Object} m FAR or VFAR list.
  * @param {!Array<!Array<!Array<number>>>} grid
  * @param {!Array<!Array<!Array>>} cells Tile and tint of each patch.
  * @param {string} rimTile
  * @param {!Array<number>} rimTint
+ * @param {number} step
  */
-function farSlope(m, grid, cells, rimTile, rimTint) {
+function farSlope(m, grid, cells, rimTile, rimTint, step) {
   const nu = cells.length;
   const nv = cells[0].length;
   const a = grid[0][0];
   const c = grid[nu][0];
   quadT(m, [a[0], a[1] - 0.3, a[2]], [c[0], c[1] - 0.3, c[2]], c, a, rimTile, rimTint, [0.5, 0.5, 0.75, 0.75], [0, 0, 1, 0.15]);
-  const us = everyOther(nu);
-  const vs = everyOther(nv);
+  const us = everyOther(nu, step);
+  const vs = everyOther(nv, step);
   for (let i = 0; i + 1 < us.length; i++) {
     for (let k = 0; k + 1 < vs.length; k++) {
       const [i0, i1, k0, k1] = [us[i], us[i + 1], vs[k], vs[k + 1]];
@@ -438,7 +442,9 @@ function cone(m, b, q, R, H, r) {
     spike(m, [tip[0] + Math.cos(a) * cr, crownH, tip[2] + Math.sin(a) * cr], dir, R.rad * 0.6 + 0.6, 0.22);
   }
   spike(m, [tip[0], tip[1] - 0.6, tip[2]], [0, 1, 0], 3 + R.rad * 0.4, 0.4);
-  rod(H.far, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 2.4 + R.rad * 0.4, tip[2]], 0.4, 0, 4, 'iron', WHITE, 1.1);
+  for (const far of [H.far, H.vfar]) {
+    rod(far, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 2.4 + R.rad * 0.4, tip[2]], 0.4, 0, 4, 'iron', WHITE, 1.1);
+  }
   // iron bands round the foot of the cone
   for (let i = 0; i < n; i++) {
     beam(m, ring[i], ring[(i + 1) % n], 0.22, 'woodDark', 1, DOWN);
@@ -524,7 +530,9 @@ function roof(m, b, q, R, H, r) {
   const lift = 0.3;
   const ridge = [[R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile];
   pole(m, ...ridge, 1, DOWN);
-  rod(H.far, ridge[0], ridge[1], ridge[2], ridge[2], 3, ridge[3], WHITE, 1, Math.PI / 6, DOWN);
+  for (const far of [H.far, H.vfar]) {
+    rod(far, ridge[0], ridge[1], ridge[2], ridge[2], 3, ridge[3], WHITE, 1, Math.PI / 6, DOWN);
+  }
   crest(m, R, R0, R1, H, r);
   // crossed horns of poles past both ends of the ridge
   if (H.horns) {
@@ -605,14 +613,16 @@ function flatRoof(m, b, q, R, H, r) {
       poly(m, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
     }
   });
-  // far away in cells twice as big
-  patches(q, 5.2, (cell, x0, y0) => {
-    const tile = `hide${((x0 * 7 + y0 * 13) / 5.2) & 7}`;
-    const tint = lin(H.hides[((x0 + y0) / 5.2) & 3] || H.hide, 0.92);
-    for (const [a, c, d] of cell) {
-      poly(H.far, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 5.2, (y - y0) / 5.2)), tint, 0.85);
-    }
-  });
+  // far away in cells twice and four times as big
+  for (const [far, size] of [[H.far, 5.2], [H.vfar, 10.4]]) {
+    patches(q, size, (cell, x0, y0) => {
+      const tile = `hide${((x0 * 7 + y0 * 13) / size) & 7}`;
+      const tint = lin(H.hides[((x0 + y0) / size) & 3] || H.hide, 0.92);
+      for (const [a, c, d] of cell) {
+        poly(far, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / size, (y - y0) / size)), tint, 0.85);
+      }
+    });
+  }
   // log ends sticking out under the parapet, spikes along its top
   for (let i = 0; i < q.length; i++) {
     const [ax, ay] = q[i];
@@ -988,10 +998,10 @@ function walls(L, b, q, R, H, F, front, r) {
         const mirror = role === 'barn' ? j === door - 1 : j > (nb - 1) / 2;
         if (role === 'door' && b.enter) {
           // an open doorway: only the lintel part of the bay
-          piece(out.w, [[s0, row.z0 + 2.35], [s1, row.z0 + 2.35], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
+          piece(out.wall, [[s0, row.z0 + 2.35], [s1, row.z0 + 2.35], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
           continue;
         }
-        piece(out.w, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
+        piece(out.wall, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
         if (role === 'win' && !row.gable) {
           windowFrame(H, fam, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
           if (tile !== 'winShut' && tile !== 'planksWin' && r() < 0.22) {
@@ -1001,6 +1011,17 @@ function walls(L, b, q, R, H, F, front, r) {
         if (role === 'door') {
           doorFrame(H, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
         }
+      }
+      // very far away the bays merge in threes, painted like the middle one
+      const groups = Math.ceil(nb / 3);
+      for (let g = 0; g < groups; g++) {
+        const j0 = Math.round((nb * g) / groups);
+        const j1 = Math.round((nb * (g + 1)) / groups);
+        const s0 = j0 === 0 ? -off * reach[i] : cols[j0];
+        const s1 = j1 === nb ? len + off * reach[(i + 1) % n] : cols[j1];
+        const role = roleOf(H, b, (j0 + j1 - 1) >> 1, nb, row.k, row.gable, door, barnDoor);
+        const tile = bayTile(H, fam, role === 'door' || role === 'barn' ? 'wall' : role);
+        piece(H.vfar, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j0], cols[j1], row.z0, F.sh, tile, tint, false, F.base);
       }
       if (row.gable || H.ground === 'none') {
         continue;
@@ -1320,7 +1341,9 @@ function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   quadT(m, pt(a(base), base, o), pt(b(base), base, o), pt(b(base), base, -0.05), pt(a(base), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
   // far away one face down to the ground
   const foot = lo - 0.6;
-  quadT(H.far, pt(a(foot), foot, out(foot)), pt(b(foot), foot, out(foot)), pt(b(base), base, o), pt(a(base), base, o), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, base - foot)]);
+  for (const far of [H.far, H.vfar]) {
+    quadT(far, pt(a(foot), foot, out(foot)), pt(b(foot), foot, out(foot)), pt(b(base), base, o), pt(a(base), base, o), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, base - foot)]);
+  }
 }
 
 // ----------------------------------------------------------------- trimmings
@@ -1771,6 +1794,7 @@ function building(L, b, r) {
   H.d = L.up.d;
   H.lit = L.low.lit;
   H.far = L.far;
+  H.vfar = L.vfar;
   const base = hi + (b.k === 'o' ? 0 : 0.35);
   const top = Math.max(base + 2.4, hi + b.h);
   const n = b.k === 't' ? Math.round((top - base) / 3.5) : clamp(Math.round((top - base) / 3), 1, 4);
@@ -1995,7 +2019,7 @@ function watchtower(L, b, R, lo, r) {
     beam(L.low.d, [lm[0] + out[0] * o - side[0] * 0.3, z, lm[2] + out[1] * o - side[1] * 0.3], [lm[0] + out[0] * o + side[0] * 0.3, z, lm[2] + out[1] * o + side[1] * 0.3], 0.06, 'woodLight');
   }
   // a flared roof of red hide on the legs
-  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, far: L.far, horns: false};
+  const H = {roof: 'hide', hides: HIDES.r, hide: pick(HIDES.r, r), ribTile: 'log', d: L.low.d, far: L.far, vfar: L.vfar, horns: false};
   const eave = legs.map(([a, c]) => at(R, R.um + a * (hu + 1.4), R.vm + c * (hv + 1.4), deck + 2.7));
   const tip = at(R, R.um, R.vm, deck + 5.2);
   const knee = legs.map(([a, c]) => at(R, R.um + a * (hu * 0.5), R.vm + c * (hv * 0.5), deck + 4));
@@ -2126,13 +2150,14 @@ function buildingAt(x, y) {
 }
 
 // Houses are merged into chunks of SUPER metres, each cut into sub chunks of
-// SUB metres. Far away a chunk is one coarse mesh. Within NEAR metres its
+// SUB metres. Far away a chunk is one coarse mesh, beyond VFAR a coarser one. Within NEAR metres its
 // sub chunks show full walls and roofs, and within DETAIL metres also the
 // small things: clutter, window frames, rafter ends, torches. HYST keeps a
 // chunk from flipping back and forth at the edge.
 const SUPER = 120;
 const SUB = 60;
 const NEAR = 130;
+const VFAR = 330;
 const DETAIL = 45;
 const HYST = 15;
 // Beyond this the sun's shadow map has little room left; chunks this far
@@ -2141,24 +2166,23 @@ const SHADOW = 100;
 // Insides show only this close to their house.
 const INSIDE = 45;
 
-/** Chunks: {far: mesh, box, close, subs: [{mid, detail: meshes, box}]}. */
+/** Chunks: {far, vfar: meshes, box, close, wide, subs: [{mid, detail: meshes, box}]}. */
 const CHUNKS = [];
 
 /**
  * The lists of a sub chunk.
  * @return {!Object}
  */
-const subLists = () => ({mid: Object.assign(list(), {tag: 'mid'}), detail: Object.assign(list(), {tag: 'detail'}), both: Object.assign(list(), {tag: 'both'}), far: Object.assign(list(), {tag: 'far'}), box: [Infinity, Infinity, -Infinity, -Infinity]});
+const subLists = () => ({mid: list(), detail: list(), both: list(), wall: list(), far: list(), vfar: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
 
 /**
- * Where a building's parts go: walls and lit panes (w, lit) to every
- * distance, walls and roofs (t) near, small things (g, d) only close by.
- * @param {!Object} mid
- * @param {!Object} both
- * @param {!Object} detail
+ * Where a building's parts go: big pieces and lit panes (w, lit) to every
+ * distance, the bays of the walls (wall) near and far, roofs and beams (t)
+ * near, small things (g, d) only close by.
+ * @param {!Object} C Lists: mid, both, wall, detail.
  * @return {!Object}
  */
-const target = (mid, both, detail) => ({w: both, t: mid, g: detail, d: detail, lit: both});
+const target = C => ({w: C.both, wall: C.wall, t: C.mid, g: C.detail, d: C.detail, lit: C.both});
 
 /**
  * Grows a box [x0, y0, x1, y1] round a building, with room to spare.
@@ -2225,10 +2249,10 @@ export function build(scene) {
       S.subs.set(j, subLists());
     }
     const C = S.subs.get(j);
-    const low = target(C.mid, C.both, C.detail);
+    const low = target(C);
     // the floors above of a house you can walk into hide while you are in
-    const up = b.enter ? {mid: list(), both: list(), detail: list()} : null;
-    const L = {low, up: up ? target(up.mid, up.both, up.detail) : low, far: C.far};
+    const up = b.enter ? {mid: list(), both: list(), wall: list(), detail: list()} : null;
+    const L = {low, up: up ? target(up) : low, far: C.far, vfar: C.vfar};
     building(L, b, r);
     fileHouse(b);
     grow(S.box, b);
@@ -2240,11 +2264,16 @@ export function build(scene) {
   }
   for (const S of supers.values()) {
     const subs = [...S.subs.values()];
-    const chunk = {far: meshOf([...subs.flatMap(C => [C.far, C.both]), ...S.ups.map(up => up.both)], MAT, false), box: S.box, close: false, subs: []};
+    const chunk = {
+      far: meshOf([...subs.flatMap(C => [C.far, C.wall, C.both]), ...S.ups.flatMap(up => [up.wall, up.both])], MAT, false),
+      vfar: meshOf([...subs.flatMap(C => [C.vfar, C.both]), ...S.ups.map(up => up.both)], MAT, false),
+      box: S.box, close: false, wide: false, subs: [],
+    };
     chunk.far.name = 'far';
-    group.add(chunk.far);
+    chunk.vfar.name = 'vfar';
+    group.add(chunk.far, chunk.vfar);
     for (const C of subs) {
-      const sub = {mid: meshOf([C.mid, C.both], MAT), detail: meshOf([C.detail], MAT) || new THREE.Group(), box: C.box, close: false};
+      const sub = {mid: meshOf([C.mid, C.wall, C.both], MAT), detail: meshOf([C.detail], MAT) || new THREE.Group(), box: C.box, close: false};
       sub.mid.visible = sub.detail.visible = false;
       sub.mid.name = 'mid';
       sub.detail.name = 'detail';
@@ -2256,8 +2285,8 @@ export function build(scene) {
   }
   for (const {b, up, S} of opens) {
     const inner = list();
-    furnish(target(inner, inner, inner), b, r);
-    const o = {b, chunk: S.chunk, up: meshOf([up.mid, up.both, up.detail], MAT), inner: meshOf([inner], MAT), hit: false};
+    furnish(target({mid: inner, both: inner, wall: inner, detail: inner}), b, r);
+    const o = {b, chunk: S.chunk, up: meshOf([up.mid, up.wall, up.both, up.detail], MAT), inner: meshOf([inner], MAT), hit: false};
     o.up.visible = o.inner.visible = false;
     o.up.name = 'up';
     o.inner.name = 'inner';
@@ -2271,8 +2300,9 @@ export function build(scene) {
   scene.add(light);
   // learn where the camera is, to lift the roof when it slips into a house
   smoke.onBeforeRender = (renderer, scene, camera) => eye.copy(camera.position);
-  const tris = {far: 0, mid: 0, detail: 0};
+  const tris = {vfar: 0, far: 0, mid: 0, detail: 0};
   for (const c of CHUNKS) {
+    tris.vfar += c.vfar.geometry.attributes.position.count / 3;
     tris.far += c.far.geometry.attributes.position.count / 3;
     for (const sub of c.subs) {
       tris.mid += sub.mid.geometry.attributes.position.count / 3;
@@ -2332,8 +2362,11 @@ export function update(x, y) {
   clock += Math.min(0.1, (now - last) / 1000);
   last = now;
   for (const c of CHUNKS) {
-    c.close = away(c.box, x, y) < NEAR + (c.close ? HYST : 0);
-    c.far.visible = !c.close;
+    const d = away(c.box, x, y);
+    c.close = d < NEAR + (c.close ? HYST : 0);
+    c.wide = d > VFAR - (c.wide ? HYST : 0);
+    c.far.visible = !c.close && !c.wide;
+    c.vfar.visible = c.wide;
     for (const sub of c.subs) {
       const d = away(sub.box, x, y);
       sub.close = c.close && d < DETAIL + (sub.close ? HYST : 0);
