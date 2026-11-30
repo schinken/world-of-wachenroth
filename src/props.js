@@ -2310,16 +2310,16 @@ const PATCHES = new Map();
 const FIRES = fireBag();
 // How far off, in metres, small clutter is still drawn.
 const CLUTTER = [
-  ['pebbles', 55],
-  ['mushrooms', 70],
-  ['bones', 70],
-  ['crate', 90],
-  ['barrel', 90],
-  ['sacks', 90],
-  ['bale', 110],
-  ['stump', 110],
-  ['grave', 120],
-  ['fencePost', 140],
+  ['pebbles', 70],
+  ['mushrooms', 90],
+  ['bones', 90],
+  ['crate', 130],
+  ['barrel', 130],
+  ['sacks', 130],
+  ['bale', 150],
+  ['stump', 150],
+  ['grave', 150],
+  ['fencePost', 180],
 ];
 // Ground below a prop's origin, in its own space: rocks are sunk a little.
 const SUNK = [['rock', 0.25], ['boulder', 0.25]];
@@ -3714,9 +3714,9 @@ function track(name, full, low, m, near, far) {
   BATCH.setMatrixAt(id, m);
   const s = BATCH.getBoundingSphereAt(full, new THREE.Sphere()).applyMatrix4(m);
   const r = s.radius;
-  near = near ?? Math.max(30, 20 * r);
+  near = near ?? Math.max(40, 30 * r);
   // ponytail: one limit per prop by its size; small clutter gets a fixed one
-  far = Math.min(far ?? Math.max(150, 160 * r), 1500);
+  far = Math.min(far ?? Math.max(180, 250 * r), 1500);
   LODS.push({name, id, x: s.center.x, y: s.center.y, z: s.center.z, r, near, far, full, low, state: 0});
 }
 
