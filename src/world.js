@@ -877,7 +877,7 @@ function soften(px, r) {
  */
 function roads(g, which, width) {
   for (const road of MAP.roads.filter(which)) {
-    stroke(g, road.p, '#fff', width(road));
+    stroke(g, road.p, g.strokeStyle, width(road));
   }
 }
 
@@ -896,6 +896,13 @@ function splatMaps() {
   const dirt = soften(layer(g, g => {
     roads(g, r => isWay(r) && r.t !== 'rail', r => (SMALL_WAYS.includes(r.t) ? r.w * 0.9 + 0.4 : r.w + 1.2));
     roads(g, r => r.t === 'rail', () => 3.5);
+  }), 1);
+  // how far from the middle of a road a point lies: 255 in the middle
+  const middle = soften(layer(g, g => {
+    for (let k = 1; k <= 10; k++) {
+      g.strokeStyle = `rgb(${k * 25},0,0)`;
+      roads(g, r => isWay(r) && r.t !== 'rail' && !SMALL_WAYS.includes(r.t), r => (r.w + 1.2) * (1 - (k - 1) / 10));
+    }
   }), 1);
   const yard = soften(layer(g, g => {
     g.drawImage(solid(YARDS), 0, 0, YARDS.width, YARDS.height);
@@ -957,6 +964,7 @@ function splatMaps() {
     a[i * 4 + 2] = w * 255;
     a[i * 4 + 3] = y * 255;
     b[i * 4] = bank[i];
+    b[i * 4 + 2] = middle[i];
     // furrows run one way per field
     b[i * 4 + 1] = hash(farm[i], Math.round(kind[i] / 40)) * 255;
   }

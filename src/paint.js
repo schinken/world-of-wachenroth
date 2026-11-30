@@ -394,7 +394,7 @@ export function grass() {
 export function dirt() {
   const [c, g] = sheet();
   const r = rng(12);
-  mottle(g, '#7a4c30', '#a37050', 6, 2);
+  mottle(g, '#76503a', '#a07658', 6, 2);
   blots(g, r, 200, 30, 110, ['90,52,30', '176,128,90', '120,76,48'], 0.35);
   cracks(g, r, 40, 140, 'rgba(60,38,20,0.5)', 2.5);
   grit(g, r, 22000, ['#5c3e22', '#6e4c2c', '#b89468', '#c9a77a', '#4a321c'], 2);

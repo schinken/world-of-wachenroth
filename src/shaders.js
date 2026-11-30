@@ -58,6 +58,11 @@ export const GROUND_MAIN = /* glsl */ `
   vec3 dirt = tile(tDirt, P / 6.5, k).rgb;
   // roads are worn darker along their edges
   dirt *= 1.0 - 0.22 * (1.0 - smoothstep(0.3, 0.85, A.r)) * step(0.02, A.r);
+  // two wheel ruts and a lighter hump between them
+  float mid = B.b;
+  float rut = smoothstep(0.1, 0.0, abs(mid - 0.62 - (n3.w - 0.5) * 0.08)) * step(0.05, mid);
+  dirt *= 1.0 - 0.28 * rut * (0.6 + 0.4 * n3.x);
+  dirt *= 1.0 + 0.1 * smoothstep(0.75, 0.95, mid);
   vec3 yard = dirt * vec3(1.08, 1.0, 0.9);
   // pale sand and pebbles along the water
   vec3 sandy = tile(tDirt, P / 3.1, k).rgb;
@@ -67,7 +72,7 @@ export const GROUND_MAIN = /* glsl */ `
   mat2 turn = mat2(cos(ang), -sin(ang), sin(ang), cos(ang));
   // gradients without the turn: a field's border must not blur the furrows
   vec4 c = textureGrad(tCrop, turn * P / 11.0, turn * dFdx(P) / 11.0, turn * dFdy(P) / 11.0);
-  vec3 crop = c.rgb * mix(vec3(1.0), tint * 1.1, c.a);
+  vec3 crop = c.rgb * mix(vec3(1.0), tint * 0.9, c.a);
   vec3 forest = tile(tForest, P / 7.0, k).rgb;
   vec3 red = tile(tRed, P / 9.0, k).rgb;
 
@@ -95,6 +100,14 @@ export const GROUND_MAIN = /* glsl */ `
   layer(acc, bank, wBank, hD, top);
   layer(acc, red, wRed, hR, top);
   vec3 col = acc.rgb / max(acc.a, 1e-4);
+
+  // close to the eye, a finer copy of the paint keeps the ground sharp
+  float near = 1.0 - smoothstep(6.0, 18.0, distance(cameraPosition, vWorld));
+  if (near > 0.0) {
+    float fine = mix(lum(texture2D(tDirt, P / 1.6).rgb) / 0.42, lum(texture2D(tGrass, P / 1.5).rgb) / 0.3,
+                     clamp(wGrass + wForest + wCrop, 0.0, 1.0));
+    col *= mix(1.0, clamp(fine, 0.6, 1.4), near * 0.35);
+  }
 
   // rock on the steep slopes, projected from three sides
   vec3 n = normalize(vUp);
