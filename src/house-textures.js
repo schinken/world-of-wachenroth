@@ -643,9 +643,9 @@ function boards(s, box, bw, base) {
 function stones(s, box, size, tint = true) {
   const {g, r} = s;
   const [x, y, w, h] = box;
-  g.fillStyle = '#6a6052';
+  g.fillStyle = '#5e5658';
   g.fillRect(x, y, w, h);
-  dabs(s, box, (w * h) / 400, 2, 6, ['#4a4238', '#7a705e'], 0.6);
+  dabs(s, box, (w * h) / 400, 2, 6, ['#433c3e', '#7a7070'], 0.6);
   for (let row = y - size * 0.3; row < y + h; row += size * (0.75 + r() * 0.3)) {
     const rh = size * (0.8 + r() * 0.4);
     for (let col = x - r() * size; col < x + w; ) {
@@ -668,17 +668,17 @@ function stones(s, box, size, tint = true) {
       }
       g.closePath();
       const fill = g.createLinearGradient(sx, sy, sx + sw * 0.4, sy + sh);
-      fill.addColorStop(0, shade('#d8d0c0', v * 1.08));
-      fill.addColorStop(0.55, shade('#b8ae9c', v));
-      fill.addColorStop(1, shade('#7a7060', v));
+      fill.addColorStop(0, shade('#f0ecf0', v * 1.05));
+      fill.addColorStop(0.5, shade('#c8c0c4', v));
+      fill.addColorStop(1, shade('#8a8088', v));
       g.fillStyle = fill;
       g.fill();
-      g.strokeStyle = 'rgba(40,34,26,0.7)';
-      g.lineWidth = 2;
+      g.strokeStyle = 'rgba(40,32,34,0.75)';
+      g.lineWidth = 3;
       g.stroke();
       g.save();
       g.clip();
-      dabs(s, [sx, sy, sw, sh], (sw * sh) / 200, 1, 4, ['#8a8070', '#e8e0d0', '#9a9078'], 0.35);
+      dabs(s, [sx, sy, sw, sh], (sw * sh) / 200, 1, 4, ['#9a9098', '#f4f0f0', '#a89ca0'], 0.3);
       if (r() < 0.3) {
         dabs(s, [sx, sy + sh * 0.6, sw, sh * 0.4], 6, 2, 7, ['#5a7a3a', '#6a8a40'], 0.45);
       }
@@ -894,7 +894,7 @@ function bay(s, kind) {
       break;
     case 'stone':
     case 'stoneWin':
-      stones(s, [x, y, w, h], 52);
+      stones(s, [x, y, w, h], 64);
       if (kind === 'stoneWin') {
         // an arched slit
         s.g.fillStyle = '#140c08';
@@ -956,7 +956,7 @@ function hidePiece(s, box, base, stitch, pattern = 'plain') {
   // darker towards the edges, where it wraps the poles
   const fade = g.createRadialGradient(x + w / 2, y + h / 2, Math.min(w, h) * 0.2, x + w / 2, y + h / 2, Math.max(w, h) * 0.75);
   fade.addColorStop(0, 'rgba(255,240,210,0.12)');
-  fade.addColorStop(1, 'rgba(30,16,6,0.55)');
+  fade.addColorStop(1, 'rgba(30,16,6,0.3)');
   g.fillStyle = fade;
   g.fillRect(x, y, w, h);
   mask(s, true, c => c.rect(x, y, w, h));
@@ -1465,7 +1465,7 @@ function paintWalls() {
   }
   const rect = place(s, 'plinth', 1024, 256);
   clip(s, rect);
-  stones(s, rect, 70);
+  stones(s, rect, 92);
   done(s);
   return s;
 }

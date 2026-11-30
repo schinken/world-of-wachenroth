@@ -12,35 +12,35 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
-import {WHITE, beam, box, curve, drum, lin, list, meshOf, pole, poly, quadT, rod, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {WHITE, barrel, beam, box, clipHalf, curve, flame, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {furnish} from './interiors.js';
 import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
 
 // One warm palette. Plaster and adobe: ochre, clay, rust, cream.
-const PLASTER = ['#f0d0a0', '#e8b888', '#d89870', '#f4e0c0', '#e0a878', '#c88060', '#ecc890', '#d8a890', '#f0c080'];
-const STONE = ['#e0d4c0', '#d0c0a8', '#c8b8a8', '#d8c4a8', '#c0b4a4'];
+const PLASTER = ['#f0d0a0', '#e8b888', '#d89870', '#f4e8d8', '#e0a878', '#c88060', '#ecc890', '#e8dcd8', '#dcd0d4', '#f0c080'];
+const STONE = ['#e0d8d0', '#d0c4b8', '#c8c0c8', '#d8ccc0', '#c0b8c0'];
 const PLANKS = ['#b08860', '#a07050', '#c09870', '#a86848', '#98887a', '#b89068'];
 const LOGS = ['#c0a080', '#b09070', '#a88868', '#c8a888'];
 // Hides by the roof colour seen from the air.
 const HIDES = {
-  r: ['#c8583a', '#b84a30', '#d06a44', '#a84028'],
-  o: ['#d88a50', '#c8763e', '#e09a60', '#c06a38'],
+  r: ['#b83c28', '#a83224', '#c04a30', '#983020'],
+  o: ['#c8643a', '#b85834', '#d07444', '#b04a2c'],
   d: ['#8a5a40', '#7a4a34', '#966a4c', '#6a4430'],
   b: ['#7a5038', '#6a4430', '#8a6048', '#5a3a2a'],
   g: ['#a08870', '#8a7462', '#b09a80', '#94806a'],
   l: ['#e0b888', '#d8a874', '#e8c49a', '#d0a070'],
   w: ['#f0dcc0', '#e8d0b0', '#f4e4cc', '#e0c8a4'],
 };
-const THATCH = ['#ffffff', '#f0e8d8', '#e8e0c8', '#fff0d0'];
+const THATCH = ['#e0d0b0', '#d0c0a0', '#c8b490', '#e8d8b8'];
 const BANNERS = ['#c02818', '#b02010', '#a01c14', '#c8401c', '#3a2a28'];
 const SHIELDS = ['#c02818', '#e8d8b0', '#2a2a30', '#c08030'];
 
 // Points of interest whose house you can walk into.
 const ENTER = ['townhall', 'butcher', 'bakery', 'inn', 'hq', 'church', 'adler'];
 /** Houses you can walk into, with their roof groups to hide. */
-const OPEN = [];
+export const OPEN = [];
 /** Chimneys that smoke: scene positions. */
 const CHIMNEYS = [];
 
@@ -284,49 +284,48 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
   const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
   const len = Math.hypot(a1[0] - a0[0], a1[2] - a0[2]);
   const up = Math.hypot(...[0, 1, 2].map(i => (a0[i] + a1[i]) / 2 - (b0[i] + b1[i]) / 2));
-  const nu = Math.max(1, Math.round(len / 1.9));
-  const nv = Math.max(2, Math.round(up / 1.9));
+  const nu = Math.max(1, Math.round(len / 2.6));
+  const nv = Math.max(2, Math.round(up / 2.4));
   const grid = [];
   for (let i = 0; i <= nu; i++) {
     const s = i / nu;
-    const rib = i % 2 === 0 || i === nu;
     const row = [];
     for (let k = 0; k <= nv; k++) {
       const t = k / nv;
       const inner = i > 0 && i < nu && k > 0 && k < nv;
-      const p = lerp(lerp(a0, a1, s + (inner ? (r() - 0.5) * 0.12 / nu : 0)), lerp(b0, b1, s), t + (inner ? (r() - 0.5) * 0.15 / nv : 0));
+      const p = lerp(lerp(a0, a1, s + (inner ? ((r() - 0.5) * 0.2) / nu : 0)), lerp(b0, b1, s), t + (inner ? ((r() - 0.5) * 0.2) / nv : 0));
       if (k === 0) {
-        p[1] -= H.roof === 'thatch' ? 0.1 + r() * 0.15 : r() * 0.3;
+        p[1] -= H.roof === 'hide' ? r() * 0.3 : 0.1 + r() * 0.1;
       } else if (k < nv) {
         // bulge over the ribs, sag between them
-        p[1] += Math.sin(Math.PI * t) * (rib ? 0.28 : 0.08);
+        p[1] += Math.sin(Math.PI * t) * 0.22;
       }
       row.push(p);
     }
     grid.push(row);
   }
+  const hide = H.roof === 'hide';
   for (let i = 0; i < nu; i++) {
     for (let k = 0; k < nv; k++) {
-      const tile = H.roof === 'hide' ? `hide${(r() * 8) | 0}` : H.roof;
-      const tint = H.roof === 'hide' ? lin(H.hides[(r() * H.hides.length) | 0], 0.92 + r() * 0.16) : lin(H.roofTint, 0.9 + r() * 0.1);
-      const shade = [k === 0 ? 0.72 : 0.9, k === 0 ? 0.72 : 0.9, 1, 1];
-      quadT(m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, shade);
+      const tile = hide ? `hide${(r() * 8) | 0}` : H.roof;
+      const base = hide && r() < 0.18 ? pick(H.hides, r) : H.hide;
+      const tint = lin(hide ? base : H.roofTint, 0.9 + r() * 0.16);
+      // painted shadow low on the slope, light high up
+      const lo = 0.7 + (0.25 * k) / nv;
+      const hi = 0.7 + (0.25 * (k + 1)) / nv;
+      quadT(m, grid[i][k], grid[i + 1][k], grid[i + 1][k + 1], grid[i][k + 1], tile, tint, [lo, lo, hi, hi]);
     }
   }
   if (ribs) {
-    for (let i = 0; i <= nu; i += 2) {
+    for (let i = 0; i <= nu; i++) {
       const col = grid[i];
-      // a curved rib over the hide, poking out past the eave
-      const foot = col[0];
+      // a rib over the hide, poking out past the eave
+      const past = lerp(col[nv], col[0], 1.2);
+      past[1] -= 0.1;
+      const mid = col[nv >> 1];
       const head = col[nv];
-      const past = lerp(head, foot, 1.22);
-      past[1] -= 0.15;
-      let prev = past;
-      for (let k = 1; k <= nv; k++) {
-        const p = [col[k][0], col[k][1] + 0.12, col[k][2]];
-        pole(m, prev, p, 0.17, H.ribTile);
-        prev = p;
-      }
+      rod(m, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
+      rod(m, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
     }
   }
   return grid;
@@ -448,7 +447,7 @@ function roof(m, b, q, R, H, r) {
  */
 function crest(m, R, R0, R1, H, r) {
   const len = Math.hypot(R1[0] - R0[0], R1[2] - R0[2]);
-  const count = Math.floor(len / (H.crest === 'stakes' ? 0.7 : 1.6));
+  const count = Math.floor(len / (H.crest === 'stakes' ? 1 : 1.8));
   const across = [-R.uy, 0, R.ux];
   for (let k = 1; k <= count; k++) {
     const t = k / (count + 1);
@@ -508,67 +507,6 @@ function flatRoof(m, b, q, R, H, r) {
   }
 }
 
-/**
- * Cuts a polygon into square cells and triangulates each piece.
- * @param {!Array<!Array<number>>} q
- * @param {number} size
- * @param {function(!Array<!Array<!Array<number>>>, number, number)} each Gets
- *     the triangles of a cell and the cell's corner.
- */
-function patches(q, size, each) {
-  let x0 = Infinity;
-  let y0 = Infinity;
-  let x1 = -Infinity;
-  let y1 = -Infinity;
-  for (const [x, y] of q) {
-    x0 = Math.min(x0, x);
-    y0 = Math.min(y0, y);
-    x1 = Math.max(x1, x);
-    y1 = Math.max(y1, y);
-  }
-  for (let cx = Math.floor(x0 / size) * size; cx < x1; cx += size) {
-    for (let cy = Math.floor(y0 / size) * size; cy < y1; cy += size) {
-      let piece = q;
-      for (const [px, py, dx, dy] of [[cx, 0, 1, 0], [cx + size, 0, -1, 0], [0, cy, 0, 1], [0, cy + size, 0, -1]]) {
-        piece = clipHalf(piece, ([x, y]) => (x - px) * dx + (y - py) * dy);
-        if (piece.length < 3) {
-          break;
-        }
-      }
-      if (piece.length < 3) {
-        continue;
-      }
-      const contour = piece.map(([x, y]) => new THREE.Vector2(x, y));
-      const tris = THREE.ShapeUtils.triangulateShape(contour, []).map(t => t.map(i => piece[i]));
-      each(tris, cx, cy);
-    }
-  }
-}
-
-/**
- * Keeps the part of a polygon where f(point) >= 0 (Sutherland-Hodgman).
- * @param {!Array<!Array<number>>} pts
- * @param {function(!Array<number>): number} f
- * @return {!Array<!Array<number>>}
- */
-function clipHalf(pts, f) {
-  const out = [];
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
-    const b = pts[(i + 1) % pts.length];
-    const fa = f(a);
-    const fb = f(b);
-    if (fa >= 0) {
-      out.push(a);
-    }
-    if ((fa >= 0) !== (fb >= 0)) {
-      const t = fa / (fa - fb);
-      out.push(a.map((v, k) => v + (b[k] - v) * t));
-    }
-  }
-  return out;
-}
-
 // ------------------------------------------------------------------- style
 
 /**
@@ -600,6 +538,7 @@ function styleOf(b, r) {
     planks: lin(pick(PLANKS, r)),
     logs: lin(pick(LOGS, r)),
     hides: HIDES[b.c] || HIDES.l,
+    hide: '',
     roof: 'hide',
     roofTint: pick(THATCH, r),
     ribTile: pick(['log', 'logDark', 'bleached'], r),
@@ -615,7 +554,7 @@ function styleOf(b, r) {
     case 'h': {
       const f = r();
       if (f < 0.6) {
-        H.ground = r() < 0.3 ? 'stone' : 'fach';
+        H.ground = r() < 0.15 ? 'stone' : 'fach';
         H.jetty = 0.2;
       } else if (f < 0.85) {
         H.ground = H.upper = H.gable = 'adobe';
@@ -632,9 +571,10 @@ function styleOf(b, r) {
     case 'd':
     case 'g':
     case 'i':
-      H.ground = pick(['stone', 'adobe', 'planks', 'planks', 'logs'], r);
-      H.upper = H.gable = pick(['planks', 'planks', 'logs'], r);
-      H.roof = b.k === 'g' ? pick(['shingles', 'hide'], r) : pick(['thatch', 'thatch', 'hide', 'shingles'], r);
+      H.ground = pick(['stone', 'adobe', 'adobe', 'planks', 'logs'], r);
+      H.upper = H.gable = pick(['planks', 'fach', 'adobe', 'logs'], r);
+      H.deco = pick(['cross', 'brace', 'mann'], r);
+      H.roof = b.k === 'g' ? pick(['shingles', 'hide'], r) : pick(['thatch', 'thatch', 'hide', 'hide', 'shingles'], r);
       H.crest = H.roof === 'thatch' ? 'none' : pick(['spikes', 'stakes', 'none'], r);
       H.horns = r() < 0.5;
       H.bayW = 2.2;
@@ -665,6 +605,7 @@ function styleOf(b, r) {
       H.ground = H.upper = H.gable = 'adobe';
       H.post = 'log';
   }
+  H.hide = pick(H.hides, r);
   return H;
 }
 
@@ -1017,8 +958,8 @@ function plinth(m, q, lo, base, H, door) {
     const dir = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
     const nrm = [dir[1], -dir[0]];
     const o = 0.14;
-    for (let s = -o; s < len + o - 0.01; s += 4) {
-      const s1 = Math.min(len + o, s + 4);
+    for (let s = -o; s < len + o - 0.01; s += 6) {
+      const s1 = Math.min(len + o, s + 6);
       if (door && door.edge === i && s1 > door.s0 && s < door.s1) {
         // leave the doorway open
         for (const [g0, g1] of [[s, door.s0 + 0.15], [door.s1 - 0.15, s1]]) {
@@ -1050,10 +991,10 @@ function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H) {
   const pt = (s, z, out) => [A[0] + dir[0] * s + nrm[0] * out, z, A[1] + dir[1] * s + nrm[1] * out];
   for (let z1 = base; z1 > lo - 0.6; z1 -= 1) {
     const z0 = Math.max(lo - 0.6, z1 - 1);
-    quadT(m, pt(s0, z0, o), pt(s1, z0, o), pt(s1, z1, o), pt(s0, z1, o), 'plinth', H.stone, [0.62, 0.62, 0.85, 0.85], [0, 0, (s1 - s0) / 4, z1 - z0]);
+    quadT(m, pt(s0, z0, o), pt(s1, z0, o), pt(s1, z1, o), pt(s0, z1, o), 'plinth', H.stone, [0.62, 0.62, 0.85, 0.85], [0, 0, (s1 - s0) / 6, z1 - z0]);
   }
   // the top, a ledge back to the wall
-  quadT(m, pt(s0, base, o), pt(s1, base, o), pt(s1, base, -0.05), pt(s0, base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 4, 1]);
+  quadT(m, pt(s0, base, o), pt(s1, base, o), pt(s1, base, -0.05), pt(s0, base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
 }
 
 // ----------------------------------------------------------------- trimmings
@@ -1125,40 +1066,6 @@ function doorway(L, b, H, F, r) {
   }
   if (H.fancy > 0.3) {
     skull(m, onWall(D, sm, 0.2, zTop + 0.25), D, 0.55);
-  }
-}
-
-/**
- * Adds a boar skull with tusks, looking out of a wall.
- * @param {!Object} m
- * @param {!Array<number>} p
- * @param {!Object} D Wall frame.
- * @param {number} size
- */
-function skull(m, p, D, size) {
-  const n = [D.nrm[0], 0, D.nrm[1]];
-  const d = [D.dir[0], 0, D.dir[1]];
-  const f = (s, out, up) => [p[0] + d[0] * s + n[0] * out, p[1] + up, p[2] + d[2] * s + n[2] * out];
-  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone');
-  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone');
-  for (const s of [-1, 1]) {
-    box(m, f(s * size * 0.2, size * 0.71, size * 0.12), d.map(v => v * size * 0.09), [0, size * 0.08, 0], n.map(v => v * 0.02), 'dark');
-    curve(m, f(s * size * 0.2, size * 0.95, -size * 0.2), f(s * size * 0.75, size * 1.2, -size * 0.1), f(s * size * 0.5, size * 1.0, size * 0.6), size * 0.16, 'bone', 4);
-  }
-}
-
-/**
- * Adds a flame: crossed glowing blades.
- * @param {!Object} m GLOW list.
- * @param {!Array<number>} p
- * @param {number} s Size.
- */
-function flame(m, p, s) {
-  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
-    const dx = Math.cos(a) * s;
-    const dz = Math.sin(a) * s;
-    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#ffb040'), 1);
-    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#fff2b0'), 1);
   }
 }
 
@@ -1329,18 +1236,6 @@ function clutter(m, b, q, r) {
         }
     }
   }
-}
-
-/**
- * Adds a barrel with iron hoops.
- * @param {!Object} m
- * @param {!Array<number>} p Foot.
- * @param {function(): number} r
- */
-function barrel(m, p, r) {
-  const h = 0.95;
-  drum(m, p, 0.32, 0.38, h / 2, 8, 'barrel');
-  drum(m, [p[0], p[1] + h / 2, p[2]], 0.38, 0.32, h / 2, 8, 'barrel', WHITE, 'barrelTop');
 }
 
 // ------------------------------------------------------------------ houses

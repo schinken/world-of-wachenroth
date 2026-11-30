@@ -87,9 +87,7 @@ export function uvIn(tile, s, t) {
  * @param {!Array<number>} c Tint.
  * @param {number|!Array<number>} a Shade, one or one per corner.
  */
-let POLYS = 0;
 export function poly(m, pts, uvs, c, a) {
-  if (++POLYS > 3e6) throw new Error('too many polys');
   for (let i = 1; i + 1 < pts.length; i++) {
     for (const k of [0, i, i + 1]) {
       vert(m, pts[k], uvs[k], c, typeof a === 'number' ? a : a[k]);
@@ -236,7 +234,7 @@ export function curve(m, a, c, b, t, tile = 'bone', steps = 6) {
     const f = k / steps;
     const g = 1 - f;
     const next = [0, 1, 2].map(i => g * g * a[i] + 2 * g * f * c[i] + f * f * b[i]);
-    rod(m, prev, next, t * (1 - (k - 1) / steps) + 0.01, t * (1 - f) + 0.01, 5, tile, WHITE, 1.05);
+    rod(m, prev, next, t * (1 - (k - 1) / steps) + 0.01, t * (1 - f) + 0.01, 4, tile, WHITE, 1.05, 0.78);
     prev = next;
   }
 }
@@ -310,6 +308,113 @@ export function drum(m, at, r0, r1, h, n, tile, tint = WHITE, top = null, reps =
       );
     }
   }
+}
+
+/**
+ * Cuts a polygon into square cells and triangulates each piece.
+ * @param {!Array<!Array<number>>} q
+ * @param {number} size
+ * @param {function(!Array<!Array<!Array<number>>>, number, number)} each Gets
+ *     the triangles of a cell and the cell's corner.
+ */
+export function patches(q, size, each) {
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const [x, y] of q) {
+    x0 = Math.min(x0, x);
+    y0 = Math.min(y0, y);
+    x1 = Math.max(x1, x);
+    y1 = Math.max(y1, y);
+  }
+  for (let cx = Math.floor(x0 / size) * size; cx < x1; cx += size) {
+    for (let cy = Math.floor(y0 / size) * size; cy < y1; cy += size) {
+      let piece = q;
+      for (const [px, py, dx, dy] of [[cx, 0, 1, 0], [cx + size, 0, -1, 0], [0, cy, 0, 1], [0, cy + size, 0, -1]]) {
+        piece = clipHalf(piece, ([x, y]) => (x - px) * dx + (y - py) * dy);
+        if (piece.length < 3) {
+          break;
+        }
+      }
+      if (piece.length < 3) {
+        continue;
+      }
+      const contour = piece.map(([x, y]) => new THREE.Vector2(x, y));
+      const tris = THREE.ShapeUtils.triangulateShape(contour, []).map(t => t.map(i => piece[i]));
+      each(tris, cx, cy);
+    }
+  }
+}
+
+/**
+ * Keeps the part of a polygon where f(point) >= 0 (Sutherland-Hodgman).
+ * @param {!Array<!Array<number>>} pts
+ * @param {function(!Array<number>): number} f
+ * @return {!Array<!Array<number>>}
+ */
+export function clipHalf(pts, f) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i];
+    const b = pts[(i + 1) % pts.length];
+    const fa = f(a);
+    const fb = f(b);
+    if (fa >= 0) {
+      out.push(a);
+    }
+    if ((fa >= 0) !== (fb >= 0)) {
+      const t = fa / (fa - fb);
+      out.push(a.map((v, k) => v + (b[k] - v) * t));
+    }
+  }
+  return out;
+}
+
+/**
+ * Adds a boar skull with tusks, looking out of a wall.
+ * @param {!Object} m
+ * @param {!Array<number>} p
+ * @param {!Object} D Wall frame.
+ * @param {number} size
+ */
+export function skull(m, p, D, size) {
+  const n = [D.nrm[0], 0, D.nrm[1]];
+  const d = [D.dir[0], 0, D.dir[1]];
+  const f = (s, out, up) => [p[0] + d[0] * s + n[0] * out, p[1] + up, p[2] + d[2] * s + n[2] * out];
+  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone');
+  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone');
+  for (const s of [-1, 1]) {
+    box(m, f(s * size * 0.2, size * 0.71, size * 0.12), d.map(v => v * size * 0.09), [0, size * 0.08, 0], n.map(v => v * 0.02), 'dark');
+    curve(m, f(s * size * 0.2, size * 0.95, -size * 0.2), f(s * size * 0.75, size * 1.2, -size * 0.1), f(s * size * 0.5, size * 1.0, size * 0.6), size * 0.16, 'bone', 4);
+  }
+}
+
+/**
+ * Adds a flame: crossed glowing blades.
+ * @param {!Object} m GLOW list.
+ * @param {!Array<number>} p
+ * @param {number} s Size.
+ */
+export function flame(m, p, s) {
+  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
+    const dx = Math.cos(a) * s;
+    const dz = Math.sin(a) * s;
+    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#ffb040'), 1);
+    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [[0, 0], [0, 0], [0, 0]], lin('#fff2b0'), 1);
+  }
+}
+
+/**
+ * Adds a barrel with iron hoops.
+ * @param {!Object} m
+ * @param {!Array<number>} p Foot.
+ * @param {function(): number} r
+ */
+export function barrel(m, p, r) {
+  const h = 0.95;
+  drum(m, p, 0.32, 0.38, h / 2, 8, 'barrel');
+  drum(m, [p[0], p[1] + h / 2, p[2]], 0.38, 0.32, h / 2, 8, 'barrel', WHITE, 'barrelTop');
 }
 
 /**
