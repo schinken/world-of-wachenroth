@@ -1254,8 +1254,8 @@ function shieldAt(b, m, r) {
  * @param {number} seed
  */
 function cloth(b, p, w, h, seed) {
-  const nx = LOW ? 2 : 3;
-  const ny = LOW ? 1 : 5;
+  const nx = 2;
+  const ny = LOW ? 1 : 3;
   const pt = (i, j) => {
     const u = i / nx;
     const v = j / ny;
