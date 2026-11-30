@@ -506,7 +506,7 @@ function roof(m, b, q, R, H, r) {
       for (let u = R.u0 + 0.3; u < R.u1; u += 0.9) {
         // under the roof, which sags by up to 0.3 at the edge
         const z = e - 0.5;
-        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.18, 0.18, 3, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9, -Math.PI / 6, UP);
+        rod(H.dn, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.18, 0.18, 3, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9, -Math.PI / 6, UP);
       }
     }
   }
@@ -980,7 +980,7 @@ function walls(L, b, q, R, H, F, front, r) {
     for (let z = top, g = -1; z < peak - 0.05; z += F.sh, g--) {
       rows.push({z0: z, k: g, gable: true});
     }
-    const keep = H.d;
+    const keep = [H.d, H.dn];
     for (const row of rows) {
       const off = H.jetty * (row.gable ? F.n - 1 : row.k);
       const z1 = row.z0 + F.sh;
@@ -988,6 +988,7 @@ function walls(L, b, q, R, H, F, front, r) {
       const out = row.k === 0 ? L.low : L.up;
       if (b.enter) {
         H.d = out.d;
+        H.dn = out.n;
       }
       const tint = tintOf(H, fam);
       for (let j = 0; j < nb; j++) {
@@ -1046,7 +1047,7 @@ function walls(L, b, q, R, H, F, front, r) {
         pole(out.t, q0, q1, 0.3, 'logRope', 1, back);
         for (let s = 0.8; s < len - 0.5; s += 2.2) {
           const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zl, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
-          box(H.d, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron', WHITE, 'iron', back);
+          box(H.dn, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron', WHITE, 'iron', back);
         }
       }
       // joist ends under a jetty
@@ -1054,11 +1055,11 @@ function walls(L, b, q, R, H, F, front, r) {
         for (let s = 0.5; s < len - 0.3; s += 0.9) {
           const x = A[0] + dir[0] * s;
           const y = A[1] + dir[1] * s;
-          rod(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 0.2, 3, 'woodDark', WHITE, 1, -Math.PI / 6, UP);
+          rod(H.dn, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 0.2, 3, 'woodDark', WHITE, 1, -Math.PI / 6, UP);
         }
       }
     }
-    H.d = keep;
+    [H.d, H.dn] = keep;
   }
   corners(L, q, R, H, F, reach);
 }
@@ -1792,6 +1793,8 @@ function building(L, b, r) {
   }
   const H = styleOf(b, r);
   H.d = L.up.d;
+  // small things in the shade of the eaves cast no shadow of their own
+  H.dn = L.up.n;
   H.lit = L.low.lit;
   H.far = L.far;
   H.vfar = L.vfar;
@@ -2174,16 +2177,17 @@ export const CHUNKS = [];
  * The lists of a sub chunk.
  * @return {!Object}
  */
-const subLists = () => ({mid: list(), cast: list(), detail: list(), both: list(), wall: list(), far: list(), vfar: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
+const subLists = () => ({mid: list(), cast: list(), detail: list(), shadeless: list(), both: list(), wall: list(), far: list(), vfar: list(), box: [Infinity, Infinity, -Infinity, -Infinity]});
 
 /**
  * Where a building's parts go: big pieces and lit panes (w, lit) to every
  * distance, the bays of the walls (wall) near and far, roof patches (c) and
- * beams, posts and trim (t) near, small things (g, d) only close by.
- * @param {!Object} C Lists: mid, cast, both, wall, detail.
+ * beams, posts and trim (t) near, small things (d) only close by, and among
+ * them flames and things under the eaves (g, n) without shadows.
+ * @param {!Object} C Lists: mid, cast, both, wall, detail, shadeless.
  * @return {!Object}
  */
-const target = C => ({w: C.both, wall: C.wall, c: C.cast, t: C.mid, g: C.detail, d: C.detail, lit: C.both});
+const target = C => ({w: C.both, wall: C.wall, c: C.cast, t: C.mid, g: C.shadeless, d: C.detail, n: C.shadeless, lit: C.both});
 
 /**
  * Grows a box [x0, y0, x1, y1] round a building, with room to spare.
@@ -2280,7 +2284,7 @@ export function build(scene) {
     const C = S.subs.get(j);
     const low = target(C);
     // the floors above of a house you can walk into hide while you are in
-    const up = b.enter ? {mid: list(), cast: list(), both: list(), wall: list(), detail: list()} : null;
+    const up = b.enter ? {mid: list(), cast: list(), both: list(), wall: list(), detail: list(), shadeless: list()} : null;
     const L = {low, up: up ? target(up) : low, far: C.far, vfar: C.vfar};
     building(L, b, r);
     fileHouse(b);
@@ -2302,7 +2306,7 @@ export function build(scene) {
     chunk.vfar.name = 'vfar';
     group.add(chunk.far, chunk.vfar);
     for (const C of subs) {
-      const sub = {mid: shadowFirst([C.wall, C.both, C.cast], [C.mid]), detail: meshOr([C.detail]), box: C.box, close: false};
+      const sub = {mid: shadowFirst([C.wall, C.both, C.cast], [C.mid]), detail: shadowFirst([C.detail], [C.shadeless]), box: C.box, close: false};
       sub.mid.visible = sub.detail.visible = false;
       sub.mid.name = 'mid';
       sub.detail.name = 'detail';
@@ -2314,8 +2318,8 @@ export function build(scene) {
   }
   for (const {b, up, S} of opens) {
     const inner = list();
-    furnish(target({mid: inner, cast: inner, both: inner, wall: inner, detail: inner}), b, r);
-    const o = {b, chunk: S.chunk, up: meshOr([up.mid, up.cast, up.wall, up.both, up.detail]), inner: meshOr([inner]), hit: false};
+    furnish(target({mid: inner, cast: inner, both: inner, wall: inner, detail: inner, shadeless: inner}), b, r);
+    const o = {b, chunk: S.chunk, up: meshOr([up.mid, up.cast, up.wall, up.both, up.detail, up.shadeless]), inner: meshOr([inner]), hit: false};
     o.up.visible = o.inner.visible = false;
     o.up.name = 'up';
     o.inner.name = 'inner';
