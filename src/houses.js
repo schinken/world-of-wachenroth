@@ -17,6 +17,9 @@ import {furnish, inset} from './interiors.js';
 import {clamp, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
+// Sides of rods that look this way are left out.
+const UP = [0, 1, 0];
+const DOWN = [0, -1, 0];
 
 // One warm palette. Plaster and adobe: ochre, clay, rust, cream.
 const PLASTER = ['#f0d0a0', '#e8b888', '#d89870', '#f4e8d8', '#e0a878', '#c88060', '#ecc890', '#e8dcd8', '#dcd0d4', '#f0c080'];
@@ -340,8 +343,8 @@ function slope(m, a0, a1, b1, b0, H, r, ribs) {
       past[1] -= 0.1;
       const mid = col[nv >> 1];
       const head = col[nv];
-      rod(H.d, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
-      rod(H.d, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78);
+      rod(H.d, past, [mid[0], mid[1] + 0.14, mid[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78, DOWN);
+      rod(H.d, [mid[0], mid[1] + 0.14, mid[2]], [head[0], head[1] + 0.1, head[2]], 0.17, 0.17, 4, H.ribTile, WHITE, 1, 0.78, DOWN);
     }
   }
   return grid;
@@ -494,7 +497,7 @@ function roof(m, b, q, R, H, r) {
       for (let u = R.u0 + 0.3; u < R.u1; u += 0.9) {
         // under the roof, which sags by up to 0.3 at the edge
         const z = e - 0.5;
-        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.16, 0.16, 4, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9);
+        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.16, 0.16, 4, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9, 0, UP);
       }
     }
   }
@@ -516,7 +519,7 @@ function roof(m, b, q, R, H, r) {
   }
   // the ridge: a thick log
   const lift = 0.3;
-  pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile);
+  pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile, 1, DOWN);
   crest(H.d, R, R0, R1, H, r);
   // crossed horns of poles past both ends of the ridge
   if (H.horns) {
@@ -938,6 +941,7 @@ function walls(L, b, q, R, H, F, front, r) {
     const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
     const dir = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
     const nrm = [dir[1], -dir[0]];
+    const back = [-nrm[0], 0, -nrm[1]];
     const isFront = i === front;
     const cols = columns(len, H.bayW, isFront && b.enter ? 2.4 : 0);
     const nb = cols.length - 1;
@@ -1000,17 +1004,17 @@ function walls(L, b, q, R, H, F, front, r) {
         const e1 = len + off * reach[(i + 1) % n] + 0.1;
         const p0 = [A[0] + dir[0] * e0 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e0 + nrm[1] * (off + 0.08)];
         const p1 = [A[0] + dir[0] * e1 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e1 + nrm[1] * (off + 0.08)];
-        beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post);
+        beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post, 1, back);
       }
       // a log band lashed to stone and clay walls, held by iron brackets
       if (H.bands && (fam === 'stone' || fam === 'adobe') && len > 2) {
         const zl = row.z0 + F.sh * 0.84;
         const q0 = [A[0] + nrm[0] * (off + 0.16), zl, A[1] + nrm[1] * (off + 0.16)];
         const q1 = [A[0] + dir[0] * len + nrm[0] * (off + 0.16), zl, A[1] + dir[1] * len + nrm[1] * (off + 0.16)];
-        pole(H.d, q0, q1, 0.3, 'logRope');
+        pole(H.d, q0, q1, 0.3, 'logRope', 1, back);
         for (let s = 0.8; s < len - 0.5; s += 2.2) {
           const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zl, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
-          box(H.d, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron');
+          box(H.d, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron', WHITE, 'iron', back);
         }
       }
       // joist ends under a jetty
@@ -1018,7 +1022,7 @@ function walls(L, b, q, R, H, F, front, r) {
         for (let s = 0.5; s < len - 0.3; s += 0.9) {
           const x = A[0] + dir[0] * s;
           const y = A[1] + dir[1] * s;
-          beam(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 'woodDark');
+          beam(H.d, [x + nrm[0] * (off - 0.1), z1 - 0.15, y + nrm[1] * (off - 0.1)], [x + nrm[0] * (off + H.jetty + 0.12), z1 - 0.15, y + nrm[1] * (off + H.jetty + 0.12)], 0.2, 'woodDark', 1, UP);
         }
       }
     }
@@ -1063,25 +1067,17 @@ function windowFrame(H, fam, A, dir, nrm, off, c0, c1, z0, sh) {
   const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
   const rough = fam === 'adobe' || fam === 'logs';
   const wood = rough ? 'log' : 'woodDark';
-  // posts and a lintel that reaches past them
-  for (const s of [-hw, hw]) {
-    beam(H.d, p(sm + s, 0.08, zb - 0.05), p(sm + s, 0.08, zt + 0.05), 0.13, wood);
-  }
+  const back = [-nrm[0], 0, -nrm[1]];
+  // a lintel and a sill standing out of the wall; the posts are painted
   const over = rough ? 0.3 : 0.18;
-  rod(H.d, p(sm - hw - over, 0.1, zt + 0.08), p(sm + hw + over, 0.1, zt + 0.08), 0.2, 0.2, rough ? 6 : 4, wood);
-  beam(H.d, p(sm - hw - 0.12, 0.12, zb - 0.02), p(sm + hw + 0.12, 0.12, zb - 0.02), 0.15, 'woodLight');
-  if (rough) {
-    // lashing at the ends of the lintel
-    for (const s of [-hw, hw]) {
-      rod(H.d, p(sm + s, 0.1, zt + 0.08 - 0.15), p(sm + s, 0.1, zt + 0.08 + 0.15), 0.25, 0.25, 6, 'logRope');
-    }
-  }
+  rod(H.d, p(sm - hw - over, 0.1, zt + 0.08), p(sm + hw + over, 0.1, zt + 0.08), 0.2, 0.2, 4, wood, WHITE, 1, 0, back);
+  beam(H.d, p(sm - hw - 0.12, 0.12, zb - 0.02), p(sm + hw + 0.12, 0.12, zb - 0.02), 0.15, 'woodLight', 1, back);
   if (!H.flowers || rough || (sm * 7.3) % 1 < 0.4) {
     return;
   }
   const ex = [dir[0] * hw, 0, dir[1] * hw];
   const ez = [nrm[0] * 0.13, 0, nrm[1] * 0.13];
-  box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
+  box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers', back);
   // flowers spilling over the edge
   quadT(H.d, p(sm - hw, 0.39, zb - 0.1), p(sm + hw, 0.39, zb - 0.1), p(sm + hw, 0.41, zb + 0.16), p(sm - hw, 0.41, zb + 0.16), 'flowers');
 }
@@ -1134,7 +1130,7 @@ function doorFrame(H, A, dir, nrm, off, c0, c1, z0, sh) {
   const zt = z0 + sh * 0.766 + 0.08;
   const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
   for (const s of [-hw, hw]) {
-    rod(H.d, p(sm + s, 0.12, z0 - 0.3), p(sm + s, 0.12, zt), 0.24, 0.22, 4, 'postIron', WHITE, 1, -Math.atan2(nrm[1], nrm[0]));
+    rod(H.d, p(sm + s, 0.12, z0 - 0.3), p(sm + s, 0.12, zt), 0.24, 0.22, 4, 'postIron', WHITE, 1, -Math.atan2(nrm[1], nrm[0]), [-nrm[0], 0, -nrm[1]]);
   }
   rod(H.d, p(sm - hw - 0.45, 0.16, zt + 0.1), p(sm + hw + 0.45, 0.16, zt + 0.1), 0.32, 0.32, 6, 'log');
   for (const e of [-1, 1]) {
@@ -1223,7 +1219,7 @@ function corners(L, q, R, H, F, reach) {
       const z1 = Math.min(F.base + (s + 1) * F.sh, roofZ(R, x, y) - 0.05);
       const m = s === 0 ? L.low.t : L.up.t;
       const sq = H.post === 'woodDark' || H.post === 'postIron';
-      rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist);
+      rod(m, [x, z0, y], [x, z1, y], sq ? 0.46 : 0.5, sq ? 0.46 : 0.42, sq ? 4 : 6, H.post, WHITE, 1, twist, [-mx, 0, -my]);
     }
   }
 }
@@ -1282,8 +1278,8 @@ function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   const out = z => o + 0.32 * clamp((base - z) / 1.4, 0, 1);
   const a = z => (s0 <= -o + 1e-6 ? -out(z) : s0);
   const b = z => (s1 >= len + o - 1e-6 ? len + out(z) : s1);
-  for (let z1 = base; z1 > lo - 0.6; z1 -= 0.7) {
-    const z0 = Math.max(lo - 0.6, z1 - 0.7);
+  for (let z1 = base; z1 > lo - 0.6; z1 -= 1) {
+    const z0 = Math.max(lo - 0.6, z1 - 1);
     quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, z1 - z0]);
   }
   // the top, a ledge back to the wall

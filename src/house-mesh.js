@@ -126,8 +126,22 @@ export function quadT(m, a, b, c, d, tile, tint = WHITE, shade = 1, st = [0, 0, 
 const lightOf = ny => 0.78 + 0.22 * ny;
 
 /**
+ * Whether a face looking along n turns towards skip, so it is never seen.
+ * @param {!Array<number>} n
+ * @param {?Array<number>} skip
+ * @return {boolean}
+ */
+function hidden(n, skip) {
+  if (!skip) {
+    return false;
+  }
+  const l = Math.hypot(...n) * Math.hypot(...skip) || 1;
+  return (n[0] * skip[0] + n[1] * skip[1] + n[2] * skip[2]) / l > 0.5;
+}
+
+/**
  * Adds a rod from a to b: n sides, tapering from width t0 to t1, mapped
- * onto a tile along its length.
+ * onto a tile along its length. A rod that tapers to nothing is a pyramid.
  * @param {!Object} m
  * @param {!Array<number>} a
  * @param {!Array<number>} b
@@ -138,8 +152,10 @@ const lightOf = ny => 0.78 + 0.22 * ny;
  * @param {!Array<number>=} tint
  * @param {number=} shade
  * @param {number=} twist Turns the ring, in radians.
+ * @param {?Array<number>=} skip Leaves out the sides that look this way,
+ *     against a wall or a roof.
  */
-export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0) {
+export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0, skip = null) {
   const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const len = dir.length();
   if (len < 1e-4) {
@@ -157,23 +173,23 @@ export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0
     ring.push([s.x * x + u.x * y, s.y * x + u.y * y, s.z * x + u.z * y]);
   }
   const vLen = Math.min(1, len / 3);
+  const point = t1 < 0.01;
   for (let k = 0; k < n; k++) {
     const o = ring[k];
     const p = ring[k + 1];
     const mid = [(o[0] + p[0]) / 2, (o[1] + p[1]) / 2, (o[2] + p[2]) / 2];
+    if (hidden(mid, skip)) {
+      continue;
+    }
     const ny = mid[1] / (Math.hypot(...mid) || 1);
     const s0 = (k % 2) * 0.5;
-    quadT(
-      m,
-      [a[0] + o[0] * t0, a[1] + o[1] * t0, a[2] + o[2] * t0],
-      [a[0] + p[0] * t0, a[1] + p[1] * t0, a[2] + p[2] * t0],
-      [b[0] + p[0] * t1, b[1] + p[1] * t1, b[2] + p[2] * t1],
-      [b[0] + o[0] * t1, b[1] + o[1] * t1, b[2] + o[2] * t1],
-      tile,
-      tint,
-      lightOf(ny) * shade,
-      [s0, 0, s0 + 0.5, vLen]
-    );
+    const a0 = [a[0] + o[0] * t0, a[1] + o[1] * t0, a[2] + o[2] * t0];
+    const a1 = [a[0] + p[0] * t0, a[1] + p[1] * t0, a[2] + p[2] * t0];
+    if (point) {
+      poly(m, [a0, a1, b], [uvIn(tile, s0, 0), uvIn(tile, s0 + 0.5, 0), uvIn(tile, s0 + 0.25, vLen)], tint, lightOf(ny) * shade);
+      continue;
+    }
+    quadT(m, a0, a1, [b[0] + p[0] * t1, b[1] + p[1] * t1, b[2] + p[2] * t1], [b[0] + o[0] * t1, b[1] + o[1] * t1, b[2] + o[2] * t1], tile, tint, lightOf(ny) * shade, [s0, 0, s0 + 0.5, vLen]);
   }
 }
 
@@ -185,9 +201,10 @@ export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0
  * @param {number} t
  * @param {string=} tile
  * @param {number=} shade
+ * @param {?Array<number>=} skip Leaves out the side that looks this way.
  */
-export function beam(m, a, b, t, tile = 'wood', shade = 1) {
-  rod(m, a, b, t, t, 4, tile, WHITE, shade);
+export function beam(m, a, b, t, tile = 'wood', shade = 1, skip = null) {
+  rod(m, a, b, t, t, 4, tile, WHITE, shade, 0, skip);
 }
 
 /**
@@ -198,9 +215,10 @@ export function beam(m, a, b, t, tile = 'wood', shade = 1) {
  * @param {number} t
  * @param {string=} tile
  * @param {number=} shade
+ * @param {?Array<number>=} skip Leaves out the sides that look this way.
  */
-export function pole(m, a, b, t, tile = 'log', shade = 1) {
-  rod(m, a, b, t, t * 0.85, 6, tile, WHITE, shade);
+export function pole(m, a, b, t, tile = 'log', shade = 1, skip = null) {
+  rod(m, a, b, t, t * 0.85, 6, tile, WHITE, shade, 0, skip);
 }
 
 /**
@@ -229,19 +247,21 @@ export function spike(m, at, dir, h, w, tile = 'iron', tint = WHITE) {
  * @param {number=} steps
  */
 export function curve(m, a, c, b, t, tile = 'bone', steps = 6) {
+  // three sides and half the steps are enough for a chunky horn
+  const n = Math.max(2, Math.ceil(steps / 2) + 1);
   let prev = a;
-  for (let k = 1; k <= steps; k++) {
-    const f = k / steps;
+  for (let k = 1; k <= n; k++) {
+    const f = k / n;
     const g = 1 - f;
     const next = [0, 1, 2].map(i => g * g * a[i] + 2 * g * f * c[i] + f * f * b[i]);
-    rod(m, prev, next, t * (1 - (k - 1) / steps) + 0.01, t * (1 - f) + 0.01, 4, tile, WHITE, 1.05, 0.78);
+    rod(m, prev, next, t * (1 - (k - 1) / n) + 0.01, k === n ? 0 : t * (1 - f) + 0.01, 3, tile, WHITE, 1.05, 0.78);
     prev = next;
   }
 }
 
 /**
  * Adds a box from its centre and three half axes, each face mapped onto a
- * tile.
+ * tile. It has no bottom.
  * @param {!Object} m
  * @param {!Array<number>} c
  * @param {!Array<number>} ex
@@ -250,8 +270,9 @@ export function curve(m, a, c, b, t, tile = 'bone', steps = 6) {
  * @param {string} tile
  * @param {!Array<number>=} tint
  * @param {string=} top Tile for the top face.
+ * @param {?Array<number>=} skip Leaves out the side that looks this way.
  */
-export function box(m, c, ex, ey, ez, tile, tint = WHITE, top = tile) {
+export function box(m, c, ex, ey, ez, tile, tint = WHITE, top = tile, skip = null) {
   const at = (i, j, k) => [0, 1, 2].map(a => c[a] + i * ex[a] + j * ey[a] + k * ez[a]);
   const lx = Math.hypot(...ex);
   const lz = Math.hypot(...ez);
@@ -259,11 +280,20 @@ export function box(m, c, ex, ey, ez, tile, tint = WHITE, top = tile) {
   const sx = Math.min(1, lx / 1.5);
   const sz = Math.min(1, lz / 1.5);
   const sy = Math.min(1, ly / 1.5);
+  const neg = v => v.map(x => -x);
   quadT(m, at(-1, 1, -1), at(1, 1, -1), at(1, 1, 1), at(-1, 1, 1), top, tint, 1, [0, 0, sx, sz]);
-  quadT(m, at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1), tile, tint, 0.82, [0, 0, sx, sy]);
-  quadT(m, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1), tile, tint, 0.82, [0, 0, sx, sy]);
-  quadT(m, at(-1, -1, 1), at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), tile, tint, 0.74, [0, 0, sz, sy]);
-  quadT(m, at(1, -1, -1), at(1, -1, 1), at(1, 1, 1), at(1, 1, -1), tile, tint, 0.74, [0, 0, sz, sy]);
+  if (!hidden(neg(ez), skip)) {
+    quadT(m, at(-1, -1, -1), at(1, -1, -1), at(1, 1, -1), at(-1, 1, -1), tile, tint, 0.82, [0, 0, sx, sy]);
+  }
+  if (!hidden(ez, skip)) {
+    quadT(m, at(1, -1, 1), at(-1, -1, 1), at(-1, 1, 1), at(1, 1, 1), tile, tint, 0.82, [0, 0, sx, sy]);
+  }
+  if (!hidden(neg(ex), skip)) {
+    quadT(m, at(-1, -1, 1), at(-1, -1, -1), at(-1, 1, -1), at(-1, 1, 1), tile, tint, 0.74, [0, 0, sz, sy]);
+  }
+  if (!hidden(ex, skip)) {
+    quadT(m, at(1, -1, -1), at(1, -1, 1), at(1, 1, 1), at(1, 1, -1), tile, tint, 0.74, [0, 0, sz, sy]);
+  }
 }
 
 /**
