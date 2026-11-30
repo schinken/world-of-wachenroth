@@ -1159,7 +1159,7 @@ function dome() {
 // ------------------------------------------------------------- car park
 
 /**
- * Concrete pavers in a herringbone, 2.5 m square: red-brown for the bays,
+ * Concrete pavers in a herringbone, 2.5 m square: grey for the bays,
  * grey for the walks. With a line of light stones on the left for the bays.
  * @param {string} name
  * @param {string} base
@@ -2134,8 +2134,9 @@ export function paintMurk() {
   for (const f of [logoTile, backSign, roofFlat, asphalt, grassTile, wallShelf, innerWall, floorTile, pumpFront, tankautomat, washMenu, curtain, mirror]) {
     f();
   }
-  pavers('paveRed', '#a8705a', false);
-  pavers('paveBay', '#a8705a', true);
+  pavers('paveRed', '#a39e96', false);
+  // the bays are grey pavers, as in the photo
+  pavers('paveBay', '#a39e96', true);
   pavers('paveGrey', '#b8b4ac', false);
   porchGlass('porch', false);
   porchGlass('porchDoor', true);
