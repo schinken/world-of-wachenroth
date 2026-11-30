@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8" />
+<script type="importmap">
+  {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+</script>
+<style>body{margin:0;background:#888}canvas{width:1024px;height:1024px;display:block}</style>
+<script type="module">
+  import {paintAtlases} from '../src/house-textures.js';
+  const t0 = performance.now();
+  const a = paintAtlases();
+  console.error('painted in', Math.round(performance.now() - t0), 'ms');
+  const n = Number(new URLSearchParams(location.search).get('n') || 0);
+  document.body.append(a.canvases[n]);
+</script>
