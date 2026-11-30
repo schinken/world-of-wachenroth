@@ -976,7 +976,9 @@ function bakeCode(mode) {
 }
 
 // Far pictures: pixels per side of one picture, pictures per atlas row, and
-// pictures per kind (front, side, top).
+// pictures per kind (front, side, top). ponytail: four sides from two
+// pictures, mirrored, so a lopsided plant shows its outline flipped from
+// behind; bake all four (or eight) sides if that shows.
 const TILE = 256;
 const COLS = 8;
 const VIEWS = 3;
@@ -1164,6 +1166,8 @@ uniform vec2 uGrid;
 uniform vec2 uEye;
 // towards the camera, round the upright, in the plant's own frame
 // or straight ahead for kinds that keep their card fixed, like fences
+// ponytail: inverts the plant's matrix per vertex; pass the inverse per
+// plant if vertex work ever shows
 vec2 toEye() {
   if (uFixed[int(imp.x + 0.5)] > 0.5) return vec2(0.0, 1.0);
   vec3 eye = (inverse(modelMatrix * instanceMatrix) * vec4(cameraPosition, 1.0)).xyz;

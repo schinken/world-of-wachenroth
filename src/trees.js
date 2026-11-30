@@ -1,8 +1,10 @@
 /**
  * @fileoverview Trees, bushes, brambles, palms and ground cover, palisades
- * and hedges. Big plants stand still in chunks of the map, detailed near the
- * camera and as a few cards beyond; grass, ferns, reeds and such grow only
- * round the camera and move along with it.
+ * and hedges. Big plants stand in rings round the camera: full low-poly
+ * shapes near, cards with baked pictures of them beyond, and trees as
+ * billboards to the horizon; grass, ferns, reeds and such grow only round
+ * the camera. The rings are refilled whenever the camera has moved a few
+ * metres.
  */
 
 import * as THREE from 'three';
@@ -13,7 +15,6 @@ import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearH
 const TAU = Math.PI * 2;
 // Ground cover grows within this distance.
 const COVER = 55;
-const CHUNK = 128;
 
 // ------------------------------------------------------------ land in a grid
 
