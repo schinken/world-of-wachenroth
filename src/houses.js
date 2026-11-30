@@ -403,6 +403,9 @@ function cone(m, b, q, R, H, r) {
  */
 function roof(m, b, q, R, H, r) {
   const {o, e} = R;
+  if (!H.d) {
+    H.d = m;
+  }
   switch (R.type) {
     case 'cone':
       cone(m, b, q, R, H, r);
@@ -435,6 +438,17 @@ function roof(m, b, q, R, H, r) {
     // barge boards along the gables
     for (const [a, c] of [[E[0], R0], [E[3], R0], [E[1], R1], [E[2], R1]]) {
       beam(m, [a[0], a[1] + 0.2, a[2]], [c[0], c[1] + 0.25, c[2]], 0.26, 'woodDark');
+    }
+  }
+  // rafter ends under the eaves, from the wall top out to the edge
+  if (b.k !== 'o') {
+    const k = o / R.run;
+    for (const [v, out] of [[R.v0, -1], [R.v1, 1]]) {
+      for (let u = R.u0 + 0.3; u < R.u1; u += 0.9) {
+        // under the roof, which sags by up to 0.3 at the edge
+        const z = e - 0.5;
+        rod(H.d, at(R, u, v + out * 0.05, z + R.rise * k * 0.85), at(R, u, v + out * (o - 0.1), z), 0.16, 0.16, 4, H.ribTile === 'logDark' ? 'woodDark' : 'wood', WHITE, 0.9);
+      }
     }
   }
   // tusks out of the eave corners
