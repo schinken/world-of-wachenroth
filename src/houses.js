@@ -201,6 +201,7 @@ function roofFrame(b, q, top, r) {
       break;
     case 'cone':
       R.rad = Math.max(R.u1 - R.u0, R.v1 - R.v0) / 2;
+      R.ru = R.rv = R.rad * Math.SQRT2;
       R.rise = b.k === 't' ? 10 : R.rad * 2.2;
       break;
     default:
@@ -261,7 +262,7 @@ function roofZ(R, x, y) {
     case 'mono':
       return R.e + (R.rise * (v - (R.v0 - R.o))) / (R.v1 - R.v0 + 2 * R.o);
     case 'cone':
-      return R.e + R.rise * (1 - Math.hypot(u - R.um, v - R.vm) / (R.rad + R.o));
+      return Math.max(R.top, R.e + R.rise * (1 - Math.hypot((u - R.um) / (R.ru + R.o), (v - R.vm) / (R.rv + R.o))));
     default:
       return R.top + 0.7;
   }
@@ -361,6 +362,20 @@ function cone(m, b, q, R, H, r) {
   });
   for (let i = 0; i < n; i++) {
     slope(m, ring[i], ring[(i + 1) % n], tip, tip, H, r, H.roof === 'hide');
+  }
+  if (H.hut) {
+    // the ribs cross over the top and stick out like horns
+    for (let i = 0; i < n; i += 2) {
+      const foot = [ring[i][0], ring[i][1] + 0.1, ring[i][2]];
+      const past = [tip[0] + (tip[0] - foot[0]) * 0.28, tip[1] + (tip[1] - foot[1]) * 0.28 + 0.2, tip[2] + (tip[2] - foot[2]) * 0.28];
+      pole(m, [foot[0] + (foot[0] - tip[0]) * 0.1, foot[1] - 0.15, foot[2] + (foot[2] - tip[2]) * 0.1], past, 0.2, H.ribTile);
+    }
+    // a rope binding where they cross
+    rod(m, [tip[0], tip[1] - 0.6, tip[2]], [tip[0], tip[1] + 0.1, tip[2]], 0.5, 0.35, 6, 'logRope');
+    for (let i = 0; i < n; i++) {
+      beam(m, ring[i], ring[(i + 1) % n], 0.2, 'log');
+    }
+    return;
   }
   // spike crown round the tip and a tall point
   const crownH = tip[1] - R.rise * 0.35;
@@ -783,7 +798,7 @@ function roleOf(H, b, j, nb, row, gable, door, barnDoor) {
   }
   const barnish = 'ydgi'.includes(b.k);
   if (barnish) {
-    return k === 1 && nb >= 5 && (row > 0 || H.fancy < 0.5) ? 'win' : 'wall';
+    return k > 0 && k % 3 === 1 && nb >= 3 ? 'win' : 'wall';
   }
   if (nb >= 3 && k === 0) {
     return 'end';
@@ -859,7 +874,7 @@ function walls(L, b, q, R, H, F, front, r) {
         }
         piece(out.w, [[s0, row.z0], [s1, row.z0], [s1, z1], [s0, z1]], lines, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh, tile, tint, mirror, F.base);
         if (role === 'win' && !row.gable) {
-          sill(H, A, dir, nrm, off, cols[j], cols[j + 1], row.z0 + F.sh * (fam === 'fach' ? 0.33 : 0.42), fam === 'fach' ? 0.42 : 0.38);
+          windowFrame(H, fam, A, dir, nrm, off, cols[j], cols[j + 1], row.z0, F.sh);
         }
       }
       if (row.gable || H.ground === 'none') {
@@ -899,31 +914,63 @@ function walls(L, b, q, R, H, F, front, r) {
   corners(L, q, R, H, F, reach);
 }
 
+// Where the painted window sits in its bay, by wall family: half its width
+// as part of the bay, and its foot and head as parts of the storey.
+const PANES = {
+  fach: [0.205, 0.355, 0.707],
+  adobe: [0.227, 0.433, 0.707],
+  logs: [0.176, 0.433, 0.668],
+  planks: [0.176, 0.433, 0.648],
+  stone: [0.188, 0.434, 0.688],
+};
+
 /**
- * Adds a sill under a painted window, and on some houses a box of flowers.
+ * Builds a chunky frame round a painted window: a heavy lintel, posts, a
+ * sill, and on some houses a box of flowers.
  * @param {!Object} H
+ * @param {string} fam
  * @param {!Array<number>} A
  * @param {!Array<number>} dir
  * @param {!Array<number>} nrm
  * @param {number} off
  * @param {number} c0
  * @param {number} c1
- * @param {number} z
- * @param {number} wf Width of the window as part of the bay.
+ * @param {number} z0 Foot of the storey.
+ * @param {number} sh Height of the storey.
  */
-function sill(H, A, dir, nrm, off, c0, c1, z, wf) {
+function windowFrame(H, fam, A, dir, nrm, off, c0, c1, z0, sh) {
+  const [wf, f0, f1] = PANES[fam] || PANES.fach;
+  if (fam === 'stone' && H.slits) {
+    return;
+  }
   const sm = (c0 + c1) / 2;
-  const hw = ((c1 - c0) * wf) / 2 + 0.08;
+  const hw = (c1 - c0) * wf + 0.04;
+  const zb = z0 + sh * f0 - 0.06;
+  const zt = z0 + sh * f1 + 0.06;
   const p = (s, out, h) => [A[0] + dir[0] * s + nrm[0] * (off + out), h, A[1] + dir[1] * s + nrm[1] * (off + out)];
-  beam(H.d, p(sm - hw, 0.06, z), p(sm + hw, 0.06, z), 0.12, 'woodLight');
-  if (!H.flowers) {
+  const rough = fam === 'adobe' || fam === 'logs';
+  const wood = rough ? 'log' : 'woodDark';
+  // posts and a lintel that reaches past them
+  for (const s of [-hw, hw]) {
+    beam(H.d, p(sm + s, 0.08, zb - 0.05), p(sm + s, 0.08, zt + 0.05), 0.13, wood);
+  }
+  const over = rough ? 0.3 : 0.18;
+  rod(H.d, p(sm - hw - over, 0.1, zt + 0.08), p(sm + hw + over, 0.1, zt + 0.08), 0.2, 0.2, rough ? 6 : 4, wood);
+  beam(H.d, p(sm - hw - 0.12, 0.12, zb - 0.02), p(sm + hw + 0.12, 0.12, zb - 0.02), 0.15, 'woodLight');
+  if (rough) {
+    // lashing at the ends of the lintel
+    for (const s of [-hw, hw]) {
+      rod(H.d, p(sm + s, 0.1, zt + 0.08 - 0.15), p(sm + s, 0.1, zt + 0.08 + 0.15), 0.25, 0.25, 6, 'logRope');
+    }
+  }
+  if (!H.flowers || rough) {
     return;
   }
   const ex = [dir[0] * hw, 0, dir[1] * hw];
   const ez = [nrm[0] * 0.13, 0, nrm[1] * 0.13];
-  box(H.d, p(sm, 0.2, z + 0.12), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
+  box(H.d, p(sm, 0.25, zb - 0.1), ex, [0, 0.12, 0], ez, 'crate', WHITE, 'flowers');
   // flowers spilling over the edge
-  quadT(H.d, p(sm - hw, 0.34, z + 0.12), p(sm + hw, 0.34, z + 0.12), p(sm + hw, 0.36, z + 0.36), p(sm - hw, 0.36, z + 0.36), 'flowers');
+  quadT(H.d, p(sm - hw, 0.39, zb - 0.1), p(sm + hw, 0.39, zb - 0.1), p(sm + hw, 0.41, zb + 0.16), p(sm - hw, 0.41, zb + 0.16), 'flowers');
 }
 
 /**
@@ -1036,12 +1083,12 @@ function plinth(m, q, lo, base, H, door) {
         // leave the doorway open
         for (const [g0, g1] of [[s, door.s0 + 0.15], [door.s1 - 0.15, s1]]) {
           if (g1 > g0 + 0.05) {
-            plinthPiece(m, A, dir, nrm, o, g0, g1, lo, base, H);
+            plinthPiece(m, A, dir, nrm, o, g0, g1, lo, base, H, len);
           }
         }
         continue;
       }
-      plinthPiece(m, A, dir, nrm, o, s, s1, lo, base, H);
+      plinthPiece(m, A, dir, nrm, o, s, s1, lo, base, H, len);
     }
   }
 }
@@ -1058,15 +1105,20 @@ function plinth(m, q, lo, base, H, door) {
  * @param {number} lo
  * @param {number} base
  * @param {!Object} H
+ * @param {number} len Length of the wall.
  */
-function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H) {
+function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   const pt = (s, z, out) => [A[0] + dir[0] * s + nrm[0] * out, z, A[1] + dir[1] * s + nrm[1] * out];
-  for (let z1 = base; z1 > lo - 0.6; z1 -= 1) {
-    const z0 = Math.max(lo - 0.6, z1 - 1);
-    quadT(m, pt(s0, z0, o), pt(s1, z0, o), pt(s1, z1, o), pt(s0, z1, o), 'plinth', H.stone, [0.62, 0.62, 0.85, 0.85], [0, 0, (s1 - s0) / 6, z1 - z0]);
+  // the plinth leans out towards its foot, battered like a fort wall
+  const out = z => o + 0.32 * clamp((base - z) / 1.4, 0, 1);
+  const a = z => (s0 <= -o + 1e-6 ? -out(z) : s0);
+  const b = z => (s1 >= len + o - 1e-6 ? len + out(z) : s1);
+  for (let z1 = base; z1 > lo - 0.6; z1 -= 0.7) {
+    const z0 = Math.max(lo - 0.6, z1 - 0.7);
+    quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, z1 - z0]);
   }
   // the top, a ledge back to the wall
-  quadT(m, pt(s0, base, o), pt(s1, base, o), pt(s1, base, -0.05), pt(s0, base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
+  quadT(m, pt(a(base), base, o), pt(b(base), base, o), pt(b(base), base, -0.05), pt(a(base), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
 }
 
 // ----------------------------------------------------------------- trimmings
@@ -1415,7 +1467,7 @@ function clutter(m, b, q, r) {
  * @param {function(): number} r
  */
 function building(L, b, r) {
-  const q = outline(b.p);
+  let q = outline(b.p);
   if (q.length < 3) {
     return;
   }
@@ -1438,7 +1490,18 @@ function building(L, b, r) {
   if (q.length > 8) {
     H.jetty = 0;
   }
-  const R = roofFrame(b, q, top, r);
+  let R = roofFrame(b, q, top, r);
+  if (!b.enter && 'hdy'.includes(b.k) && b.a < 70 && q.length <= 6 && r() < 0.45) {
+    q = hut(b, R, H, r);
+    R = roofFrame(b, q, top, r);
+    R.type = 'cone';
+    R.o = 0.8;
+    R.e = top - 0.2;
+    R.ru = (R.u1 - R.u0) / 2;
+    R.rv = (R.v1 - R.v0) / 2;
+    R.rad = Math.max(R.ru, R.rv);
+    R.rise = clamp(R.rad * 1.6, 3, 7);
+  }
   b.top = R.e + R.rise + 1.5;
   // the street side: the long wall nearest a road
   let front = -1;
@@ -1447,7 +1510,7 @@ function building(L, b, r) {
     const A = q[i];
     const B = q[(i + 1) % q.length];
     const len = Math.hypot(B[0] - A[0], B[1] - A[1]);
-    if (len < (b.enter ? 4 : 2.6)) {
+    if (len < (b.enter ? 4 : H.hut ? 1 : 2.6)) {
       continue;
     }
     const mx = (A[0] + B[0]) / 2 + ((B[1] - A[1]) / len) * 4;
@@ -1479,6 +1542,43 @@ function building(L, b, r) {
     b.F = F;
     b.q = q;
   }
+}
+
+/**
+ * Turns a small house into a round hut inside its outline: an ellipse of
+ * clay or log walls for a cone of hides on crossed ribs.
+ * @param {!Object} b
+ * @param {!Object} R Its roof frame.
+ * @param {!Object} H Its style, changed to a hut's.
+ * @param {function(): number} r
+ * @return {!Array<!Array<number>>} The new outline.
+ */
+function hut(b, R, H, r) {
+  H.hut = true;
+  H.ground = H.upper = H.gable = pick(['adobe', 'adobe', 'planks', 'logs'], r);
+  H.roof = r() < 0.75 ? 'hide' : 'thatch';
+  H.hides = pick([HIDES.r, HIDES.o, HIDES.l, HIDES.w, HIDES.d], r);
+  H.hide = pick(H.hides, r);
+  H.jetty = 0;
+  H.bayW = 1.4;
+  H.post = 'log';
+  H.bands = false;
+  H.winEvery = 3;
+  const ru = (R.u1 - R.u0) / 2;
+  const rv = (R.v1 - R.v0) / 2;
+  const n = 10;
+  const q = [];
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * TAU;
+    q.push(at(R, R.um + Math.cos(a) * ru, R.vm + Math.sin(a) * rv, 0).filter((_, i) => i !== 1));
+  }
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const [ax, ay] = q[i];
+    const [bx, by] = q[(i + 1) % n];
+    area += ax * by - bx * ay;
+  }
+  return area < 0 ? q.reverse() : q;
 }
 
 /**
