@@ -61,7 +61,13 @@
       scene.add(ground);
       const camera = new THREE.PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 200);
 
-      const LINEUP = ['orc', ...NPCS.map(n => n.id), 'boar', 'keiler', 'wolf', 'deer', 'sheep', 'rabbit', 'frog', 'crow'];
+      const LINEUP = ['orc', ...NPCS.map(n => n.id), 'peon', 'grunt', 'troll', 'kid', 'boar', 'keiler', 'wolf', 'deer', 'sheep', 'rabbit', 'frog', 'crow'];
+      // a few ambient villagers to try held things and acts on
+      const EXTRA = {
+        troll: {troll: true, skin: '#5a8ab8', hair: '#5a8ab8', pants: '#6a4a2a', mohawk: '#d0401a'},
+        kid: {kid: true, shirt: '#e8d040', pants: '#3a5a8a', hair: '#c89048'},
+        worker: {shirt: '#2a4a8a', pants: '#2a4a8a', long: true, helmet: '#f0c020', hair: '#4a3020'},
+      };
       let shown = [];
 
       /**
@@ -71,6 +77,9 @@
        */
       function build(name) {
         if (name === 'orc') return actors.makeOrc();
+        if (name === 'peon') return actors.makePeon();
+        if (name === 'grunt') return actors.makeGrunt();
+        if (EXTRA[name]) return actors.makeVillager(EXTRA[name]);
         if (name === 'boar') return actors.makeBoar(false);
         if (name === 'keiler') return actors.makeBoar(true);
         if (name === 'wolf') return actors.makeWolf();
@@ -98,6 +107,8 @@
         for (const [i, m] of shown.entries()) {
           m.fallen = 0;
           m.time = 0;
+          if (o.act) m.act = [].concat(o.act)[i % [].concat(o.act).length];
+          if (o.hold) actors.hold(m, [].concat(o.hold)[i % [].concat(o.hold).length] || null);
           if (o.calm) Object.assign(m, {lookIn: 99, lookTo: 0.001});
           let time = 0;
           const end = t + i * (o.step || 0);
