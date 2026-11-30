@@ -422,6 +422,14 @@ function roof(m, b, q, R, H, r) {
       beam(m, [a[0], a[1] + 0.2, a[2]], [c[0], c[1] + 0.25, c[2]], 0.26, 'woodDark');
     }
   }
+  // tusks out of the eave corners
+  if (H.tusks) {
+    for (const c of E) {
+      const [u, v] = local(R, c[0], c[2]);
+      const out = norm2(u - R.um, v - R.vm);
+      curve(H.d, [c[0], c[1] - 0.2, c[2]], at(R, u + out[0] * 1.1, v + out[1] * 1.1, c[1] - 0.1), at(R, u + out[0] * 0.9, v + out[1] * 0.9, c[1] + 1.3), 0.26, 'bone', 5);
+    }
+  }
   // the ridge: a thick log
   const lift = 0.3;
   pole(m, [R0[0], R0[1] + lift, R0[2]], [R1[0], R1[1] + lift, R1[2]], H.roof === 'thatch' ? 0.5 : 0.36, H.roof === 'thatch' ? 'thatch' : H.ribTile);
@@ -501,7 +509,7 @@ function flatRoof(m, b, q, R, H, r) {
       poly(m, [[a[0], z, a[1]], [c[0], z, c[1]], [d[0], z, d[1]]], [a, c, d].map(([x, y]) => uvIn(tile, (x - x0) / 2.6, (y - y0) / 2.6)), tint, 0.85);
     }
   });
-  // log ends sticking out under the parapet
+  // log ends sticking out under the parapet, spikes along its top
   for (let i = 0; i < q.length; i++) {
     const [ax, ay] = q[i];
     const [bx, by] = q[(i + 1) % q.length];
@@ -511,7 +519,10 @@ function flatRoof(m, b, q, R, H, r) {
     for (let s = 0.8; s < len - 0.4; s += 1.6) {
       const x = ax + ((bx - ax) * s) / len;
       const y = ay + ((by - ay) * s) / len;
-      pole(m, [x - nx * 0.3, z - 0.25, y - ny * 0.3], [x + nx * 0.55, z - 0.3, y + ny * 0.55], 0.22, 'log');
+      pole(H.d, [x - nx * 0.3, z - 0.25, y - ny * 0.3], [x + nx * 0.55, z - 0.3, y + ny * 0.55], 0.22, 'log');
+      if (H.fancy < 0.5) {
+        spike(H.d, [x, z + 0.6, y], [nx * 0.3, 0.95, ny * 0.3], 0.7, 0.16, 'woodLight');
+      }
     }
   }
 }
@@ -559,6 +570,7 @@ function styleOf(b, r) {
     bayW: 1.7,
     fancy: r(),
     flowers: r() < 0.3,
+    bands: r() < 0.5,
   };
   switch (b.k) {
     case 'h': {
@@ -862,6 +874,17 @@ function walls(L, b, q, R, H, F, front, r) {
         const p0 = [A[0] + dir[0] * e0 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e0 + nrm[1] * (off + 0.08)];
         const p1 = [A[0] + dir[0] * e1 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e1 + nrm[1] * (off + 0.08)];
         beam(out.t, [p0[0], p0[1], p0[2]], [p1[0], p1[1], p1[2]], t, H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post);
+      }
+      // a log band lashed to stone and clay walls, held by iron brackets
+      if (H.bands && (fam === 'stone' || fam === 'adobe') && len > 2) {
+        const zl = row.z0 + F.sh * 0.84;
+        const q0 = [A[0] + nrm[0] * (off + 0.16), zl, A[1] + nrm[1] * (off + 0.16)];
+        const q1 = [A[0] + dir[0] * len + nrm[0] * (off + 0.16), zl, A[1] + dir[1] * len + nrm[1] * (off + 0.16)];
+        pole(H.d, q0, q1, 0.3, 'logRope');
+        for (let s = 0.8; s < len - 0.5; s += 2.2) {
+          const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zl, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
+          box(H.d, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron');
+        }
       }
       // joist ends under a jetty
       if (H.jetty && row.k < F.n - 1) {

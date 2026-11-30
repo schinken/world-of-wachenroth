@@ -8,7 +8,7 @@
   import {paintAtlases} from '../src/house-textures.js';
   const t0 = performance.now();
   const a = paintAtlases();
-  console.log('painted in', Math.round(performance.now() - t0), 'ms');
+  console.error('painted in', Math.round(performance.now() - t0), 'ms');
   const n = Number(new URLSearchParams(location.search).get('n') || 0);
   document.body.append(a.canvases[n]);
 </script>

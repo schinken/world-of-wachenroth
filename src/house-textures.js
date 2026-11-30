@@ -977,7 +977,7 @@ function bay(s, kind) {
  * @param {!Object} s
  * @param {!Array<number>} box
  * @param {string} base
- * @param {boolean} stitch Whether to stitch round the edge.
+ * @param {boolean|string} stitch Whether to stitch round the edge, or 'half' for two sides.
  * @param {string=} pattern 'plain', 'stripes', 'spots' or 'fur'.
  */
 function hidePiece(s, box, base, stitch, pattern = 'plain') {
@@ -1024,12 +1024,14 @@ function hidePiece(s, box, base, stitch, pattern = 'plain') {
   // thick cord in cross stitches all round
   const step = 22;
   const ins = 12;
-  for (const [ax, ay, bx, by] of [
+  const sides = [
     [x + ins, y + ins, x + w - ins, y + ins],
     [x + w - ins, y + ins, x + w - ins, y + h - ins],
     [x + w - ins, y + h - ins, x + ins, y + h - ins],
     [x + ins, y + h - ins, x + ins, y + ins],
-  ]) {
+  ];
+  // some hides are only stitched on two sides, so the seams do not form a grid
+  for (const [ax, ay, bx, by] of stitch === 'half' ? [sides[0], sides[3]] : sides) {
     const len = Math.hypot(bx - ax, by - ay);
     const ux = (bx - ax) / len;
     const uy = (by - ay) / len;
@@ -1502,7 +1504,7 @@ function paintThings() {
   for (const [name, base, pattern] of hides) {
     const rect = place(s, name, 256, 256);
     clip(s, rect);
-    hidePiece(s, rect, base, true, pattern);
+    hidePiece(s, rect, base, name < 'hide4' ? true : 'half', pattern);
     done(s);
   }
   let rect = place(s, 'thatch', 512, 512);
