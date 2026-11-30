@@ -55,7 +55,7 @@
         // full shapes in front, their far cards right behind each
         const near = plantMaterial('near');
         const FAR = KINDS.filter(k => !['stump', 'log', 'fern', 'jungle', 'grass', 'flowers', 'hay', 'mushroom', 'reed', 'lily'].includes(k));
-        const shapes = new Map(KINDS.map(k => [k, shapeOf(k, false)]));
+        const shapes = new Map(KINDS.map(k => [k, shapeOf(k)]));
         const bake = (window.bake = bakeImpostors(FAR, k => shapes.get(k)));
         const [imp, impDepth] = impostorMaterials(bake, {value: new THREE.Vector2(0, 0)});
         let x = -KINDS.length * 7;

@@ -2,7 +2,7 @@
  * @fileoverview The shapes of trees, bushes and ground cover, one unit high:
  * twisted trunks with flared roots wrapped in painted bark, and crowns of
  * alpha-tested leaf cards whose normals bulge out like a ball so they shade
- * softly. Each shape comes near (detailed) and far (a few cards).
+ * softly. Far away each plant becomes cards with baked pictures of it.
  */
 
 import * as THREE from 'three';
@@ -242,44 +242,32 @@ function clump(m, c, rad, cards, cell, crown, ao, r, squash = 0.85) {
 /**
  * A broadleaf tree, oak or lime, as in the old forests: a short, fat,
  * leaning trunk on flared roots that splits low into thick limbs, under a
- * wide, ragged crown of overlapping leaf masses.
+ * wide, ragged crown of a few big leaf masses.
  * @param {string} cell Leaves.
  * @param {number} seed
- * @param {boolean} far
  * @param {number=} tall Above 1 the crown grows taller and narrower.
  * @return {!THREE.BufferGeometry}
  */
-function broadleaf(cell, seed, far, tall = 1) {
+function broadleaf(cell, seed, tall = 1) {
   const r = rng(seed);
   const m = newShape();
   const fork = 0.26 + r() * 0.06;
   const lean = v3(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(0.06);
   const trunk = [];
   const rads = [];
-  const rings = far ? 2 : 5;
+  const rings = 3;
   for (let i = 0; i < rings; i++) {
     const f = i / (rings - 1);
-    trunk.push(v3(lean.x * f + Math.sin(f * 4 + seed) * 0.01, -0.06 + f * (fork + (far ? 0.2 : 0.06)), lean.z * f + Math.cos(f * 3 + seed) * 0.01));
-    rads.push(0.068 * (1.3 - f * (far ? 0.7 : 0.4)));
+    trunk.push(v3(lean.x * f + Math.sin(f * 4 + seed) * 0.01, -0.06 + f * (fork + 0.06), lean.z * f + Math.cos(f * 3 + seed) * 0.01));
+    rads.push(0.068 * (1.3 - f * 0.4));
   }
-  tube(m, trunk, rads, {sides: far ? 4 : 10, reps: far ? 1 : 0, bark: 'oak', twist: far ? 0 : 0.12, lobes: 5, lobeDepth: far ? 0.6 : 1.4, lobeRings: far ? 1 : 3, ao0: 0.65, ao1: 0.9, span: 0.6, sway1: 0.03});
+  tube(m, trunk, rads, {sides: 8, reps: 2, bark: 'oak', twist: 0.25, lobes: 4, lobeDepth: 1.4, lobeRings: 2, ao0: 0.65, ao1: 0.9, span: 0.6, sway1: 0.03});
   const base = trunk[rings - 1];
-  if (!far) {
-    roots(m, trunk[1], rads[0], 5, 'oak', r);
-  }
+  roots(m, trunk[1].clone().multiplyScalar(0.4), rads[0], 5, 'oak', r);
   const crown = v3(lean.x * 2, 0.64 * tall, lean.z * 2);
   const ao = [0.6, 1.08, crown.y - 0.3 * tall, crown.y + 0.32 * tall];
-  if (far) {
-    // three crossed cards and one on top
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI + r() * 0.3;
-      card(m, crown, v3(Math.cos(a), 0, Math.sin(a)), 0.58, 0, cell, {center: crown.clone().add(v3(0, -0.4, 0)), lift: 0.3, ao, sway: [0.5, 0.5], aspect: 0.72 * tall});
-    }
-    card(m, crown.clone().add(v3(0, 0.08, 0)), v3(0, 1, 0.3), 0.5, 0, cell, {center: crown, lift: 0.6, ao, sway: [0.5, 0.5]});
-    return geometryOf(m);
-  }
   // round the trunk off between the limbs
-  tube(m, [base, base.clone().add(v3(0, 0.12, 0))], [rads[rings - 1], rads[rings - 1] * 0.25], {sides: far ? 5 : 10, bark: 'oak', v0: 0.6, span: 0.06, ao0: 0.9, ao1: 0.7});
+  tube(m, [base, base.clone().add(v3(0, 0.12, 0))], [rads[rings - 1], rads[rings - 1] * 0.25], {sides: 5, bark: 'oak', v0: 0.6, span: 0.06, ao0: 0.9, ao1: 0.7});
   // thick limbs fork from the trunk and each carries a leaf mass
   const limbs = 4;
   const ends = [];
@@ -289,20 +277,21 @@ function broadleaf(cell, seed, far, tall = 1) {
     ends.push(v3(crown.x + Math.cos(a) * d, (0.48 + r() * 0.16) * tall, crown.z + Math.sin(a) * d));
   }
   for (const e of ends) {
-    const s = trunk[rings - 3].clone();
+    const s = trunk[1].clone().lerp(base, 0.5);
     const mid = base.clone().lerp(e, 0.4).add(v3(0, 0.04, 0));
-    tube(m, [s, base.clone().lerp(e, 0.1), mid, e], [rads[rings - 3] * 0.7, rads[rings - 1] * 0.78, 0.034, 0.005], {sides: 6, bark: 'oak', v0: 0.3, span: 0.5, ao0: 0.82, ao1: 0.75, sway0: 0.03, sway1: 0.3});
+    tube(m, [s, mid, e], [rads[1] * 0.62, 0.034, 0.005], {sides: 4, bark: 'oak', v0: 0.3, span: 0.5, ao0: 0.82, ao1: 0.75, sway0: 0.03, sway1: 0.3});
   }
-  clump(m, crown.clone().add(v3(0, 0.12 * tall, 0)), 0.3, 14, cell, crown, ao, r, tall);
+  clump(m, crown.clone().add(v3(0, 0.12 * tall, 0)), 0.32, 10, cell, crown, ao, r, tall);
   for (const e of ends) {
-    clump(m, e.clone().add(v3(0, 0.04, 0)), 0.22 + r() * 0.08, 10, cell, crown, ao, r, tall);
+    clump(m, e.clone().add(v3(0, 0.04, 0)), 0.25 + r() * 0.08, 7, cell, crown, ao, r, tall);
   }
   return geometryOf(m);
 }
 
 /**
  * Roots that grip the ground round a trunk: each leaves the trunk a little
- * above the ground, arches out and dives in.
+ * above the ground, arches out and dives in. Three-sided, the flat side
+ * down.
  * @param {!Object} m
  * @param {!THREE.Vector3} from Where on the trunk they start.
  * @param {number} rad Trunk radius at the ground.
@@ -316,12 +305,11 @@ function roots(m, from, rad, n, bark, r) {
     const out = v3(Math.cos(a), 0, Math.sin(a));
     const reach = rad * (2.2 + r() * 1.2);
     const pts = [
-      v3(from.x, from.y * 0.8, from.z).addScaledVector(out, rad * 0.4),
-      v3(from.x, from.y * 0.3, from.z).addScaledVector(out, rad * 0.95),
-      v3(from.x, -0.005, from.z).addScaledVector(out, reach * 0.75),
+      v3(from.x, from.y * 1.6, from.z).addScaledVector(out, rad * 0.5),
+      v3(from.x, from.y * 0.4, from.z).addScaledVector(out, rad * 1.1),
       v3(from.x, -0.04, from.z).addScaledVector(out, reach),
     ];
-    tube(m, pts, [rad * 0.42, rad * 0.36, rad * 0.2, rad * 0.06], {sides: 5, bark, v0: r() * 0.4, span: 0.2, ao0: 0.62, ao1: 0.75});
+    tube(m, pts, [rad * 0.45, rad * 0.3, rad * 0.06], {sides: 3, reps: 1, bark, v0: r() * 0.4, span: 0.2, ao0: 0.62, ao1: 0.75});
   }
 }
 
@@ -329,23 +317,20 @@ function roots(m, from, rad, n, bark, r) {
  * A fir: a straight red trunk carrying tiers of drooping boughs, long below
  * and short at the top.
  * @param {number} seed
- * @param {boolean} far
  * @param {number=} slim Under 1 the boughs are shorter.
  * @return {!THREE.BufferGeometry}
  */
-function fir(seed, far, slim = 1) {
+function fir(seed, slim = 1) {
   const r = rng(seed);
   const m = newShape();
-  tube(m, far ? [v3(0, -0.05, 0), v3(0, 0.97, 0)] : [v3(0, -0.05, 0), v3(0, 0.3, 0), v3(0, 0.97, 0)], far ? [0.04, 0.006] : [0.045, 0.032, 0.006], {sides: far ? 3 : 7, bark: 'pine', lobes: 4, lobeDepth: 0.9, lobeRings: 1, ao0: 0.45, ao1: 0.9});
-  if (!far) {
-    roots(m, v3(0, 0.07, 0), 0.045, 4, 'pine', r);
-  }
-  const tiers = far ? 5 : 8;
-  const around = far ? 5 : 7;
+  tube(m, [v3(0, -0.05, 0), v3(0, 0.3, 0), v3(0, 0.97, 0)], [0.045, 0.032, 0.006], {sides: 6, reps: 1, bark: 'pine', lobes: 3, lobeDepth: 0.9, lobeRings: 1, ao0: 0.45, ao1: 0.9});
+  roots(m, v3(0, 0.05, 0), 0.055, 4, 'pine', r);
+  const tiers = 6;
+  const around = 6;
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1);
     const y = 0.26 + t * 0.66;
-    const R = (0.42 * (1 - t) + 0.09) * slim * (0.9 + r() * 0.2);
+    const R = (0.42 * (1 - t) + 0.1) * slim * (0.9 + r() * 0.2);
     const ao = [0.55 + t * 0.25, 1.05, y - R, y + 0.02];
     for (let k = 0; k < around; k++) {
       const a = ((k + (i % 2) * 0.5) / around) * TAU + (r() - 0.5) * 0.5;
@@ -355,19 +340,10 @@ function fir(seed, far, slim = 1) {
       const lift = 0.1 + r() * 0.08;
       const p0 = v3(0, y, 0);
       const p1 = v3(0, y + R * lift, 0).addScaledVector(out, R * 0.5);
-      // seen from afar the boughs hang steeper, so they still show side-on
-      const p2 = v3(0, y - R * (far ? 0.75 : 0.38 + r() * 0.12), 0).addScaledVector(out, R * (far ? 0.9 : 1));
-      const spine = far ? [p0, p2] : [p0, p1, p2];
+      const p2 = v3(0, y - R * (0.38 + r() * 0.12), 0).addScaledVector(out, R);
       // the bough is a little tilted, so its top faces the sky
-      const half = side.clone().multiplyScalar(R * (far ? 0.75 : 0.55)).add(v3(0, -R * 0.08, 0));
-      ribbon(m, spine, half, 'fir', {
-        normal: out.clone().multiplyScalar(0.6),
-        lift: 0.9,
-        ao,
-        sway: [0.05, 0.6],
-        widths: far ? [0.5, 1] : [0.45, 1, 0.9],
-        solid: far,
-      });
+      const half = side.clone().multiplyScalar(R * 0.64).add(v3(0, -R * 0.08, 0));
+      ribbon(m, [p0, p1, p2], half, 'fir', {normal: out.clone().multiplyScalar(0.6), lift: 0.9, ao, sway: [0.05, 0.6], widths: [0.45, 1, 0.9]});
     }
   }
   return geometryOf(m);
@@ -378,16 +354,15 @@ function fir(seed, far, slim = 1) {
  * reach out sideways, carrying flat, layered umbrellas of leaves.
  * @param {string} cell
  * @param {number} seed
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-function steppe(cell, seed, far) {
+function steppe(cell, seed) {
   const r = rng(seed);
   const m = newShape();
   const bend = v3(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(0.12);
   const fork = v3(bend.x, 0.36, bend.z);
-  tube(m, [v3(0, -0.05, 0), v3(bend.x * 0.1, 0.1, bend.z * 0.1), v3(bend.x * 0.6, 0.24, bend.z * 0.6), fork], [0.065, 0.045, 0.04, 0.034], {sides: far ? 4 : 8, bark: 'pale', twist: 0.35, lobes: 4, lobeDepth: 1.5, lobeRings: 2, ao0: 0.55, ao1: 0.85});
-  // two or three umbrellas at different heights
+  tube(m, [v3(0, -0.05, 0), v3(bend.x * 0.1, 0.1, bend.z * 0.1), v3(bend.x * 0.6, 0.24, bend.z * 0.6), fork], [0.065, 0.045, 0.04, 0.034], {sides: 6, reps: 1, bark: 'pale', twist: 0.35, lobes: 3, lobeDepth: 1.5, lobeRings: 2, ao0: 0.55, ao1: 0.85});
+  // three umbrellas at different heights
   const roofs = [];
   const n = 3;
   for (let i = 0; i < n; i++) {
@@ -397,22 +372,22 @@ function steppe(cell, seed, far) {
   }
   for (const [c] of roofs) {
     const mid = fork.clone().lerp(c, 0.5).add(v3(0, -0.02, 0));
-    tube(m, [fork.clone().add(v3(0, -0.06, 0)), mid, c.clone().add(v3(0, -0.03, 0))], [0.03, 0.02, 0.008], {sides: far ? 3 : 5, bark: 'pale', twist: 0.3, v0: 0.2, span: 0.4, ao0: 0.7, ao1: 0.75, sway1: 0.3});
+    tube(m, [fork.clone().add(v3(0, -0.06, 0)), mid, c.clone().add(v3(0, -0.03, 0))], [0.03, 0.02, 0.008], {sides: 4, bark: 'pale', twist: 0.3, v0: 0.2, span: 0.4, ao0: 0.7, ao1: 0.75, sway1: 0.3});
   }
   for (const [c, R] of roofs) {
     const ao = [0.5, 1.05, c.y - 0.08, c.y + 0.04];
-    const tops = far ? 1 : 3;
+    const tops = 2;
     for (let i = 0; i < tops; i++) {
       const a = (i / tops) * TAU + r();
-      const at = c.clone().add(v3(Math.cos(a) * R * 0.3 * Math.min(i, 1), 0.02, Math.sin(a) * R * 0.3 * Math.min(i, 1)));
-      card(m, at, v3((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3), R * 0.8, r() * TAU, cell, {normal: UP, lift: 0, ao: [1, 1, 0, 1], sway: [1, 1], aspect: 2});
+      const at = c.clone().add(v3(Math.cos(a) * R * 0.2, 0.02, Math.sin(a) * R * 0.2));
+      card(m, at, v3((r() - 0.5) * 0.3, 1, (r() - 0.5) * 0.3), R * 0.85, r() * TAU, cell, {normal: UP, lift: 0, ao: [1, 1, 0, 1], sway: [1, 1], aspect: 2});
     }
     // a ragged rim hanging all round, so the umbrella reads from the side
-    const rim = far ? 4 : 7;
+    const rim = 6;
     for (let k = 0; k < rim; k++) {
       const b = (k / rim) * TAU + r() * 0.4;
       const out = v3(Math.cos(b), 0, Math.sin(b));
-      const half = v3(-out.z, 0, out.x).multiplyScalar(R * 0.62);
+      const half = v3(-out.z, 0, out.x).multiplyScalar(R * 0.7);
       const inner = c.clone().addScaledVector(out, R * 0.3).add(v3(0, 0.09, 0));
       const outer = c.clone().addScaledVector(out, R * (1 + r() * 0.15)).add(v3(0, -0.09, 0));
       ribbon(m, [outer, inner], half, cell, {normal: out.clone().multiplyScalar(0.5), lift: 0.9, ao, sway: [1, 1]});
@@ -425,10 +400,9 @@ function steppe(cell, seed, far) {
  * A dead, gnarled tree: a grey, twisted trunk tapering into bare limbs that
  * fork twice and end in points.
  * @param {number} seed
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-function dead(seed, far) {
+function dead(seed) {
   const r = rng(seed);
   const m = newShape();
   /**
@@ -443,8 +417,11 @@ function dead(seed, far) {
     const bend = v3(r() - 0.5, r() * 0.3, r() - 0.5).multiplyScalar(len * 0.35);
     const mid = from.clone().addScaledVector(dir, len * 0.5).add(bend);
     const end = from.clone().addScaledVector(dir, len).add(bend.clone().multiplyScalar(0.5));
-    const last = depth >= (far ? 1 : 2);
-    tube(m, [from, mid, end], [rad, rad * 0.75, last ? rad * 0.08 : rad * 0.55], {sides: far ? 3 : Math.max(4, 8 - depth * 2), bark: 'pale', twist: 0.3, v0: r() * 0.5, span: len * 1.2, ao0: 0.7, ao1: 0.95, sway0: depth * 0.05, sway1: depth * 0.1});
+    const last = depth >= 2;
+    // the twigs at the ends are straight
+    const pts = last ? [from, end] : [from, mid, end];
+    const rads = last ? [rad, rad * 0.08] : [rad, rad * 0.75, rad * 0.55];
+    tube(m, pts, rads, {sides: [5, 4, 3][depth], reps: 1, bark: 'pale', twist: 0.3, v0: r() * 0.5, span: len * 1.2, ao0: 0.7, ao1: 0.95, sway0: depth * 0.05, sway1: depth * 0.1});
     if (last) {
       return;
     }
@@ -457,21 +434,19 @@ function dead(seed, far) {
   const lean = v3(r() - 0.5, 0, r() - 0.5).multiplyScalar(0.15);
   const trunk = [];
   const rads = [];
-  for (let i = 0; i < 4; i++) {
-    const f = i / 3;
+  for (let i = 0; i < 3; i++) {
+    const f = i / 2;
     trunk.push(v3(lean.x * f + Math.sin(f * 4 + seed) * 0.03, -0.05 + f * 0.5, lean.z * f + Math.cos(f * 3 + seed) * 0.03));
     rads.push(0.055 * (1.25 - f * 0.55));
   }
-  tube(m, trunk, rads, {sides: far ? 4 : 8, bark: 'pale', twist: 0.35, lobes: 4, lobeDepth: 1.4, lobeRings: 2, ao0: 0.55, ao1: 0.9});
-  if (!far) {
-    roots(m, trunk[1].clone().multiplyScalar(0.5), rads[0], 4, 'pale', r);
-  }
-  const top = trunk[3];
+  tube(m, trunk, rads, {sides: 6, reps: 1, bark: 'pale', twist: 0.5, lobes: 3, lobeDepth: 1.4, lobeRings: 1, ao0: 0.55, ao1: 0.9});
+  roots(m, trunk[1].clone().multiplyScalar(0.3), rads[0], 4, 'pale', r);
+  const top = trunk[2];
   const n = 3;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + r() * 0.7;
     const dir = v3(Math.cos(a) * 1.1, 1, Math.sin(a) * 1.1).normalize();
-    limb(top.clone().add(v3(0, -0.04, 0)), dir, 0.24 + r() * 0.06, rads[3] * 0.75, 0);
+    limb(top.clone().add(v3(0, -0.04, 0)), dir, 0.24 + r() * 0.06, rads[2] * 0.75, 0);
   }
   return geometryOf(m);
 }
@@ -504,7 +479,7 @@ function bush(cell, seed) {
 function jungle(seed) {
   const r = rng(seed);
   const m = newShape();
-  const n = 9;
+  const n = 7;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + r() * 0.6;
     const out = v3(Math.cos(a), 0, Math.sin(a));
@@ -528,13 +503,13 @@ function jungle(seed) {
 function fern(seed) {
   const r = rng(seed);
   const m = newShape();
-  const n = 7;
+  const n = 6;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + r() * 0.5;
     const out = v3(Math.cos(a), 0, Math.sin(a));
     const lift = 0.7 + r() * 0.4;
-    const spine = [v3(0, 0, 0), out.clone().multiplyScalar(0.3).add(v3(0, 0.45 * lift, 0)), out.clone().multiplyScalar(0.62).add(v3(0, 0.5 * lift, 0)), out.clone().multiplyScalar(0.85).add(v3(0, 0.3 * lift, 0))];
-    ribbon(m, spine, v3(-out.z, 0, out.x).multiplyScalar(0.22), 'fern', {normal: v3(0, 1, 0), lift: 0, ao: [0.45, 1.05, 0, 0.5], sway: [0, 0.5], widths: [0.6, 1, 0.9, 0.7]});
+    const spine = [v3(0, 0, 0), out.clone().multiplyScalar(0.45).add(v3(0, 0.45 * lift, 0)), out.clone().multiplyScalar(0.9).add(v3(0, 0.22 * lift, 0))];
+    ribbon(m, spine, v3(-out.z, 0, out.x).multiplyScalar(0.24), 'fern', {normal: v3(0, 1, 0), lift: 0, ao: [0.45, 1.05, 0, 0.5], sway: [0, 0.5], widths: [0.6, 1, 0.7]});
   }
   return geometryOf(m);
 }
@@ -590,38 +565,36 @@ function point(m, base, rad, h, sides, tilt) {
 /**
  * A palm: a long trunk curving over, ringed bark and big hanging fronds.
  * @param {number} seed
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-function palm(seed, far) {
+function palm(seed) {
   const r = rng(seed);
   const m = newShape();
   const pts = [];
   const rads = [];
-  const n = far ? 4 : 8;
+  const n = 5;
   const lean = 0.25 + r() * 0.15;
   for (let i = 0; i < n; i++) {
     const f = i / (n - 1);
     pts.push(v3(lean * f * f, -0.04 + f * 0.86, 0));
     rads.push(0.035 * (1.25 - f * 0.45));
   }
-  tube(m, pts, rads, {sides: far ? 4 : 7, bark: 'palm', lobes: 4, lobeDepth: 0.9, lobeRings: 1, ao0: 0.6, ao1: 0.9, sway1: 0.15});
+  tube(m, pts, rads, {sides: 5, reps: 1, bark: 'palm', ao0: 0.6, ao1: 0.9, sway1: 0.15});
   const top = pts[n - 1];
-  const fronds = far ? 6 : 11;
+  const fronds = 9;
   for (let i = 0; i < fronds; i++) {
     const a = (i / fronds) * TAU + r() * 0.4;
     const out = v3(Math.cos(a), 0, Math.sin(a));
     // the young fronds stand up, the old ones hang low
     const up = i % 3 === 0 ? 0.16 : 0.04 + r() * 0.08;
-    const len = 0.4 + r() * 0.14;
+    const len = 0.42 + r() * 0.14;
     const at = (f, h) => top.clone().addScaledVector(out, len * f).add(v3(0, h, 0));
-    const spine = far ? [top.clone(), at(0.5, up), at(1, -0.2)] : [top.clone(), at(0.3, up), at(0.6, up * 0.7), at(0.85, -0.08), at(1, -0.24)];
-    ribbon(m, spine, v3(-out.z, 0, out.x).multiplyScalar(0.17), 'palm', {
+    ribbon(m, [top.clone(), at(0.35, up), at(0.75, up * 0.4), at(1, -0.24)], v3(-out.z, 0, out.x).multiplyScalar(0.18), 'palm', {
       normal: out.clone().multiplyScalar(0.4),
       lift: 1,
       ao: [0.6, 1.05, top.y - 0.15, top.y + 0.1],
       sway: [0.2, 1],
-      widths: far ? [0.3, 1, 0.5] : [0.3, 0.9, 1, 0.8, 0.45],
+      widths: [0.3, 0.95, 0.85, 0.45],
     });
   }
   return geometryOf(m);
@@ -630,13 +603,12 @@ function palm(seed, far) {
 /**
  * A giant bramble: thick thorny vines curling up out of the ground.
  * @param {number} seed
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-function bramble(seed, far) {
+function bramble(seed) {
   const r = rng(seed);
   const m = newShape();
-  const vines = far ? 4 : 6;
+  const vines = 6;
   for (let i = 0; i < vines; i++) {
     const a = (i / vines) * TAU + r() * 0.8;
     const out = v3(Math.cos(a), 0, Math.sin(a));
@@ -646,16 +618,13 @@ function bramble(seed, far) {
     // up and out, then curling back over like a hook
     const hook = [[0, 0], [0.12, 0.35], [0.22, 0.7], [0.42, 0.95], [0.66, 0.92], [0.76, 0.72], [0.68, 0.56], [0.56, 0.62]];
     const curve = new THREE.CatmullRomCurve3(hook.map(([o, u], k) => out.clone().multiplyScalar(0.12 + o * reach * 1.4).add(v3(0, u * tall, 0)).addScaledVector(side, Math.sin(k + i) * 0.05)));
-    const n = far ? 6 : 12;
+    const n = 8;
     const pts = curve.getPoints(n - 1);
     const rads = pts.map((p, k) => 0.065 * (1 - (k / (n - 1)) * 0.88));
-    tube(m, pts, rads, {sides: far ? 3 : 6, bark: 'pale', twist: 0.4, ao0: 0.5, ao1: 0.9, v0: r() * 0.3, span: 0.6});
-    if (far) {
-      continue;
-    }
+    tube(m, pts, rads, {sides: 4, reps: 1, bark: 'pale', twist: 0.4, ao0: 0.5, ao1: 0.9, v0: r() * 0.3, span: 0.6});
     for (let k = 1; k < n - 1; k += 2) {
       const facing = out.clone().applyAxisAngle(UP, k * 1.3);
-      card(m, pts[k], facing, 0.12, k * 0.9, 'thorn', {center: v3(0, 0, 0), lift: 0.4, ao: [0.8, 1, 0, 1], sway: [0, 0]});
+      card(m, pts[k], facing, 0.13, k * 0.9, 'thorn', {center: v3(0, 0, 0), lift: 0.4, ao: [0.8, 1, 0, 1], sway: [0, 0]});
     }
   }
   return geometryOf(m);
@@ -668,20 +637,19 @@ function bramble(seed, far) {
  */
 function stump(seed) {
   const m = newShape();
-  tube(m, [v3(0, -0.1, 0), v3(0, 0.2, 0), v3(0.02, 0.5, 0)], [0.36, 0.3, 0.28], {sides: 10, bark: 'oak', twist: 0.2, lobes: 5, lobeDepth: 1.1, lobeRings: 2, ao0: 0.5, ao1: 0.95, span: 0.3});
-  disc(m, v3(0.02, 0.5, 0), v3(0.15, 1, 0).normalize(), 0.28, 10, 'wood');
+  tube(m, [v3(0, -0.1, 0), v3(0, 0.2, 0), v3(0.02, 0.5, 0)], [0.36, 0.3, 0.28], {sides: 8, reps: 2, bark: 'oak', twist: 0.2, lobes: 4, lobeDepth: 1.1, lobeRings: 2, ao0: 0.5, ao1: 0.95, span: 0.3});
+  disc(m, v3(0.02, 0.5, 0), v3(0.15, 1, 0).normalize(), 0.28, 8, 'wood');
   return geometryOf(m);
 }
 
 /**
  * A fallen log, one unit long, lying along x.
  * @param {number} seed
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-function fallen(seed, far) {
+function fallen(seed) {
   const m = newShape();
-  const n = far ? 2 : 5;
+  const n = 3;
   const pts = [];
   const rads = [];
   for (let i = 0; i < n; i++) {
@@ -689,13 +657,11 @@ function fallen(seed, far) {
     pts.push(v3(f - 0.5, 0.06 + Math.sin(f * Math.PI) * 0.015, Math.sin(f * 4 + seed) * 0.02));
     rads.push(0.085 * (1.1 - f * 0.25));
   }
-  tube(m, pts, rads, {sides: far ? 5 : 8, bark: 'oak', twist: 0.1, ao0: 0.7, ao1: 0.8});
-  disc(m, pts[0], v3(-1, 0, 0), rads[0] * 0.95, far ? 5 : 8, 'wood');
-  disc(m, pts[n - 1], v3(1, 0, 0), rads[n - 1] * 0.95, far ? 5 : 8, 'wood');
-  if (!far) {
-    // a broken-off limb
-    tube(m, [pts[2].clone().add(v3(0, 0.05, 0)), pts[2].clone().add(v3(0.1, 0.2, 0.06))], [0.03, 0.01], {sides: 4, bark: 'oak', span: 0.2});
-  }
+  tube(m, pts, rads, {sides: 6, bark: 'oak', twist: 0.1, ao0: 0.7, ao1: 0.8});
+  disc(m, pts[0], v3(-1, 0, 0), rads[0] * 0.95, 6, 'wood');
+  disc(m, pts[n - 1], v3(1, 0, 0), rads[n - 1] * 0.95, 6, 'wood');
+  // a broken-off limb
+  tube(m, [pts[1].clone().add(v3(0, 0.05, 0)), pts[1].clone().add(v3(0.1, 0.2, 0.06))], [0.03, 0.01], {sides: 3, reps: 1, bark: 'oak', span: 0.2});
   return geometryOf(m);
 }
 
@@ -727,12 +693,11 @@ function lily() {
 
 /**
  * One palisade section, in metres: five sharpened logs of uneven height
- * standing along x, two rails behind them and rope lashings.
+ * standing along x, two rails behind them and rope bands.
  * @param {number} seed
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-function palisade(seed, far) {
+function palisade(seed) {
   const r = rng(seed);
   const m = newShape();
   const logs = 5;
@@ -744,80 +709,29 @@ function palisade(seed, far) {
     const h = 1.6 + r() * 0.5 + (i % 2) * 0.15;
     const lean = v3((r() - 0.5) * 0.08, 0, (r() - 0.5) * 0.08);
     const top = v3(x + lean.x, h, lean.z);
-    if (far) {
-      flatLog(m, v3(x, -0.4, 0), top, rad, 0.45);
-      continue;
-    }
-    tube(m, [v3(x, -0.4, 0), v3(x + lean.x * 0.5, h * 0.5, lean.z * 0.5), top], [rad, rad * 0.97, rad * 0.93], {sides: far ? 4 : 7, bark: 'log', twist: 0.2, v0: r() * 0.4, span: 0.55, ao0: 0.55, ao1: 1});
-    point(m, top, rad * 0.93, 0.38 + r() * 0.15, far ? 4 : 7, v3((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06));
+    tube(m, [v3(x, -0.4, 0), top], [rad, rad * 0.93], {sides: 6, reps: 2, bark: 'log', twist: 0.2, v0: r() * 0.4, span: 0.55, ao0: 0.55, ao1: 1});
+    point(m, top, rad * 0.93, 0.38 + r() * 0.15, 6, v3((r() - 0.5) * 0.06, 0, (r() - 0.5) * 0.06));
     if (i % 2 === 0) {
-      bands.push([x, rad]);
+      bands.push([x + lean.x * 0.4, rad, lean.z * 0.4]);
     }
-  }
-  if (far) {
-    return geometryOf(m);
   }
   // rails on the inner side
   for (const y of [0.55, 1.3]) {
-    tube(m, [v3(-len / 2 - 0.05, y, -0.19), v3(len / 2 + 0.05, y + (r() - 0.5) * 0.06, -0.19)], [0.065, 0.06], {sides: far ? 3 : 5, bark: 'log', v0: r() * 0.5, span: 0.25, ao0: 0.75, ao1: 0.75});
+    tube(m, [v3(-len / 2 - 0.05, y, -0.19), v3(len / 2 + 0.05, y + (r() - 0.5) * 0.06, -0.19)], [0.065, 0.06], {sides: 4, bark: 'log', v0: r() * 0.5, span: 0.25, ao0: 0.75, ao1: 0.75});
   }
-  if (far) {
-    return geometryOf(m);
-  }
-  // rope bands lashing every other log to the rails
-  for (const [x, rad] of bands) {
+  // rope bands round every other log, where the rails run
+  for (const [x, rad, z] of bands) {
     for (const y of [0.55, 1.3]) {
       const pts = [];
-      for (let k = 0; k <= 5; k++) {
-        const a = (k / 5) * TAU;
-        pts.push(v3(x + Math.cos(a) * (rad + 0.025), y + Math.sin(a * 2) * 0.02, -0.09 + Math.sin(a) * 0.27));
+      for (let k = 0; k <= 6; k++) {
+        const a = (k / 6) * TAU;
+        const out = (rad + 0.025) / Math.cos(Math.PI / 6);
+        pts.push(v3(x + Math.cos(a) * out, y + Math.sin(a) * 0.03, z + Math.sin(a) * out));
       }
-      ropeTube(m, pts, 0.04);
+      ribbon(m, pts, v3(0, 0.04, 0), 'rope', {center: v3(x, y, z), ao: [0.8, 0.8, 0, 1], sway: [0, 0], solid: true});
     }
   }
   return geometryOf(m);
-}
-
-/**
- * A sharpened log seen from far: one flat, pointed board facing out of the
- * palisade.
- * @param {!Object} m
- * @param {!THREE.Vector3} foot
- * @param {!THREE.Vector3} top Where the point starts.
- * @param {number} rad
- * @param {number} tip Length of the point.
- */
-function flatLog(m, foot, top, rad, tip) {
-  const [u0, v0, u1, v1] = barkUV('log');
-  const n = v3(0, 0.25, 1).normalize();
-  const vt = v0 + (v1 - v0) * 0.5;
-  const a = vert(m, foot.clone().add(v3(-rad, 0, 0)), n, u0, v0, 0.6, 0);
-  const b = vert(m, foot.clone().add(v3(rad, 0, 0)), n, u0 + (u1 - u0) * 0.5, v0, 0.6, 0);
-  const c = vert(m, top.clone().add(v3(rad, 0, 0)), n, u0 + (u1 - u0) * 0.5, vt, 1, 0);
-  const d = vert(m, top.clone().add(v3(-rad, 0, 0)), n, u0, vt, 1, 0);
-  const [w0, w1, w2, w3] = cellUV('wood');
-  const e = vert(m, top.clone().add(v3(-rad, 0, 0)), n, w0, w1, 1, 0);
-  const f = vert(m, top.clone().add(v3(rad, 0, 0)), n, w2, w1, 1, 0);
-  const g = vert(m, top.clone().add(v3(0, tip, 0)), n, (w0 + w2) / 2, w3, 1, 0);
-  m.idx.push(a, b, c, a, c, d, e, f, g);
-}
-
-/**
- * A rope along points: a thin tube with the rope picture.
- * @param {!Object} m
- * @param {!Array<!THREE.Vector3>} pts
- * @param {number} rad
- */
-function ropeTube(m, pts, rad) {
-  const [u0, v0, u1, v1] = cellUV('rope');
-  const start = m.pos.length / 3;
-  tube(m, pts, pts.map(() => rad), {sides: 3, reps: 1, bark: 'log', ao0: 0.8, ao1: 0.8});
-  // swap the bark coordinates for the rope picture
-  for (let i = start; i < m.pos.length / 3; i++) {
-    const k = i - start;
-    m.uv[i * 2] = u0 + (u1 - u0) * ((k % 4) / 3);
-    m.uv[i * 2 + 1] = v0 + (v1 - v0) * (Math.floor(k / 4) / (pts.length - 1));
-  }
 }
 
 // Every kind of plant. Plain data, read by shapeOf.
@@ -853,35 +767,34 @@ export const KINDS = [
 /**
  * Builds the shape of a kind of plant.
  * @param {string} kind
- * @param {boolean} far
  * @return {!THREE.BufferGeometry}
  */
-export function shapeOf(kind, far) {
+export function shapeOf(kind) {
   switch (kind) {
     case 'oak':
-      return broadleaf('leaf', 5, far);
+      return broadleaf('leaf', 5);
     case 'oak2':
-      return broadleaf('leaf', 9, far);
+      return broadleaf('leaf', 9);
     case 'lime':
-      return broadleaf('lime', 7, far, 1.25);
+      return broadleaf('lime', 7, 1.25);
     case 'autumn':
-      return broadleaf('autumn', 6, far);
+      return broadleaf('autumn', 6);
     case 'apple':
-      return broadleaf('bush', 15, far, 0.9);
+      return broadleaf('bush', 15, 0.9);
     case 'fir':
-      return fir(3, far);
+      return fir(3);
     case 'fir2':
-      return fir(4, far, 0.75);
+      return fir(4, 0.75);
     case 'steppe':
-      return steppe('steppe', 8, far);
+      return steppe('steppe', 8);
     case 'steppe2':
-      return steppe('steppe', 12, far);
+      return steppe('steppe', 12);
     case 'dead':
-      return dead(10, far);
+      return dead(10);
     case 'palm':
-      return palm(16, far);
+      return palm(16);
     case 'bramble':
-      return bramble(17, far);
+      return bramble(17);
     case 'bush':
       return bush('bush', 11);
     case 'shrub':
@@ -891,7 +804,7 @@ export function shapeOf(kind, far) {
     case 'stump':
       return stump(18);
     case 'log':
-      return fallen(19, far);
+      return fallen(19);
     case 'fern':
       return fern(13);
     case 'jungle':
@@ -909,7 +822,7 @@ export function shapeOf(kind, far) {
     case 'lily':
       return lily();
     case 'palisade':
-      return palisade(20, far);
+      return palisade(20);
   }
   throw new Error(`no plant ${kind}`);
 }
@@ -1148,14 +1061,32 @@ export function impostorShape() {
 }
 
 /**
+ * One upright card, a unit in size, that the shader turns to the camera.
+ * @return {!THREE.BufferGeometry}
+ */
+export function billboardShape() {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
+  // a normal, or three shades it flat; the shader sets its own
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+  geo.setAttribute('card', new THREE.Float32BufferAttribute([0, 0, 0, 0], 1));
+  geo.setIndex([0, 1, 2, 0, 2, 3]);
+  geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.3);
+  return geo;
+}
+
+/**
  * Sizes the far cards to their pictures in a vertex shader, points them at
  * the pictures, and folds away those within imp.y of the centre, where the
- * full plant stands, or beyond imp.z.
+ * full plant stands, or beyond imp.z. A billboard turns its one card to
+ * the camera, round the upright, and shows the front picture.
  * @param {!Object} shader
  * @param {!Object} bake
  * @param {!Object} centre
+ * @param {boolean} billboard
  */
-function cardVertex(shader, bake, centre) {
+function cardVertex(shader, bake, centre, billboard) {
   const n = bake.boxes.length;
   shader.uniforms.uBox = {value: bake.boxes.map(b => new THREE.Vector4(...b))};
   shader.uniforms.uTop = {value: bake.tops};
@@ -1167,7 +1098,7 @@ function cardVertex(shader, bake, centre) {
       `#include <common>
 attribute vec3 imp;
 attribute float card;
-attribute vec3 right;
+${billboard ? '' : 'attribute vec3 right;'}
 varying vec3 vRight;
 uniform vec4 uBox[${n}];
 uniform float uTop[${n}];
@@ -1175,10 +1106,20 @@ uniform vec2 uGrid;
 uniform vec2 uCentre;`
     )
     .replace(
+      '#include <beginnormal_vertex>',
+      billboard
+        ? `// towards the camera, in the plant's own frame
+vec3 eye = (inverse(modelMatrix * instanceMatrix) * vec4(cameraPosition, 1.0)).xyz;
+vec3 objectNormal = normalize(vec3(eye.x, 0.0, eye.z) + vec3(0.0, 0.0, 1e-4));
+vec3 right = vec3(objectNormal.z, 0.0, -objectNormal.x);`
+        : '#include <beginnormal_vertex>'
+    )
+    .replace(
       '#include <begin_vertex>',
       `int kind = int(imp.x + 0.5);
 vec4 box = uBox[kind];
 vec3 transformed = vec3(position.x * box.x, mix(box.z, box.w, card > 1.5 ? uTop[kind] : position.y), position.z * box.y);
+${billboard ? 'transformed = right * position.x * box.x + vec3(0.0, transformed.y, 0.0);' : ''}
 float tile = imp.x * ${VIEWS}.0 + card;
 vMapUv = (vec2(mod(tile, uGrid.x), floor(tile / uGrid.x)) + uv) / uGrid;
 vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
@@ -1197,13 +1138,14 @@ vRight = normalize(normalMatrix * (mat3(instanceMatrix) * right));
  * material for their shadows.
  * @param {!Object} bake From bakeImpostors.
  * @param {!Object} centre A uniform: where the full plants are centred.
+ * @param {boolean=} billboard For billboardShape instead of impostorShape.
  * @return {!Array<!THREE.Material>} The material and its shadow material.
  */
-export function impostorMaterials(bake, centre) {
+export function impostorMaterials(bake, centre, billboard = false) {
   // the tint comes per plant, the light is in the picture
   const mat = new THREE.MeshLambertMaterial({map: bake.color, alphaTest: 0.5, side: THREE.DoubleSide});
   mat.onBeforeCompile = shader => {
-    cardVertex(shader, bake, centre);
+    cardVertex(shader, bake, centre, billboard);
     shader.uniforms.uNormals = {value: bake.normal};
     shader.fragmentShader = softLight(shader.fragmentShader)
       .replace('#include <common>', '#include <common>\nuniform sampler2D uNormals;\nvarying vec3 vRight;')
@@ -1220,9 +1162,9 @@ vec3 normal = normalize(R * baked.x + cross(F, R) * baked.y + F * baked.z * face
 vec3 nonPerturbedNormal = normal;`
       );
   };
-  mat.customProgramCacheKey = () => 'plant-impostor';
+  mat.customProgramCacheKey = () => (billboard ? 'plant-billboard' : 'plant-impostor');
   const depth = new THREE.MeshDepthMaterial({depthPacking: THREE.RGBADepthPacking, map: bake.color, alphaTest: 0.5});
-  depth.onBeforeCompile = shader => cardVertex(shader, bake, centre);
-  depth.customProgramCacheKey = () => 'plant-impostor-depth';
+  depth.onBeforeCompile = shader => cardVertex(shader, bake, centre, billboard);
+  depth.customProgramCacheKey = () => (billboard ? 'plant-billboard-depth' : 'plant-impostor-depth');
   return [mat, depth];
 }

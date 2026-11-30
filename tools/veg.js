@@ -27,11 +27,24 @@ export async function view(name) {
   await wait(1500);
   const info = wow.renderer.info.render;
   const all = [info.triangles, info.calls];
-  window.plants.visible = false;
+  // triangles and draws of the plants of one material, by hiding them
+  const kids = window.plants.children;
+  const cost = async test => {
+    const vis = kids.map(m => m.visible);
+    kids.forEach(m => (m.visible = m.visible && !test(m)));
+    await wait(300);
+    const out = [all[0] - info.triangles, all[1] - info.calls];
+    kids.forEach((m, i) => (m.visible = vis[i]));
+    return out;
+  };
+  const key = m => m.material.customProgramCacheKey?.();
+  const veg = await cost(() => true);
+  const split = {};
+  for (const k of ['plant-near', 'plant-impostor', 'plant-billboard', 'plant-cover']) {
+    split[k.slice(6)] = await cost(m => key(m) === k);
+  }
   await wait(300);
-  const rest = [info.triangles, info.calls];
-  window.plants.visible = true;
   const {count} = await import('/tools/count.js');
   const built = count().parts.trees?.built;
-  return {name, built, vegTris: all[0] - rest[0], vegCalls: all[1] - rest[1], allTris: all[0], allCalls: all[1], ms: window.plantStats?.ms};
+  return {name, built, vegTris: veg[0], vegCalls: veg[1], split, allTris: all[0], allCalls: all[1], ms: window.plantStats?.ms};
 }

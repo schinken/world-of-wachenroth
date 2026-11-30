@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {bakeImpostors, impostorMaterials, impostorShape, plantMaterial, shapeOf} from './tree-shapes.js';
+import {bakeImpostors, billboardShape, impostorMaterials, impostorShape, plantMaterial, shapeOf} from './tree-shapes.js';
 import {H, hash, ISLAND, pip, PONDS, rng, W, cellKey, fileTrunk, groundAt, nearHouse} from './world.js';
 
 const TAU = Math.PI * 2;
@@ -476,7 +476,7 @@ function along(p, step, fn) {
 
 /**
  * Within this distance of the camera a plant stands as its full shape;
- * beyond it, as crossed cards with its picture.
+ * beyond it, as cards with its pictures.
  * @param {string} kind
  * @return {number}
  */
@@ -495,12 +495,12 @@ function ring(kind) {
 }
 
 /**
- * How far away the cards of a kind are drawn; 0 for kinds without cards,
- * which end at their ring.
+ * How far away the cards of a kind are drawn: 0 for kinds without cards,
+ * which end at their ring. Trees go on as billboards beyond.
  * @param {string} kind
  * @return {number}
  */
-function farReach(kind) {
+function cardReach(kind) {
   switch (kind) {
     case 'stump':
     case 'log':
@@ -508,18 +508,27 @@ function farReach(kind) {
     case 'bush':
     case 'shrub':
     case 'drybush':
-      return 320;
+      return 220;
     case 'palisade':
-      return 450;
+      return 320;
   }
-  return Infinity;
+  return 200;
+}
+
+/**
+ * Whether a kind goes on as a billboard beyond its cards, to the horizon.
+ * @param {string} kind
+ * @return {boolean}
+ */
+function lasts(kind) {
+  return cardReach(kind) > 0 && !['bush', 'shrub', 'drybush', 'palisade'].includes(kind);
 }
 
 // Plants are filed in cells of this size, to find those round the camera.
 const CELL = 32;
-// Cards stand in chunks of this size, so those out of view are skipped.
-const FAR_CHUNK = 400;
-// The full plants are refilled when the camera has moved this far.
+// Billboards stand in chunks of this size, so those out of view are skipped.
+const FAR_CHUNK = 600;
+// The plants round the camera are refilled when it has moved this far.
 const STEP = 6;
 
 const SHAPES = new Map();
@@ -544,7 +553,7 @@ function material(mode) {
  */
 function shape(kind) {
   if (!SHAPES.has(kind)) {
-    SHAPES.set(kind, shapeOf(kind, false));
+    SHAPES.set(kind, shapeOf(kind));
   }
   return SHAPES.get(kind);
 }
@@ -573,14 +582,18 @@ function placements(list, o = new THREE.Vector3()) {
 }
 
 /**
- * The full plants of one kind: one mesh, refilled with those round the
- * camera.
+ * Plants round the camera in one mesh, refilled with those in a ring round
+ * it: from lo to hi, per plant.
  * @param {!THREE.Group} group
- * @param {string} kind
+ * @param {!THREE.BufferGeometry} geo
+ * @param {!THREE.Material} mat
  * @param {!Array<!Array<number>>} list
+ * @param {!Float32Array} lo
+ * @param {!Float32Array} hi
+ * @param {?Float32Array=} imp Kind and fold distances per plant, for cards.
  * @return {!Object}
  */
-function nearSet(group, kind, list) {
+function ringSet(group, geo, mat, list, lo, hi, imp = null) {
   const {mats, cols} = placements(list);
   const cells = new Map();
   list.forEach(([x, y], i) => {
@@ -588,90 +601,108 @@ function nearSet(group, kind, list) {
     cells.has(k) || cells.set(k, []);
     cells.get(k).push(i);
   });
-  const mesh = new THREE.InstancedMesh(shape(kind), material('near'), list.length);
+  const mesh = new THREE.InstancedMesh(geo, mat, list.length);
   mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3);
+  if (imp) {
+    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(imp.length), 3));
+  }
   mesh.frustumCulled = false;
   mesh.castShadow = true;
   mesh.count = 0;
   mesh.visible = false;
   group.add(mesh);
-  return {mesh, list, mats, cols, cells, ring: ring(kind)};
+  return {mesh, list, mats, cols, imp, cells, lo, hi, reach: hi.reduce((a, b) => Math.max(a, b), 0)};
 }
 
 /**
- * Fills a set of full plants with those within its ring of a point.
- * @param {!Object} set From nearSet.
+ * Refills a ring set with the plants in its ring round a point.
+ * @param {!Object} set From ringSet.
  * @param {number} cx
  * @param {number} cy
  */
-function refillNear(set, cx, cy) {
-  const {mesh, list, mats, cols, cells} = set;
-  const r = set.ring;
+function refill(set, cx, cy) {
+  const {mesh, list, mats, cols, imp, cells, lo, hi, reach} = set;
   const m = mesh.instanceMatrix.array;
   const c = mesh.instanceColor.array;
+  const attrs = [mesh.instanceMatrix, mesh.instanceColor];
+  const im = imp && mesh.geometry.attributes.imp;
+  if (im) {
+    attrs.push(im);
+  }
   let n = 0;
-  for (let j = Math.floor((cy - r) / CELL); j <= Math.floor((cy + r) / CELL); j++) {
-    for (let i = Math.floor((cx - r) / CELL); i <= Math.floor((cx + r) / CELL); i++) {
+  for (let j = Math.floor((cy - reach) / CELL); j <= Math.floor((cy + reach) / CELL); j++) {
+    for (let i = Math.floor((cx - reach) / CELL); i <= Math.floor((cx + reach) / CELL); i++) {
       for (const k of cells.get(cellKey(i, j)) || []) {
-        if ((list[k][0] - cx) ** 2 + (list[k][1] - cy) ** 2 >= r * r) {
+        const d = Math.hypot(list[k][0] - cx, list[k][1] - cy);
+        if (d < lo[k] || d >= hi[k]) {
           continue;
         }
         m.set(mats.subarray(k * 16, k * 16 + 16), n * 16);
         c.set(cols.subarray(k * 3, k * 3 + 3), n * 3);
+        if (im) {
+          im.array.set(imp.subarray(k * 3, k * 3 + 3), n * 3);
+        }
         n++;
       }
     }
   }
   mesh.count = n;
   mesh.visible = n > 0;
-  mesh.instanceMatrix.clearUpdateRanges();
-  mesh.instanceMatrix.addUpdateRange(0, n * 16);
-  mesh.instanceMatrix.needsUpdate = true;
-  mesh.instanceColor.clearUpdateRanges();
-  mesh.instanceColor.addUpdateRange(0, n * 3);
-  mesh.instanceColor.needsUpdate = true;
+  for (const a of attrs) {
+    a.clearUpdateRanges();
+    a.addUpdateRange(0, n * a.itemSize);
+    a.needsUpdate = true;
+  }
 }
 
 /**
- * The far plants: crossed cards with baked pictures, every kind together
- * in big chunks, so the whole map takes a handful of draws.
+ * The plants of every kind, in rings round the camera: full shapes near,
+ * cards with baked pictures beyond, and trees as billboards to the horizon,
+ * which stand still in big chunks.
  * @param {!THREE.Group} group
  * @param {!Map<string, !Array<!Array<number>>>} beds
- * @param {!Object} centre The uniform where the full plants are centred.
+ * @param {!Object} centre The uniform where the rings are centred.
+ * @return {!Array<!Object>} The ring sets, to refill.
  */
-function farCards(group, beds, centre) {
-  const kinds = [...beds.keys()].filter(kind => farReach(kind) > 0);
+function rings(group, beds, centre) {
+  const sets = [];
+  for (const [kind, list] of beds) {
+    const lo = new Float32Array(list.length);
+    sets.push(ringSet(group, shape(kind), material('near'), list, lo, lo.map(() => ring(kind))));
+  }
+  const kinds = [...beds.keys()].filter(kind => cardReach(kind) > 0);
   const t0 = performance.now();
   const bake = bakeImpostors(kinds, shape);
   window.bakeMs = Math.round(performance.now() - t0);
+  // the cards, all kinds in one ring
+  const all = kinds.flatMap((kind, k) => beds.get(kind).map(it => [it, k, kind]));
   const [mat, depth] = impostorMaterials(bake, centre);
-  const all = [];
-  kinds.forEach((kind, k) => {
-    for (const it of beds.get(kind)) {
-      all.push([it, k, ring(kind), farReach(kind)]);
-    }
-  });
+  const imp = new Float32Array(all.flatMap(([, k]) => [k, 0, 1e6]));
+  const set = ringSet(group, impostorShape(), mat, all.map(a => a[0]), new Float32Array(all.map(a => ring(a[2]))), new Float32Array(all.map(a => cardReach(a[2]))), imp);
+  set.mesh.customDepthMaterial = depth;
+  sets.push(set);
+  // the billboards, folded away within the cards' reach
+  const [board] = impostorMaterials(bake, centre, true);
+  const far = all.filter(a => lasts(a[2]));
   const chunks = new Map();
-  for (const a of all) {
+  for (const a of far) {
     const key = cellKey(Math.floor(a[0][0] / FAR_CHUNK), Math.floor(a[0][1] / FAR_CHUNK));
     chunks.has(key) || chunks.set(key, []);
     chunks.get(key).push(a);
   }
-  const base = impostorShape();
   for (const items of chunks.values()) {
     const o = centreOf(items[0][0], FAR_CHUNK);
     const {mats, cols} = placements(items.map(a => a[0]), o);
-    const geo = base.clone();
-    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, near, far]) => [k, near, far === Infinity ? 1e6 : far])), 3));
-    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
+    const geo = billboardShape();
+    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, kind]) => [k, cardReach(kind), 1e6])), 3));
+    const mesh = new THREE.InstancedMesh(geo, board, items.length);
     mesh.instanceMatrix.array.set(mats);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(cols, 3);
     mesh.position.copy(o);
     mesh.computeBoundingSphere();
-    mesh.castShadow = true;
-    mesh.customDepthMaterial = depth;
     group.add(mesh);
   }
+  return sets;
 }
 
 /**
@@ -773,7 +804,7 @@ function cover(group) {
   const reach = Math.ceil(COVER / COVER_STEP);
   const max = (2 * reach + 1) ** 2;
   const meshes = COVER_KINDS.map(kind => {
-    const mesh = new THREE.InstancedMesh(shapeOf(kind, false), material('cover'), max);
+    const mesh = new THREE.InstancedMesh(shapeOf(kind), material('cover'), max);
     mesh.frustumCulled = false;
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
     mesh.count = 0;
@@ -841,13 +872,11 @@ export function build(scene) {
   fences(beds);
   const group = new THREE.Group();
   const stats = {};
-  const sets = [];
   for (const [kind, list] of beds) {
-    sets.push(nearSet(group, kind, list));
     stats[kind] = [list.length, shape(kind).index.count / 3];
   }
   const centre = {value: new THREE.Vector2(1e9, 1e9)};
-  farCards(group, beds, centre);
+  const sets = rings(group, beds, centre);
   const refillCover = cover(group);
   scene.add(group);
   let [lx, ly] = [Infinity, Infinity];
@@ -861,7 +890,7 @@ export function build(scene) {
     [lx, ly] = [x, z];
     centre.value.set(x, z);
     for (const set of sets) {
-      refillNear(set, x, z);
+      refill(set, x, z);
     }
     refillCover(x, z);
   };
