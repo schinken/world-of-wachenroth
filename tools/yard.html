@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Röckelein's yards: the land, the houses, the village landmarks, the yard dressing and the machines, with a free camera: look(x, y, yaw, pitch, dist, hero) -->
+<meta charset="utf-8" />
+<script type="importmap">
+  {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+</script>
+<style>body{margin:0;overflow:hidden}canvas{display:block}</style>
+<script type="module">
+  import * as THREE from 'three';
+  import * as world from '../src/world.js';
+  import * as houses from '../src/houses.js';
+  import * as village from '../src/landmark-village.js';
+  import * as yard from '../src/works-yard.js';
+  import * as vehicles from '../src/vehicles.js';
+  const renderer = new THREE.WebGLRenderer({antialias: true});
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  document.body.append(renderer.domElement);
+  const scene = new THREE.Scene();
+  const HAZE = new THREE.Color('#aab6cc');
+  scene.fog = new THREE.Fog(HAZE, 200, 1500);
+  scene.background = HAZE;
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 2100);
+  scene.add(new THREE.HemisphereLight('#cfdcff', '#7a5a3a', 1.25));
+  const sun = new THREE.DirectionalLight('#ffd8a0', 3.0);
+  const SUN = world.SUN.clone().multiplyScalar(220);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, {left: -90, right: 90, top: 90, bottom: -90, near: 10, far: 500});
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.05;
+  sun.shadow.intensity = 0.7;
+  scene.add(sun, sun.target);
+  window.wow = {camera};
+  world.build(scene);
+  village.claim();
+  houses.build(scene);
+  village.build(scene);
+  const before = scene.children.length;
+  yard.build(scene);
+  const mine = scene.children.slice(before);
+  vehicles.build(scene);
+  let t = 0;
+  window.look = (x, y, yaw = 0, pitch = 0.3, dist = 16, hero) => {
+    const head = new THREE.Vector3(x, world.groundAt(x, y) + 2.2, y);
+    const back = Math.cos(pitch) * dist;
+    camera.position.set(head.x - Math.sin(yaw) * back, head.y + Math.sin(pitch) * dist, head.z - Math.cos(yaw) * back);
+    camera.lookAt(head);
+    camera.updateMatrixWorld();
+    t += 0.7;
+    world.update(0.7);
+    yard.update(0.7);
+    vehicles.update(0.016);
+    sun.target.position.copy(head);
+    sun.position.copy(head).add(SUN);
+    houses.update(...(hero || [x, y]));
+    village.update(...(hero || [x, y]));
+    renderer.render(scene, camera);
+    // what the yard added: the frame drawn with and without it
+    const all = {calls: renderer.info.render.calls, triangles: renderer.info.render.triangles};
+    mine.forEach(o => (o.visible = false));
+    renderer.render(scene, camera);
+    const own = {calls: all.calls - renderer.info.render.calls, triangles: all.triangles - renderer.info.render.triangles};
+    mine.forEach(o => (o.visible = true));
+    renderer.render(scene, camera);
+    return {all, yard: own};
+  };
+  window.look(1440, 1160);
+  window.scene = scene;
+  window.renderer = renderer;
+</script>
