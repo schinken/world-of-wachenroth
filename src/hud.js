@@ -326,14 +326,14 @@ const mg = mini.getContext('2d');
 let drawn = '';
 /**
  * The round map in the corner: the painted ground around you, north up,
- * with quest givers and your arrow.
+ * with quest givers, the other players and your arrow.
  * @param {number} x
  * @param {number} y
  * @param {number} face Your heading, in the scene's turn.
  * @param {!Array<{x: number, y: number, mark: string}>} pins
  */
 export function minimap(x, y, face, pins) {
-  const key = `${x.toFixed(1)} ${y.toFixed(1)} ${face.toFixed(2)} ${pins.map(p => p.mark).join()}`;
+  const key = `${x.toFixed(1)} ${y.toFixed(1)} ${face.toFixed(2)} ${pins.map(p => `${p.mark}${p.x.toFixed(0)},${p.y.toFixed(0)}`).join()}`;
   if (key === drawn) {
     return;
   }
@@ -358,8 +358,9 @@ export function minimap(x, y, face, pins) {
     }
     mg.lineWidth = 3;
     mg.strokeStyle = '#000';
-    mg.fillStyle = p.mark === 'busy' ? '#b0b0b0' : p.mark ? '#ffd200' : '#7fdc4a';
-    const sign = p.mark === 'take' ? '!' : p.mark ? '?' : '•';
+    const player = p.mark === 'player';
+    mg.fillStyle = player ? '#6ab8ff' : p.mark === 'busy' ? '#b0b0b0' : p.mark ? '#ffd200' : '#7fdc4a';
+    const sign = p.mark === 'take' ? '!' : p.mark && !player ? '?' : '•';
     mg.strokeText(sign, px, py);
     mg.fillText(sign, px, py);
   }

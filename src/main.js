@@ -1444,7 +1444,7 @@ function drawHud(now) {
     me.x,
     me.y,
     me.face,
-    npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(log, n.id)}))
+    [...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(log, n.id)})), ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'}))]
   );
 }
 

@@ -133,6 +133,23 @@ assert.ok(await a.evaluate(() => [...wow.net.players.values()].some(p => p.name 
 assert.ok(await a.evaluate(() => wow.mobs.every(m => m.id)) , 'online beasts are the server\'s');
 console.log('ok: both see each other');
 
+// Berta is a blue dot on Arni's minimap, 40 m west of his arrow
+await jump(b, boar.x - 38, boar.y);
+await wait(800);
+const dot = await a.evaluate(() => {
+  const c = document.querySelector('#minimap canvas');
+  const px = c.getContext('2d').getImageData(c.width / 2 - (40 * c.width) / 260 - 6, c.height / 2 - 6, 12, 12).data;
+  let n = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    n += Math.abs(px[i] - 0x6a) + Math.abs(px[i + 1] - 0xb8) + Math.abs(px[i + 2] - 0xff) < 40;
+  }
+  return n;
+});
+assert.ok(dot >= 4, `Berta shows on Arni's minimap (${dot} blue pixels)`);
+await jump(b, boar.x - 2, boar.y);
+await wait(800);
+console.log('ok: the other player is on the minimap');
+
 // chat
 await a.keyboard.press('Enter');
 await a.keyboard.type('Servus Berta');
