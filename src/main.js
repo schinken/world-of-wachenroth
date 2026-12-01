@@ -1991,7 +1991,7 @@ function start(fresh) {
   refresh();
   save();
   music.start();
-  hud.volumePanel(volume.get, volume.set);
+  hud.volumePanel(volume.slider, volume.set);
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
   if (!s) {

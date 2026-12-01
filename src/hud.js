@@ -412,15 +412,15 @@ export function roster(guild) {
 }
 
 /**
- * The speaker button by the minimap opens sliders for music, the world
- * around and the effects. Neither keeps the keyboard, so Space still jumps.
- * @param {function(string): number} get Level 0..1 of a kind.
+ * The speaker button by the minimap opens sliders for everything, music,
+ * the world around and the effects. Neither keeps the keyboard, so Space still jumps.
+ * @param {function(string): number} get Where a kind's slider stands, 0..1.
  * @param {function(string, number)} set
  */
 export function volumePanel(get, set) {
   const panel = $('volume');
   const button = $('music');
-  const icon = () => (button.textContent = ['music', 'ambient', 'sfx'].some(k => get(k) > 0) ? '🔊' : '🔇');
+  const icon = () => (button.textContent = get('all') > 0 && ['music', 'ambient', 'sfx'].some(k => get(k) > 0) ? '🔊' : '🔇');
   for (const input of panel.querySelectorAll('input')) {
     input.value = Math.round(get(input.dataset.kind) * 100);
     input.addEventListener('input', () => {

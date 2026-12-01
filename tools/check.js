@@ -100,3 +100,15 @@ assert.equal(surface({}), 'grass');
 assert.ok(ambientSound('wolf-howl') && ambientSound('crow') && !ambientSound('hit') && !ambientSound('wolf-bite'));
 assert.equal(new Set(SOUNDS).size, SOUNDS.length);
 console.log('sfx ok');
+
+// the volume: the slider for all scales every kind and tells the listeners
+const volume = await import('../src/volume.js');
+const heard = [];
+volume.listen((kind, v) => heard.push([kind, v]));
+volume.set('all', 0.5);
+assert.equal(volume.get('music'), 0.175);
+assert.equal(volume.slider('music'), 0.35, 'its own slider stays where it was');
+assert.deepEqual(heard, [['music', 0.175], ['ambient', 0.25], ['sfx', 0.3]]);
+volume.set('sfx', 1);
+assert.deepEqual(heard.at(-1), ['sfx', 0.5]);
+console.log('volume ok');
