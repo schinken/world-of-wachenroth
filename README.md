@@ -52,6 +52,8 @@ To grind: bucks in the fields north of the village (levels 4–6), south of it
 (7–9) and far in the west (10–13). Every beast is back 25 s after it fell.
 
 The light follows your clock: day, dusk, a night with moon and stars, dawn.
+By night the lanterns and fires shine on the ground and the machines' lamps
+ahead of them.
 `?hour=22.5` in the address shows another hour. The minimap shows the things
 a quest wants as yellow dots.
 

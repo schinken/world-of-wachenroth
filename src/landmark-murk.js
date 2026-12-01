@@ -36,7 +36,7 @@ import {GLOW, WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, tintedMat
 import {POIat} from './houses.js';
 import {FRAME, TEAL, paintMurk} from './murk-paint.js';
 import {at, bar, flat, frame, local, mapAt, outline, vary, wall} from './village-kit.js';
-import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from './world.js';
+import {fileDoor, fileHouse, fileTrunk, groundAt, lampAt, pip, rng} from './world.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['murk', 'fuel', 'carwash'];
@@ -458,6 +458,7 @@ function lampPost(s, u, v) {
   lantern(s.detail, [head[0], head[1] - 0.55, head[2]], 1.2);
   spike(s.detail, [p[0], p[1] + 5.6, p[2]], [0, 1, 0], 0.4, 0.12, 'brass');
   fileTrunk(...M(u, v), 0.2);
+  lampAt(...M(u, v), '#ffb850', 12);
 }
 
 /**

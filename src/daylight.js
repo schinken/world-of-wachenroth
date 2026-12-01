@@ -1,9 +1,9 @@
 // The light by the clock: where the sun or the moon stands and what colours
 // the hour has. No three.js in here, so tools/check.js can run it.
 
-const NIGHT = {sun: '#9fb4f0', sunPower: 1.5, sky: '#7088c8', ground: '#3a4264', skyPower: 1.5, haze: '#263458', top: '#070b1e', glow: '#27375c', disc: '#cfd8f0', stars: 1, shade: 0.3};
-const DAY = {sun: '#ffd8a0', sunPower: 3.0, sky: '#cfdcff', ground: '#7a5a3a', skyPower: 1.25, haze: '#aab6cc', top: '#2a63b8', glow: '#f0cf96', disc: '#fff0c8', stars: 0, shade: 1};
-const DAWN = {sun: '#ff9c60', sunPower: 1.6, sky: '#b0a8c8', ground: '#6a4a3a', skyPower: 1.35, haze: '#c9a9a4', top: '#3c5a9c', glow: '#ffb478', disc: '#ffd0a0', stars: 0, shade: 0.75};
+const NIGHT = {sun: '#9fb4f0', sunPower: 1.5, sky: '#7088c8', ground: '#3a4264', skyPower: 1.5, haze: '#263458', top: '#070b1e', glow: '#27375c', disc: '#cfd8f0', stars: 1, shade: 0.3, lamps: 1};
+const DAY = {sun: '#ffd8a0', sunPower: 3.0, sky: '#cfdcff', ground: '#7a5a3a', skyPower: 1.25, haze: '#aab6cc', top: '#2a63b8', glow: '#f0cf96', disc: '#fff0c8', stars: 0, shade: 1, lamps: 0};
+const DAWN = {sun: '#ff9c60', sunPower: 1.6, sky: '#b0a8c8', ground: '#6a4a3a', skyPower: 1.35, haze: '#c9a9a4', top: '#3c5a9c', glow: '#ffb478', disc: '#ffd0a0', stars: 0, shade: 0.75, lamps: 0.6};
 const DUSK = {...DAWN, sun: '#ff8a50', haze: '#c49a94', top: '#34467e', glow: '#ff9a5c', disc: '#ffc090'};
 
 // The hours at which the light is exactly one of the above; in between it blends.

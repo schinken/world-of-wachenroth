@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {MAP} from '../map.js';
 import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
-import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, pip, rng} from './world.js';
+import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, lampAt, pip, rng} from './world.js';
 import {NPCS} from './quests.js';
 import {VILLAGE_CLUTTER, VILLAGE_KINDS, dress, villageProp} from './prop-village.js';
 
@@ -2401,6 +2401,11 @@ function place(name, v, x, y, turn = 0, s = 1, z = null, tilt = 0) {
   }
   if (t.f.pos.length) {
     putFire(FIRES, t.f, m);
+    lampAt(x, y, '#ff8a3a', 8);
+  }
+  if (name === 'streetLamp' || name === 'lanternPost') {
+    // the cemetery's lamps burn purple
+    lampAt(x, y, name === 'lanternPost' && v === 2 ? '#a060e0' : '#ffc060');
   }
   if (name === 'campfire') {
     SMOKE.push([x, m.elements[13] + 1.2, y]);

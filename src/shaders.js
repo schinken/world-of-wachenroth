@@ -65,7 +65,8 @@ export const TERRAIN_VERTEX = /* glsl */ `
 // Ground: added to the Lambert material's fragment shader before main().
 export const GROUND_PARS = /* glsl */ `
 uniform sampler2D tGrass, tDirt, tRockTop, tRockSide, tCrop, tForest, tRed, tNoise, tCobble;
-uniform sampler2D tSplatA, tSplatB, tTint;
+uniform sampler2D tSplatA, tSplatB, tTint, tLamps;
+uniform float lamplight;
 uniform vec2 mapSize;
 // the middle of the village: its yards are paved
 uniform vec2 centre;
@@ -336,6 +337,8 @@ export const GROUND_MAIN = /* glsl */ `
   col *= 0.86 + 0.28 * n1.z;
   // hollows darker and cooler, crests lighter and warmer
   col *= mix(vec3(1.0), hol < 0.0 ? vec3(0.78, 0.8, 0.9) : vec3(1.1, 1.06, 0.98), abs(hol));
+  // pools of light under the lanterns, by night
+  totalEmissiveRadiance += col * texture2D(tLamps, suv).rgb * lamplight * inMap * 1.6;
   diffuseColor.rgb = col;
 }
 `;

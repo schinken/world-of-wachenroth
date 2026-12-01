@@ -102,6 +102,7 @@ function light() {
   blend(world.HOUR.glow, 'glow');
   world.HOUR.stars.value = mix('stars');
   world.HOUR.shade.setScalar(mix('shade'));
+  world.HOUR.lamps.value = mix('lamps');
 }
 light();
 // ponytail: once a minute, so the shadows jump a little; every frame they

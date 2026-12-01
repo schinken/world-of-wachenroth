@@ -106,9 +106,10 @@ function makeBatch(names) {
  * Gives every machine its instances.
  */
 function addInstances() {
-  for (const v of VEHICLES) {
+  for (const [i, v] of VEHICLES.entries()) {
     v.body = BATCH.addInstance(GEOS.get(v.name)[0]);
     v.ids = v.m.parts.map(p => BATCH.addInstance(GEOS.get(p.key)[0]));
+    v.beam = i;
     pose(v);
   }
 }
@@ -184,6 +185,12 @@ function pose(v) {
   vTmp.set(v.x, (hf + hb + hr + hl) / 4 + chug, v.y);
   mBody.compose(vTmp, qTmp, ONE);
   BATCH.setMatrixAt(v.body, mBody);
+  if (beams) {
+    // lit while the fire burns: driving, ridden or kept warm
+    const lit = (v.route || v.warm) && v.m.stacks.length ? 1 : 0;
+    beams.setMatrixAt(v.beam, mPart.copy(mBody).multiply(mTmp.makeTranslation(v.m.len / 2 - 0.4 + BEAM / 2, 0.15, 0)).scale(vTmp.setScalar(lit)));
+    beams.instanceMatrix.needsUpdate = true;
+  }
   v.m.parts.forEach((p, i) => {
     const spin = p.spin === 'road' ? v.dist * p.rate : clock * p.rate;
     mPart.copy(mBody).multiply(mTmp.makeTranslation(p.at[0], p.at[1], p.at[2]));
@@ -197,6 +204,39 @@ function pose(v) {
     mPart.multiply(mTmp.makeRotationZ(spin));
     BATCH.setMatrixAt(v.ids[i], mPart);
   });
+}
+
+// ---------------------------------------------------------- head lights
+
+// How far a machine's lamps shine ahead, in metres.
+const BEAM = 9;
+let beams = null;
+
+/**
+ * The light of every machine's head lamps: a faint pool on the ground
+ * ahead of it, seen by night.
+ * ponytail: a flat picture that tilts with the machine, so it cuts into
+ * steep ground and shows through a wall the machine noses up to.
+ * @return {!THREE.InstancedMesh}
+ */
+function beamMesh() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d');
+  // half an oval: brightest at the lamps (left), dark at the other edges
+  g.fillRect(0, 0, 64, 64);
+  g.scale(2, 1);
+  const glow = g.createRadialGradient(0, 32, 0, 0, 32, 31);
+  glow.addColorStop(0, '#fff');
+  glow.addColorStop(1, '#000');
+  g.fillStyle = glow;
+  g.fillRect(0, 0, 32, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({map: tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false});
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(BEAM, BEAM * 0.6).rotateX(-Math.PI / 2), mat, VEHICLES.length);
+  mesh.frustumCulled = false;
+  return mesh;
 }
 
 // ------------------------------------------------------------- parking
@@ -1100,9 +1140,10 @@ export function build(scene) {
   populate();
   STATS.placeMs = Math.round(performance.now() - t0);
   makeBatch([...new Set(VEHICLES.map(v => v.name))]);
+  beams = beamMesh();
   addInstances();
   smoke = smokeMesh();
-  scene.add(BATCH, smoke);
+  scene.add(BATCH, smoke, beams);
   STATS.ms = Math.round(performance.now() - t0);
   STATS.count = VEHICLES.length;
 }
@@ -1120,6 +1161,10 @@ export function update(dt) {
   }
   dt = Math.min(dt, 0.1);
   clock += dt;
+  if (beams) {
+    beams.visible = HOUR.lamps.value > 0;
+    beams.material.color.setRGB(1, 0.8, 0.5).multiplyScalar(0.25 * HOUR.lamps.value);
+  }
   for (const v of VEHICLES) {
     if (v.route) {
       step(v, dt);
