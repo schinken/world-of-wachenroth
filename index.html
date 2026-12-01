@@ -274,6 +274,15 @@
         border: 4px solid var(--gold-dark);
         box-shadow: 0 0 0 2px #000, 0 4px 12px rgba(0, 0, 0, 0.6);
       }
+      /* the big map (key M) lies over the tracker */
+      #minimap.big {
+        z-index: 6;
+      }
+      #minimap.big canvas {
+        width: min(520px, 70vh);
+        height: min(520px, 70vh);
+        border-radius: 10px;
+      }
 
       /* quest tracker */
       #tracker {
@@ -702,7 +711,7 @@
       </div>
       <div class="keys">
         WASD laufen · Shift: sprinten · Maus ziehen: Kamera · Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln ·
-        1 2 3 Fähigkeiten · Tab: nächstes Ziel · F: reden/sammeln/einsteigen · G: Gilde · Leertaste: springen<span
+        1 2 3 Fähigkeiten · Tab: nächstes Ziel · F: reden/sammeln/einsteigen · M: Karte · G: Gilde · Leertaste: springen<span
           id="chatKey"
           hidden
         >

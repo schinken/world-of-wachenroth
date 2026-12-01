@@ -324,6 +324,19 @@ export function dead(show) {
 const mini = $('minimap').querySelector('canvas');
 const mg = mini.getContext('2d');
 let drawn = '';
+// How many metres the map shows across.
+let span = 260;
+
+/**
+ * Switches between the round map in the corner and a big one that shows
+ * more of the land.
+ */
+export function bigMap() {
+  const big = $('minimap').classList.toggle('big');
+  mini.width = mini.height = big ? 520 : 170;
+  span = big ? 1200 : 260;
+  drawn = '';
+}
 /**
  * The round map in the corner: the painted ground around you, north up,
  * with quest givers, the things a quest wants, the other players and your
@@ -341,9 +354,11 @@ export function minimap(x, y, face, pins) {
   }
   drawn = key;
   const size = mini.width;
-  const span = 260; // metres across
   const [gx, gy] = onGround(x, y);
   const s = span * PX;
+  // past the edge of the land there is nothing to draw
+  mg.fillStyle = '#241a12';
+  mg.fillRect(0, 0, size, size);
   mg.drawImage(ground, gx - s / 2, gy - s / 2, s, s, 0, 0, size, size);
   const k = size / span;
   mg.font = 'bold 18px Georgia, serif';

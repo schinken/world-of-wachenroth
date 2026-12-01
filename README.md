@@ -33,6 +33,7 @@ three.js into `_site/`, which GitHub Pages serves after every push to master.
 | 1 / 2 / 3        | attack, heavy blow, bandage           |
 | Tab              | nearest enemy                         |
 | F                | talk, gather, get into or off a parked machine |
+| M                | big map, and back                     |
 | Space            | jump                                  |
 
 The game saves itself in the browser.

@@ -704,6 +704,9 @@ addEventListener('keydown', e => {
     case 'KeyG':
       hud.roster(inGuild() ? Q.GUILD : null);
       break;
+    case 'KeyM':
+      hud.bigMap();
+      break;
     case 'KeyF':
       interactNearest();
       break;
