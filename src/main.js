@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {animate, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as ambient from './ambient.js';
+import * as daylight from './daylight.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -44,14 +45,21 @@ const scene = new THREE.Scene();
 const HAZE = new THREE.Color('#aab6cc');
 // far enough to see the mountains all round the valley, blue in the haze
 scene.fog = new THREE.Fog(HAZE, 200, 1500);
+// the fog keeps a copy: share the one colour, so light() changes all at once
+scene.fog.color = HAZE;
 scene.background = HAZE;
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2100);
 const sky = world.sky(HAZE);
 scene.add(sky);
-scene.add(new THREE.HemisphereLight('#cfdcff', '#7a5a3a', 1.25));
-const sun = new THREE.DirectionalLight('#ffd8a0', 3.0);
-// late afternoon, from the south-west
-const SUN = world.SUN.clone().multiplyScalar(220);
+const hemi = new THREE.HemisphereLight();
+scene.add(hemi);
+// the sun, by night the moon
+const sun = new THREE.DirectionalLight();
+// From the shadows to the light, and the light's own axes across the shadow
+// map (as its camera's lookAt makes them).
+const SUN = new THREE.Vector3();
+const SUN_X = new THREE.Vector3();
+const SUN_Y = new THREE.Vector3();
 sun.castShadow = true;
 // The shadows cover a square this many metres either side of a point a little
 // ahead of the hero, where the camera looks.
@@ -65,6 +73,40 @@ sun.shadow.normalBias = 0.05;
 sun.shadow.intensity = 0.7;
 sun.shadow.radius = 4;
 scene.add(sun, sun.target);
+
+const UP = new THREE.Vector3(0, 1, 0);
+const TINT = new THREE.Color();
+/**
+ * Lights the land for the hour on the player's clock (or ?hour=22.5).
+ */
+function light() {
+  const now = new Date();
+  const asked = parseFloat(new URLSearchParams(location.search).get('hour'));
+  const l = daylight.at(Number.isNaN(asked) ? now.getHours() + now.getMinutes() / 60 : clamp(asked, 0, 24));
+  const blend = (colour, key) => colour.set(l.from[key]).lerp(TINT.set(l.to[key]), l.mix);
+  const mix = key => l.from[key] + (l.to[key] - l.from[key]) * l.mix;
+  world.SUN.set(l.dir[0], l.dir[1], l.dir[2]);
+  // never quite level, or the shadows would run to the end of the world
+  SUN.set(l.dir[0], Math.max(l.dir[1], 0.2), l.dir[2]).normalize();
+  SUN_X.crossVectors(UP, SUN).normalize();
+  SUN_Y.crossVectors(SUN, SUN_X).normalize();
+  SUN.multiplyScalar(220);
+  blend(sun.color, 'sun');
+  sun.intensity = mix('sunPower') * l.power;
+  blend(hemi.color, 'sky');
+  blend(hemi.groundColor, 'ground');
+  hemi.intensity = mix('skyPower');
+  blend(HAZE, 'haze');
+  blend(world.HOUR.disc, 'disc');
+  blend(world.HOUR.top, 'top');
+  blend(world.HOUR.glow, 'glow');
+  world.HOUR.stars.value = mix('stars');
+  world.HOUR.shade.setScalar(mix('shade'));
+}
+light();
+// ponytail: once a minute, so the shadows jump a little; every frame they
+// would crawl, as aimShadows() snaps them to texels along the sun's axes
+setInterval(light, 60000);
 homes.claim();
 village.claim();
 murk.claim();
@@ -181,6 +223,10 @@ const DENS = [
   {kind: 'keiler', x: 2040, y: 1070, r: 4, n: 1},
   // the kindergarten's garden
   {kind: 'maggot', x: 1433, y: 778, r: 8, n: 10},
+  // bucks in the crops, to grind on: the farther out, the stronger
+  {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
+  {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
+  {kind: 'buck', x: 300, y: 720, r: 100, n: 8, levels: [10, 13]},
 ];
 
 /**
@@ -196,6 +242,8 @@ function beastName(kind) {
       return 'Der Alte Keiler';
     case 'maggot':
       return 'Madenwurm';
+    case 'buck':
+      return 'Rehbock';
     default:
       return 'Wildschwein';
   }
@@ -223,10 +271,6 @@ function beastStats(kind, level) {
     respawn: elite ? 60 : 25,
     size: elite ? 1.6 : 0.8,
     elite,
-  // bucks in the crops, to grind on: the farther out, the stronger
-  {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
-  {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
-  {kind: 'buck', x: 300, y: 720, r: 100, n: 8, levels: [10, 13]},
   };
 }
 
@@ -242,8 +286,6 @@ function inDen(den) {
     const x = den.x + Math.cos(a) * d;
     const y = den.y + Math.sin(a) * d;
     if (!world.blocked(x, y, 1)) {
-    case 'buck':
-      return 'Rehbock';
       return [x, y];
     }
   }
@@ -272,6 +314,17 @@ function spawn(m) {
  */
 function label(m) {
   m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
+}
+
+/**
+ * A buck: the deer of the woods, a head taller.
+ * @return {!Object}
+ */
+function makeBuck() {
+  const model = makeCritter('deer');
+  model.root.scale.setScalar(1.2);
+  model.height *= 1.2;
+  return model;
 }
 
 /**
@@ -316,17 +369,6 @@ const ITEM_DENS = [
  * @return {!THREE.Group}
  */
 function sheaf() {
-/**
- * A buck: the deer of the woods, a head taller.
- * @return {!Object}
- */
-function makeBuck() {
-  const model = makeCritter('deer');
-  model.root.scale.setScalar(1.2);
-  model.height *= 1.2;
-  return model;
-}
-
   const g = new THREE.Group();
   const straw = new THREE.MeshLambertMaterial({color: '#e0b84a', flatShading: true, emissive: '#3a2a00'});
   for (let i = 0; i < 5; i++) {
@@ -598,9 +640,6 @@ function placeCamera() {
   aimShadows(head);
 }
 
-// The sun's own axes across the shadow map (as its camera's lookAt makes them).
-const SUN_X = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN).normalize();
-const SUN_Y = new THREE.Vector3().crossVectors(SUN, SUN_X).normalize();
 const shadeAt = new THREE.Vector3();
 
 /**

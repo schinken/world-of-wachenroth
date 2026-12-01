@@ -15,7 +15,7 @@ import {smokeSprite} from './prop-textures.js';
 import {LODS as PROP_LODS, standAt} from './props.js';
 import {NPCS} from './quests.js';
 import {CAR_COLORS, geometryOf, material, model, partBag} from './vehicle-models.js';
-import {POI, blocked, fileTrunk, freeSpot, hash, rng, unfileTrunk} from './world.js';
+import {HOUR, POI, blocked, fileTrunk, freeSpot, hash, rng, unfileTrunk} from './world.js';
 
 const TAU = Math.PI * 2;
 // Beyond this the machines are not drawn; beyond NEAR they are coarse.
@@ -950,7 +950,7 @@ function smokeMesh() {
   const tex = new THREE.CanvasTexture(smokeSprite());
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.ShaderMaterial({
-    uniforms: {map: {value: tex}},
+    uniforms: {map: {value: tex}, shade: {value: HOUR.shade}},
     transparent: true,
     depthWrite: false,
     vertexShader: `attribute vec2 puff;
@@ -964,11 +964,12 @@ function smokeMesh() {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `uniform sampler2D map;
+      uniform vec3 shade;
       varying vec2 vUv;
       varying float vFade;
       void main() {
         vec4 c = texture2D(map, vUv);
-        gl_FragColor = vec4(c.rgb * 0.92, c.a * vFade);
+        gl_FragColor = vec4(c.rgb * 0.92 * shade, c.a * vFade);
       }`,
   });
   const geo = new THREE.BufferGeometry();

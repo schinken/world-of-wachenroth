@@ -357,7 +357,7 @@ void main() {
 export const WATER_FRAGMENT = /* glsl */ `
 uniform float time;
 uniform sampler2D ripples;
-uniform vec3 sunDir, sunColor, skyColor, deep, shallow;
+uniform vec3 sunDir, sunColor, skyColor, deep, shallow, shade;
 uniform sampler2D tHeight;
 uniform vec3 grid;
 uniform vec2 gridSize;
@@ -389,7 +389,7 @@ void main() {
   col = mix(col, vec3(0.9, 0.95, 0.93), clamp(foam + lace, 0.0, 1.0) * 0.85);
   float alpha = mix(0.68, 0.93, smoothstep(0.0, 0.9, depth));
   alpha = max(alpha, foam * 0.9) * smoothstep(-0.02, 0.06, depth);
-  gl_FragColor = vec4(col, alpha);
+  gl_FragColor = vec4(col * shade, alpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -405,8 +405,8 @@ void main() {
 `;
 
 export const SKY_FRAGMENT = /* glsl */ `
-uniform vec3 top, horizon, glow, sunDir, sunColor;
-uniform float time;
+uniform vec3 top, horizon, glow, sunDir, sunColor, shade;
+uniform float time, stars;
 uniform sampler2D tNoise, tClouds;
 varying vec3 vDir;
 
@@ -419,13 +419,17 @@ void main() {
   col = mix(col, glow, exp(-up * 9.0) * (0.55 + 0.45 * s));
   col += sunColor * (pow(s, 6.0) * 0.18 + pow(s, 60.0) * 0.35 + smoothstep(0.9993, 0.9997, s) * 2.0);
   if (d.y > 0.0) {
+    // stars, each in its own cell of a grid on the dome
+    vec2 g = d.xz / (d.y + 0.5) * 200.0;
+    float h = fract(sin(dot(floor(g), vec2(127.1, 311.7))) * 43758.5453);
+    col += stars * step(0.975, h) * fract(h * 37.0) * smoothstep(0.3, 0.05, length(fract(g) - 0.5)) * smoothstep(0.0, 0.2, d.y);
     vec2 uv = d.xz / (d.y + 0.12);
     // two decks of painted clouds drifting at different speeds
     vec4 hi = texture2D(tClouds, uv * 0.11 + vec2(time * 0.0016, time * 0.0007));
     vec4 lo = texture2D(tClouds, mat2(0.8, -0.6, 0.6, 0.8) * uv * 0.055 + vec2(time * 0.0028, 0.3));
     float fade = smoothstep(0.0, 0.18, d.y);
-    vec3 tintHi = mix(hi.rgb, glow, exp(-up * 5.0) * 0.5) + sunColor * pow(s, 8.0) * 0.3;
-    vec3 tintLo = mix(lo.rgb, glow, exp(-up * 5.0) * 0.5) + sunColor * pow(s, 8.0) * 0.3;
+    vec3 tintHi = mix(hi.rgb * shade, glow, exp(-up * 5.0) * 0.5) + sunColor * pow(s, 8.0) * 0.3;
+    vec3 tintLo = mix(lo.rgb * shade, glow, exp(-up * 5.0) * 0.5) + sunColor * pow(s, 8.0) * 0.3;
     col = mix(col, tintHi, hi.a * 0.4 * fade);
     col = mix(col, tintLo, lo.a * 0.9 * fade);
   }

@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {MAP} from '../map.js';
 import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
-import {H, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, pip, rng} from './world.js';
+import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, pip, rng} from './world.js';
 import {NPCS} from './quests.js';
 import {VILLAGE_CLUTTER, VILLAGE_KINDS, dress, villageProp} from './prop-village.js';
 
@@ -4039,7 +4039,7 @@ function smokeMesh(feet) {
     const tex = new THREE.CanvasTexture(smokeSprite());
     tex.colorSpace = THREE.SRGBColorSpace;
     smokeMaterial = new THREE.ShaderMaterial({
-      uniforms: {map: {value: tex}, time: {value: 0}},
+      uniforms: {map: {value: tex}, time: {value: 0}, shade: {value: HOUR.shade}},
       transparent: true,
       depthWrite: false,
       vertexShader: `attribute vec4 foot;
@@ -4056,11 +4056,12 @@ function smokeMesh(feet) {
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: `uniform sampler2D map;
+        uniform vec3 shade;
         varying vec2 vUv;
         varying float vFade;
         void main() {
           vec4 c = texture2D(map, vUv);
-          gl_FragColor = vec4(c.rgb * 1.05, c.a * vFade * 0.8);
+          gl_FragColor = vec4(c.rgb * 1.05 * shade, c.a * vFade * 0.8);
         }`,
     });
   }

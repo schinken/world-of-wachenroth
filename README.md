@@ -48,11 +48,19 @@ The game saves itself in the browser.
 
 On the side: **Maden im Sandkasten**: slay 8 maggot worms in the kindergarten's garden.
 
+To grind: bucks in the fields north of the village (levels 4–6), south of it
+(7–9) and far in the west (10–13). Every beast is back 25 s after it fell.
+
+The light follows your clock: day, dusk, a night with moon and stars, dawn.
+`?hour=22.5` in the address shows another hour. The minimap shows the things
+a quest wants as yellow dots.
+
 ## Files
 
 - `src/world.js`: hills, painted ground, houses with hide roofs, trees, palisades, ponds
 - `src/props.js`: bridges, signposts, barrels, crates, wagons, boulders, braziers
 - `src/actors.js`: the orc, villagers, boars, wolves and maggots
+- `src/daylight.js`: sun, moon and the colours of the hour
 - `src/quests.js`: villagers and quests; `tools/check.js` plays the chain (`npm run check`)
 - `src/hud.js`: unit frames, action bar, minimap, quest log, dialogs
 - `src/main.js`: fighting, beasts, camera, game loop

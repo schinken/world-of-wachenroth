@@ -19,7 +19,7 @@ import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
 import {GLOW, WHITE, barrel, beam, box, clipHalf, curve, flame, flicker, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {furnish, inset} from './interiors.js';
-import {buildingAt, clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
+import {HOUR, buildingAt, clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
 // Sides of rods that look this way are left out.
@@ -2411,6 +2411,8 @@ function smokePuffs() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const mat = new THREE.PointsMaterial({map: new THREE.CanvasTexture(c), size: 2.2, transparent: true, depthWrite: false, opacity: 0.8});
+  // smoke is as bright as the hour
+  mat.color = HOUR.shade;
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   points.userData.per = per;

@@ -1571,8 +1571,19 @@ function terrain() {
 
 // -------------------------------------------------------------------- water
 
-// The light of the sun, coming from the south-west in the late afternoon.
+// Where the sun stands, or by night the moon; main.js moves it by the clock.
 export const SUN = new THREE.Vector3(-0.62, 0.55, 0.56).normalize();
+// What the sky and the water share of the hour: the colour of the sun's
+// disc, of the sky's top and of the glow at the horizon, how bright the
+// stars are and how bright everything is that the lamps of the scene do not
+// light: clouds, water, smoke.
+export const HOUR = {
+  disc: new THREE.Color('#fff0c8'),
+  top: new THREE.Color('#2a63b8'),
+  glow: new THREE.Color('#f0cf96'),
+  stars: {value: 0},
+  shade: new THREE.Color(1, 1, 1),
+};
 const NOISE = paint.noiseTexture();
 const WATER_MAT = new THREE.ShaderMaterial({
   uniforms: THREE.UniformsUtils.merge([
@@ -1581,8 +1592,8 @@ const WATER_MAT = new THREE.ShaderMaterial({
       time: {value: 0},
       ripples: {value: null},
       sunDir: {value: null},
-      sunColor: {value: new THREE.Color('#fff0d0')},
-      skyColor: {value: new THREE.Color('#a8c4dc')},
+      sunColor: {value: null},
+      skyColor: {value: null},
       deep: {value: new THREE.Color('#163f5e')},
       shallow: {value: new THREE.Color('#2f7482')},
     },
@@ -1595,6 +1606,8 @@ const WATER_MAT = new THREE.ShaderMaterial({
 });
 WATER_MAT.uniforms.ripples.value = paint.rippleTexture();
 WATER_MAT.uniforms.sunDir.value = SUN;
+WATER_MAT.uniforms.sunColor.value = HOUR.disc;
+WATER_MAT.uniforms.shade = {value: HOUR.shade};
 Object.assign(WATER_MAT.uniforms, GRID);
 
 // The water grid: one vertex every WS metres. The depth is measured per pixel,
@@ -1688,11 +1701,13 @@ function water() {
 // ---------------------------------------------------------------------- sky
 
 const SKY_UNIFORMS = {
-  top: {value: new THREE.Color('#2a63b8')},
-  horizon: {value: new THREE.Color('#bcd4dc')},
-  glow: {value: new THREE.Color('#f0cf96')},
+  top: {value: HOUR.top},
+  horizon: {value: null},
+  glow: {value: HOUR.glow},
   sunDir: {value: SUN},
-  sunColor: {value: new THREE.Color('#fff0c8')},
+  sunColor: {value: HOUR.disc},
+  stars: HOUR.stars,
+  shade: {value: HOUR.shade},
   time: {value: 0},
   tNoise: {value: NOISE},
   tClouds: {value: paint.clouds()},
@@ -1706,7 +1721,7 @@ const SKY_UNIFORMS = {
  * @return {!THREE.Mesh}
  */
 export function sky(haze) {
-  SKY_UNIFORMS.horizon.value = haze;
+  SKY_UNIFORMS.horizon.value = WATER_MAT.uniforms.skyColor.value = haze;
   const dome = new THREE.Mesh(
     new THREE.BoxGeometry(2000, 2000, 2000),
     new THREE.ShaderMaterial({
