@@ -62,6 +62,7 @@ export const SOUNDS = [
   'levelup', 'quest-take', 'quest-done', 'guild', 'open', 'close', 'chat', 'error', 'mumble',
   'boar-snort', 'boar-grunt', 'boar-aggro', 'boar-bite', 'boar-die',
   'keiler-snort', 'keiler-grunt', 'keiler-aggro', 'keiler-bite', 'keiler-die',
+  'maggot-aggro', 'maggot-bite', 'maggot-die',
   'wolf-aggro', 'wolf-bite', 'wolf-die', 'wolf-howl',
   'crow', 'sheep', 'frog', 'deer', 'hen', 'bird', 'chuff', 'clink', 'chop',
 ];
@@ -310,6 +311,9 @@ function sound(name, d, t) {
       return;
     case 'wolf':
       wolf(what, d, t);
+      return;
+    case 'maggot':
+      maggot(what, d, t);
       return;
     case 'quest':
       chime(what === 'take' ? [880, 1174.7] : [587.3, 740, 880, 1174.7], d, t);
@@ -794,6 +798,31 @@ function wolf(what, d, t) {
       return;
     case 'howl':
       howl(d, t);
+      return;
+  }
+}
+
+/**
+ * A maggot: a wet chitter on aggro, a squelching snap on biting, a squeak
+ * and a splat on dying.
+ * @param {string} what aggro, bite or die.
+ * @param {!AudioNode} d
+ * @param {number} t
+ */
+function maggot(what, d, t) {
+  switch (what) {
+    case 'aggro':
+      squeal(d, t, [1500, 2300, 1900], 0.28, 0.32);
+      hiss(d, t, 0.25, 'bandpass', 2600, 2, 0.35);
+      return;
+    case 'bite':
+      hiss(d, t, 0.1, 'bandpass', 700, 2, 0.5);
+      hiss(d, t + 0.08, 0.03, 'highpass', 3200, 0.7, 0.4);
+      return;
+    case 'die':
+      squeal(d, t, [1900, 1700, 500], 0.3, 0.25);
+      hiss(d, t + 0.25, 0.22, 'lowpass', 500, 1, 0.55);
+      thump(d, t + 0.25, 120, 50, 0.12, 0.3);
       return;
   }
 }

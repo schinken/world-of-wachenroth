@@ -46,11 +46,13 @@ The game saves itself in the browser.
 5. **Die Wölfe vom Steigerwald**: 6 wolves for the forester.
 6. **Der Alte Keiler**: the elite boar behind the mill.
 
+On the side: **Maden im Sandkasten**: slay 8 maggot worms in the kindergarten's garden.
+
 ## Files
 
 - `src/world.js`: hills, painted ground, houses with hide roofs, trees, palisades, ponds
 - `src/props.js`: bridges, signposts, barrels, crates, wagons, boulders, braziers
-- `src/actors.js`: the orc, villagers, boars and wolves
+- `src/actors.js`: the orc, villagers, boars, wolves and maggots
 - `src/quests.js`: villagers and quests; `tools/check.js` plays the chain (`npm run check`)
 - `src/hud.js`: unit frames, action bar, minimap, quest log, dialogs
 - `src/main.js`: fighting, beasts, camera, game loop
