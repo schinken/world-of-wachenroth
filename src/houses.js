@@ -1395,15 +1395,26 @@ function doorway(L, b, H, F, r) {
     const g0 = groundAt(...[0, 1].map(k => D.A[k] + D.dir[k] * sm));
     box(m, onWall(D, sm, 0.05, g0 - 0.04), across, [0, 0.1, 0], [D.nrm[0] * 0.35, 0, D.nrm[1] * 0.35], 'rock', H.stone);
   } else if (!big) {
-    // stone steps up to the door, out past the porch if there is one
+    // stone steps of 20 cm down along the wall, off the street: from a
+    // landing at the door, or from the end of the porch if there is one
     const top = Math.max(F.base, g + 0.1);
-    const n = Math.ceil((top - g) / 0.2);
-    const from = H.fancy < 0.45 ? 2.1 : 0.1;
-    for (let k = 0; k < n; k++) {
-      const z = top - (k * (top - g)) / n;
-      const o0 = from + 0.32 * k;
-      const o1 = o0 + 0.32;
-      box(m, onWall(D, sm, (o0 + o1) / 2, (z + g - 0.4) / 2), across, [0, (z - g + 0.4) / 2, 0], [D.nrm[0] * (o1 - o0) / 2, 0, D.nrm[1] * (o1 - o0) / 2], 'rock', H.stone);
+    const porch = H.fancy < 0.45;
+    const deep = [D.nrm[0] * 0.45, 0, D.nrm[1] * 0.45];
+    const groundOn = s => groundAt(...[0, 2].map(k => onWall(D, s, 0.55, 0)[k]));
+    const edge = porch ? w / 2 + 0.6 : w * 0.42;
+    if (!porch) {
+      box(m, onWall(D, sm, 0.55, (top + g - 0.4) / 2), across, [0, (top - g + 0.4) / 2, 0], deep, 'rock', H.stone);
+    }
+    // towards where the ground comes up to meet them
+    const side = groundOn(sm + edge + 1) > groundOn(sm - edge - 1) ? 1 : -1;
+    for (let k = 0; ; k++) {
+      const s = sm + side * (edge + 0.16 + 0.32 * k);
+      const z = top - 0.2 * (k + 1);
+      const gs = groundOn(s);
+      if (z < gs + 0.05 || s < 0.3 || s > D.len - 0.3) {
+        break;
+      }
+      box(m, onWall(D, s, 0.55, (z + gs - 0.4) / 2), [D.dir[0] * 0.16, 0, D.dir[1] * 0.16], [0, (z - gs + 0.4) / 2, 0], deep, 'rock', H.stone);
     }
   }
   const zTop = F.base + Math.min(F.sh, 3.2);
