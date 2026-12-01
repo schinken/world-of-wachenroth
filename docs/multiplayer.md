@@ -71,7 +71,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 
 Player object: `{id, name, guild, level, x, y, z, face, speed, dead}`.
 Mob object: `{id, kind, level, maxHp, hp, x, y, face, state, tag}`;
-`kind` is `boar`, `wolf`, `keiler` or `maggot`; `state` is `idle`, `fight`, `home` or
+`kind` is `boar`, `wolf`, `keiler`, `maggot` or `buck`; `state` is `idle`, `fight`, `home` or
 `dead`; `tag` is the player id that owns the kill, or 0.
 Item object: `{id, what, x, y, away}`; `what` is `sheaf`, `carp` or `keg`.
 The sword of Randy's quest stays per player and is not on the server.
@@ -85,8 +85,9 @@ Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in
   maggot ? 0.6 : 1)`, bite `[2 + 2·level, 4 + 3·level] · (keiler ? 1.3 :
   maggot ? 0.6 : 1)` rounded, aggro range boar 9, wolf 13, keiler 16, maggot
   3 m, run speed wolf 7.2, maggot 3.5 else 6.4 m/s, respawn keiler 60 else
-  25 s, size keiler 1.6 else 0.8. Levels: boar 1–3, wolf 3–5, keiler 6,
-  maggot 2–3, rolled anew on every spawn.
+  25 s, size keiler 1.6 else 0.8. A buck is like a boar. Levels: boar 1–3,
+  wolf 3–5, keiler 6, maggot 2–3, or what the den says (`levels`, as the
+  bucks in the fields: 4–6, 7–9 and 10–13), rolled anew on every spawn.
 - `idle`: wait 2–7 s, walk at 1.6 m/s to a random point within 14 m of home
   (a maggot: 3 m, so it stays in the kindergarten's garden).
   A living player within aggro range whose level ≤ beast level + 4 starts a

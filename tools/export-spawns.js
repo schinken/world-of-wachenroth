@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const PAGE = `
   const r = v => Math.round(v * 10) / 10;
   const dens = wow.DENS.map(d => ({
-    kind: d.kind, x: d.x, y: d.y, r: d.r, n: d.n,
+    kind: d.kind, x: d.x, y: d.y, r: d.r, n: d.n, levels: d.levels,
     spots: Array.from({length: 4 * d.n}, () => wow.inDen(d).map(r)),
   }));
   const items = wow.items.filter(i => i.what !== 'sword').map((i, k) => ({id: k + 1, what: i.what, x: r(i.x), y: r(i.y)}));

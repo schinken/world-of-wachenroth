@@ -173,7 +173,8 @@ const npcs = Q.NPCS.map(d => {
 
 // ----------------------------------------------------------------- beasts
 
-// Where the beasts live: centre, radius, how many.
+// Where the beasts live: centre, radius, how many; `levels` when they are
+// not the usual ones of their kind.
 const DENS = [
   {kind: 'boar', x: 1250, y: 1330, r: 150, n: 16},
   {kind: 'wolf', x: 1620, y: 120, r: 100, n: 10},
@@ -222,6 +223,10 @@ function beastStats(kind, level) {
     respawn: elite ? 60 : 25,
     size: elite ? 1.6 : 0.8,
     elite,
+  // bucks in the crops, to grind on: the farther out, the stronger
+  {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
+  {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
+  {kind: 'buck', x: 300, y: 720, r: 100, n: 8, levels: [10, 13]},
   };
 }
 
@@ -237,6 +242,8 @@ function inDen(den) {
     const x = den.x + Math.cos(a) * d;
     const y = den.y + Math.sin(a) * d;
     if (!world.blocked(x, y, 1)) {
+    case 'buck':
+      return 'Rehbock';
       return [x, y];
     }
   }
@@ -249,7 +256,7 @@ function inDen(den) {
  */
 function spawn(m) {
   const [x, y] = inDen(m.den);
-  const levels = m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : [6, 6];
+  const levels = m.den.levels || (m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : [6, 6]);
   m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
@@ -273,7 +280,7 @@ function label(m) {
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : kind === 'maggot' ? makeMaggot() : makeBoar(kind === 'keiler');
+  const model = kind === 'wolf' ? makeWolf() : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
@@ -309,6 +316,17 @@ const ITEM_DENS = [
  * @return {!THREE.Group}
  */
 function sheaf() {
+/**
+ * A buck: the deer of the woods, a head taller.
+ * @return {!Object}
+ */
+function makeBuck() {
+  const model = makeCritter('deer');
+  model.root.scale.setScalar(1.2);
+  model.height *= 1.2;
+  return model;
+}
+
   const g = new THREE.Group();
   const straw = new THREE.MeshLambertMaterial({color: '#e0b84a', flatShading: true, emissive: '#3a2a00'});
   for (let i = 0; i < 5; i++) {
@@ -1508,7 +1526,7 @@ function drawHud(now) {
       maxHp: t.poi ? 100 : t.maxHp,
       hostile: !t.poi,
       elite: t.elite,
-      icon: t.poi ? '🧑' : t.kind === 'wolf' ? '🐺' : t.kind === 'maggot' ? '🐛' : '🐗',
+      icon: t.poi ? '🧑' : t.kind === 'wolf' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);

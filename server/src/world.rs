@@ -32,6 +32,8 @@ pub struct Den {
     #[serde(default)]
     pub spots: Vec<[f64; 2]>,
     pub n: usize,
+    /// Lowest and highest level, when not the usual ones of the kind.
+    pub levels: Option<[u32; 2]>,
 }
 
 #[derive(Deserialize)]
@@ -49,9 +51,12 @@ pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     if let Some(den) = spawns
         .dens
         .iter()
-        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot"))
+        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck"))
     {
         return Err(format!("{path}: unknown beast kind {:?}", den.kind));
+    }
+    if let Some(den) = spawns.dens.iter().find(|d| matches!(d.levels, Some([lo, hi]) if lo < 1 || hi < lo)) {
+        return Err(format!("{path}: bad levels in a {} den", den.kind));
     }
     let mut ids: Vec<u32> = spawns.items.iter().map(|i| i.id).collect();
     ids.sort_unstable();
@@ -319,10 +324,11 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
         0 => [den.x, den.y],
         n => den.spots[((rng.next() * n as f64) as usize).min(n - 1)],
     };
-    let (lo, hi) = match m.kind.as_str() {
-        "boar" => (1, 3),
-        "wolf" => (3, 5),
-        "maggot" => (2, 3),
+    let (lo, hi) = match (den.levels, m.kind.as_str()) {
+        (Some([lo, hi]), _) => (lo, hi),
+        (_, "boar") => (1, 3),
+        (_, "wolf") => (3, 5),
+        (_, "maggot") => (2, 3),
         _ => (6, 6),
     };
     m.level = rng.range(lo, hi);
@@ -849,6 +855,7 @@ mod tests {
                 y: 100.0,
                 spots: vec![[100.0, 100.0]],
                 n: 1,
+                levels: None,
             }],
             items: vec![ItemSpot {
                 id: 7,
@@ -907,6 +914,18 @@ mod tests {
         assert_eq!((m.aggro, m.run, m.roam), (3.0, 3.5, 3.0));
         let m = stats("maggot", 2);
         assert_eq!((m.max_hp, m.bite), (50, (4, 6)));
+    }
+
+    #[test]
+    fn a_den_can_set_the_levels() {
+        let den = |levels| Den { kind: "buck".into(), x: 0.0, y: 0.0, spots: vec![], n: 20, levels };
+        let spawns = Spawns { dens: vec![den(Some([7, 9])), den(None)], items: vec![] };
+        let w = World::new(spawns, 50, "hi".into(), 42);
+        assert!(w.mobs[..20].iter().all(|m| (7..=9).contains(&m.level)));
+        assert!(w.mobs[..20].iter().any(|m| m.level == 7) && w.mobs[..20].iter().any(|m| m.level == 9));
+        assert!(w.mobs[20..].iter().all(|m| m.level == 6));
+        // a buck is as tough as a boar of its level
+        assert_eq!(stats("buck", 7).max_hp, stats("boar", 7).max_hp);
     }
 
     #[test]

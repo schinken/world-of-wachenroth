@@ -25,9 +25,10 @@ start (path from `SPAWNS`). Format:
 }
 ```
 
-- `dens`: one entry per den. `kind` is `boar`, `wolf`, `keiler` or `maggot`; `x`, `y`
+- `dens`: one entry per den. `kind` is `boar`, `wolf`, `keiler`, `maggot` or `buck`; `x`, `y`
   the den centre in map metres (x east, y south); `r` its radius (informative,
-  the server does not use it); `n` how many beasts live there; `spots` free
+  the server does not use it); `n` how many beasts live there; `levels`
+  (optional) the lowest and highest level, when not the kind's own; `spots` free
   places to spawn, `[x, y]` each. The server spawns `n` beasts, each at a
   random spot, and a respawn picks a random spot again (a spot may be used
   twice). With no spots, beasts spawn at the centre. A beast's home is the

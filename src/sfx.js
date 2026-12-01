@@ -63,6 +63,7 @@ export const SOUNDS = [
   'boar-snort', 'boar-grunt', 'boar-aggro', 'boar-bite', 'boar-die',
   'keiler-snort', 'keiler-grunt', 'keiler-aggro', 'keiler-bite', 'keiler-die',
   'maggot-aggro', 'maggot-bite', 'maggot-die',
+  'buck-aggro', 'buck-bite', 'buck-die',
   'wolf-aggro', 'wolf-bite', 'wolf-die', 'wolf-howl',
   'crow', 'sheep', 'frog', 'deer', 'hen', 'bird', 'chuff', 'clink', 'chop',
 ];
@@ -308,6 +309,10 @@ function sound(name, d, t) {
       return;
     case 'keiler':
       boar(what, d, t, 0.62);
+      return;
+    case 'buck':
+      // ponytail: a boar's voice, higher; a bark of its own if it grates
+      boar(what, d, t, 1.6);
       return;
     case 'wolf':
       wolf(what, d, t);

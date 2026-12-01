@@ -9,7 +9,7 @@ import {WebSocketServer} from 'ws';
 
 const port = Number(process.argv[2]) || 7788;
 const spawns = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../server/spawns.json'), 'utf8'));
-const LEVELS = {boar: 2, wolf: 4, keiler: 6, maggot: 2};
+const LEVELS = {boar: 2, wolf: 4, keiler: 6, maggot: 2, buck: 5};
 
 let next = 1;
 const players = new Map(); // id -> {ws, ...player object}
