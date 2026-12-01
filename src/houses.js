@@ -1389,10 +1389,22 @@ function doorway(L, b, H, F, r) {
   const g = groundAt(...[0, 1].map(k => D.A[k] + D.dir[k] * sm + D.nrm[k] * 1.2));
   const w = D.s1 - D.s0;
   const big = 'ydgi'.includes(b.k);
-  // a stone step up to the door
-  if (!big) {
+  const across = [D.dir[0] * w * 0.42, 0, D.dir[1] * w * 0.42];
+  if (!big && b.enter) {
+    // walk-in houses have their floor on the ground: a flat stone sill
+    const g0 = groundAt(...[0, 1].map(k => D.A[k] + D.dir[k] * sm));
+    box(m, onWall(D, sm, 0.05, g0 - 0.04), across, [0, 0.1, 0], [D.nrm[0] * 0.35, 0, D.nrm[1] * 0.35], 'rock', H.stone);
+  } else if (!big) {
+    // stone steps up to the door, out past the porch if there is one
     const top = Math.max(F.base, g + 0.1);
-    box(m, onWall(D, sm, 0.55, (top + g - 0.4) / 2), [D.dir[0] * w * 0.42, 0, D.dir[1] * w * 0.42], [0, (top - g + 0.4) / 2, 0], [D.nrm[0] * 0.42, 0, D.nrm[1] * 0.42], 'rock', H.stone);
+    const n = Math.ceil((top - g) / 0.2);
+    const from = H.fancy < 0.45 ? 2.1 : 0.1;
+    for (let k = 0; k < n; k++) {
+      const z = top - (k * (top - g)) / n;
+      const o0 = from + 0.32 * k;
+      const o1 = o0 + 0.32;
+      box(m, onWall(D, sm, (o0 + o1) / 2, (z + g - 0.4) / 2), across, [0, (z - g + 0.4) / 2, 0], [D.nrm[0] * (o1 - o0) / 2, 0, D.nrm[1] * (o1 - o0) / 2], 'rock', H.stone);
+    }
   }
   const zTop = F.base + Math.min(F.sh, 3.2);
   if (!big && (H.fancy < 0.45 || b.enter)) {
