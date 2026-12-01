@@ -578,6 +578,63 @@ function toSegment(x, y, p, i) {
   return [Math.hypot(x - p[i] - dx * t, y - p[i + 1] - dy * t), t];
 }
 
+/**
+ * The building nearest to a point, or the one it stands in.
+ * @param {number} x
+ * @param {number} y
+ * @return {?Object}
+ */
+export function buildingAt(x, y) {
+  let best = null;
+  let bd = 25;
+  for (const b of MAP.buildings) {
+    if (pip(x, y, b.p)) {
+      return b;
+    }
+    let cx = 0;
+    let cy = 0;
+    const n = b.p.length / 2;
+    for (let i = 0; i < b.p.length; i += 2) {
+      cx += b.p[i] / n;
+      cy += b.p[i + 1] / n;
+    }
+    const d = Math.hypot(cx - x, cy - y);
+    if (d < bd) {
+      bd = d;
+      best = b;
+    }
+  }
+  return best;
+}
+
+// The houses one can walk into, by their place's name.
+const WALK_IN = ['townhall', 'butcher', 'bakery', 'inn', 'hq', 'church', 'adler', 'shop', 'murk', 'carwash'];
+
+/**
+ * Levels the ground under the houses one can walk into, so their floors are
+ * level: flat to 3 m around the walls, back to the lie of the land over 8 m.
+ */
+function levelFloors() {
+  const flats = WALK_IN.map(name => POI[name] && buildingAt(...POI[name])).filter(Boolean).map(b => {
+    const xs = b.p.filter((_, i) => i % 2 === 0);
+    const ys = b.p.filter((_, i) => i % 2 === 1);
+    return {p: b.p, xs, ys, z: xs.reduce((sum, x, i) => sum + groundAt(x, ys[i]), 0) / xs.length};
+  });
+  // the ramps first, then the flats again: a neighbour's ramp may cross one
+  for (const flatOnly of [false, true]) {
+    for (const {p, xs, ys, z} of flats) {
+      eachVertex(Math.min(...xs) - 11, Math.min(...ys) - 11, Math.max(...xs) + 11, Math.max(...ys) + 11, (x, y, k) => {
+        const t = clamp((signedDistance(x, y, p) - 3) / 8, 0, 1);
+        if (!flatOnly || !t) {
+          HEIGHTS[k] = z + (HEIGHTS[k] - z) * t * t * (3 - 2 * t);
+        }
+      });
+    }
+  }
+}
+// before the water finds its levels on this ground
+levelFloors();
+
 // The rivers and streams: their courses, water levels and widths.
 export const RIVERS = MAP.roads.filter(r => r.t === 'river' || r.t === 'stream').map(course);
 // The ponds: their water stands at the lowest point of their shore.

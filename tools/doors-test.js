@@ -1,5 +1,6 @@
 // Run in the game page (see tools/shot.js --js): walks the hero from outside
-// each enterable house through its door and reports where they end up.
+// each enterable house through its door and reports where they end up, and
+// checks that its floor is level.
 const houses = await import('/src/houses.js');
 const out = [];
 for (const {b} of houses.OPEN) {
@@ -12,5 +13,16 @@ for (const {b} of houses.OPEN) {
     [x, y] = world.pushOut(x - D.nrm[0] * 0.1, y - D.nrm[1] * 0.1, 0.6);
   }
   out.push(`${b.enter}: ${world.pip(x, y, b.p) ? 'inside' : 'BLOCKED'} (${x.toFixed(1)}, ${y.toFixed(1)})`);
+  const zs = [];
+  for (let fx = b.x0; fx <= b.x1; fx += 0.5) {
+    for (let fy = b.y0; fy <= b.y1; fy += 0.5) {
+      if (world.pip(fx, fy, b.p)) {
+        zs.push(world.groundAt(fx, fy));
+      }
+    }
+  }
+  if (Math.max(...zs) - Math.min(...zs) > 0.05) {
+    throw new Error(`${b.enter}: the floor slopes by ${(Math.max(...zs) - Math.min(...zs)).toFixed(2)} m`);
+  }
 }
 console.error(out.join('\n'));

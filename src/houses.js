@@ -19,7 +19,7 @@ import {MAP} from '../map.js';
 import {paintAtlases} from './house-textures.js';
 import {GLOW, WHITE, barrel, beam, box, clipHalf, curve, flame, flicker, lin, list, meshOf, patches, pole, poly, quadT, rod, skull, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {furnish, inset} from './interiors.js';
-import {clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
+import {buildingAt, clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
 
 const TAU = Math.PI * 2;
 // Sides of rods that look this way are left out.
@@ -2160,35 +2160,6 @@ function wallSegments(q, door) {
     out.push(...A, ...B);
   }
   return out;
-}
-
-/**
- * The building nearest to a point, or the one it stands in.
- * @param {number} x
- * @param {number} y
- * @return {?Object}
- */
-function buildingAt(x, y) {
-  let best = null;
-  let bd = 25;
-  for (const b of MAP.buildings) {
-    if (pip(x, y, b.p)) {
-      return b;
-    }
-    let cx = 0;
-    let cy = 0;
-    const n = b.p.length / 2;
-    for (let i = 0; i < b.p.length; i += 2) {
-      cx += b.p[i] / n;
-      cy += b.p[i + 1] / n;
-    }
-    const d = Math.hypot(cx - x, cy - y);
-    if (d < bd) {
-      bd = d;
-      best = b;
-    }
-  }
-  return best;
 }
 
 // Houses are merged into chunks of SUPER metres, each cut into sub chunks of
