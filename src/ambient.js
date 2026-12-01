@@ -1596,8 +1596,7 @@ function chatOn(a, dt) {
 }
 
 /**
- * Shows a speech bubble over somebody and puts the line in the chat box
- * when the hero is close enough to hear it.
+ * Shows a speech bubble over somebody.
  * @param {!Object} a
  * @param {string} text
  */
@@ -1610,9 +1609,6 @@ function say(a, text) {
   }
   a.bubble.textContent = text;
   a.sayT = 2.5 + text.length * 0.05;
-  if (a.dist < 10) {
-    hud.log(`${a.def.name || a.def.title} sagt: ${text}`, 'say');
-  }
 }
 
 let helloGap = 0;
