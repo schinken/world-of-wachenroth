@@ -60,6 +60,7 @@ await tab.goto(`http://127.0.0.1:${port}/${page}`);
 await tab.evaluate(() => localStorage.clear());
 await tab.waitForFunction(() => window.wow || document.readyState === 'complete', null, {timeout: 60000});
 if (!title && (await tab.$('#play'))) {
+  await tab.fill('#name', 'Gromsch');
   await tab.click('#play');
 }
 await tab.waitForTimeout(1500);

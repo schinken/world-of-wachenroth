@@ -28,6 +28,7 @@ await tab.goto(`http://127.0.0.1:${server.address().port}/index.html`);
 await tab.waitForSelector('#play');
 await tab.waitForFunction(() => window.wow, null, {timeout: 60000});
 console.log('loaded in', Date.now() - t0, 'ms');
+await tab.fill('#name', 'Gromsch');
 await tab.click('#play');
 const ms = await tab.evaluate(async () => {
   const times = [];

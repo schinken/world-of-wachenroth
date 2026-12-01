@@ -99,7 +99,7 @@ resize();
 
 const SAVE = 'world-of-wachenroth';
 const me = {
-  name: 'Gromsch',
+  name: '',
   x: 0,
   y: 0,
   lift: 0, // height above the ground while jumping
@@ -1844,7 +1844,21 @@ function kill(msg) {
 // ------------------------------------------------------------------ start
 
 /** @return {string} The name typed on the title screen. */
-const heroName = () => document.getElementById('name').value.trim().slice(0, 16) || 'Gromsch';
+const heroName = () => document.getElementById('name').value.trim().slice(0, 16);
+
+/**
+ * A title button that only works once the hero has a name: without one the
+ * browser points at the empty field.
+ * @param {function()} go
+ * @return {function()}
+ */
+const named = go => () => {
+  const input = document.getElementById('name');
+  input.value = input.value.trim();
+  if (input.reportValidity()) {
+    go();
+  }
+};
 
 /**
  * Leaves the title screen and puts the hero into the world.
@@ -1884,14 +1898,14 @@ if (saveGame) {
   document.getElementById('play').textContent = `Weiterspielen (Stufe ${saveGame.level})`;
   document.getElementById('fresh').hidden = false;
 }
-document.getElementById('play').onclick = () => start(false);
-document.getElementById('fresh').onclick = () => start(true);
-document.getElementById('join').onclick = join;
-document.getElementById('offline').onclick = () => {
+document.getElementById('play').onclick = named(() => start(false));
+document.getElementById('fresh').onclick = named(() => start(true));
+document.getElementById('join').onclick = named(join);
+document.getElementById('offline').onclick = named(() => {
   server = '';
   net.close();
   start(false);
-};
+});
 let address = new URLSearchParams(location.search).get('server');
 // Playing on a server stays hidden until the public server runs: only a
 // ?server= in the address shows it, for testing.

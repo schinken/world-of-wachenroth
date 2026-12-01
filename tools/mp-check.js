@@ -214,6 +214,7 @@ console.log('ok: falls back to offline');
 const c = await (await browser.newContext()).newPage();
 await c.goto(url);
 await c.waitForFunction(() => window.wow, null, {timeout: 60000});
+await c.fill('#name', 'Carl');
 await c.click('#play');
 const left = await c.evaluate(async () => {
   const m = wow.mobs[0];
