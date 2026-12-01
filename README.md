@@ -72,10 +72,11 @@ On the side: **Maden im Sandkasten**: slay 8 maggot worms in the kindergarten's 
 To grind: bucks in the fields north of the village (levels 4–6), south of it
 (7–9) and far in the west (10–13). Every beast is back 25 s after it fell.
 
-The light follows your clock: day, dusk, a night with moon and stars, dawn.
+The game has its own day of 48 minutes (`DAY_MINUTES` in `src/daylight.js`):
+day, dusk, a night with moon and stars, dawn, the same hour for everybody.
 By night the lanterns and fires shine on the ground and the machines' lamps
 ahead of them.
-`?hour=22.5` in the address shows another hour. The minimap shows the things
+`?hour=22.5` in the address stops the clock at an hour. The minimap shows the things
 a quest wants as yellow dots.
 
 ## Files

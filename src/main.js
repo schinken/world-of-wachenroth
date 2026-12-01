@@ -78,12 +78,12 @@ scene.add(sun, sun.target);
 const UP = new THREE.Vector3(0, 1, 0);
 const TINT = new THREE.Color();
 /**
- * Lights the land for the hour on the player's clock (or ?hour=22.5).
+ * Lights the land for the hour of the game's day (or ?hour=22.5, which
+ * stops the clock there).
  */
 function light() {
-  const now = new Date();
   const asked = parseFloat(new URLSearchParams(location.search).get('hour'));
-  const l = daylight.at(Number.isNaN(asked) ? now.getHours() + now.getMinutes() / 60 : clamp(asked, 0, 24));
+  const l = daylight.at(Number.isNaN(asked) ? daylight.hourAt(Date.now()) : clamp(asked, 0, 24));
   const blend = (colour, key) => colour.set(l.from[key]).lerp(TINT.set(l.to[key]), l.mix);
   const mix = key => l.from[key] + (l.to[key] - l.from[key]) * l.mix;
   world.SUN.set(l.dir[0], l.dir[1], l.dir[2]);
@@ -106,9 +106,10 @@ function light() {
   world.HOUR.lamps.value = mix('lamps');
 }
 light();
-// ponytail: once a minute, so the shadows jump a little; every frame they
-// would crawl, as aimShadows() snaps them to texels along the sun's axes
-setInterval(light, 60000);
+// ponytail: once a second (an eighth of a degree of sun), so the shadows
+// move in steps too small to see; every frame they would shimmer, as
+// aimShadows() snaps them to texels along the sun's axes
+setInterval(light, 1000);
 homes.claim();
 village.claim();
 murk.claim();

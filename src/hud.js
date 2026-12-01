@@ -4,6 +4,7 @@
  */
 
 import * as binds from './binds.js';
+import {DAY_MINUTES} from './daylight.js';
 import * as sfx from './sfx.js';
 import {ground, onGround, PX} from './world.js';
 
@@ -569,7 +570,7 @@ function drawSettings(el) {
   add(el, 'h3', 'Sonstiges');
   for (const line of [
     'Lautstärke: der Lautsprecher 🔊 an der Minikarte.',
-    'Tageszeit: folgt der Uhr deines Geräts.',
+    `Tageszeit: ein Tag im Spiel dauert ${DAY_MINUTES} Minuten, für alle Spieler gleich.`,
     'Spielstand: liegt in diesem Browser (Name, Stufe, Erfahrung, Ort, Quests) und wird laufend gespeichert. ' +
       'Ein anderer Browser oder ein anderes Gerät fängt neu an; auf dem Server liegt nichts davon.',
   ]) {

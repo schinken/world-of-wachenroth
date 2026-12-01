@@ -1,5 +1,18 @@
-// The light by the clock: where the sun or the moon stands and what colours
-// the hour has. No three.js in here, so tools/check.js can run it.
+// The light of the game's own day: where the sun or the moon stands and
+// what colours the hour has. No three.js in here, so tools/check.js can run it.
+
+// A day of the game lasts this many minutes: two minutes an hour, so an
+// evening of play sees sun, dusk and night (the old World of Warcraft follows
+// the real clock, and who plays after work only ever sees the night).
+export const DAY_MINUTES = 48;
+
+/**
+ * The hour of the game's day at a moment of the real clock: the same for
+ * everybody whose clock is right, with no server telling it.
+ * @param {number} ms Milliseconds since 1970, as Date.now().
+ * @return {number} 0 to 24.
+ */
+export const hourAt = ms => ((ms / (DAY_MINUTES * 60000)) % 1) * 24;
 
 const NIGHT = {sun: '#9fb4f0', sunPower: 1.5, sky: '#7088c8', ground: '#3a4264', skyPower: 1.5, haze: '#263458', top: '#070b1e', glow: '#27375c', disc: '#cfd8f0', stars: 1, shade: 0.3, lamps: 1};
 const DAY = {sun: '#ffd8a0', sunPower: 3.0, sky: '#cfdcff', ground: '#7a5a3a', skyPower: 1.25, haze: '#aab6cc', top: '#2a63b8', glow: '#f0cf96', disc: '#fff0c8', stars: 0, shade: 1, lamps: 0};
