@@ -101,6 +101,22 @@ assert.ok(ambientSound('wolf-howl') && ambientSound('crow') && !ambientSound('hi
 assert.equal(new Set(SOUNDS).size, SOUNDS.length);
 console.log('sfx ok');
 
+// the keys: an action per key, a key per action, whatever is rebound
+const binds = await import('../src/binds.js');
+assert.equal(binds.action('KeyW'), 'forward');
+assert.equal(binds.codeOf({code: 'ShiftRight'}), 'Shift', 'both Shift keys are one');
+binds.bind('jump', 'KeyW');
+assert.deepEqual([binds.code('jump'), binds.code('forward')], ['KeyW', 'Space'], 'a taken key swaps');
+binds.bind('jump', 'Escape');
+assert.equal(binds.code('jump'), 'KeyW', 'Escape stays the way out');
+binds.bind('quests', 'KeyJ');
+assert.deepEqual([binds.action('KeyJ'), binds.action('KeyL')], ['quests', undefined]);
+assert.equal(new Set(binds.ACTIONS.map(([id]) => binds.code(id))).size, binds.ACTIONS.length, 'no key twice');
+binds.reset();
+assert.deepEqual([binds.code('jump'), binds.code('quests')], ['Space', 'KeyL']);
+assert.deepEqual(['Space', 'KeyF', 'Digit1', 'Shift'].map(binds.label), ['Leertaste', 'F', '1', 'Shift']);
+console.log('keys ok');
+
 // the light by the clock: something always stands above the land
 const daylight = await import('../src/daylight.js');
 for (let h = 0; h <= 24; h += 0.25) {

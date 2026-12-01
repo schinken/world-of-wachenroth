@@ -151,6 +151,14 @@ await jump(b, boar.x - 2, boar.y);
 await wait(800);
 console.log('ok: the other player is on the minimap');
 
+// O lists who is online
+await a.keyboard.press('KeyO');
+const who = await a.evaluate(() => [...document.querySelectorAll('#who h2, #who .member')].map(e => e.textContent));
+assert.equal(who[0], 'Online (2)');
+assert.ok(who[1].startsWith('Arni') && who[2].startsWith('Berta'), who.join(' | '));
+await a.keyboard.press('Escape');
+console.log('ok: the list of who is online');
+
 // chat
 await a.keyboard.press('Enter');
 await a.keyboard.type('Servus Berta');

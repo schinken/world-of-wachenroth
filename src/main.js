@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import {animate, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as ambient from './ambient.js';
+import * as binds from './binds.js';
 import * as daylight from './daylight.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -683,31 +684,39 @@ addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') {
     return;
   }
-  keys.add(e.code);
+  const code = binds.codeOf(e);
+  keys.add(code);
   if (!running) {
     return;
   }
-  switch (e.code) {
-    case 'Digit1':
+  // the action the player gave the key, else the key itself
+  switch (binds.action(code) || code) {
+    case 'attack':
       attack();
       break;
-    case 'Digit2':
+    case 'heavy':
       heavyBlow();
       break;
-    case 'Digit3':
+    case 'bandage':
       bandage();
       break;
-    case 'Tab':
+    case 'target':
       e.preventDefault();
       targetNearest();
       break;
-    case 'KeyG':
+    case 'guild':
       hud.roster(inGuild() ? Q.GUILD : null);
       break;
-    case 'KeyM':
+    case 'map':
       hud.bigMap();
       break;
-    case 'KeyF':
+    case 'quests':
+      questLog();
+      break;
+    case 'who':
+      hud.who(net.online() ? [me, ...net.players.values()].map(p => ({name: p.name, level: p.level, guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild})) : null);
+      break;
+    case 'interact':
       interactNearest();
       break;
     case 'Enter':
@@ -719,15 +728,25 @@ addEventListener('keydown', e => {
       }
       break;
     case 'Escape':
+      // closes what is open, drops the target, and with nothing to do
+      // opens the settings
       if (!document.getElementById('dialog').hidden) {
         hud.dialog(null);
-      } else {
+      } else if (hud.closeWindows()) {
+        break;
+      } else if (me.target) {
         select(null);
+      } else {
+        hud.settings();
       }
       break;
   }
 });
-addEventListener('keyup', e => keys.delete(e.code));
+addEventListener('keyup', e => keys.delete(binds.codeOf(e)));
+// a click on the action bar does what its key does
+[attack, heavyBlow, bandage].forEach((act, i) => (document.getElementById('bar').children[i].onclick = () => running && act()));
+document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
+document.getElementById('gear').addEventListener('click', hud.settings);
 addEventListener('blur', () => keys.clear());
 const canvas = renderer.domElement;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -1121,18 +1140,36 @@ function handIn(npc, q) {
 
 /** Redraws the quest tracker. */
 function refresh() {
-  hud.tracker(
-    Object.keys(log.active).map(id => {
-      const q = Q.quest(id);
-      const ready = Q.isReady(log, q);
-      const end = Q.NPCS.find(n => n.id === q.ender).name;
-      return {
-        title: q.title,
-        ready,
-        line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${log.active[id]}/${q.goal.n}`,
-      };
-    })
-  );
+  hud.tracker(underWay());
+  questLog(true);
+}
+
+/**
+ * The quests under way, as the tracker and the quest log show them.
+ * @return {!Array<!Object>}
+ */
+function underWay() {
+  return Object.keys(log.active).map(id => {
+    const q = Q.quest(id);
+    const ready = Q.isReady(log, q);
+    const end = Q.NPCS.find(n => n.id === q.ender).name;
+    return {
+      title: q.title,
+      text: q.text,
+      xp: q.xp,
+      ready,
+      line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${log.active[id]}/${q.goal.n}`,
+    };
+  });
+}
+
+/**
+ * Opens or closes the quest log; with `redraw` only brings an open one up
+ * to date.
+ * @param {boolean=} redraw
+ */
+function questLog(redraw = false) {
+  hud.questLog(underWay(), log.done.map(id => Q.quest(id).title), redraw);
 }
 
 /**
@@ -1345,8 +1382,9 @@ function moveHero(dt) {
   if (keys.has('ArrowRight')) {
     view.yaw -= 2.2 * dt;
   }
-  const ahead = (keys.has('KeyW') || keys.has('ArrowUp') || mouseRun ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-  const side = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+  const held = action => keys.has(binds.code(action));
+  const ahead = (held('forward') || keys.has('ArrowUp') || mouseRun ? 1 : 0) - (held('back') || keys.has('ArrowDown') ? 1 : 0);
+  const side = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
   const fx = Math.sin(view.yaw);
   const fy = Math.cos(view.yaw);
   let dx = fx * ahead - fy * side;
@@ -1356,7 +1394,7 @@ function moveHero(dt) {
   if (len > 0) {
     me.cast = null;
     // Shift sprints, but only forwards
-    const sprint = ahead > 0 && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const sprint = ahead > 0 && held('sprint');
     const speed = ahead < 0 && !side ? 4.5 : me.mount ? 15 : sprint ? 12 : 8;
     dx /= len;
     dy /= len;
@@ -1370,7 +1408,7 @@ function moveHero(dt) {
   } else if (me.target && me.auto && !me.target.dead) {
     me.face = Math.atan2(me.target.x - me.x, me.target.y - me.y);
   }
-  if (keys.has('Space') && me.lift === 0 && !me.mount) {
+  if (held('jump') && me.lift === 0 && !me.mount) {
     me.climb = 7;
   }
   me.lift = Math.max(0, me.lift + me.climb * dt);
@@ -2056,7 +2094,7 @@ function start(fresh) {
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
   if (!s) {
-    hud.log('Flo hat Arbeit für dich: Rechtsklick auf ihn oder F drücken.', 'quest');
+    hud.log(`Flo hat Arbeit für dich: Rechtsklick auf ihn oder ${binds.label(binds.code('interact'))} drücken.`, 'quest');
   }
 }
 

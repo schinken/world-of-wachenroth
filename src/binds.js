@@ -1,0 +1,102 @@
+// Which key does what, as the player has set it. No drawing here, so
+// tools/check.js can run it in Node.
+
+const KEY = 'world-of-wachenroth-keys';
+
+// Everything a key can be set for: id, what the settings call it, and the
+// key it has at first (a KeyboardEvent.code, see codeOf()).
+export const ACTIONS = [
+  ['forward', 'Vorwärts laufen', 'KeyW'],
+  ['back', 'Rückwärts laufen', 'KeyS'],
+  ['left', 'Seitwärts nach links', 'KeyA'],
+  ['right', 'Seitwärts nach rechts', 'KeyD'],
+  ['sprint', 'Sprinten (halten)', 'Shift'],
+  ['jump', 'Springen', 'Space'],
+  ['attack', 'Angriff', 'Digit1'],
+  ['heavy', 'Wuchtschlag', 'Digit2'],
+  ['bandage', 'Verband', 'Digit3'],
+  ['target', 'Nächsten Gegner wählen', 'Tab'],
+  ['interact', 'Reden, sammeln, ein- und absteigen', 'KeyF'],
+  ['map', 'Große Karte', 'KeyM'],
+  ['quests', 'Questlog', 'KeyL'],
+  ['guild', 'Gilde', 'KeyG'],
+  ['who', 'Wer ist online', 'KeyO'],
+];
+
+const DEFAULTS = Object.fromEntries(ACTIONS.map(([id, , code]) => [id, code]));
+const BOUND = {...DEFAULTS};
+try {
+  for (const [id, code] of Object.entries(JSON.parse(localStorage.getItem(KEY)) || {})) {
+    if (id in BOUND && typeof code === 'string' && free(code)) {
+      BOUND[id] = code;
+    }
+  }
+} catch {
+  // no storage or nothing saved: the defaults
+}
+
+/**
+ * Whether a key may be given to an action: Escape and Enter keep their own
+ * work (close, chat).
+ * @param {string} code
+ * @return {boolean}
+ */
+export function free(code) {
+  return !['Escape', 'Enter', 'NumpadEnter'].includes(code);
+}
+
+/**
+ * The key of an event, the left and right Shift, Ctrl and Alt taken as one.
+ * @param {!KeyboardEvent} e
+ * @return {string}
+ */
+export const codeOf = e => e.code.replace(/^(Shift|Control|Alt|Meta)(Left|Right)$/, '$1');
+
+/** @return {string} The key of an action. */
+export const code = action => BOUND[action];
+
+/** @return {string|undefined} The action of a key, if it has one. */
+export const action = code => Object.keys(BOUND).find(id => BOUND[id] === code);
+
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(BOUND));
+  } catch {
+    // private window: the keys hold until the page closes
+  }
+}
+
+/**
+ * Gives an action a key. An action that had this key gets the old one of
+ * the first, so no two ever share a key.
+ * @param {string} id
+ * @param {string} code
+ */
+export function bind(id, code) {
+  const other = action(code);
+  if (!free(code) || other === id) {
+    return;
+  }
+  if (other) {
+    BOUND[other] = BOUND[id];
+  }
+  BOUND[id] = code;
+  save();
+}
+
+/** Every action back to its first key. */
+export function reset() {
+  Object.assign(BOUND, DEFAULTS);
+  save();
+}
+
+const NAMES = {Space: 'Leertaste', Control: 'Strg', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→'};
+
+/**
+ * What is written on a key.
+ * ponytail: letters as on a QWERTY board, so Y and Z read swapped on a
+ * German one; navigator.keyboard.getLayoutMap() knows better where it exists.
+ * @param {string} code
+ * @return {string}
+ */
+export const label = code => NAMES[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');

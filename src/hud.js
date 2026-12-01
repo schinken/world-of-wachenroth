@@ -3,6 +3,7 @@
  * the quest tracker, the minimap, name plates, combat text and dialogs.
  */
 
+import * as binds from './binds.js';
 import * as sfx from './sfx.js';
 import {ground, onGround, PX} from './world.js';
 
@@ -397,34 +398,211 @@ export function minimap(x, y, face, pins) {
   mg.restore();
 }
 
+// ---------------------------------------------------------------- windows
+
+// The windows a key opens; one at a time.
+const WINDOWS = ['roster', 'questlog', 'who', 'settings'];
+// The action waiting for its new key in the settings, if any.
+let waiting = null;
+
+/**
+ * Closes whichever window is open.
+ * @return {boolean} Whether one was.
+ */
+export function closeWindows() {
+  const open = WINDOWS.filter(id => !$(id).hidden);
+  open.forEach(id => ($(id).hidden = true));
+  waiting = null;
+  return open.length > 0;
+}
+
+/**
+ * Opens a window, empty, in place of any other; closes it if it was open.
+ * @param {string} id
+ * @return {?Element} The window, if it is open now.
+ */
+function toggle(id) {
+  const el = $(id);
+  const was = !el.hidden;
+  closeWindows();
+  if (was) {
+    return null;
+  }
+  el.innerHTML = '';
+  el.hidden = false;
+  return el;
+}
+
+/**
+ * Adds an element with a text to another.
+ * @param {!Element} to
+ * @param {string} tag
+ * @param {string} text
+ * @param {string=} cls
+ * @return {!Element}
+ */
+function add(to, tag, text, cls = '') {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = cls;
+  to.append(el);
+  return el;
+}
+
 /**
  * The guild window: members, their rank, and where they are. Toggles.
  * @param {?Object} guild name and members [name, rank], or null if the hero
  *     is in no guild.
  */
 export function roster(guild) {
-  const el = $('roster');
-  if (!el.hidden) {
-    el.hidden = true;
+  const el = toggle('roster');
+  if (!el) {
     return;
   }
-  el.innerHTML = '';
-  const h = document.createElement('h2');
-  h.textContent = guild ? `<${guild.name}>` : 'Keine Gilde';
-  el.append(h);
+  add(el, 'h2', guild ? `<${guild.name}>` : 'Keine Gilde', 'guild');
   if (!guild) {
-    const p = document.createElement('p');
-    p.textContent = 'Pasi im Schwallclub nimmt neue Mitglieder auf.';
-    el.append(p);
+    add(el, 'p', 'Pasi im Schwallclub nimmt neue Mitglieder auf.');
   }
   const places = ['Schwallclub', 'Grüner Baum', 'Marktschänke', 'Röckelein', 'Rathaus', 'Steigerwald'];
   for (const [name, rank] of guild ? guild.members : []) {
-    const row = document.createElement('div');
-    row.className = 'member';
-    row.textContent = `${name} · ${rank} · ${places[(Math.random() * places.length) | 0]}`;
-    el.append(row);
+    add(el, 'div', `${name} · ${rank} · ${places[(Math.random() * places.length) | 0]}`, 'member');
   }
-  el.hidden = false;
+}
+
+/**
+ * The quest log: what is under way, with its story, and what is done.
+ * Toggles; with `redraw` it only brings an open log up to date.
+ * @param {!Array<{title: string, text: string, line: string, ready: boolean, xp: number}>} active
+ * @param {!Array<string>} done Titles.
+ * @param {boolean=} redraw
+ */
+export function questLog(active, done, redraw = false) {
+  const el = redraw ? !$('questlog').hidden && $('questlog') : toggle('questlog');
+  if (!el) {
+    return;
+  }
+  el.innerHTML = '';
+  add(el, 'h2', 'Questlog');
+  if (!active.length) {
+    add(el, 'p', 'Keine Quest angenommen. Wer ein gelbes ! über dem Kopf trägt, hat Arbeit für dich.');
+  }
+  for (const q of active) {
+    add(el, 'h3', q.title);
+    add(el, 'p', q.text);
+    add(el, 'p', `${q.line} · Belohnung: ${q.xp} EP`, q.ready ? 'goal ready' : 'goal');
+  }
+  if (done.length) {
+    add(el, 'h3', 'Abgeschlossen');
+    add(el, 'p', done.join(' · '), 'done');
+  }
+}
+
+/**
+ * Who is on the server, as it is when the window opens. Toggles.
+ * @param {?Array<{name: string, level: number, guild: string}>} list The
+ *     hero first; null while playing alone.
+ */
+export function who(list) {
+  const el = toggle('who');
+  if (!el) {
+    return;
+  }
+  add(el, 'h2', list ? `Online (${list.length})` : 'Nicht online');
+  if (!list) {
+    add(el, 'p', 'Du spielst lokal. Mit „Beitreten“ auf dem Titelbild kommst du auf den Server, wenn er läuft.');
+  }
+  for (const p of list || []) {
+    add(el, 'div', `${p.name} · Stufe ${p.level}${p.guild ? ` · <${p.guild}>` : ''}`, 'member');
+  }
+}
+
+/**
+ * Writes the keys as they are set: on the action bar and under the title.
+ */
+export function keyLabels() {
+  const k = id => binds.label(binds.code(id));
+  [...$('bar').children].forEach((el, i) => (el.querySelector('kbd').textContent = k(['attack', 'heavy', 'bandage'][i])));
+  $('hints').textContent =
+    `${k('forward')} ${k('left')} ${k('back')} ${k('right')} laufen · ${k('sprint')}: sprinten · Maus ziehen: Kamera · ` +
+    `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('attack')} ${k('heavy')} ${k('bandage')} Fähigkeiten · ` +
+    `${k('target')}: nächstes Ziel · ${k('interact')}: reden/sammeln/einsteigen · ${k('map')}: Karte · ` +
+    `${k('quests')}: Questlog · ${k('jump')}: springen · Esc: Einstellungen und alle Tasten`;
+}
+keyLabels();
+
+/**
+ * Fills the settings: every key with a button to change it, what is fixed,
+ * and where the rest is kept.
+ * @param {!Element} el
+ */
+function drawSettings(el) {
+  el.innerHTML = '';
+  add(el, 'h2', 'Einstellungen');
+  add(el, 'h3', 'Tasten');
+  add(el, 'p', 'Klick auf eine Taste und drück die neue. Esc bricht ab. Hatte die neue Taste schon eine Aufgabe, tauschen die beiden.');
+  for (const [id, text] of binds.ACTIONS) {
+    const row = add(el, 'div', text, 'key');
+    add(row, 'button', waiting === id ? 'Taste drücken …' : binds.label(binds.code(id)), waiting === id ? 'waiting' : '').onclick = () => {
+      waiting = id;
+      drawSettings(el);
+    };
+  }
+  add(el, 'button', 'Alle Tasten zurücksetzen', 'plain').onclick = () => {
+    binds.reset();
+    waiting = null;
+    drawSettings(el);
+    keyLabels();
+  };
+  add(el, 'h3', 'Fest belegt');
+  for (const line of [
+    'Maus ziehen: Kamera drehen. Mit der rechten Taste dreht sich der Held mit.',
+    'Mausrad: Kamera näher oder weiter.',
+    'Klick: Ziel wählen. Rechtsklick: angreifen, reden, sammeln.',
+    'Pfeiltasten: ↑ ↓ laufen, ← → drehen.',
+    'Enter: chatten (nur auf dem Server).',
+    'Esc: Fenster schließen, Ziel abwählen, sonst dieses Menü.',
+  ]) {
+    add(el, 'p', line);
+  }
+  add(el, 'h3', 'Sonstiges');
+  for (const line of [
+    'Lautstärke: der Lautsprecher 🔊 an der Minikarte.',
+    'Tageszeit: folgt der Uhr deines Geräts.',
+    'Spielstand: liegt in diesem Browser (Name, Stufe, Erfahrung, Ort, Quests) und wird laufend gespeichert. ' +
+      'Ein anderer Browser oder ein anderes Gerät fängt neu an; auf dem Server liegt nichts davon.',
+  ]) {
+    add(el, 'p', line);
+  }
+}
+
+/** The settings window. Toggles. */
+export function settings() {
+  const el = toggle('settings');
+  if (el) {
+    drawSettings(el);
+  }
+}
+
+// The next key pressed is the new one of the action that waits; nobody else
+// hears of it.
+addEventListener(
+  'keydown',
+  e => {
+    if (!waiting) {
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    binds.bind(waiting, binds.codeOf(e));
+    waiting = null;
+    drawSettings($('settings'));
+    keyLabels();
+  },
+  true
+);
+// a clicked button does not keep the keyboard, so Space still jumps
+for (const id of WINDOWS) {
+  $(id).addEventListener('mousedown', e => e.target.tagName === 'BUTTON' && e.preventDefault());
 }
 
 /**

@@ -34,9 +34,19 @@ three.js into `_site/`, which GitHub Pages serves after every push to master.
 | Tab              | nearest enemy                         |
 | F                | talk, gather, get into or off a parked machine |
 | M                | big map, and back                     |
+| L                | quest log                             |
+| G                | guild                                 |
+| O                | who is online                         |
 | Space            | jump                                  |
+| Esc              | close a window, drop the target, else the settings |
 
-The game saves itself in the browser.
+Every key but Esc, Enter and the mouse can be set anew in the settings (Esc,
+or the gear by the minimap); `src/binds.js` keeps them.
+
+The game saves itself in the browser's localStorage: the hero under
+`world-of-wachenroth` (name, level, experience, place, quest log), the volume
+under `wow-volume`, the keys under `world-of-wachenroth-keys`.
+Nothing of it is on the server, so another browser starts anew.
 
 ## Quests
 

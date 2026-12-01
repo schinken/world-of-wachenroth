@@ -233,7 +233,8 @@
         right: 14px;
         text-align: center;
       }
-      #music {
+      #music,
+      #gear {
         padding: 0 4px;
         font-size: 14px;
         cursor: pointer;
@@ -343,24 +344,67 @@
         font-size: 12px;
         color: #8aff6a;
       }
-      #roster {
+      /* the windows a key opens: guild, quest log, who is online, settings */
+      .window {
         position: fixed;
-        right: 280px;
-        top: 230px;
-        width: 260px;
+        left: 50%;
+        top: 90px;
+        transform: translateX(-50%);
+        width: min(440px, 92vw);
+        max-height: calc(100vh - 230px);
+        overflow-y: auto;
         padding: 12px 16px;
         background: var(--panel);
         border: 2px solid var(--gold-dark);
         border-radius: 6px;
+        z-index: 7;
+        font-size: 14px;
+        color: #f0e0b0;
       }
-      #roster h2 {
+      .window h2 {
         margin: 0 0 8px;
         font: 600 18px Cinzel, serif;
+        color: #ffd870;
+      }
+      .window h2.guild {
         color: #8aff6a;
       }
-      #roster .member {
-        font-size: 14px;
+      .window h3 {
+        margin: 12px 0 4px;
+        font: 600 15px Cinzel, serif;
+        color: #ffd870;
+      }
+      .window p {
+        margin: 0 0 6px;
+      }
+      .window .member {
         padding: 2px 0;
+      }
+      .window .goal {
+        color: #c8b080;
+      }
+      .window .goal.ready {
+        color: #8aff6a;
+      }
+      .window .done {
+        color: #a09070;
+      }
+      .window .key {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 2px 0;
+      }
+      .window .key button {
+        min-width: 110px;
+        padding: 2px 10px;
+        font: 600 13px Alegreya, serif;
+        letter-spacing: 0;
+        text-transform: none;
+      }
+      .window .key button.waiting {
+        color: #fff;
+        border-color: #fff;
       }
       #say {
         position: fixed;
@@ -710,11 +754,8 @@
         <button id="offline" class="plain" hidden>Lokal spielen</button>
       </div>
       <div class="keys">
-        WASD laufen · Shift: sprinten · Maus ziehen: Kamera · Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln ·
-        1 2 3 Fähigkeiten · Tab: nächstes Ziel · F: reden/sammeln/einsteigen · M: Karte · G: Gilde · Leertaste: springen<span
-          id="chatKey"
-          hidden
-        >
+        <span id="hints"></span
+        ><span id="chatKey" hidden>
           · Enter: chatten (auf dem Server)</span
         >
       </div>
@@ -737,7 +778,7 @@
         <div class="bar hp"><i></i><span></span></div>
         <div class="bar rage"><i></i><span></span></div>
       </div>
-      <div id="minimap"><div class="zone">Wachenroth <button id="music" class="plain" tabindex="-1" title="Lautstärke">🔊</button></div><canvas width="170" height="170"></canvas></div>
+      <div id="minimap"><div class="zone">Wachenroth <button id="music" class="plain" tabindex="-1" title="Lautstärke">🔊</button><button id="gear" class="plain" tabindex="-1" title="Einstellungen (Esc)">⚙️</button></div><canvas width="170" height="170"></canvas></div>
       <div id="volume" hidden>
         <label>Gesamt <input type="range" min="0" max="100" data-kind="all" tabindex="-1" /></label>
         <label>Musik <input type="range" min="0" max="100" data-kind="music" tabindex="-1" /></label>
@@ -751,19 +792,22 @@
       <div id="banner"></div>
       <div id="cast" class="bar" hidden><i></i><span></span></div>
       <div id="bar">
-        <div title="Angriff (1)" onclick="dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit1'}))">
+        <div title="Angriff">
           ⚔️<kbd>1</kbd><small>Angriff</small>
         </div>
-        <div title="Wuchtschlag: 20 Wut (2)" onclick="dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit2'}))">
+        <div title="Wuchtschlag: 20 Wut">
           🪓<kbd>2</kbd><small>Wuchtschlag</small>
         </div>
-        <div title="Verband: heilt 40 % (3)" onclick="dispatchEvent(new KeyboardEvent('keydown', {code: 'Digit3'}))">
+        <div title="Verband: heilt 40 %">
           🩹<kbd>3</kbd><small>Verband</small>
         </div>
       </div>
       <div id="xp" class="bar"><i></i><span></span></div>
       <div id="dialog" hidden></div>
-      <div id="roster" hidden></div>
+      <div id="roster" class="window" hidden></div>
+      <div id="questlog" class="window" hidden></div>
+      <div id="who" class="window" hidden></div>
+      <div id="settings" class="window" hidden></div>
       <div id="dead" hidden>Du bist gestorben<button>Am Friedhof erwachen</button></div>
     </div>
 
