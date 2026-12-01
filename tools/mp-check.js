@@ -110,7 +110,8 @@ async function hero(name) {
   await page.goto(url);
   await page.waitForFunction(() => window.wow, null, {timeout: 60000});
   await page.fill('#name', name);
-  await page.click('#join');
+  await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'), null, {timeout: 10000});
+  await page.click('#play');
   await page.waitForFunction(() => wow.net.online(), null, {timeout: 10000});
   return page;
 }

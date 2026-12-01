@@ -22,8 +22,10 @@ beyond the limits below.
   (offline) and the server's (online).
 
 The public address is `wss://world-of-wachenroth.schirner.org/ws`. The title
-screen lets the player edit it; `?server=<url>` in the page address fills it in
-(for testing against `ws://localhost:7777/ws`).
+screen tries it: when it answers, the button reads "Beitreten" and joins it,
+otherwise "Lokal spielen". `?server=<url>` in the page address names another
+server (for testing against `ws://localhost:7777/ws`). A page opened from
+`localhost` or `127.0.0.1` stays off the public server unless `?server=` says so.
 
 ## Map and units
 

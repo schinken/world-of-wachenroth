@@ -89,6 +89,24 @@ export function connect(url, hello, onGame, onDrop) {
   };
 }
 
+/**
+ * Tells whether a server answers at an address, without joining it.
+ * @param {string} url
+ * @param {function()} yes Called when it does.
+ */
+export function reach(url, yes) {
+  let ws;
+  try {
+    ws = new WebSocket(url);
+  } catch {
+    return;
+  }
+  ws.onopen = () => {
+    ws.close();
+    yes();
+  };
+}
+
 /** Closes the connection without telling the game. */
 export function close() {
   const ws = socket;

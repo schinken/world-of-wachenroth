@@ -68,23 +68,44 @@ scene.add(sun, sun.target);
 homes.claim();
 village.claim();
 murk.claim();
+/**
+ * The loading screen: says what is built next and how far we are, then waits
+ * for the page to paint it.
+ * @param {string} text
+ * @param {number} done 0 to 1.
+ * @return {!Promise}
+ */
+function loading(text, done) {
+  const el = document.getElementById('loading');
+  el.firstChild.textContent = text;
+  el.lastChild.value = done;
+  // a hidden tab paints nothing and has no frames: build on without waiting
+  return new Promise(go => {
+    requestAnimationFrame(() => setTimeout(go));
+    setTimeout(go, document.hidden ? 0 : 200);
+  });
+}
+
 // Each part tags what it adds, so tools/count.js can count per part.
-for (const [part, build] of [
-  ['world', world.build],
-  ['houses', houses.build],
-  ['landmarks', homes.build],
-  ['landmarks', village.build],
-  ['landmarks', murk.build],
-  ['landmarks', worksYard.build],
-  ['trees', trees.build],
-  ['props', buildProps],
-  ['vehicles', vehicles.build],
-  ['ambient', ambient.build],
-]) {
+const PARTS = [
+  ['world', world.build, 'Hügel aufschütten …'],
+  ['houses', houses.build, 'Häuser zimmern …'],
+  ['landmarks', homes.build, 'Das Rathaus richten …'],
+  ['landmarks', village.build, 'Den Laden einräumen …'],
+  ['landmarks', murk.build, 'Die Halle aufstellen …'],
+  ['landmarks', worksYard.build, 'Den Werkshof pflastern …'],
+  ['trees', trees.build, 'Bäume pflanzen …'],
+  ['props', buildProps, 'Fässer rollen, Brücken schlagen …'],
+  ['vehicles', vehicles.build, 'Karren abstellen …'],
+  ['ambient', ambient.build, 'Die Dorfleut wecken …'],
+];
+for (const [i, [part, build, text]] of PARTS.entries()) {
+  await loading(text, i / PARTS.length);
   const before = scene.children.length;
   build(scene);
   scene.children.slice(before).forEach(o => (o.userData.part = part));
 }
+await loading('Wildsäu aufscheuchen …', 1);
 
 /** Fits the picture to the window. */
 function resize() {
@@ -1553,7 +1574,12 @@ function frame(now) {
 
 // ----------------------------------------------------------------- server
 
-const SERVER = 'world-of-wachenroth-server';
+// The server everybody plays on; ?server= names another one, for testing.
+// A copy on this machine (development, the tools) stays off the public one.
+const ADDRESS =
+  new URLSearchParams(location.search).get('server') ||
+  (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'wss://world-of-wachenroth.schirner.org/ws');
+let reachable = false; // whether it answered: the title's button joins it then
 let server = ''; // where we play online, '' offline
 let refused = ''; // why the server sent us away
 
@@ -1575,14 +1601,9 @@ function greeting() {
   return {t: 'hello', name: running ? me.name : heroName(), guild: guild ? Q.GUILD.name : '', level: s ? s.level : 1, version: 1};
 }
 
-/** Title screen: join the server in the address field. */
+/** Title screen: join the server. */
 function join() {
-  server = document.getElementById('server').value.trim();
-  try {
-    localStorage.setItem(SERVER, server);
-  } catch {
-    // private window: ask again next time
-  }
+  server = ADDRESS;
   refused = '';
   document.getElementById('offline').hidden = true;
   status('Verbinde …');
@@ -1897,32 +1918,42 @@ function start(fresh) {
 const saveGame = load();
 if (saveGame) {
   document.getElementById('name').value = saveGame.name;
-  document.getElementById('play').textContent = `Weiterspielen (Stufe ${saveGame.level})`;
   document.getElementById('fresh').hidden = false;
 }
-document.getElementById('play').onclick = named(() => start(false));
-document.getElementById('fresh').onclick = named(() => start(true));
-document.getElementById('join').onclick = named(join);
+
+/** Names the title's button after what it does: join the server or play alone. */
+function nameButton() {
+  document.getElementById('play').textContent = `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
+  document.getElementById('chatKey').hidden = !reachable;
+}
+nameButton();
+if (ADDRESS) {
+  net.reach(ADDRESS, () => {
+    reachable = true;
+    nameButton();
+  });
+}
+document.getElementById('play').onclick = named(() => (reachable ? join() : start(false)));
+document.getElementById('fresh').onclick = named(() => {
+  if (!reachable) {
+    start(true);
+    return;
+  }
+  // joining starts the saved hero: forget them first
+  try {
+    localStorage.removeItem(SAVE);
+  } catch {
+    // private window: nothing was saved
+  }
+  join();
+});
 document.getElementById('offline').onclick = named(() => {
   server = '';
   net.close();
   start(false);
 });
-let address = new URLSearchParams(location.search).get('server');
-// Playing on a server stays hidden until the public server runs: only a
-// ?server= in the address shows it, for testing.
-// ponytail: switch on for everybody by dropping this check once
-// wss://world-of-wachenroth.schirner.org/ws is up.
-if (address) {
-  document.getElementById('joinRow').hidden = false;
-  document.getElementById('chatKey').hidden = false;
-}
-try {
-  address = address || localStorage.getItem(SERVER);
-} catch {
-  // private window: the default
-}
-document.getElementById('server').value = address || 'wss://world-of-wachenroth.schirner.org/ws';
+document.getElementById('loading').hidden = true;
+document.getElementById('menu').hidden = false;
 // a slow fly-over behind the title screen
 me.x = POI.church[0];
 me.y = POI.church[1];

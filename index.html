@@ -114,18 +114,21 @@
         font-size: 14px;
         color: #c8b080;
       }
-      #title .join {
-        display: flex;
+      /* the name and the buttons, hidden while the world is built */
+      #menu {
+        display: contents;
+      }
+      #loading {
+        display: grid;
         gap: 8px;
-        margin-top: 10px;
+        font-size: 18px;
+        color: #f0d8a0;
+        text-align: center;
+        text-shadow: 0 2px 4px #000;
       }
-      #title #server {
-        width: 340px;
-        font-size: 14px;
-      }
-      #title #join {
-        font-size: 15px;
-        padding: 6px 16px;
+      #loading progress {
+        width: 260px;
+        accent-color: var(--gold);
       }
       #title #status {
         min-height: 1.2em;
@@ -689,15 +692,14 @@
     <div id="title">
       <h1>World of<br />Wachenroth<small>Steigerwald</small></h1>
       <p>Ein Ork kommt ins Dorf. Die Wildsäu sind gewarnt.</p>
-      <input id="name" maxlength="16" required autofocus placeholder="Wie heißt dein Ork?" aria-label="Name deines Helden" />
-      <button id="play">Spielen</button>
-      <button id="fresh" class="plain" hidden>Neuen Helden beginnen</button>
-      <div class="join" id="joinRow" hidden>
-        <input id="server" aria-label="Adresse des Servers" spellcheck="false" />
-        <button id="join">Server beitreten</button>
+      <label id="loading"><span>Lade Wachenroth …</span><progress max="1"></progress></label>
+      <div id="menu" hidden>
+        <input id="name" maxlength="16" required autofocus placeholder="Wie heißt dein Ork?" aria-label="Name deines Helden" />
+        <button id="play">Lokal spielen</button>
+        <button id="fresh" class="plain" hidden>Neuen Helden beginnen</button>
+        <p id="status"></p>
+        <button id="offline" class="plain" hidden>Lokal spielen</button>
       </div>
-      <p id="status"></p>
-      <button id="offline" class="plain" hidden>Offline weiterspielen</button>
       <div class="keys">
         WASD laufen · Shift: sprinten · Maus ziehen: Kamera · Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln ·
         1 2 3 Fähigkeiten · Tab: nächstes Ziel · F: reden/sammeln · G: Gilde · Leertaste: springen<span
