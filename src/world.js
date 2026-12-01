@@ -1601,6 +1601,8 @@ LAMP_G.fillRect(0, 0, LAMPS.width, LAMPS.height);
 LAMP_G.globalCompositeOperation = 'lighter';
 // read as it is painted, not as sRGB: the light fades evenly to its rim
 const LAMP_TEX = new THREE.CanvasTexture(LAMPS);
+// north stays north: the shader reads it by map coordinates, like the splat maps
+LAMP_TEX.flipY = false;
 LAMP_TEX.generateMipmaps = false;
 LAMP_TEX.minFilter = THREE.LinearFilter;
 

@@ -2404,8 +2404,8 @@ function place(name, v, x, y, turn = 0, s = 1, z = null, tilt = 0) {
     lampAt(x, y, '#ff8a3a', 8);
   }
   if (name === 'streetLamp' || name === 'lanternPost') {
-    // the cemetery's lamps burn purple
-    lampAt(x, y, name === 'lanternPost' && v === 2 ? '#a060e0' : '#ffc060');
+    // the cemetery's lamps burn purple and low: they stand close together
+    lampAt(x, y, ...(name === 'lanternPost' && v === 2 ? ['#5a3090', 6] : ['#ffc060']));
   }
   if (name === 'campfire') {
     SMOKE.push([x, m.elements[13] + 1.2, y]);

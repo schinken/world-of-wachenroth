@@ -338,7 +338,7 @@ export const GROUND_MAIN = /* glsl */ `
   // hollows darker and cooler, crests lighter and warmer
   col *= mix(vec3(1.0), hol < 0.0 ? vec3(0.78, 0.8, 0.9) : vec3(1.1, 1.06, 0.98), abs(hol));
   // pools of light under the lanterns, by night
-  totalEmissiveRadiance += col * texture2D(tLamps, suv).rgb * lamplight * inMap * 1.6;
+  totalEmissiveRadiance += col * texture2D(tLamps, suv).rgb * lamplight * inMap * 1.3;
   diffuseColor.rgb = col;
 }
 `;
