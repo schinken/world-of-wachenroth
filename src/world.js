@@ -663,6 +663,8 @@ export const ISLAND = [POI.pond[0] + 3, POI.pond[1], 6.5];
 /** Digs the beds of the ponds and rivers into the ground. */
 function carve() {
   const h0 = HEIGHTS.slice();
+  // the vertices in a pond or a river's bed: no dike is ever raised there
+  const beds = new Set();
   for (const pond of PONDS) {
     const xs = pond.p.filter((_, i) => i % 2 === 0);
     const ys = pond.p.filter((_, i) => i % 2 === 1);
@@ -670,6 +672,9 @@ function carve() {
       const sd = signedDistance(x, y, pond.p);
       if (sd > 12) {
         return;
+      }
+      if (sd < 4) {
+        beds.add(k);
       }
       // a low dam keeps the water inside its shore, the bed falls away inside
       const dam = pond.level + 0.25;
@@ -704,7 +709,36 @@ function carve() {
         }
         const bed = lv0 + (lv1 - lv0) * t - deep + Math.max(0, d - half) * slope;
         HEIGHTS[k] = Math.min(HEIGHTS[k], dug[k], bed);
+        if (d < half + deep / slope) {
+          beds.add(k);
+        }
       });
+    }
+  }
+  // Dikes: where the land beside a river lies lower than its water, the
+  // water would stand on it as far as its mesh goes and end in a straight
+  // edge. A low bank a little above the water keeps it in its bed; it fades
+  // out past where the mesh ends (see water()).
+  for (const r of RIVERS) {
+    const half = r.w / 2;
+    const big = r.w > 4;
+    const slope = big ? 0.6 : 0.4;
+    const shore = half + (big ? 1.6 : 0.9) / slope;
+    const [full, far] = [half + 12, half + 20];
+    // vertex -> [distance to the course, the water's level there]
+    const near = new Map();
+    for (let s = 0; s + 3 < r.pts.length; s += 2) {
+      const [ax, ay, bx, by] = [r.pts[s], r.pts[s + 1], r.pts[s + 2], r.pts[s + 3]];
+      eachVertex(Math.min(ax, bx) - far, Math.min(ay, by) - far, Math.max(ax, bx) + far, Math.max(ay, by) + far, (x, y, k) => {
+        const [d, t] = toSegment(x, y, r.pts, s);
+        if (d < far && !beds.has(k) && !(near.get(k)?.[0] <= d)) {
+          near.set(k, [d, r.level[s / 2] + (r.level[s / 2 + 1] - r.level[s / 2]) * t]);
+        }
+      });
+    }
+    for (const [k, [d, level]] of near) {
+      const dike = level + Math.min(0.3, Math.max(0, d - shore) * slope);
+      HEIGHTS[k] += Math.max(0, dike - HEIGHTS[k]) * clamp((far - d) / (far - full), 0, 1);
     }
   }
 }
