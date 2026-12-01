@@ -1350,7 +1350,7 @@ function interactNearest() {
     dismount();
     return;
   }
-  const parked = vehicles.VEHICLES.filter(v => v.m.seat && !v.route && distTo(v) < 5);
+  const parked = vehicles.VEHICLES.filter(v => v.m.seat && !v.route && !v.rider && distTo(v) < 5);
   const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...parked]
     .map(o => [o, distTo(o)])
     .sort((a, b) => a[1] - b[1])[0];
@@ -1369,9 +1369,8 @@ function interactNearest() {
 }
 
 /**
- * Gets into a parked machine: a mount, a bit faster than sprinting.
- * ponytail: the other players see the hero run fast without the machine;
- * send a `mount` field in the move message (net.js, server) to draw it.
+ * Gets into a parked machine: a mount, a bit faster than sprinting. The
+ * other players see it too (net.js sends which one).
  * @param {!Object} v
  */
 function mount(v) {
@@ -1379,6 +1378,7 @@ function mount(v) {
     return;
   }
   vehicles.unpark(v);
+  v.rider = me;
   me.mount = v;
   me.auto = false;
   me.cast = null;
@@ -1400,6 +1400,7 @@ function dismount() {
   }
   me.mount = null;
   me.model.act = '';
+  v.rider = null;
   vehicles.settle(v);
   const off = v.m.wid / 2 + 0.8;
   [me.x, me.y] = world.pushOut(v.x + Math.sin(v.a) * off, v.y - Math.cos(v.a) * off, 0.6);

@@ -95,6 +95,9 @@ pub enum ClientMsg {
         speed: f64,
         #[serde(default)]
         dead: bool,
+        /// The machine the player rides: its number in the game's list, 0 on foot.
+        #[serde(default)]
+        mount: u32,
     },
     Level {
         level: i64,
@@ -256,6 +259,8 @@ pub struct Player {
     pub face: f64,
     pub speed: f64,
     pub dead: bool,
+    /// The machine the player rides, 0 on foot; only passed on to the others.
+    pub mount: u32,
     /// False until the first `move`: before that the position is unknown.
     pub placed: bool,
     tx: Sender<String>,
@@ -271,7 +276,7 @@ impl Player {
     fn object(&self) -> Value {
         json!({"id": self.id, "name": self.name, "guild": self.guild, "level": self.level,
             "x": r2(self.x), "y": r2(self.y), "z": r2(self.z), "face": r2(self.face),
-            "speed": r2(self.speed), "dead": self.dead})
+            "speed": r2(self.speed), "dead": self.dead, "mount": self.mount})
     }
 
     fn row(&self) -> Value {
@@ -282,7 +287,8 @@ impl Player {
             r2(self.z),
             r2(self.face),
             r2(self.speed),
-            self.dead
+            self.dead,
+            self.mount
         ])
     }
 }
@@ -494,6 +500,7 @@ impl World {
             face: 0.0,
             speed: 0.0,
             dead: false,
+            mount: 0,
             placed: false,
             tx,
             joined: now,
@@ -547,7 +554,8 @@ impl World {
                 face,
                 speed,
                 dead,
-            } => self.on_move(now, id, [x, y, z, face, speed], dead),
+                mount,
+            } => self.on_move(now, id, [x, y, z, face, speed], dead, mount),
             ClientMsg::Level { level } => self.on_level(id, level),
             ClientMsg::Chat { text } => self.on_chat(now, id, &text),
             ClientMsg::Hit { mob, dmg, crit, spell } => self.on_hit(now, id, mob, dmg, crit, spell),
@@ -557,7 +565,7 @@ impl World {
         }
     }
 
-    fn on_move(&mut self, now: f64, id: u32, v: [f64; 5], dead: bool) {
+    fn on_move(&mut self, now: f64, id: u32, v: [f64; 5], dead: bool, mount: u32) {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
@@ -582,6 +590,8 @@ impl World {
             return;
         }
         (p.x, p.y, p.z, p.face, p.speed, p.dead) = (x, y, z, face, speed, dead);
+        // the dead do not ride
+        p.mount = if dead { 0 } else { mount };
         p.placed = true;
         p.moved_at = now;
     }
@@ -887,7 +897,7 @@ mod tests {
     fn join(w: &mut World, level: i64, x: f64, y: f64) -> (u32, Receiver<String>) {
         let (tx, rx) = channel(10_000);
         let id = w.hello(0.0, "Test", "", level, 1, "test", tx).unwrap();
-        w.on_move(0.0, id, [x, y, 0.0, 0.0, 0.0], false);
+        w.on_move(0.0, id, [x, y, 0.0, 0.0, 0.0], false, 0);
         (id, rx)
     }
 
@@ -943,7 +953,7 @@ mod tests {
         let mut w = world();
         let (_high, _r1) = join(&mut w, 20, 103.0, 100.0); // too high for a level 1 boar
         let (dead, _r2) = join(&mut w, 1, 101.0, 100.0);
-        w.on_move(0.0, dead, [101.0, 100.0, 0.0, 0.0, 0.0], true);
+        w.on_move(0.0, dead, [101.0, 100.0, 0.0, 0.0, 0.0], true, 0);
         let (far, _r3) = join(&mut w, 1, 108.0, 100.0);
         let (near, _r4) = join(&mut w, 5, 106.0, 100.0); // 5 <= 1 + 4
         let (_out, _r5) = join(&mut w, 1, 110.0, 100.0); // outside 9 m
@@ -1021,6 +1031,20 @@ mod tests {
     }
 
     #[test]
+    fn the_others_see_what_a_player_rides() {
+        let mut w = world();
+        let (a, _ra) = join(&mut w, 1, 300.0, 300.0);
+        let (_b, mut rb) = join(&mut w, 1, 310.0, 300.0);
+        w.on_move(0.1, a, [301.0, 300.0, 0.0, 0.0, 15.0], false, 7);
+        run(&mut w, 0.1, 0.5);
+        let rows = got(&mut rb, "players");
+        assert_eq!(rows.last().unwrap()["list"][0][7], 7);
+        // falling dead takes him off it
+        w.on_move(0.3, a, [301.0, 300.0, 0.0, 0.0, 0.0], true, 7);
+        assert_eq!(w.players[&a].mount, 0);
+    }
+
+    #[test]
     fn a_spell_reaches_farther_than_the_axe() {
         let mut w = world();
         let (a, mut rx) = join(&mut w, 20, 125.0, 100.0); // 25 m away
@@ -1056,7 +1080,7 @@ mod tests {
         let full = w.mobs[0].max_hp;
         w.on_hit(1.0, a, 1, 5.0, false, false); // 9 m away
         assert_eq!(w.mobs[0].hp, full);
-        w.on_move(1.0, a, [105.0, 100.0, 0.0, 0.0, 0.0], false);
+        w.on_move(1.0, a, [105.0, 100.0, 0.0, 0.0, 0.0], false, 0);
         w.on_hit(1.0, a, 1, 5.0 * 16.0 + 13.0, false, false); // too strong for level 1
         assert_eq!(w.mobs[0].hp, full);
         w.on_hit(1.0, a, 1, 5.0, false, false);
@@ -1130,10 +1154,10 @@ mod tests {
     fn far_jumps_are_ignored_unless_dead() {
         let mut w = world();
         let (a, _rx) = join(&mut w, 1, 0.0, 0.0);
-        w.on_move(0.1, a, [20.0, 0.0, 0.0, 0.0, 0.0], false);
+        w.on_move(0.1, a, [20.0, 0.0, 0.0, 0.0, 0.0], false, 0);
         assert_eq!(w.players[&a].x, 0.0);
-        w.on_move(0.2, a, [0.0, 0.0, 0.0, 0.0, 0.0], true);
-        w.on_move(0.3, a, [500.0, 0.0, 0.0, 0.0, 0.0], false);
+        w.on_move(0.2, a, [0.0, 0.0, 0.0, 0.0, 0.0], true, 0);
+        w.on_move(0.3, a, [500.0, 0.0, 0.0, 0.0, 0.0], false, 0);
         assert_eq!(w.players[&a].x, 500.0);
     }
 

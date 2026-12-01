@@ -44,7 +44,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | t | fields | when |
 |---|---|---|
 | `hello` | `name` (1–16 chars), `guild` ("" or "Schwallclub"), `level` (1–20), `version` (1) | first message, once |
-| `move` | `x`, `y`, `z` (jump lift), `face`, `speed` (m/s, 0 when standing), `dead` (bool) | about 10 times a second while connected |
+| `move` | `x`, `y`, `z` (jump lift), `face`, `speed` (m/s, 0 when standing), `dead` (bool), `mount` (number, optional) | about 10 times a second while connected |
 | `level` | `level` | after a level-up |
 | `chat` | `text` (1–200 chars) | the player sends a line |
 | `hit` | `mob` (id), `dmg` (int), `crit` (bool), `spell` (bool, optional) | the player's swing, Wuchtschlag or Blitzschlag (`spell: true`) lands |
@@ -57,7 +57,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `welcome` | `id` (this player's id), `players` (list of player objects), `mobs` (list of mob objects), `items` (list of item objects), `motd` (string), `build` (number) | right after a valid `hello` |
 | `join` | `player` (player object) | somebody else joined |
 | `leave` | `id` | somebody left |
-| `players` | `list`: arrays `[id, x, y, z, face, speed, dead]` | 10 times a second, everybody except the receiver |
+| `players` | `list`: arrays `[id, x, y, z, face, speed, dead, mount]` | 10 times a second, everybody except the receiver |
 | `level` | `id`, `level` | somebody levelled up |
 | `chat` | `id`, `name`, `text` | anybody chatted (also echoed to the sender) |
 | `mobs` | `list`: arrays `[id, x, y, face, speed, hp, state, tag]` | 10 times a second; only mobs that changed since the last tick, or all of them every 5 s |
@@ -69,7 +69,10 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `gathered` | `item` | to the gatherer only: the gather was accepted, give credit |
 | `error` | `text` | e.g. bad hello, server full, too fast |
 
-Player object: `{id, name, guild, level, x, y, z, face, speed, dead}`.
+Player object: `{id, name, guild, level, x, y, z, face, speed, dead, mount}`.
+`mount` is the machine the player rides: its place in the game's list of
+machines (`VEHICLES` in `src/vehicles.js`, the same on every client) plus 1,
+or 0 on foot. The server only passes it on.
 Mob object: `{id, kind, level, maxHp, hp, x, y, face, state, tag}`;
 `kind` is `boar`, `wolf`, `keiler`, `maggot` or `buck`; `state` is `idle`, `fight`, `home` or
 `dead`; `tag` is the player id that owns the kill, or 0.

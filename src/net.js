@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import {animate, lod, makeOrc} from './actors.js';
 import * as hud from './hud.js';
 import {standAt as groundAt} from './props.js';
+import * as vehicles from './vehicles.js';
 
 // Others are drawn this many milliseconds in the past, between two updates.
 const DELAY = 100;
@@ -17,7 +18,7 @@ const SHOW = 200;
 const PLATE = 60;
 
 // The server is taken for gone after this many milliseconds of silence (it
-// sends the players 10 times a second).
+// sends every beast at least every 5 s).
 const SILENCE = 15000;
 
 let socket = null;
@@ -157,10 +158,11 @@ function receive(msg, onGame) {
       leave(msg.id);
       return;
     case 'players':
-      for (const [pid, x, y, z, face, speed, dead] of msg.list) {
+      for (const [pid, x, y, z, face, speed, dead, mount = 0] of msg.list) {
         const p = players.get(pid);
         if (p) {
           p.dead = dead;
+          seat(p, mount);
           track(p, x, y, face, speed, z);
         }
       }
@@ -186,7 +188,8 @@ function add(o) {
   }
   const model = makeOrc();
   window.wow.scene.add(model.root);
-  const p = {...o, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
+  const p = {...o, mount: 0, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
+  seat(p, o.mount || 0);
   plateName(p);
   // 0, 0 means not placed yet: wait for the first tick
   if (o.x || o.y) {
@@ -214,10 +217,39 @@ function leave(pid) {
  * @param {!Object} p
  */
 function drop(p) {
+  seat(p, 0);
   p.model.root.removeFromParent();
   p.plate.remove();
   if (p.bubble) {
     p.bubble.remove();
+  }
+}
+
+/**
+ * Puts a player on a machine or, with 0, back on their feet. A ridden
+ * machine is out of everybody's way and parks again where its rider gets
+ * off.
+ * ponytail: a machine moved before you joined stands where it first stood
+ * for you; the server would have to keep where each one is.
+ * @param {!Object} p
+ * @param {number} n The machine's number: its place in vehicles.VEHICLES + 1.
+ */
+function seat(p, n) {
+  if (p.mount === n) {
+    return;
+  }
+  const old = vehicles.VEHICLES[p.mount - 1];
+  if (old) {
+    old.rider = null;
+    vehicles.settle(old);
+  }
+  const v = vehicles.VEHICLES[n - 1];
+  // not one that drives by itself, has no seat or is ridden already
+  p.mount = v && v.m.seat && !v.route && !v.rider ? n : 0;
+  p.model.act = p.mount ? 'sit' : '';
+  if (p.mount) {
+    v.rider = p;
+    vehicles.unpark(v);
   }
 }
 
@@ -367,7 +399,7 @@ export function update(dt, me, camera) {
   if (now - sent >= 100) {
     sent = now;
     const r = n => Math.round(n * 100) / 100;
-    send({t: 'move', x: r(me.x), y: r(me.y), z: r(me.lift), face: r(me.face), speed: r(me.speed), dead: me.dead});
+    send({t: 'move', x: r(me.x), y: r(me.y), z: r(me.lift), face: r(me.face), speed: r(me.speed), dead: me.dead, mount: vehicles.VEHICLES.indexOf(me.mount) + 1});
   }
   Object.assign(mine, {x: me.x, y: me.y, z: me.lift});
   bubble(mine, me.lift + 3, dt, camera, true);
@@ -375,6 +407,8 @@ export function update(dt, me, camera) {
     follow(p);
     const d = Math.hypot(p.x - me.x, p.y - me.y);
     const m = p.model;
+    // the machine goes where its rider goes, seen or not
+    const seatAt = p.mount ? vehicles.ride(vehicles.VEHICLES[p.mount - 1], p.x, p.y, Math.PI / 2 - p.face, p.speed) : null;
     m.root.visible = d < SHOW;
     const at = d < PLATE && !(p.bubble && p.sayT > 0) ? screenAt(p, p.z + m.height, camera) : null;
     hud.place(p.plate, at);
@@ -385,8 +419,12 @@ export function update(dt, me, camera) {
     lod(m, Math.hypot(p.x - camera.position.x, p.y - camera.position.z));
     m.fallen = p.dead ? 1 : 0;
     m.root.position.set(p.x, groundAt(p.x, p.y) + p.z, p.y);
+    if (seatAt) {
+      // sitting, they are 0.45 above their feet (actors.js act())
+      m.root.position.copy(seatAt).y -= 0.45;
+    }
     m.root.rotation.y = p.face;
-    animate(m, dt, p.dead ? 0 : p.speed);
+    animate(m, dt, p.dead || seatAt ? 0 : p.speed);
   }
 }
 

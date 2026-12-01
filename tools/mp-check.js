@@ -152,6 +152,36 @@ await jump(b, boar.x - 2, boar.y);
 await wait(800);
 console.log('ok: the other player is on the minimap');
 
+// Arni rides a parked machine: Berta sees it go with him, and stay where he gets off
+const car = await a.evaluate(async () => {
+  const {VEHICLES} = await import('/src/vehicles.js');
+  const v = VEHICLES.filter(v => v.m.seat && !v.route).sort((p, q) => Math.hypot(p.x - wow.me.x, p.y - wow.me.y) - Math.hypot(q.x - wow.me.x, q.y - wow.me.y))[0];
+  return {i: VEHICLES.indexOf(v), x: v.x, y: v.y};
+});
+const cameFrom = await a.evaluate(() => [wow.me.x, wow.me.y]);
+await jump(a, car.x + 2, car.y);
+await a.keyboard.press('KeyF');
+assert.ok(await a.evaluate(() => !!wow.me.mount), 'Arni is on the machine');
+await a.evaluate(() => void (wow.me.x += 6));
+await wait(700);
+const rides = await b.evaluate(async i => {
+  const {VEHICLES} = await import('/src/vehicles.js');
+  const p = [...wow.net.players.values()][0];
+  return {mount: p.mount, off: Math.hypot(VEHICLES[i].x - p.x, VEHICLES[i].y - p.y), sits: p.model.act};
+}, car.i);
+assert.deepEqual([rides.mount, rides.sits], [car.i + 1, 'sit'], 'Berta sees Arni ride');
+assert.ok(rides.off < 0.5, `the machine is under him for Berta (${rides.off.toFixed(2)} m off)`);
+await a.keyboard.press('KeyF');
+await wait(500);
+const gotOff = await b.evaluate(async ([i, x]) => {
+  const {VEHICLES} = await import('/src/vehicles.js');
+  const p = [...wow.net.players.values()][0];
+  return [p.mount, p.model.act, Math.abs(VEHICLES[i].x - x) > 4, !!VEHICLES[i].rider];
+}, [car.i, car.x]);
+assert.deepEqual(gotOff, [0, '', true, false], 'he got off, the machine stays where he left it');
+await jump(a, ...cameFrom);
+console.log('ok: a ridden machine shows to the others');
+
 // O lists who is online
 await a.keyboard.press('KeyO');
 const who = await a.evaluate(() => [...document.querySelectorAll('#who h2, #who .member')].map(e => e.textContent));

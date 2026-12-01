@@ -58,7 +58,7 @@ wss.on('connection', ws => {
         players.set(me.id, me);
         return;
       case 'move':
-        Object.assign(me, {x: msg.x, y: msg.y, z: msg.z, face: msg.face, speed: msg.speed, dead: msg.dead});
+        Object.assign(me, {x: msg.x, y: msg.y, z: msg.z, face: msg.face, speed: msg.speed, dead: msg.dead, mount: msg.mount || 0});
         return;
       case 'level':
         me.level = msg.level;
@@ -128,7 +128,7 @@ function gather(p, id) {
 
 setInterval(() => {
   for (const p of players.values()) {
-    const list = [...players.values()].filter(o => o !== p).map(o => [o.id, o.x, o.y, o.z, o.face, o.speed, o.dead]);
+    const list = [...players.values()].filter(o => o !== p).map(o => [o.id, o.x, o.y, o.z, o.face, o.speed, o.dead, o.mount || 0]);
     p.ws.send(JSON.stringify({t: 'players', list}));
   }
   all({t: 'mobs', list: mobs.map(m => [m.id, m.x, m.y, m.face, 0, m.hp, m.state, m.tag])});
