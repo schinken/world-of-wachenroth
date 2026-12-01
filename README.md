@@ -25,6 +25,7 @@ three.js into `_site/`, which GitHub Pages serves after every push to master.
 | Key              | Does                                  |
 | ---------------- | ------------------------------------- |
 | W A S D          | run                                   |
+| Shift            | sprint                                |
 | drag the mouse   | turn the camera (right drag: turn you) |
 | wheel            | zoom                                  |
 | click            | pick a target                         |

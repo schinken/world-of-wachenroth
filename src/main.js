@@ -1197,7 +1197,9 @@ function moveHero(dt) {
   me.speed = 0;
   if (len > 0) {
     me.cast = null;
-    const speed = ahead < 0 && !side ? 4.5 : 8;
+    // Shift sprints, but only forwards
+    const sprint = ahead > 0 && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+    const speed = ahead < 0 && !side ? 4.5 : sprint ? 12 : 8;
     dx /= len;
     dy /= len;
     me.face = ahead < 0 && !side ? view.yaw : Math.atan2(dx, dy);
