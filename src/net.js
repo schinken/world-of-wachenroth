@@ -16,8 +16,14 @@ const DELAY = 100;
 const SHOW = 200;
 const PLATE = 60;
 
+// The server is taken for gone after this many milliseconds of silence (it
+// sends the players 10 times a second).
+const SILENCE = 15000;
+
 let socket = null;
 let myId = 0;
+// when the server was last heard
+let heard = 0;
 let sent = 0;
 // the others on the server, by id
 export const players = new Map();
@@ -66,6 +72,7 @@ export function connect(url, hello, onGame, onDrop) {
   const timer = setTimeout(() => ws.close(), 5000);
   ws.onopen = () => ws.send(JSON.stringify(hello));
   ws.onmessage = e => {
+    heard = performance.now();
     let msg;
     try {
       msg = JSON.parse(e.data);
@@ -350,6 +357,13 @@ export function update(dt, me, camera) {
     return;
   }
   const now = performance.now();
+  if (now - heard > SILENCE) {
+    // a line gone dead does not always say so: hang up, so the game tries anew
+    const ws = socket;
+    ws.onclose();
+    ws.close();
+    return;
+  }
   if (now - sent >= 100) {
     sent = now;
     const r = n => Math.round(n * 100) / 100;

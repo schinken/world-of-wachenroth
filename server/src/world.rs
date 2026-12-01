@@ -18,6 +18,10 @@ const FULL_MOBS_EVERY: f64 = 5.0;
 const SUMMARY_EVERY: f64 = 60.0;
 const MAX_JUMP: f64 = 15.0;
 
+/// Raise it, and BUILD in src/main.js with it, when a deploy of the server
+/// needs the new game: a game made for an older build loads itself anew.
+pub const BUILD: u32 = 2;
+
 #[derive(Deserialize)]
 pub struct Spawns {
     pub dens: Vec<Den>,
@@ -502,6 +506,7 @@ impl World {
             "mobs": self.mobs.iter().map(Mob::object).collect::<Vec<_>>(),
             "items": self.items.iter().map(Item::object).collect::<Vec<_>>(),
             "motd": self.motd,
+            "build": BUILD,
         });
         let join = json!({"t": "join", "player": p.object()});
         self.players.insert(id, p);

@@ -30,7 +30,8 @@ const web = http
   .listen(0);
 const REAL = process.env.MP_SERVER;
 const url = `http://127.0.0.1:${web.address().port}/index.html?server=${REAL || `ws://localhost:${WS}/ws`}`;
-const fake = REAL ? null : spawn('node', ['tools/fake-server.js', String(WS)], {cwd: root, stdio: 'ignore'});
+const startFake = (env = {}) => spawn('node', ['tools/fake-server.js', String(WS)], {cwd: root, stdio: 'ignore', env: {...process.env, ...env}});
+let fake = REAL ? null : startFake();
 process.on('exit', () => fake && fake.kill());
 /**
  * Walks a hero somewhere far away in steps of 8 m, as fast as the real
@@ -235,6 +236,32 @@ const off = await a.evaluate(() => [wow.mobs.length, wow.mobs.some(m => m.id), w
 assert.deepEqual(off, [61, false, 27, 0], 'own beasts and items are back');
 assert.ok((await a.textContent('#chat')).includes('Verbindung zum Server verloren'));
 console.log('ok: falls back to offline');
+
+if (fake) {
+  // the server comes back: the game finds it again by itself
+  fake = startFake();
+  await a.waitForFunction(() => wow.net.online() && wow.mobs.every(m => m.id), null, {timeout: 20000});
+  console.log('ok: back on the server by itself');
+
+  // a server newer than the game: one reload after a warning, no second one
+  fake.kill();
+  await a.waitForFunction(() => !wow.net.online(), null, {timeout: 5000});
+  fake = startFake({BUILD: '99'});
+  const hero = await a.evaluate(() => [wow.me.name, wow.me.level, wow.me.xp, Object.keys(wow.log.active).join(), wow.log.done.join()]);
+  assert.ok(hero[1] > 1 && hero[3], `a hero with something to lose (${hero})`);
+  await a.waitForFunction(() => document.querySelector('#chat').textContent.includes('lädt in 10 Sekunden neu'), null, {timeout: 20000});
+  await a.waitForFunction(() => !window.wow, null, {timeout: 15000});
+  await a.waitForFunction(() => window.wow, null, {timeout: 60000});
+  await a.fill('#name', 'Arni');
+  await a.waitForFunction(() => document.querySelector('#play').textContent.startsWith('Beitreten'), null, {timeout: 5000});
+  await a.click('#play');
+  await a.waitForFunction(() => document.querySelector('#chat').textContent.includes('Der Server ist neuer als dein Spiel'), null, {timeout: 10000});
+  await wait(11000);
+  assert.ok(await a.evaluate(() => wow.net.online()), 'no second reload: still in the game');
+  assert.deepEqual(await a.evaluate(() => [wow.me.name, wow.me.level, wow.me.xp, Object.keys(wow.log.active).join(), wow.log.done.join()]), hero, 'the hero is the same after the reload');
+  console.log('ok: a newer server reloads the game once');
+  fake.kill();
+}
 
 // offline from the start: own beasts fight as before
 const c = await (await browser.newContext()).newPage();

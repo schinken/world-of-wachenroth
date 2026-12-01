@@ -54,7 +54,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 
 | t | fields | when |
 |---|---|---|
-| `welcome` | `id` (this player's id), `players` (list of player objects), `mobs` (list of mob objects), `items` (list of item objects), `motd` (string) | right after a valid `hello` |
+| `welcome` | `id` (this player's id), `players` (list of player objects), `mobs` (list of mob objects), `items` (list of item objects), `motd` (string), `build` (number) | right after a valid `hello` |
 | `join` | `player` (player object) | somebody else joined |
 | `leave` | `id` | somebody left |
 | `players` | `list`: arrays `[id, x, y, z, face, speed, dead]` | 10 times a second, everybody except the receiver |
@@ -102,6 +102,21 @@ Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in
 - `dead`: after the respawn time a new beast spawns at a random spawn point of
   the same den (`spawn` message), full health, no tag.
 - Ticks 10 times a second.
+
+## Losing the server, and a newer one
+
+The game takes the server for gone when the socket closes or nothing came
+for 15 s. It plays on with its own beasts and tries again after 2, 4, 8 ...
+60 s (a fifth more or less), at once when the tab shows again or the
+browser is back online.
+
+`build` in `welcome` is `BUILD` in `server/src/world.rs`; the game has its
+own `BUILD` in `src/main.js`. Raise both together when a deploy of the
+server needs the new game. A game that meets a higher build than its own
+warns, saves and reloads the page after 10 s, at most once in five minutes
+per tab, so a page that stays old does not reload for ever. The game is
+pushed first and the server deployed after it, so the new game is there
+when the old one reloads.
 
 ## Limits
 

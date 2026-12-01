@@ -9,6 +9,8 @@ import {WebSocketServer} from 'ws';
 
 const port = Number(process.argv[2]) || 7788;
 const spawns = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../server/spawns.json'), 'utf8'));
+// BUILD=99 in the environment plays a server newer than the game
+const build = Number(process.env.BUILD) || 0;
 const LEVELS = {boar: 2, wolf: 4, keiler: 6, maggot: 2, buck: 5};
 
 let next = 1;
@@ -51,7 +53,7 @@ wss.on('connection', ws => {
     switch (msg.t) {
       case 'hello':
         me = {ws, id: next++, name: msg.name, guild: msg.guild, level: msg.level, x: 0, y: 0, z: 0, face: 0, speed: 0, dead: false};
-        ws.send(JSON.stringify({t: 'welcome', id: me.id, players: [...players.values()].map(pub), mobs, items, motd: 'Fake server'}));
+        ws.send(JSON.stringify({t: 'welcome', id: me.id, players: [...players.values()].map(pub), mobs, items, motd: 'Fake server', build}));
         all({t: 'join', player: pub(me)});
         players.set(me.id, me);
         return;

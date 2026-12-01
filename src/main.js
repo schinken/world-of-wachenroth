@@ -1793,11 +1793,52 @@ function join() {
   net.connect(server, greeting(), onNet, dropped);
 }
 
-/** Tries the server again after the connection was lost. */
-function rejoin() {
-  if (server && !net.online()) {
-    net.connect(server, greeting(), onNet, dropped);
+// The server's build this game was made for (BUILD in server/src/world.rs).
+const BUILD = 2;
+// How often in a row the server did not let us back in, and the timer of
+// the next try.
+let tries = 0;
+let retry = 0;
+
+/**
+ * Tries the server again after the connection was lost: after 2, 4, 8 ...
+ * 60 s, a fifth more or less so that not everybody knocks at once.
+ * @param {boolean=} now Try at once, e.g. back from sleep.
+ */
+function rejoin(now = false) {
+  clearTimeout(retry);
+  if (!server || !running || net.online()) {
+    return;
   }
+  const wait = now ? 0 : Math.min(60, 2 ** ++tries) * (0.8 + Math.random() * 0.4) * 1000;
+  retry = setTimeout(() => net.connect(server, greeting(), onNet, dropped), wait);
+}
+addEventListener('online', () => rejoin(true));
+document.addEventListener('visibilitychange', () => !document.hidden && rejoin(true));
+
+/**
+ * The server is newer than this game: loads the page anew for the new game,
+ * after a warning. Once in five minutes at most, so a page that stays old
+ * (a cache, a server deployed before the game) does not reload for ever.
+ */
+function renew() {
+  const KEY = 'wow-renewed';
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(KEY)) < 5 * 60000) {
+      hud.log('Der Server ist neuer als dein Spiel. Lade die Seite später neu, wenn etwas fehlt.', 'system');
+      return;
+    }
+    sessionStorage.setItem(KEY, Date.now());
+  } catch {
+    // nowhere to remember the reload: better none than one after the other
+    return;
+  }
+  hud.warn('Neue Version: das Spiel lädt gleich neu');
+  hud.log('Der Server hat eine neue Version. Das Spiel lädt in 10 Sekunden neu, dein Held bleibt gespeichert.', 'system');
+  setTimeout(() => {
+    save();
+    location.reload();
+  }, 10000);
 }
 
 /**
@@ -1825,9 +1866,7 @@ function dropped(was) {
     hud.warn('Verbindung verloren', true);
     hud.log('Verbindung zum Server verloren. Du spielst offline weiter.', 'system');
   }
-  if (server) {
-    setTimeout(rejoin, 15000);
-  }
+  rejoin();
 }
 
 /** Takes the server's beasts and things to gather out of the scene. */
@@ -1897,6 +1936,10 @@ const mobById = id => mobs.find(m => m.id === id);
  * @param {!Object} msg
  */
 function welcome(msg) {
+  tries = 0;
+  if (msg.build > BUILD) {
+    renew();
+  }
   clearServer();
   for (const m of ownMobs) {
     m.model.root.visible = false;
