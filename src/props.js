@@ -2654,22 +2654,51 @@ function crossing(p, i, q, j) {
   return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [ax + (bx - ax) * t, ay + (by - ay) * t] : null;
 }
 
-/** Finds every place a road crosses a river or stream. */
+/**
+ * The point s metres along a way from a point on one of its segments (back
+ * for a negative s); past the way's end, straight on.
+ * @param {!Array<number>} p The way: x, y, x, y, ...
+ * @param {number} j Where the segment starts in p.
+ * @param {!Array<number>} c The point on it.
+ * @param {number} s
+ * @return {!Array<number>}
+ */
+function alongWay(p, j, c, s) {
+  let [x, y] = c;
+  let [ux, uy] = [0, 0];
+  let left = Math.abs(s);
+  for (let k = s > 0 ? j + 2 : j; k >= 0 && k < p.length; k += s > 0 ? 2 : -2) {
+    const d = Math.hypot(p[k] - x, p[k + 1] - y);
+    if (d > 0) {
+      [ux, uy] = [(p[k] - x) / d, (p[k + 1] - y) / d];
+    }
+    if (d >= left) {
+      break;
+    }
+    left -= d;
+    [x, y] = [p[k], p[k + 1]];
+  }
+  return [x + ux * left, y + uy * left];
+}
+
+/**
+ * Finds every place a road crosses a river or stream. The widest ways come
+ * first: where a path and a street cross side by side, the bridge is the
+ * street's.
+ */
 function findBridges() {
-  for (const w of MAP.roads.filter(r => WATERWAYS.includes(r.t))) {
-    for (const road of WAYS) {
+  for (const road of [...WAYS].sort((a, b) => b.w - a.w)) {
+    for (const w of MAP.roads.filter(r => WATERWAYS.includes(r.t))) {
       for (let i = 0; i + 3 < w.p.length; i += 2) {
         for (let j = 0; j + 3 < road.p.length; j += 2) {
           const c = crossing(w.p, i, road.p, j);
           if (!c || BRIDGES.some(b => Math.hypot(b.x - c[0], b.y - c[1]) < b.span / 2 + 5)) {
             continue;
           }
-          const len = Math.hypot(road.p[j + 2] - road.p[j], road.p[j + 3] - road.p[j + 1]);
-          const ux = (road.p[j + 2] - road.p[j]) / len;
-          const uy = (road.p[j + 3] - road.p[j + 1]) / len;
           // from bank to bank, level with the lower one, so the deck meets
-          // the street instead of lying down in the river's bed
-          const at = s => [c[0] + ux * s, c[1] + uy * s];
+          // the street instead of lying down in the river's bed; its ends
+          // are on the way even where that bends
+          const at = s => alongWay(road.p, j, c, s);
           const g = s => groundAt(...at(s));
           // how far out an end goes: until `done` says so, 30 m at most
           const out = (dir, done) => {
@@ -2681,9 +2710,19 @@ function findBridges() {
           };
           // a bank's top is where the ground stops climbing
           const low = Math.min(...[-1, 1].map(dir => g(out(dir, (s, dir) => g(s + dir) - g(s) < 0.15))));
-          const [s0, s1] = [-1, 1].map(dir => out(dir, s => g(s) > low - 0.1));
-          const [x, y] = at((s0 + s1) / 2);
-          const b = {x, y, ux, uy, span: s1 - s0, wide: clamp(road.w, 2.5, 6) + 0.8, e0: groundAt(...at(s0)), e1: groundAt(...at(s1)), arch: 1.1};
+          const [p0, p1] = [-1, 1].map(dir => at(out(dir, s => g(s) > low - 0.1)));
+          const span = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+          const b = {
+            x: (p0[0] + p1[0]) / 2,
+            y: (p0[1] + p1[1]) / 2,
+            ux: (p1[0] - p0[0]) / span,
+            uy: (p1[1] - p0[1]) / span,
+            span,
+            wide: clamp(road.w, 2.5, 6) + 0.8,
+            e0: groundAt(...p0),
+            e1: groundAt(...p1),
+            arch: 1.1,
+          };
           BRIDGES.push(b);
           DECKS.push(b);
         }
