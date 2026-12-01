@@ -15,7 +15,7 @@ import {smokeSprite} from './prop-textures.js';
 import {LODS as PROP_LODS, standAt} from './props.js';
 import {NPCS} from './quests.js';
 import {CAR_COLORS, geometryOf, material, model, partBag} from './vehicle-models.js';
-import {POI, blocked, fileTrunk, freeSpot, hash, rng} from './world.js';
+import {POI, blocked, fileTrunk, freeSpot, hash, rng, unfileTrunk} from './world.js';
 
 const TAU = Math.PI * 2;
 // Beyond this the machines are not drawn; beyond NEAR they are coarse.
@@ -383,16 +383,44 @@ function park(name, x, y, a, reach = 14) {
 }
 
 /**
- * Files a parked machine for collisions and marks its ground taken.
+ * Files a parked machine for collisions and marks its ground taken; again
+ * when its rider gets off.
  * @param {!Object} v
  * @return {!Object}
  */
-function settle(v) {
-  for (const [cx, cy, r] of circles(v.x, v.y, v.a, v.m)) {
-    fileTrunk(cx, cy, r * 0.85);
+export function settle(v) {
+  v.speed = 0;
+  v.rings = circles(v.x, v.y, v.a, v.m).map(([cx, cy, r]) => {
     TAKEN.push([cx, cy, r + 0.4]);
-  }
+    return fileTrunk(cx, cy, r * 0.85);
+  });
   return v;
+}
+
+/**
+ * Hands a parked machine to a rider: it is out of the way, its fire lit.
+ * @param {!Object} v
+ */
+export function unpark(v) {
+  v.rings.forEach(unfileTrunk);
+  v.warm = true;
+}
+
+/**
+ * Moves a machine under its rider.
+ * @param {!Object} v
+ * @param {number} x
+ * @param {number} y
+ * @param {number} a Heading.
+ * @param {number} speed
+ * @return {!THREE.Vector3} Where the rider sits; copy it.
+ */
+export function ride(v, x, y, a, speed) {
+  // backwards rolls the wheels back
+  v.dist += (x - v.x) * Math.cos(a) + (y - v.y) * Math.sin(a);
+  Object.assign(v, {x, y, a, speed});
+  pose(v);
+  return vTmp.fromArray(v.m.seat).applyMatrix4(mBody);
 }
 
 /**

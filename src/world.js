@@ -356,9 +356,21 @@ export function fileHouse(b) {
  * @param {number} x
  * @param {number} y
  * @param {number} r
+ * @return {!Array<number>} The trunk as filed, for unfileTrunk.
  */
 export function fileTrunk(x, y, r) {
-  file(TRUNKS, [x, y, r], x, y, x, y);
+  const t = [x, y, r];
+  file(TRUNKS, t, x, y, x, y);
+  return t;
+}
+
+/**
+ * Takes a trunk out of the way again.
+ * @param {!Array<number>} t What fileTrunk gave.
+ */
+export function unfileTrunk(t) {
+  const k = cellKey(Math.floor(t[0] / CELL), Math.floor(t[1] / CELL));
+  TRUNKS.set(k, TRUNKS.get(k).filter(o => o !== t));
 }
 
 /**

@@ -667,6 +667,8 @@ function fender(b, x, z, r, w, c, from = 0.25, to = Math.PI - 0.15) {
  * @param {number} w Width along z.
  */
 function seat(b, x, y, z, w) {
+  // where the hero sits when he rides it
+  b.seat = [x, y + 0.16, z];
   box(b, at(x, y, z), 0.5, 0.16, w, T.LEATHER);
   box(b, at(x - 0.25, y + 0.05, z, 0, 1, 0, 0.18), 0.12, 0.55, w, T.LEATHER);
 }
@@ -895,13 +897,13 @@ function tractor(k) {
   seat(b, -1.2, 1.75, 0, 0.6);
   box(b, at(-1.2, 1.4, 0), 0.3, 0.36, 0.3, T.IRON, IRON);
   steering(b, -0.75, 1.6, -0.2, 0.5);
-  // canopy on four posts
+  // canopy on four posts, high enough for an orc on the seat
   for (const x of [-1.7, 1.25]) {
     for (const s of [-1, 1]) {
-      bar(b, [x, x < 0 ? 0.6 : 1.7, s * 0.62], [x, 2.75, s * 0.62], 0.04, T.IRON, IRON, 5);
+      bar(b, [x, x < 0 ? 0.6 : 1.7, s * 0.62], [x, 3.43, s * 0.62], 0.04, T.IRON, IRON, 5);
     }
   }
-  prism(b, at(-0.2, 0, 0, Math.PI / 2), [[-0.85, 2.72], [0.85, 2.72], [0.85, 2.8], [0, 2.95], [-0.85, 2.8]], 3.3, T.CANVAS, tint(roof), T.CANVAS, tint(roof, 0.75));
+  prism(b, at(-0.2, 0, 0, Math.PI / 2), [[-0.85, 3.4], [0.85, 3.4], [0.85, 3.48], [0, 3.63], [-0.85, 3.48]], 3.3, T.CANVAS, tint(roof), T.CANVAS, tint(roof, 0.75));
   // great fenders over the driving wheels, a toolbox on each
   for (const s of [-1, 1]) {
     fender(b, -0.95, s * 0.98, 0.95, 0.5, c, 0.2, Math.PI - 0.3);
@@ -1209,9 +1211,10 @@ function digger() {
   boilerUp(b, -0.6, 1.35, 0.3, 0.3, 0.55, T.PAINT, c);
   stack(b, -0.6, 2.1, 0.3, 0.75, 0.09);
   seat(b, 0.2, 1.35, -0.3, 0.55);
-  bar(b, [0.6, 1.35, -0.62], [0.6, 2.4, -0.62], 0.04, T.IRON, IRON);
-  bar(b, [-0.15, 1.35, -0.62], [-0.15, 2.4, -0.62], 0.04, T.IRON, IRON);
-  box(b, at(0.2, 2.4, -0.3), 1.0, 0.07, 0.9, T.PAINT, c);
+  // the roof, high enough for an orc on the seat
+  bar(b, [0.6, 1.35, -0.62], [0.6, 3.0, -0.62], 0.04, T.IRON, IRON);
+  bar(b, [-0.15, 1.35, -0.62], [-0.15, 3.0, -0.62], 0.04, T.IRON, IRON);
+  box(b, at(0.2, 3.0, -0.3), 1.0, 0.07, 0.9, T.PAINT, c);
   plaque(b, -0.45, 0.82, 0.71, 0.7, 0.45, T.SIGN_G);
   plaque(b, -0.45, 0.82, -0.71, 0.7, 0.45, T.SIGN_G);
   // boom, arm and bucket out in front, the bucket resting on the ground
@@ -1365,6 +1368,7 @@ function grown(out) {
     }
   }
   out.stacks = out.stacks.map(q => q.map(v => v * SCALE));
+  out.seat = out.body.seat && out.body.seat.map(v => v * SCALE);
   out.len *= SCALE;
   out.wid *= SCALE;
   out.hook = out.hook && out.hook.map(v => v * SCALE);

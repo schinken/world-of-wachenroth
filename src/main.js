@@ -142,6 +142,7 @@ const me = {
   cast: null,
   dead: false,
   speed: 0,
+  mount: null, // the machine he rides
   model: makeOrc(),
 };
 let log = Q.newLog();
@@ -758,6 +759,7 @@ function attack() {
     hud.warn('Kein Ziel', true);
     return;
   }
+  dismount();
   me.auto = true;
 }
 
@@ -780,6 +782,7 @@ function heavyBlow() {
     hud.warn('Zu weit entfernt', true);
     return;
   }
+  dismount();
   me.rage -= 20;
   me.gcd = 1.5;
   me.strikeCd = 4;
@@ -795,6 +798,7 @@ function bandage() {
     hud.warn('Noch nicht bereit', true);
     return;
   }
+  dismount();
   me.bandageCd = 40;
   me.heal = me.maxHp * 0.4;
   sfx.play('bandage');
@@ -920,6 +924,7 @@ function hitMe(m, dmg = roll(m.hit)) {
   if (me.hp <= 0) {
     me.hp = 0;
     me.dead = true;
+    dismount();
     sfx.play('die');
     me.auto = false;
     me.model.fallen = 1;
@@ -954,6 +959,7 @@ function talk(npc) {
     hud.warn('Zu weit entfernt', true);
     return;
   }
+  dismount();
   talking = npc;
   const o = Q.offers(log, npc.id);
   if (o.ready.length) {
@@ -1055,6 +1061,7 @@ function gather(item) {
     hud.warn('Zu weit entfernt', true);
     return;
   }
+  dismount();
   me.cast = {item, t: 0, total: castTime(item.what), label: castLabel(item.what)};
 }
 
@@ -1090,21 +1097,65 @@ function castLabel(what) {
   }
 }
 
-/** F: talk to or gather whatever is closest. */
+/** F: get off, or talk to, gather or get into whatever is closest. */
 function interactNearest() {
-  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what))]
+  if (me.mount) {
+    dismount();
+    return;
+  }
+  const parked = vehicles.VEHICLES.filter(v => v.m.seat && !v.route && distTo(v) < 5);
+  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...parked]
     .map(o => [o, distTo(o)])
     .sort((a, b) => a[1] - b[1])[0];
   if (!near || near[1] > 7) {
     hud.warn('Niemand in der Nähe', true);
     return;
   }
-  if (near[0].what) {
+  if (near[0].m) {
+    mount(near[0]);
+  } else if (near[0].what) {
     gather(near[0]);
   } else {
     select(near[0]);
     talk(near[0]);
   }
+}
+
+/**
+ * Gets into a parked machine: a mount, a bit faster than sprinting.
+ * ponytail: the other players see the hero run fast without the machine;
+ * send a `mount` field in the move message (net.js, server) to draw it.
+ * @param {!Object} v
+ */
+function mount(v) {
+  if (me.dead) {
+    return;
+  }
+  vehicles.unpark(v);
+  me.mount = v;
+  me.auto = false;
+  me.cast = null;
+  me.model.act = 'sit';
+  [me.x, me.y, me.face] = [v.x, v.y, Math.PI / 2 - v.a];
+  hud.log('Aufgesessen. F: absteigen.', 'system');
+}
+
+/**
+ * Gets off, to the machine's left; it stays where it is and blocks the way
+ * again.
+ * ponytail: the drivers do not see a machine left on the road and drive
+ * through it; push it to vehicles.BLOCKERS if that shows.
+ */
+function dismount() {
+  const v = me.mount;
+  if (!v) {
+    return;
+  }
+  me.mount = null;
+  me.model.act = '';
+  vehicles.settle(v);
+  const off = v.m.wid / 2 + 0.8;
+  [me.x, me.y] = world.pushOut(v.x + Math.sin(v.a) * off, v.y - Math.cos(v.a) * off, 0.6);
 }
 
 // ------------------------------------------------------------ save & load
@@ -1220,18 +1271,20 @@ function moveHero(dt) {
     me.cast = null;
     // Shift sprints, but only forwards
     const sprint = ahead > 0 && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
-    const speed = ahead < 0 && !side ? 4.5 : sprint ? 12 : 8;
+    const speed = ahead < 0 && !side ? 4.5 : me.mount ? 15 : sprint ? 12 : 8;
     dx /= len;
     dy /= len;
     me.face = ahead < 0 && !side ? view.yaw : Math.atan2(dx, dy);
-    [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, 0.6);
+    // ponytail: a ridden machine is one circle as wide as it is, so its nose
+    // pokes into walls; push out each of its circles if that shows
+    [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, me.mount ? me.mount.m.wid / 2 : 0.6);
     me.x = clamp(me.x, 15, W - 15);
     me.y = clamp(me.y, 15, H - 15);
     me.speed = speed;
   } else if (me.target && me.auto && !me.target.dead) {
     me.face = Math.atan2(me.target.x - me.x, me.target.y - me.y);
   }
-  if (keys.has('Space') && me.lift === 0) {
+  if (keys.has('Space') && me.lift === 0 && !me.mount) {
     me.climb = 7;
   }
   me.lift = Math.max(0, me.lift + me.climb * dt);
@@ -1537,8 +1590,14 @@ function frame(now) {
       talking = null;
     }
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
+    if (me.mount) {
+      // on its seat: sitting, he is 0.45 above his feet (actors.js act())
+      me.model.root.position.copy(vehicles.ride(me.mount, me.x, me.y, Math.PI / 2 - me.face, me.speed));
+      me.model.root.position.y -= 0.45;
+    }
     me.model.root.rotation.y = me.face;
-    animate(me.model, dt, me.speed);
+    // sitting, the legs keep still
+    animate(me.model, dt, me.mount ? 0 : me.speed);
     for (const f of flames) {
       f.scale.set(1, 0.8 + Math.random() * 0.5, 1);
       f.rotation.y += dt * 3;
