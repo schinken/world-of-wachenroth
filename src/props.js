@@ -2656,24 +2656,29 @@ function findBridges() {
       for (let i = 0; i + 3 < w.p.length; i += 2) {
         for (let j = 0; j + 3 < road.p.length; j += 2) {
           const c = crossing(w.p, i, road.p, j);
-          if (!c || BRIDGES.some(b => Math.hypot(b.x - c[0], b.y - c[1]) < 12)) {
+          if (!c || BRIDGES.some(b => Math.hypot(b.x - c[0], b.y - c[1]) < b.span / 2 + 5)) {
             continue;
           }
           const len = Math.hypot(road.p[j + 2] - road.p[j], road.p[j + 3] - road.p[j + 1]);
           const ux = (road.p[j + 2] - road.p[j]) / len;
           const uy = (road.p[j + 3] - road.p[j + 1]) / len;
-          const span = w.w + 7;
-          const b = {
-            x: c[0],
-            y: c[1],
-            ux,
-            uy,
-            span,
-            wide: clamp(road.w, 2.5, 6) + 0.8,
-            e0: groundAt(c[0] - (ux * span) / 2, c[1] - (uy * span) / 2),
-            e1: groundAt(c[0] + (ux * span) / 2, c[1] + (uy * span) / 2),
-            arch: 1.1,
+          // from bank to bank, level with the lower one, so the deck meets
+          // the street instead of lying down in the river's bed
+          const at = s => [c[0] + ux * s, c[1] + uy * s];
+          const g = s => groundAt(...at(s));
+          // how far out an end goes: until `done` says so, 30 m at most
+          const out = (dir, done) => {
+            let s = (w.w + 7) / 2;
+            while (s < 30 && !done(dir * s, dir)) {
+              s++;
+            }
+            return dir * s;
           };
+          // a bank's top is where the ground stops climbing
+          const low = Math.min(...[-1, 1].map(dir => g(out(dir, (s, dir) => g(s + dir) - g(s) < 0.15))));
+          const [s0, s1] = [-1, 1].map(dir => out(dir, s => g(s) > low - 0.1));
+          const [x, y] = at((s0 + s1) / 2);
+          const b = {x, y, ux, uy, span: s1 - s0, wide: clamp(road.w, 2.5, 6) + 0.8, e0: groundAt(...at(s0)), e1: groundAt(...at(s1)), arch: 1.1};
           BRIDGES.push(b);
           DECKS.push(b);
         }
@@ -2759,8 +2764,10 @@ function bridge(b, d, seed) {
       prev = top;
     }
   }
-  // stilts down into the river bed, braced
-  for (const s of [-span / 4, span / 4]) {
+  // stilts down into the river bed, braced, every 7 m or so
+  const stilts = Math.max(2, Math.round(span / 7));
+  for (let k = 0; k < stilts; k++) {
+    const s = span * ((k + 0.5) / stilts - 0.5);
     const z = deck(d, s) - 0.4;
     const feet = [];
     for (const side of [-1, 1]) {
