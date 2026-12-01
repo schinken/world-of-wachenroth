@@ -1,7 +1,8 @@
 /**
  * @fileoverview Everybody who moves: the orc you play, the villagers, boars,
- * wolves and harmless critters. Each is one skinned mesh with a hand-painted
- * texture, posed procedurally from its bones. Every model faces +z.
+ * wolves, maggots and harmless critters. Each is one skinned mesh with a
+ * hand-painted texture, posed procedurally from its bones. Every model faces
+ * +z.
  */
 
 import * as THREE from 'three';
@@ -21,6 +22,7 @@ const DETAIL = {
   boar: [0.5, 0.3],
   keiler: [0.55, 0.3],
   wolf: [0.6, 0.3],
+  maggot: [0.8, 0.3],
   critter: [0.5, 0.3],
 };
 
@@ -1967,6 +1969,144 @@ export function makeWolf() {
   return m;
 }
 
+// The maggot from tail to head: z, radius, its bone and the bone it bends
+// into. Odd rows are the fat of a segment, even rows the creases between.
+const MAGGOT = [
+  [-0.82, 0.16, 'tail'],
+  [-0.72, 0.26, 'tail'],
+  [-0.62, 0.24, 'tail'],
+  [-0.51, 0.33, 'back', 'tail'],
+  [-0.41, 0.31, 'back'],
+  [-0.31, 0.37, 'back'],
+  [-0.21, 0.35, 'body', 'back'],
+  [-0.1, 0.38, 'body'],
+  [0, 0.36, 'body'],
+  [0.1, 0.38, 'body'],
+  [0.21, 0.35, 'body', 'front'],
+  [0.31, 0.36, 'front'],
+  [0.41, 0.31, 'front', 'neck'],
+  [0.51, 0.32, 'neck'],
+  [0.62, 0.25, 'neck', 'head'],
+  [0.72, 0.25, 'head'],
+  [0.82, 0.15, 'head'],
+];
+// its rings as loft() wants them: the belly lies flat on the ground
+const MAGGOT_RINGS = MAGGOT.map(([z, r, bone, to]) => ({at: [0, r * 0.8, z], r: [r * 1.08, r, r * 0.8], bone, to, w: to ? 0.5 : 0}));
+
+// The maggot's 512 px texture.
+const MT = {
+  body: [0, 0, 512, 384],
+  mouth: [0, 384, 128, 128],
+  hook: [128, 384, 32, 128],
+};
+
+/**
+ * Paints a maggot: pale greasy skin in fat rings, the gut showing through
+ * the back, breathing holes down the flanks, a horny head with beady eyes
+ * and a round mouth full of teeth.
+ * @return {!THREE.Texture}
+ */
+function paintMaggot() {
+  const g = canvas(512);
+  const rand = rng(53);
+  const T = MT.body;
+  // where loft() puts each ring on the tile: by length, the head at the top
+  const len = [0];
+  for (let i = 1; i < MAGGOT_RINGS.length; i++) {
+    const [a, b] = [MAGGOT_RINGS[i - 1].at, MAGGOT_RINGS[i].at];
+    len.push(len[i - 1] + Math.hypot(b[1] - a[1], b[2] - a[2]));
+  }
+  const row = i => T[1] + T[3] * (0.98 - (0.96 * len[i]) / len.at(-1));
+  // the back is the middle column, the belly the edges
+  const skin = g.createLinearGradient(T[0], 0, T[0] + T[2], 0);
+  ['#b09070', '#e0d0a4', '#f4ecd0', '#e0d0a4', '#b09070'].forEach((c, i) => skin.addColorStop(i / 4, c));
+  g.fillStyle = skin;
+  g.fillRect(...T);
+  mottle(g, T, ['#f8e890', '#e8b0a0', '#fff8e0'], 60, 40, 0.16, rand);
+  // the dark gut under the skin of the back
+  const gut = [[256, row(14)], [244, row(10)], [266, row(6)], [256, row(2)]];
+  line(g, gut, '#5a4a3a', 34, 0.2);
+  line(g, gut, '#3a2a20', 12, 0.3);
+  // a horny head with two beady eyes, a dirty tail end
+  fill(g, [T[0], T[1], T[2], row(13) - T[1]], ['#a85a20', '#c88a40', 'rgba(200,138,64,0)']);
+  fill(g, [T[0], row(2), T[2], T[1] + T[3] - row(2)], ['rgba(168,138,96,0)', '#a88a60']);
+  for (const u of [0.38, 0.62]) {
+    blob(g, T[0] + u * T[2], row(15), 13, 11, '#0a0604', 1);
+    blob(g, T[0] + u * T[2], row(15), 7, 7, '#0a0604', 1);
+    blob(g, T[0] + u * T[2] - 3, row(15) - 3, 3, 3, '#ffffff', 1);
+  }
+  g.globalAlpha = 0.35;
+  strokes(g, T, ['#8a7448', '#fff8e0'], 160, 8, 1.4, 0, 0.8, rand);
+  g.globalAlpha = 1;
+  for (let i = 0; i < MAGGOT.length; i++) {
+    const y = row(i);
+    if (i % 2 === 0) {
+      // the crease between two segments
+      line(g, [[T[0], y], [T[0] + T[2], y]], '#6a4a2a', 16, 0.25);
+      line(g, [[T[0], y], [T[0] + T[2], y]], '#3a2410', 3, 0.7);
+      continue;
+    }
+    // wet shine on the fat, a breathing hole on each flank
+    blob(g, 256, y - 5, 130, 8, '#ffffff', 0.6);
+    for (const u of [0.24, 0.76]) {
+      blob(g, T[0] + u * T[2], y, 13, 11, '#a06a3a', 0.4);
+      blob(g, T[0] + u * T[2], y, 6, 5, '#3a1e0c', 1);
+    }
+  }
+  // the mouth: a dark gullet in pink flesh, a ring of teeth pointing in
+  const M = MT.mouth;
+  fill(g, M, ['#e0a090', '#b86a60']);
+  blob(g, M[0] + 64, M[1] + 64, 50, 50, '#1a0404', 1);
+  blob(g, M[0] + 64, M[1] + 64, 34, 34, '#1a0404', 1);
+  for (let i = 0; i < 10; i++) {
+    const [c, s] = [Math.cos(i * 0.628), Math.sin(i * 0.628)];
+    line(g, [[M[0] + 64 + c * 46, M[1] + 64 + s * 46], [M[0] + 64 + c * 28, M[1] + 64 + s * 28]], '#fff4d8', 7);
+  }
+  fill(g, MT.hook, ['#1a0e08', '#5a3418', '#a87038']);
+  return texture(g);
+}
+
+/**
+ * Builds the maggot: one fat tube of segments, a round mouth and two hooks.
+ * @return {!Object}
+ */
+function buildMaggot(detail) {
+  const k = kit(512, detail);
+  bone(k, 'root', null, [0, 0, 0]);
+  bone(k, 'body', 'root', [0, 0.3, 0]);
+  bone(k, 'back', 'body', [0, 0.28, -0.21]);
+  bone(k, 'tail', 'back', [0, 0.24, -0.51]);
+  bone(k, 'front', 'body', [0, 0.28, 0.21]);
+  bone(k, 'neck', 'front', [0, 0.24, 0.41]);
+  bone(k, 'head', 'neck', [0, 0.2, 0.62]);
+  loft(k, MAGGOT_RINGS, {seg: 12, tile: MT.body, front: [0, 1, 0], cap: [true, false], dome: 0.6});
+  // the mouth, tilted up a little
+  const rim = [];
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    rim.push([Math.cos(a) * 0.13, Math.sin(a) * 0.13]);
+  }
+  slab(k, rim, 0.04, {tile: MT.mouth, bone: 'head', matrix: aim([0, 0.12, 0.83], [0, 1, -0.3]), bulge: 0.02});
+  // two hooks to bite with, curving in
+  for (const s of [-1, 1]) {
+    horn(k, [s * 0.09, 0.1, 0.84], [s * 0.4, -0.15, 1], 0.17, 0.035, {tile: MT.hook, bone: 'head', bend: [-s * 0.7, 0]});
+  }
+  return finish(k);
+}
+
+/**
+ * A fat maggot worm, as they plague the kindergarten's garden.
+ * @return {!Object}
+ */
+export function makeMaggot() {
+  const m = rig('maggot', once('maggot', buildMaggot, () => paintMat(paintMaggot()), DETAIL.maggot), 1.3, 1.4);
+  m.stride = 1.4;
+  m.halfWidth = 0.38;
+  // up to the orc's thigh
+  m.root.scale.setScalar(1.25);
+  return m;
+}
+
 // --------------------------------------------------------------- critters
 
 // All critters share one 512 px texture.
@@ -3105,6 +3245,49 @@ function animateBeast(m, dt, speed) {
   }
 }
 
+// A maggot rears up, then slams its mouth down on its prey.
+const CHOMP = [
+  [['front', 'x', -0.55], ['neck', 'x', -0.5], ['head', 'x', -0.3], ['body', 'pz', -0.1]],
+  [['front', 'x', 0.1], ['neck', 'x', 0.25], ['head', 'x', 0.3], ['body', 'pz', 0.3]],
+];
+
+/**
+ * No legs: a maggot crawls by bunching up into a hump, back half first, and
+ * stretching out again; its fat pulses when it lies still, it rears to bite
+ * and rolls on its back, curled up, when dead.
+ * @param {!Object} m
+ * @param {number} dt
+ * @param {number} speed
+ */
+function animateMaggot(m, dt, speed) {
+  tick(m, dt, speed, m.stride);
+  const b = m.b;
+  const mv = m.move;
+  const rear = (0.5 - 0.5 * Math.cos(m.phase)) * mv;
+  const fore = (0.5 - 0.5 * Math.cos(m.phase - 1.2)) * mv;
+  const breathe = Math.sin(m.time * 2.4) * 0.03 * (1 - mv);
+  // the ends stay on the ground while the middle lifts
+  b.body.position.y += (rear + fore) * 0.06;
+  b.back.rotation.x = -rear * 0.3;
+  b.tail.rotation.x = rear * 0.2;
+  b.front.rotation.x = fore * 0.3;
+  // the head is held off the ground, higher when it looks around
+  b.neck.rotation.x = -0.2 - fore * 0.2 - Math.abs(m.look) * 0.25;
+  b.neck.rotation.y = m.look * 0.4;
+  b.head.rotation.y = m.look * 0.5;
+  b.root.scale.set(1 + breathe, 1 + breathe + (rear + fore) * 0.03, 1 - (rear + fore) * 0.05);
+  swing(m, CHOMP, m.hit, 0.15, 0.12, 0.35);
+  if (m.fall > 0) {
+    const turn = 2.9 * m.fall * m.fall;
+    b.root.rotation.z = turn;
+    b.root.position.y = m.halfWidth * (1 - Math.cos(turn));
+    pose(m, [
+      ['front', 'x', 0.5], ['neck', 'x', 0.5], ['neck', 'y', 0], ['head', 'x', 0.4], ['head', 'y', 0],
+      ['back', 'x', -0.5], ['tail', 'x', -0.5],
+    ], ease(m.fall));
+  }
+}
+
 /**
  * Hoppers (rabbits, frogs): sniff, sit up, hop.
  * @param {!Object} m
@@ -3215,6 +3398,9 @@ export function animate(m, dt, speed) {
     case 'deer':
     case 'sheep':
       animateBeast(m, dt, speed);
+      return;
+    case 'maggot':
+      animateMaggot(m, dt, speed);
       return;
     case 'rabbit':
     case 'frog':

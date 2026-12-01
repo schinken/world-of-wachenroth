@@ -153,7 +153,7 @@ function rose(who, v) {
  */
 function beasts(mobs, me, dt) {
   for (const m of mobs) {
-    if (m.dead || m.state !== 'idle' || m.kind === 'wolf' || Math.abs(m.x - me.x) + Math.abs(m.y - me.y) > 60) {
+    if (m.dead || m.state !== 'idle' || m.kind === 'wolf' || m.kind === 'maggot' || Math.abs(m.x - me.x) + Math.abs(m.y - me.y) > 60) {
       continue;
     }
     if (due(m, dt, 5, 9)) {

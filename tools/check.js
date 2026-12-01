@@ -5,6 +5,9 @@ import {NPCS, QUESTS, accept, credit, finish, mark, newLog, offers} from '../src
 const log = newLog();
 assert.equal(mark(log, 'flo'), 'take');
 assert.equal(mark(log, 'metzger'), '', 'the butcher waits until Flo sends you');
+accept(log, 'maggots');
+assert.equal(log.active.maggots, undefined, 'the maggots wait until you are welcome');
+assert.equal(mark(log, 'kunni'), '');
 accept(log, 'welcome');
 assert.equal(mark(log, 'metzger'), 'ready', 'a talk quest is ready at once');
 assert.ok(finish(log, 'welcome'));
@@ -20,6 +23,17 @@ credit(log, 'boar');
 credit(log, 'boar');
 assert.equal(log.active.boars, 10, 'kills past the goal do not count');
 assert.ok(finish(log, 'boars'));
+
+// the side quest at the kindergarten
+assert.equal(mark(log, 'kunni'), 'take');
+accept(log, 'maggots');
+for (let i = 0; i < 7; i++) {
+  credit(log, 'maggot');
+}
+assert.equal(finish(log, 'maggots'), false, 'seven maggots are not eight');
+credit(log, 'maggot');
+assert.equal(mark(log, 'kunni'), 'ready');
+assert.ok(finish(log, 'maggots'));
 
 accept(log, 'keiler');
 assert.equal(log.active.keiler, undefined, 'the boss needs the wolves first');

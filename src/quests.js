@@ -62,6 +62,15 @@ export const NPCS = [
     look: {shirt: '#4a78b8', pants: '#2a3a5a', beard: '#4a2e18', hair: '#4a2e18'},
     chat: 'Ich spiel nur noch eine Runde. Dann geh ich ins Bett. Ehrlich.',
   },
+  {
+    id: 'kunni',
+    name: 'Erzieherin Kunni',
+    title: 'Kita Villa Kunterbunt',
+    // beside the Kita's door, in the garden
+    at: [1424, 767.5],
+    look: {shirt: '#f0c84a', dress: '#3a7a5a', apron: true, hair: '#c0502a'},
+    chat: 'Ich hab alle Händ voll zu tun. Und der Max hockt scho wieder auf dem Zaun.',
+  },
 ];
 
 // The guild the hero joins, and who is in it.
@@ -219,6 +228,23 @@ export const QUESTS = [
       'Ich muss jetzt erst mal was essen. Und vielleicht schlafen.',
     xp: 500,
     sword: true,
+  },
+  {
+    id: 'maggots',
+    title: 'Maden im Sandkasten',
+    giver: 'kunni',
+    ender: 'kunni',
+    needs: ['welcome'],
+    goal: {kind: 'kill', what: 'maggot', n: 8, label: 'Madenwürmer erschlagen'},
+    task: 'Erschlage 8 Madenwürmer im Garten vom Kindergarten.',
+    text:
+      'Allmächd, gut dass du da bist! Bei uns im Garten wimmelt’s von Madenwürmern, jeder so dick wie a Bierfässla. ' +
+      'Die Kinder trauen sich nimmer in den Sandkasten, und der Max wollt scho einen mit heimnehmen. ' +
+      'Hau mir acht von den Viechern weg, bevor eins die Kleinen beißt!',
+    done:
+      'Acht Stück, und der Sandkasten gehört wieder den Kindern! ' +
+      'Die Kleinen ham dir a Bild gemalt: ein grüner Ork mit einer Axt. Häng’s dir fei auf.',
+    xp: 200,
   },
 ];
 

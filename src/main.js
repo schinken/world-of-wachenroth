@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, lod, makeBoar, makeCritter, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import {animate, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -156,7 +156,27 @@ const DENS = [
   {kind: 'boar', x: 1250, y: 1330, r: 150, n: 16},
   {kind: 'wolf', x: 1620, y: 120, r: 100, n: 10},
   {kind: 'keiler', x: 2040, y: 1070, r: 4, n: 1},
+  // the kindergarten's garden
+  {kind: 'maggot', x: 1433, y: 778, r: 8, n: 10},
 ];
+
+/**
+ * What a kind of beast is called.
+ * @param {string} kind
+ * @return {string}
+ */
+function beastName(kind) {
+  switch (kind) {
+    case 'wolf':
+      return 'Steigerwaldwolf';
+    case 'keiler':
+      return 'Der Alte Keiler';
+    case 'maggot':
+      return 'Madenwurm';
+    default:
+      return 'Wildschwein';
+  }
+}
 
 /**
  * What a kind of beast is like at a level.
@@ -166,12 +186,17 @@ const DENS = [
  */
 function beastStats(kind, level) {
   const elite = kind === 'keiler';
+  const maggot = kind === 'maggot';
+  // a maggot is soft and slow; ten share a small garden, so they see only
+  // what stands right in front of them and stay close to home
+  const soft = maggot ? 0.6 : 1;
   return {
-    name: kind === 'boar' ? 'Wildschwein' : kind === 'wolf' ? 'Steigerwaldwolf' : 'Der Alte Keiler',
-    maxHp: Math.round((40 + 22 * level) * (elite ? 3.5 : 1)),
-    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * (elite ? 1.3 : 1))),
-    aggro: kind === 'wolf' ? 13 : kind === 'keiler' ? 16 : 9,
-    run: kind === 'wolf' ? 7.2 : 6.4,
+    name: beastName(kind),
+    maxHp: Math.round((40 + 22 * level) * (elite ? 3.5 : soft)),
+    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * (elite ? 1.3 : soft))),
+    aggro: kind === 'wolf' ? 13 : elite ? 16 : maggot ? 3 : 9,
+    run: kind === 'wolf' ? 7.2 : maggot ? 3.5 : 6.4,
+    roam: maggot ? 3 : 14,
     respawn: elite ? 60 : 25,
     size: elite ? 1.6 : 0.8,
     elite,
@@ -202,7 +227,7 @@ function inDen(den) {
  */
 function spawn(m) {
   const [x, y] = inDen(m.den);
-  const levels = m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : [6, 6];
+  const levels = m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : [6, 6];
   m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
@@ -226,7 +251,7 @@ function label(m) {
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : makeBoar(kind === 'keiler');
+  const model = kind === 'wolf' ? makeWolf() : kind === 'maggot' ? makeMaggot() : makeBoar(kind === 'keiler');
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
@@ -1297,8 +1322,8 @@ function moveBeasts(dt) {
         const step = Math.hypot(m.tx - m.x, m.ty - m.y);
         if (step < 0.5) {
           const a = Math.random() * TAU;
-          m.tx = m.hx + Math.cos(a) * Math.random() * 14;
-          m.ty = m.hy + Math.sin(a) * Math.random() * 14;
+          m.tx = m.hx + Math.cos(a) * Math.random() * m.roam;
+          m.ty = m.hy + Math.sin(a) * Math.random() * m.roam;
           m.wait = 2 + Math.random() * 5;
         } else {
           walk(m, m.tx, m.ty, 1.6, dt);
@@ -1407,7 +1432,7 @@ function drawHud(now) {
       maxHp: t.poi ? 100 : t.maxHp,
       hostile: !t.poi,
       elite: t.elite,
-      icon: t.poi ? '🧑' : t.kind === 'wolf' ? '🐺' : '🐗',
+      icon: t.poi ? '🧑' : t.kind === 'wolf' ? '🐺' : t.kind === 'maggot' ? '🐛' : '🐗',
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
