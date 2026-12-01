@@ -106,7 +106,7 @@ function light() {
   world.HOUR.lamps.value = mix('lamps');
 }
 light();
-// ponytail: once a second (an eighth of a degree of sun), so the shadows
+// ponytail: once a second (a twentieth of a degree of sun), so the shadows
 // move in steps too small to see; every frame they would shimmer, as
 // aimShadows() snaps them to texels along the sun's axes
 setInterval(light, 1000);
@@ -233,6 +233,15 @@ const DENS = [
   {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
   {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
   {kind: 'buck', x: 300, y: 720, r: 100, n: 8, levels: [10, 13]},
+  // more to grind on all round the village, up to the hero's last levels
+  {kind: 'buck', x: 760, y: 560, r: 80, n: 8, levels: [3, 5]},
+  {kind: 'boar', x: 950, y: 280, r: 110, n: 10, levels: [3, 5]},
+  {kind: 'buck', x: 2080, y: 690, r: 80, n: 8, levels: [5, 7]},
+  {kind: 'wolf', x: 2000, y: 200, r: 90, n: 8, levels: [6, 8]},
+  {kind: 'boar', x: 1850, y: 1640, r: 100, n: 10, levels: [8, 10]},
+  {kind: 'wolf', x: 500, y: 1600, r: 120, n: 10, levels: [11, 14]},
+  {kind: 'wolf', x: 220, y: 1080, r: 90, n: 8, levels: [14, 17]},
+  {kind: 'boar', x: 2300, y: 1560, r: 100, n: 10, levels: [16, 19]},
 ];
 
 /**

@@ -90,7 +90,7 @@ Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in
   3 m, run speed wolf 7.2, maggot 3.5 else 6.4 m/s, respawn keiler 60 else
   25 s, size keiler 1.6 else 0.8. A buck is like a boar. Levels: boar 1–3,
   wolf 3–5, keiler 6, maggot 2–3, or what the den says (`levels`, as the
-  bucks in the fields: 4–6, 7–9 and 10–13), rolled anew on every spawn.
+  dens to grind in, up to 16–19), rolled anew on every spawn.
 - `idle`: wait 2–7 s, walk at 1.6 m/s to a random point within 14 m of home
   (a maggot: 3 m, so it stays in the kindergarten's garden).
   A living player within aggro range whose level ≤ beast level + 4 starts a

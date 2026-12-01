@@ -69,10 +69,15 @@ is ready again after 6 s. `tools/fight-test.js` plays this.
 
 On the side: **Maden im Sandkasten**: slay 8 maggot worms in the kindergarten's garden.
 
-To grind: bucks in the fields north of the village (levels 4–6), south of it
-(7–9) and far in the west (10–13). Every beast is back 25 s after it fell.
+To grind: beasts all round the village, stronger the farther out. Bucks in
+the fields north of it (levels 4–6), south (7–9), east (5–7), west (3–5) and
+far west (10–13); boars in the north-west (3–5), the south-east (8–10) and
+the far south-east (16–19); wolves in the north-east (6–8), the south-west
+(11–14) and the far west (14–17). Every beast is back 25 s after it fell;
+`DENS` in `src/main.js` lists them and `node tools/export-spawns.js` writes
+their places for the server.
 
-The game has its own day of 48 minutes (`DAY_MINUTES` in `src/daylight.js`):
+The game has its own day of two hours (`DAY_MINUTES` in `src/daylight.js`):
 day, dusk, a night with moon and stars, dawn, the same hour for everybody.
 By night the lanterns and fires shine on the ground and the machines' lamps
 ahead of them.
