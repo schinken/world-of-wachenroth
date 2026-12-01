@@ -1525,10 +1525,6 @@ function frame(now) {
     ring.position.set(me.x, groundAt(me.x, me.y) + 0.3 + (1.2 - glow) * 2, me.y);
     ring.scale.setScalar(1 + (1.2 - glow) * 2);
     ring.material.opacity = glow;
-    houses.update(me.x, me.y);
-    homes.update(me.x, me.y);
-    village.update(me.x, me.y);
-    murk.update(me.x, me.y);
     // the village sounds warmer than the woods and fields around it
     music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
     worksYard.update(dt);
@@ -1543,6 +1539,11 @@ function frame(now) {
       save();
     }
   }
+  // also behind the title: without it every level of detail is drawn at once
+  houses.update(me.x, me.y);
+  homes.update(me.x, me.y);
+  village.update(me.x, me.y);
+  murk.update(me.x, me.y);
   world.update(dt);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -1911,16 +1912,10 @@ me.x = POI.church[0];
 me.y = POI.church[1];
 view.dist = 160;
 view.pitch = 0.45;
-// 160 m out a near plane of 0.3 m leaves too little depth precision: the
-// windows flicker against their walls. Nothing comes closer than 20 m up there.
-camera.near = 20;
-camera.updateProjectionMatrix();
 (function titleCam() {
   if (running) {
     view.dist = 11;
     view.pitch = 0.35;
-    camera.near = 0.3;
-    camera.updateProjectionMatrix();
     return;
   }
   view.yaw += 0.0015;
