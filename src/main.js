@@ -180,7 +180,10 @@ const me = {
   swing: 0,
   gcd: 0,
   strikeCd: 0,
+  boltCd: 0,
   bandageCd: 0,
+  chase: false, // running to the target by himself
+  stuck: 0, // seconds of running without getting closer
   heal: 0, // health still to come from a bandage
   calm: 99, // seconds since the last blow
   cast: null,
@@ -700,6 +703,9 @@ addEventListener('keydown', e => {
     case 'bandage':
       bandage();
       break;
+    case 'bolt':
+      bolt();
+      break;
     case 'target':
       e.preventDefault();
       targetNearest();
@@ -744,7 +750,7 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(binds.codeOf(e)));
 // a click on the action bar does what its key does
-[attack, heavyBlow, bandage].forEach((act, i) => (document.getElementById('bar').children[i].onclick = () => running && act()));
+[attack, heavyBlow, bandage, bolt].forEach((act, i) => (document.getElementById('bar').children[i].onclick = () => running && act()));
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
 addEventListener('blur', () => keys.clear());
@@ -827,9 +833,21 @@ function click(x, y, right) {
 function select(o) {
   if (me.target !== o) {
     me.auto = false;
+    me.chase = false;
   }
   me.target = o;
+  if (o && !o.poi && !taught) {
+    taught = true;
+    const k = id => binds.label(binds.code(id));
+    hud.log(
+      `Kampf: Rechtsklick auf den Gegner oder ${k('attack')}, dann läuft dein Held hin und schlägt von selbst zu. ` +
+        `${k('bolt')}: Blitzschlag aus der Ferne. ${k('heavy')}: Wuchtschlag, wenn du 20 Wut hast. ${k('bandage')}: Verband.`,
+      'quest'
+    );
+  }
 }
+// whether this session has heard how fighting works
+let taught = false;
 
 /** Targets the nearest living beast in front, as Tab does. */
 function targetNearest() {
@@ -852,10 +870,16 @@ function targetNearest() {
   }
 }
 
-const reach = m => 2.4 + m.size;
+// How far the axe reaches (about the five yards of the old game), and the
+// lightning.
+const reach = m => 3.6 + m.size;
+const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
 
-/** Starts swinging at the target. */
+/**
+ * Starts the fight with the target: the hero runs up to it by himself and
+ * swings whenever it is in reach, until told otherwise.
+ */
 function attack() {
   if (!me.target || me.target.poi || me.target.dead) {
     targetNearest();
@@ -866,6 +890,8 @@ function attack() {
   }
   dismount();
   me.auto = true;
+  me.chase = true;
+  me.stuck = 0;
 }
 
 /** Wuchtschlag: a heavy blow for 20 rage. */
@@ -885,6 +911,7 @@ function heavyBlow() {
   }
   if (distTo(t) > reach(t)) {
     hud.warn('Zu weit entfernt', true);
+    attack();
     return;
   }
   dismount();
@@ -895,6 +922,92 @@ function heavyBlow() {
   sfx.play('swing');
   strike(me.model);
   hurt(t, Math.round(roll(weapon()) * 1.6 + 6), true);
+}
+
+/**
+ * Blitzschlag: lightning from afar, after standing still for a moment.
+ */
+function bolt() {
+  if (!me.target || me.target.poi || me.target.dead) {
+    targetNearest();
+  }
+  const t = me.target;
+  if (me.dead || !t || t.poi || t.dead) {
+    hud.warn('Kein Ziel', true);
+    return;
+  }
+  if (me.gcd > 0 || me.boltCd > 0 || me.cast) {
+    hud.warn('Noch nicht bereit', true);
+    return;
+  }
+  if (distTo(t) > BOLT_RANGE) {
+    hud.warn('Zu weit entfernt', true);
+    return;
+  }
+  dismount();
+  me.chase = false;
+  me.face = Math.atan2(t.x - me.x, t.y - me.y);
+  me.cast = {bolt: t, t: 0, total: 1.5, label: 'Blitzschlag'};
+}
+
+/**
+ * The lightning strikes at the end of its cast.
+ * @param {!Object} t
+ */
+function strikeBolt(t) {
+  if (t.dead || distTo(t) > BOLT_RANGE + 5) {
+    hud.warn('Ziel verloren', true);
+    return;
+  }
+  me.gcd = 1.5;
+  me.boltCd = 6;
+  // the beast comes running: meet it with the axe
+  me.auto = me.target === t;
+  flashT = 0.25;
+  flashAt = t;
+  sfx.play('bolt', t.x, t.y);
+  hurt(t, Math.round(roll(weapon()) * 1.2 + 4), true, true);
+}
+
+// The lightning: three jagged strands from the hero's hand to what it
+// strikes, drawn anew every frame for a quarter of a second.
+// ponytail: only the caster sees it; the others see the number.
+const STRANDS = 3;
+const JAGS = 8;
+const flash = new THREE.LineSegments(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(STRANDS * JAGS * 6), 3)),
+  new THREE.LineBasicMaterial({color: '#cfeaff', fog: false})
+);
+flash.frustumCulled = false;
+flash.visible = false;
+scene.add(flash);
+let flashT = 0;
+let flashAt = null;
+
+/**
+ * Draws the lightning while it lasts.
+ * @param {number} dt
+ */
+function drawFlash(dt) {
+  flashT -= dt;
+  flash.visible = flashT > 0;
+  if (!flash.visible) {
+    return;
+  }
+  const a = new THREE.Vector3(me.x, groundAt(me.x, me.y) + me.lift + 2.3, me.y);
+  const b = new THREE.Vector3(flashAt.x, groundAt(flashAt.x, flashAt.y) + flashAt.model.height * 0.6, flashAt.y);
+  const p = flash.geometry.attributes.position;
+  const jag = k => (k % JAGS ? (Math.random() - 0.5) * 1.2 : 0);
+  for (let s = 0, i = 0; s < STRANDS; s++) {
+    let from = a;
+    for (let k = 1; k <= JAGS; k++) {
+      const to = a.clone().lerp(b, k / JAGS).add(new THREE.Vector3(jag(k), jag(k), jag(k)));
+      p.setXYZ(i++, from.x, from.y, from.z);
+      p.setXYZ(i++, to.x, to.y, to.z);
+      from = to;
+    }
+  }
+  p.needsUpdate = true;
 }
 
 /** Verband: heals 40 % over six seconds. */
@@ -917,8 +1030,9 @@ let hitAt = -1e9; // when the last hit went to the server
  * @param {!Object} m
  * @param {number} dmg
  * @param {boolean=} special
+ * @param {boolean=} spell From afar: the server lets it reach farther.
  */
-function hurt(m, dmg, special = false) {
+function hurt(m, dmg, special = false, spell = false) {
   if (m.dead || m.state === 'home') {
     sfx.play('miss', m.x, m.y);
     hud.warn('Ausgewichen');
@@ -934,7 +1048,7 @@ function hurt(m, dmg, special = false) {
     m.blow = special;
     const wait = Math.max(0, hitAt + 750 - performance.now());
     hitAt = performance.now() + wait;
-    setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit}), wait);
+    setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit, spell}), wait);
     return;
   }
   m.hp -= n;
@@ -1018,7 +1132,17 @@ function hitMe(m, dmg = roll(m.hit)) {
   me.hp -= dmg;
   me.rage = Math.min(100, me.rage + 5);
   me.calm = 0;
-  me.cast = null;
+  // a bite spoils gathering, not a spell
+  if (me.cast && !me.cast.bolt) {
+    me.cast = null;
+  }
+  // hits back by himself, as long as he is not riding away
+  if (!me.auto && !me.mount) {
+    if (!me.target || me.target.poi || me.target.dead) {
+      select(m);
+    }
+    me.auto = me.target === m;
+  }
   strike(m.model);
   sfx.play(`${m.kind}-bite`, m.x, m.y);
   sfx.play('hurt');
@@ -1389,7 +1513,15 @@ function moveHero(dt) {
   const fy = Math.cos(view.yaw);
   let dx = fx * ahead - fy * side;
   let dy = fy * ahead + fx * side;
-  const len = Math.hypot(dx, dy);
+  let len = Math.hypot(dx, dy);
+  const t = me.target;
+  const far = t && distTo(t);
+  if (len > 0) {
+    // his own steps: he stops running after the beast
+    me.chase = false;
+  } else if (me.chase && me.auto && t && !t.dead && far > reach(t) - 0.8) {
+    [dx, dy, len] = [t.x - me.x, t.y - me.y, far];
+  }
   me.speed = 0;
   if (len > 0) {
     me.cast = null;
@@ -1405,6 +1537,14 @@ function moveHero(dt) {
     me.x = clamp(me.x, 15, W - 15);
     me.y = clamp(me.y, 15, H - 15);
     me.speed = speed;
+    if (me.chase) {
+      // a wall or a fence in the way: he does not run against it for ever
+      me.stuck = far - distTo(t) < speed * dt * 0.2 ? me.stuck + dt : 0;
+      if (me.stuck > 1) {
+        me.chase = false;
+        hud.warn('Kein Weg zum Ziel', true);
+      }
+    }
   } else if (me.target && me.auto && !me.target.dead) {
     me.face = Math.atan2(me.target.x - me.x, me.target.y - me.y);
   }
@@ -1423,6 +1563,7 @@ function fightHero(dt) {
   me.swing -= dt;
   me.gcd -= dt;
   me.strikeCd -= dt;
+  me.boltCd -= dt;
   me.bandageCd -= dt;
   me.calm += dt;
   if (me.dead) {
@@ -1448,9 +1589,11 @@ function fightHero(dt) {
   if (me.cast) {
     me.cast.t += dt;
     if (me.cast.t >= me.cast.total) {
-      const it = me.cast.item;
+      const {item: it, bolt: struck} = me.cast;
       me.cast = null;
-      if (wanted(it.what) && !it.away && it.id) {
+      if (struck) {
+        strikeBolt(struck);
+      } else if (wanted(it.what) && !it.away && it.id) {
         // the server's: credit when it says yes
         net.send({t: 'gather', item: it.id});
       } else if (wanted(it.what) && !it.away) {
@@ -1612,10 +1755,12 @@ function drawHud(now) {
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
   const hasTarget = t && !t.poi && !t.dead;
+  const away = hasTarget ? distTo(t) : 0;
   hud.actions([
-    {left: 0, total: 1, ok: hasTarget, active: me.auto},
-    {left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20},
+    {left: 0, total: 1, ok: hasTarget, active: me.auto, far: hasTarget && away > reach(t)},
+    {left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far: hasTarget && away > reach(t)},
     {left: me.bandageCd, total: 40, ok: me.hp < me.maxHp},
+    {left: Math.max(me.gcd, me.boltCd), total: 6, ok: hasTarget, far: away > BOLT_RANGE},
   ]);
   hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
   for (const n of npcs) {
@@ -1727,6 +1872,7 @@ function frame(now) {
       f.rotation.y += dt * 3;
     }
     glow = Math.max(0, glow - dt);
+    drawFlash(dt);
     ring.visible = glow > 0;
     ring.position.set(me.x, groundAt(me.x, me.y) + 0.3 + (1.2 - glow) * 2, me.y);
     ring.scale.setScalar(1 + (1.2 - glow) * 2);
@@ -1794,7 +1940,7 @@ function join() {
 }
 
 // The server's build this game was made for (BUILD in server/src/world.rs).
-const BUILD = 2;
+const BUILD = 3;
 // How often in a row the server did not let us back in, and the timer of
 // the next try.
 let tries = 0;
@@ -1859,7 +2005,7 @@ function dropped(was) {
     if (me.target && !me.target.poi) {
       select(null);
     }
-    if (me.cast && me.cast.item.id) {
+    if (me.cast && me.cast.item?.id) {
       me.cast = null;
     }
     hud.typing(false);

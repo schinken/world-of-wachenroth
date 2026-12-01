@@ -15,6 +15,7 @@ export const ACTIONS = [
   ['attack', 'Angriff', 'Digit1'],
   ['heavy', 'Wuchtschlag', 'Digit2'],
   ['bandage', 'Verband', 'Digit3'],
+  ['bolt', 'Blitzschlag', 'Digit4'],
   ['target', 'Nächsten Gegner wählen', 'Tab'],
   ['interact', 'Reden, sammeln, ein- und absteigen', 'KeyF'],
   ['map', 'Große Karte', 'KeyM'],

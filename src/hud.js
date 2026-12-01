@@ -91,7 +91,8 @@ export function xp(xp, need, level) {
 
 /**
  * Shows the cooldowns and what can be used on the action bar.
- * @param {!Array<{left: number, total: number, ok: boolean}>} slots
+ * @param {!Array<{left: number, total: number, ok: boolean, active: (boolean|undefined), far: (boolean|undefined)}>} slots
+ *     `far`: the target is out of reach, the key turns red.
  */
 export function actions(slots) {
   slots.forEach((s, i) => {
@@ -102,6 +103,7 @@ export function actions(slots) {
     }
     el.classList.toggle('off', !s.ok);
     el.classList.toggle('on', !!s.active);
+    el.classList.toggle('far', !!s.far);
   });
 }
 
@@ -521,10 +523,10 @@ export function who(list) {
  */
 export function keyLabels() {
   const k = id => binds.label(binds.code(id));
-  [...$('bar').children].forEach((el, i) => (el.querySelector('kbd').textContent = k(['attack', 'heavy', 'bandage'][i])));
+  [...$('bar').children].forEach((el, i) => (el.querySelector('kbd').textContent = k(['attack', 'heavy', 'bandage', 'bolt'][i])));
   $('hints').textContent =
     `${k('forward')} ${k('left')} ${k('back')} ${k('right')} laufen · ${k('sprint')}: sprinten · Maus ziehen: Kamera · ` +
-    `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('attack')} ${k('heavy')} ${k('bandage')} Fähigkeiten · ` +
+    `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('attack')} ${k('heavy')} ${k('bandage')} ${k('bolt')} Fähigkeiten · ` +
     `${k('target')}: nächstes Ziel · ${k('interact')}: reden/sammeln/einsteigen · ${k('map')}: Karte · ` +
     `${k('quests')}: Questlog · ${k('jump')}: springen · Esc: Einstellungen und alle Tasten`;
 }

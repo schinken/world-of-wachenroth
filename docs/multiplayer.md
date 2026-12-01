@@ -47,7 +47,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `move` | `x`, `y`, `z` (jump lift), `face`, `speed` (m/s, 0 when standing), `dead` (bool) | about 10 times a second while connected |
 | `level` | `level` | after a level-up |
 | `chat` | `text` (1–200 chars) | the player sends a line |
-| `hit` | `mob` (id), `dmg` (int), `crit` (bool) | the player's swing or Wuchtschlag lands |
+| `hit` | `mob` (id), `dmg` (int), `crit` (bool), `spell` (bool, optional) | the player's swing, Wuchtschlag or Blitzschlag (`spell: true`) lands |
 | `gather` | `item` (id) | the player's gathering cast finished |
 
 ### Server to client
@@ -129,7 +129,7 @@ debug level):
   position is ignored (but a respawn at the cemetery is allowed when the
   player was dead).
 - `chat`: 1–200 chars, at most 1 line per second, 5 per 10 s.
-- `hit`: the mob must be alive, within 8 m of the player, at most 1 hit per
+- `hit`: the mob must be alive, within 8 m of the player (36 m for a `spell`), at most 1 hit per
   0.7 s, `dmg` ≤ `5 · (12 + 4·level) + 12` (a critical heavy blow with the sword).
 - `gather`: the item must be there and within 8 m; it is away for 30 s.
 

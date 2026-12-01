@@ -12,6 +12,8 @@ pub const QUEUE: usize = 256;
 
 const LEASH: f64 = 55.0;
 const HIT_RANGE: f64 = 8.0;
+/// A spell reaches this far (30 m in the game, and some for the lag).
+const SPELL_RANGE: f64 = 36.0;
 const HIT_EVERY: f64 = 0.7;
 const ITEM_AWAY: f64 = 30.0;
 const FULL_MOBS_EVERY: f64 = 5.0;
@@ -20,7 +22,7 @@ const MAX_JUMP: f64 = 15.0;
 
 /// Raise it, and BUILD in src/main.js with it, when a deploy of the server
 /// needs the new game: a game made for an older build loads itself anew.
-pub const BUILD: u32 = 2;
+pub const BUILD: u32 = 3;
 
 #[derive(Deserialize)]
 pub struct Spawns {
@@ -105,6 +107,9 @@ pub enum ClientMsg {
         dmg: f64,
         #[serde(default)]
         crit: bool,
+        /// From afar, as the Blitzschlag.
+        #[serde(default)]
+        spell: bool,
     },
     Gather {
         item: u32,
@@ -545,7 +550,7 @@ impl World {
             } => self.on_move(now, id, [x, y, z, face, speed], dead),
             ClientMsg::Level { level } => self.on_level(id, level),
             ClientMsg::Chat { text } => self.on_chat(now, id, &text),
-            ClientMsg::Hit { mob, dmg, crit } => self.on_hit(now, id, mob, dmg, crit),
+            ClientMsg::Hit { mob, dmg, crit, spell } => self.on_hit(now, id, mob, dmg, crit, spell),
             ClientMsg::Gather { item } => self.on_gather(now, id, item),
             ClientMsg::Hello { .. } => debug!("drop id={id} reason=\"second hello\""),
             ClientMsg::Other => {}
@@ -621,7 +626,7 @@ impl World {
         self.broadcast(&msg, 0);
     }
 
-    fn on_hit(&mut self, now: f64, id: u32, mob: u32, dmg: f64, crit: bool) {
+    fn on_hit(&mut self, now: f64, id: u32, mob: u32, dmg: f64, crit: bool, spell: bool) {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
@@ -650,7 +655,7 @@ impl World {
             debug!("drop hit id={id} mob={mob} reason=\"{}\"", m.state.name());
             return;
         }
-        if dist(m.x, m.y, p.x, p.y) > HIT_RANGE {
+        if dist(m.x, m.y, p.x, p.y) > if spell { SPELL_RANGE } else { HIT_RANGE } {
             debug!("drop hit id={id} mob={mob} reason=\"too far\"");
             return;
         }
@@ -960,7 +965,7 @@ mod tests {
     fn leash_sends_a_beast_home_and_heals_it() {
         let mut w = world();
         let (id, _rx) = join(&mut w, 1, 105.0, 100.0);
-        w.on_hit(1.0, id, 1, 10.0, false);
+        w.on_hit(1.0, id, 1, 10.0, false, false);
         assert_eq!(w.mobs[0].tag, id);
         let m = &mut w.mobs[0];
         (m.x, m.y) = (160.0, 100.0);
@@ -1005,8 +1010,8 @@ mod tests {
         let mut w = world();
         let (a, mut ra) = join(&mut w, 20, 102.0, 100.0);
         let (b, mut rb) = join(&mut w, 20, 98.0, 100.0);
-        w.on_hit(1.0, a, 1, 5.0, false);
-        w.on_hit(1.0, b, 1, 200.0, true);
+        w.on_hit(1.0, a, 1, 5.0, false, false);
+        w.on_hit(1.0, b, 1, 200.0, true, false);
         assert_eq!(w.mobs[0].state, State::Dead);
         for rx in [&mut ra, &mut rb] {
             let kills = got(rx, "kill");
@@ -1016,10 +1021,22 @@ mod tests {
     }
 
     #[test]
+    fn a_spell_reaches_farther_than_the_axe() {
+        let mut w = world();
+        let (a, mut rx) = join(&mut w, 20, 125.0, 100.0); // 25 m away
+        w.on_hit(1.0, a, 1, 5.0, false, false);
+        assert!(got(&mut rx, "mobhit").is_empty());
+        w.on_hit(1.0, a, 1, 5.0, false, true);
+        assert_eq!(got(&mut rx, "mobhit").len(), 1);
+        // and wakes the beast, which comes for the caster
+        assert_eq!(w.mobs[0].state, State::Fight);
+    }
+
+    #[test]
     fn a_dead_beast_respawns_after_its_timer() {
         let mut w = world();
         let (a, mut rx) = join(&mut w, 20, 102.0, 100.0);
-        w.on_hit(0.0, a, 1, 200.0, false);
+        w.on_hit(0.0, a, 1, 200.0, false, false);
         run(&mut w, 0.0, 24.9);
         assert_eq!(w.mobs[0].state, State::Dead);
         assert!(got(&mut rx, "spawn").is_empty());
@@ -1037,18 +1054,18 @@ mod tests {
         let mut w = world();
         let (a, _rx) = join(&mut w, 1, 109.0, 100.0);
         let full = w.mobs[0].max_hp;
-        w.on_hit(1.0, a, 1, 5.0, false); // 9 m away
+        w.on_hit(1.0, a, 1, 5.0, false, false); // 9 m away
         assert_eq!(w.mobs[0].hp, full);
         w.on_move(1.0, a, [105.0, 100.0, 0.0, 0.0, 0.0], false);
-        w.on_hit(1.0, a, 1, 5.0 * 16.0 + 13.0, false); // too strong for level 1
+        w.on_hit(1.0, a, 1, 5.0 * 16.0 + 13.0, false, false); // too strong for level 1
         assert_eq!(w.mobs[0].hp, full);
-        w.on_hit(1.0, a, 1, 5.0, false);
+        w.on_hit(1.0, a, 1, 5.0, false, false);
         assert_eq!(w.mobs[0].hp, full - 5);
-        w.on_hit(1.5, a, 1, 5.0, false); // too fast
+        w.on_hit(1.5, a, 1, 5.0, false, false); // too fast
         assert_eq!(w.mobs[0].hp, full - 5);
-        w.on_hit(1.7, a, 1, 5.0, false);
+        w.on_hit(1.7, a, 1, 5.0, false, false);
         assert_eq!(w.mobs[0].hp, full - 10);
-        w.on_hit(1.7, a, 99, 5.0, false); // no such mob: no panic
+        w.on_hit(1.7, a, 99, 5.0, false, false); // no such mob: no panic
     }
 
     #[test]

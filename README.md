@@ -30,7 +30,7 @@ three.js into `_site/`, which GitHub Pages serves after every push to master.
 | wheel            | zoom                                  |
 | click            | pick a target                         |
 | right click      | attack, talk, gather                  |
-| 1 / 2 / 3        | attack, heavy blow, bandage           |
+| 1 / 2 / 3 / 4    | attack, heavy blow, bandage, lightning |
 | Tab              | nearest enemy                         |
 | F                | talk, gather, get into or off a parked machine |
 | M                | big map, and back                     |
@@ -47,6 +47,16 @@ The game saves itself in the browser's localStorage: the hero under
 `world-of-wachenroth` (name, level, experience, place, quest log), the volume
 under `wow-volume`, the keys under `world-of-wachenroth-keys`.
 Nothing of it is on the server, so another browser starts anew.
+
+## Fighting
+
+As in the old World of Warcraft: pick a beast (click or Tab), then right
+click it or press 1. The hero runs up to it and swings every 2.2 s by
+himself while it is in reach (about 4.4 m); a key whose number is red is out
+of reach. Bitten with nothing picked, he picks the biter and hits back.
+Swings and bites build rage; 2 spends 20 of it on a heavy blow. 4 casts a
+bolt of lightning: stand still for 1.5 s, it strikes up to 30 m away and
+is ready again after 6 s. `tools/fight-test.js` plays this.
 
 ## Quests
 

@@ -59,7 +59,7 @@ export function surface(o) {
 export const SOUNDS = [
   'step-grass', 'step-stone', 'step-wood', 'step-water', 'jump', 'land',
   'swing', 'hit', 'crit', 'miss', 'hurt', 'die', 'bandage', 'gathered',
-  'levelup', 'quest-take', 'quest-done', 'guild', 'open', 'close', 'chat', 'error', 'mumble',
+  'bolt', 'levelup', 'quest-take', 'quest-done', 'guild', 'open', 'close', 'chat', 'error', 'mumble',
   'boar-snort', 'boar-grunt', 'boar-aggro', 'boar-bite', 'boar-die',
   'keiler-snort', 'keiler-grunt', 'keiler-aggro', 'keiler-bite', 'keiler-die',
   'maggot-aggro', 'maggot-bite', 'maggot-die',
@@ -345,6 +345,11 @@ function sound(name, d, t) {
       return;
     case 'miss':
       whoosh(d, t, 1800, 5000, 0.14, 0.28);
+      return;
+    case 'bolt':
+      // a crack and the thunder under it
+      whoosh(d, t, 7000, 500, 0.22, 0.5);
+      thump(d, t + 0.02, 150, 40, 0.4, 0.55);
       return;
     case 'hurt':
       grunt(d, t, 115 * vary(0.1), 92, 0.28, [650, 1080], 0.9);

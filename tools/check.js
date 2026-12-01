@@ -104,6 +104,7 @@ console.log('sfx ok');
 // the keys: an action per key, a key per action, whatever is rebound
 const binds = await import('../src/binds.js');
 assert.equal(binds.action('KeyW'), 'forward');
+assert.equal(binds.action('Digit4'), 'bolt');
 assert.equal(binds.codeOf({code: 'ShiftRight'}), 'Shift', 'both Shift keys are one');
 binds.bind('jump', 'KeyW');
 assert.deepEqual([binds.code('jump'), binds.code('forward')], ['KeyW', 'Space'], 'a taken key swaps');
