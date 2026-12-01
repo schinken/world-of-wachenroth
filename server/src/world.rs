@@ -49,7 +49,7 @@ pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     if let Some(den) = spawns
         .dens
         .iter()
-        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler"))
+        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot"))
     {
         return Err(format!("{path}: unknown beast kind {:?}", den.kind));
     }
@@ -128,6 +128,7 @@ struct Stats {
     bite: (u32, u32),
     aggro: f64,
     run: f64,
+    roam: f64,
     respawn: f64,
     size: f64,
 }
@@ -135,9 +136,14 @@ struct Stats {
 fn stats(kind: &str, level: u32) -> Stats {
     let elite = kind == "keiler";
     let l = level as f64;
-    let e = if elite { 1.3 } else { 1.0 };
+    // health and bite against a boar's: the old one is tough, a maggot soft
+    let (tough, e) = match kind {
+        "keiler" => (3.5, 1.3),
+        "maggot" => (0.6, 0.6),
+        _ => (1.0, 1.0),
+    };
     Stats {
-        max_hp: ((40.0 + 22.0 * l) * if elite { 3.5 } else { 1.0 }).round() as i32,
+        max_hp: ((40.0 + 22.0 * l) * tough).round() as i32,
         bite: (
             ((2.0 + 2.0 * l) * e).round() as u32,
             ((4.0 + 3.0 * l) * e).round() as u32,
@@ -145,9 +151,15 @@ fn stats(kind: &str, level: u32) -> Stats {
         aggro: match kind {
             "wolf" => 13.0,
             "keiler" => 16.0,
+            "maggot" => 3.0,
             _ => 9.0,
         },
-        run: if kind == "wolf" { 7.2 } else { 6.4 },
+        run: match kind {
+            "wolf" => 7.2,
+            "maggot" => 3.5,
+            _ => 6.4,
+        },
+        roam: if kind == "maggot" { 3.0 } else { 14.0 },
         respawn: if elite { 60.0 } else { 25.0 },
         size: if elite { 1.6 } else { 0.8 },
     }
@@ -310,6 +322,7 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
     let (lo, hi) = match m.kind.as_str() {
         "boar" => (1, 3),
         "wolf" => (3, 5),
+        "maggot" => (2, 3),
         _ => (6, 6),
     };
     m.level = rng.range(lo, hi);
@@ -719,7 +732,7 @@ impl World {
                     if m.wait <= 0.0 {
                         if dist(m.tx, m.ty, m.x, m.y) < 0.5 {
                             let a = self.rng.next() * std::f64::consts::TAU;
-                            let r = self.rng.next() * 14.0;
+                            let r = self.rng.next() * s.roam;
                             m.tx = m.hx + a.cos() * r;
                             m.ty = m.hy + a.sin() * r;
                             m.wait = 2.0 + self.rng.next() * 5.0;
@@ -888,6 +901,12 @@ mod tests {
         assert_eq!(s.bite, (18, 29));
         assert_eq!(stats("boar", 2).max_hp, 84);
         assert_eq!(stats("wolf", 4).bite, (10, 16));
+        // softer and slower than a boar of its level, short-sighted, a homebody
+        let m = stats("maggot", 3);
+        assert_eq!((m.max_hp, m.bite), (64, (5, 8)));
+        assert_eq!((m.aggro, m.run, m.roam), (3.0, 3.5, 3.0));
+        let m = stats("maggot", 2);
+        assert_eq!((m.max_hp, m.bite), (50, (4, 6)));
     }
 
     #[test]

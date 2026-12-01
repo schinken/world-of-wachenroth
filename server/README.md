@@ -25,7 +25,7 @@ start (path from `SPAWNS`). Format:
 }
 ```
 
-- `dens`: one entry per den. `kind` is `boar`, `wolf` or `keiler`; `x`, `y`
+- `dens`: one entry per den. `kind` is `boar`, `wolf`, `keiler` or `maggot`; `x`, `y`
   the den centre in map metres (x east, y south); `r` its radius (informative,
   the server does not use it); `n` how many beasts live there; `spots` free
   places to spawn, `[x, y]` each. The server spawns `n` beasts, each at a
@@ -92,7 +92,7 @@ docker compose -f server/docker-compose.yml logs -f
 One line per event:
 
 ```
-start port=7777 spawns=/app/spawns.json beasts=27 items=26 max_players=50
+start port=7777 spawns=/app/spawns.json beasts=37 items=26 max_players=50
 join id=1 name="Gromsch" guild="Schwallclub" level=20 from=1.2.3.4
 chat Gromsch: Servus beinand
 kill id=2 name="Bert" killed=boar level=2 mob=1
