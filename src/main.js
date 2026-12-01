@@ -1911,10 +1911,16 @@ me.x = POI.church[0];
 me.y = POI.church[1];
 view.dist = 160;
 view.pitch = 0.45;
+// 160 m out a near plane of 0.3 m leaves too little depth precision: the
+// windows flicker against their walls. Nothing comes closer than 20 m up there.
+camera.near = 20;
+camera.updateProjectionMatrix();
 (function titleCam() {
   if (running) {
     view.dist = 11;
     view.pitch = 0.35;
+    camera.near = 0.3;
+    camera.updateProjectionMatrix();
     return;
   }
   view.yaw += 0.0015;
