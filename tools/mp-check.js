@@ -118,6 +118,12 @@ async function hero(name) {
 }
 
 const a = await hero('Arni');
+// the title says how many play, before anybody joins
+const title = await (await browser.newContext()).newPage();
+await title.goto(url);
+await title.waitForFunction(() => document.getElementById('online').textContent === '1 Spieler online', null, {timeout: 60000});
+await title.close();
+console.log('ok: the title tells how many play');
 const b = await hero('Berta');
 // both stand by the first boar
 const boar = await a.evaluate(() => {

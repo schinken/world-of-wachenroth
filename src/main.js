@@ -1918,8 +1918,9 @@ function frame(now) {
 // A copy on this machine (development, the tools) stays off the public one.
 const ADDRESS =
   new URLSearchParams(location.search).get('server') ||
-  (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'wss://world-of-wachenroth.schirner.org/ws');
+  (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'wss://realm.world-of-wachenroth.de/ws');
 let reachable = false; // whether it answered: the title's button joins it then
+let playing = null; // how many play on it, as it said; null if it did not
 let server = ''; // where we play online, '' offline
 let refused = ''; // why the server sent us away
 
@@ -2304,17 +2305,33 @@ if (saveGame) {
   document.getElementById('fresh').hidden = false;
 }
 
-/** Names the title's button after what it does: join the server or play alone. */
+/**
+ * Names the title's button after what it does, join the server or play
+ * alone, and says how many play on the server.
+ */
 function nameButton() {
   document.getElementById('play').textContent = `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
   document.getElementById('chatKey').hidden = !reachable;
+  document.getElementById('online').textContent = playing === null ? '' : playing ? `${playing} Spieler online` : 'Gerade ist niemand online';
 }
 nameButton();
-if (ADDRESS) {
-  net.reach(ADDRESS, () => {
+
+/** Asks the server whether it is there and how many play on it. */
+function ask() {
+  if (running) {
+    clearInterval(asking);
+    return;
+  }
+  net.reach(ADDRESS, info => {
     reachable = true;
+    playing = info ? info.players : null;
     nameButton();
   });
+}
+// again every quarter of a minute while the title shows, so the number is fresh
+const asking = ADDRESS ? setInterval(ask, 15000) : 0;
+if (ADDRESS) {
+  ask();
 }
 document.getElementById('play').onclick = named(() => (reachable ? join() : start(false)));
 document.getElementById('fresh').onclick = named(() => {

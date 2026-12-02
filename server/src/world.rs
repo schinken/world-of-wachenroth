@@ -454,6 +454,12 @@ impl World {
         }
     }
 
+    /// What the server says of itself to whoever connects, before any hello:
+    /// the title screen shows how many play.
+    pub fn info(&self) -> Value {
+        json!({"t": "info", "players": self.players.len(), "max": self.max_players, "build": BUILD})
+    }
+
     /// A valid hello adds the player and returns its id; otherwise the error text for the client.
     #[allow(clippy::too_many_arguments)]
     pub fn hello(
@@ -1028,6 +1034,14 @@ mod tests {
             assert_eq!(kills.len(), 1);
             assert_eq!(kills[0]["by"], a);
         }
+    }
+
+    #[test]
+    fn the_server_says_how_many_play() {
+        let mut w = world();
+        assert_eq!(w.info(), json!({"t": "info", "players": 0, "max": 50, "build": BUILD}));
+        let _a = join(&mut w, 1, 300.0, 300.0);
+        assert_eq!(w.info()["players"], 1);
     }
 
     #[test]

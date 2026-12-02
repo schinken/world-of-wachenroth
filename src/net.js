@@ -100,7 +100,9 @@ export function connect(url, hello, onGame, onDrop) {
 /**
  * Tells whether a server answers at an address, without joining it.
  * @param {string} url
- * @param {function()} yes Called when it does.
+ * @param {function(?Object)} yes Called when it does, with what the server
+ *     says of itself (`info`: players, max, build) or null from one too old
+ *     to say anything.
  */
 export function reach(url, yes) {
   let ws;
@@ -109,9 +111,24 @@ export function reach(url, yes) {
   } catch {
     return;
   }
-  ws.onopen = () => {
+  let timer = 0;
+  const done = info => {
+    clearTimeout(timer);
+    ws.onmessage = null;
     ws.close();
-    yes();
+    yes(info);
+  };
+  // the info comes at once; an older server says nothing
+  ws.onopen = () => (timer = setTimeout(done, 1500, null));
+  ws.onmessage = e => {
+    try {
+      const msg = JSON.parse(e.data);
+      if (msg.t === 'info') {
+        done(msg);
+      }
+    } catch {
+      // not ours to read
+    }
   };
 }
 

@@ -21,9 +21,10 @@ beyond the limits below.
 - `src/net.js`: the client side. `src/main.js` switches between its own beasts
   (offline) and the server's (online).
 
-The public address is `wss://world-of-wachenroth.schirner.org/ws`. The title
+The public address is `wss://realm.world-of-wachenroth.de/ws`. The title
 screen tries it: when it answers, the button reads "Beitreten" and joins it,
-otherwise "Lokal spielen". `?server=<url>` in the page address names another
+otherwise "Lokal spielen", and it shows how many play (asked again every
+15 s). `?server=<url>` in the page address names another
 server (for testing against `ws://localhost:7777/ws`). A page opened from
 `localhost` or `127.0.0.1` stays off the public server unless `?server=` says so.
 
@@ -54,6 +55,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 
 | t | fields | when |
 |---|---|---|
+| `info` | `players` (how many play), `max`, `build` | at once on every connection, before any `hello`; the title screen reads it and hangs up |
 | `welcome` | `id` (this player's id), `players` (list of player objects), `mobs` (list of mob objects), `items` (list of item objects), `motd` (string), `build` (number) | right after a valid `hello` |
 | `join` | `player` (player object) | somebody else joined |
 | `leave` | `id` | somebody left |

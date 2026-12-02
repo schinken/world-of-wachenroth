@@ -44,6 +44,7 @@ function all(msg, except = 0) {
 const pub = ({ws, ...p}) => p;
 
 wss.on('connection', ws => {
+  ws.send(JSON.stringify({t: 'info', players: players.size, max: 50, build}));
   let me = null;
   ws.on('message', data => {
     const msg = JSON.parse(data);

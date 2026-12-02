@@ -168,6 +168,9 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
         let _ = sink.close().await;
     });
 
+    // how many play, for the title screen of whoever only looks
+    let _ = tx.try_send(app.world().info().to_string());
+
     let mut id = 0;
     let mut bad = 0;
     loop {
