@@ -84,6 +84,14 @@ ahead of them.
 `?hour=22.5` in the address stops the clock at an hour. The minimap shows the things
 a quest wants as yellow dots.
 
+`favicon.svg` is the game's sign, `og.jpg` the picture a shared link shows:
+the title screen at 1200x630 with the sign on it. To make it anew:
+
+```
+node tools/shot.js --title --size 1200x630 --page "index.html?hour=17" --out og.png --js "document.getElementById('menu').hidden = true; document.querySelector('#title .keys').hidden = true; const img = new Image(); img.src = '/favicon.svg'; img.width = img.height = 170; img.style.filter = 'drop-shadow(0 6px 16px rgba(0,0,0,.7))'; document.getElementById('title').prepend(img); await img.decode(); document.querySelector('#title p').style.fontSize = '28px';"
+sips -s format jpeg -s formatOptions 85 og.png --out og.jpg && rm og.png
+```
+
 ## Files
 
 - `src/world.js`: hills, painted ground, houses with hide roofs, trees, palisades, ponds

@@ -4,7 +4,7 @@
 // same name and stays cached. three.js is in the bundle, so the import map
 // that loads it from a CDN while developing is dropped.
 import {createHash} from 'node:crypto';
-import {readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
+import {copyFileSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 
 const game = readFileSync('_site/game.js');
 const hash = createHash('sha256').update(game).digest('hex').slice(0, 10);
@@ -23,4 +23,8 @@ if (!stamped.includes(name) || stamped.includes('importmap')) {
   throw new Error('index.html no longer loads src/main.js through an import map');
 }
 writeFileSync('_site/index.html', stamped);
+// the icon and the picture a shared link shows
+for (const file of ['favicon.svg', 'og.jpg']) {
+  copyFileSync(file, `_site/${file}`);
+}
 console.log(`_site/index.html loads ${name}`);
