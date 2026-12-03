@@ -369,6 +369,8 @@ pub struct World {
     last_summary: f64,
     /// Players whose queue overflowed; removed at the end of the tick.
     kicked: Vec<u32>,
+    joins: u64,
+    kills: u64,
 }
 
 impl World {
@@ -428,6 +430,8 @@ impl World {
             last_full: 0.0,
             last_summary: 0.0,
             kicked: Vec::new(),
+            joins: 0,
+            kills: 0,
         }
     }
 
@@ -458,6 +462,24 @@ impl World {
     /// the title screen shows how many play.
     pub fn info(&self) -> Value {
         json!({"t": "info", "players": self.players.len(), "max": self.max_players, "build": BUILD})
+    }
+
+    /// Prometheus text format for `/metrics`.
+    pub fn metrics(&self, uptime: f64) -> String {
+        let alive = self.mobs.iter().filter(|m| m.state != State::Dead).count();
+        format!(
+            "# TYPE wow_players gauge\nwow_players {}\n\
+             # TYPE wow_max_players gauge\nwow_max_players {}\n\
+             # TYPE wow_beasts_alive gauge\nwow_beasts_alive {alive}\n\
+             # TYPE wow_joins_total counter\nwow_joins_total {}\n\
+             # TYPE wow_kills_total counter\nwow_kills_total {}\n\
+             # TYPE wow_uptime_seconds gauge\nwow_uptime_seconds {uptime:.0}\n\
+             # TYPE wow_build gauge\nwow_build {BUILD}\n",
+            self.players.len(),
+            self.max_players,
+            self.joins,
+            self.kills,
+        )
     }
 
     /// A valid hello adds the player and returns its id; otherwise the error text for the client.
@@ -517,6 +539,7 @@ impl World {
             hit_at: f64::NEG_INFINITY,
         };
         info!("join id={id} name={name:?} guild={guild:?} level={level} from={from}");
+        self.joins += 1;
         let welcome = json!({
             "t": "welcome",
             "id": id,
@@ -694,6 +717,7 @@ impl World {
         let (tag, kind, level) = (m.tag, m.kind.clone(), m.level);
         let killer = self.players.get(&tag).map_or("?", |p| p.name.as_str());
         info!("kill id={tag} name={killer:?} killed={kind} level={level} mob={mob}");
+        self.kills += 1;
         self.broadcast(&hit, 0);
         self.broadcast(&json!({"t": "kill", "mob": mob, "by": tag}), 0);
     }
@@ -1033,6 +1057,16 @@ mod tests {
             let kills = got(rx, "kill");
             assert_eq!(kills.len(), 1);
             assert_eq!(kills[0]["by"], a);
+        }
+        let m = w.metrics(5.0);
+        for line in [
+            "wow_players 2\n",
+            "wow_beasts_alive 0\n",
+            "wow_joins_total 2\n",
+            "wow_kills_total 1\n",
+            "wow_uptime_seconds 5\n",
+        ] {
+            assert!(m.contains(line), "{line:?} missing in\n{m}");
         }
     }
 

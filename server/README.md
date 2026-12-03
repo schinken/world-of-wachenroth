@@ -48,6 +48,7 @@ Docker only; no Rust needed on the host.
 ```sh
 docker compose -f server/docker-compose.yml up -d --build
 curl localhost:7777/health          # ok players=0
+curl localhost:7777/metrics         # Prometheus text: players, beasts, joins, kills
 docker compose -f server/docker-compose.yml logs -f
 docker compose -f server/docker-compose.yml down
 ```

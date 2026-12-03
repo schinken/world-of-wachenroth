@@ -87,6 +87,7 @@ async fn main() {
     let router = Router::new()
         .route("/ws", get(upgrade))
         .route("/health", get(health))
+        .route("/metrics", get(metrics))
         .with_state(app);
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,
@@ -127,6 +128,11 @@ async fn tick(app: Arc<App>) {
 
 async fn health(State(app): State<Arc<App>>) -> String {
     format!("ok players={}\n", app.world().players.len())
+}
+
+async fn metrics(State(app): State<Arc<App>>) -> String {
+    let uptime = app.now();
+    app.world().metrics(uptime)
 }
 
 async fn upgrade(
