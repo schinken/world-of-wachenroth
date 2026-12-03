@@ -71,7 +71,7 @@ Set them in the shell or an `.env` file next to `docker-compose.yml`, e.g.
 
 ### nginx
 
-TLS by Let's Encrypt in nginx, which proxies `/ws` to the container:
+TLS by Let's Encrypt in nginx, which proxies `/ws` and `/metrics` to the container:
 
 ```nginx
 location /ws {
@@ -82,6 +82,10 @@ location /ws {
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_read_timeout 3600s;
+}
+
+location = /metrics {
+    proxy_pass http://127.0.0.1:7777;
 }
 ```
 
