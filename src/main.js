@@ -377,6 +377,12 @@ const ITEM_DENS = [
   {what: 'keg', x: 1860, y: 1313, r: 30, n: 8},
   // the sword in the stone, among the wolves
   {what: 'sword', x: 1600, y: 150, r: 0, n: 1},
+  // beech logs for La Vite's oven, in the wood west of the Edeka
+  {what: 'scheit', x: 783, y: 760, r: 20, n: 9},
+  // Michi's hens, run off round his yard
+  {what: 'henne', x: 1422, y: 598, r: 30, n: 8},
+  // the Kerwa's barrels, buried round the fairground
+  {what: 'fass', x: 1297, y: 958, r: 90, n: 3},
 ];
 
 /**
@@ -448,6 +454,34 @@ function swordInStone() {
 }
 
 /**
+ * A few split beech logs, stacked.
+ * @return {!THREE.Group}
+ */
+function logs() {
+  const g = new THREE.Group();
+  const bark = new THREE.MeshLambertMaterial({color: '#8a7a6a', flatShading: true});
+  const cut = new THREE.MeshLambertMaterial({color: '#e8c890', flatShading: true});
+  for (const [x, y, z] of [[-0.2, 0.15, 0], [0.2, 0.15, 0.05], [0, 0.42, 0.02]]) {
+    const l = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 5), [bark, cut, cut]);
+    l.rotation.x = Math.PI / 2;
+    l.position.set(x, y, z);
+    l.castShadow = true;
+    g.add(l);
+  }
+  return g;
+}
+
+/**
+ * A runaway hen, a head bigger than the village's own.
+ * @return {!THREE.Object3D}
+ */
+function hen() {
+  const m = makeCritter('hen');
+  m.root.scale.multiplyScalar(1.3);
+  return m.root;
+}
+
+/**
  * The model of a thing to gather.
  * @param {string} what
  * @return {!THREE.Group}
@@ -460,6 +494,12 @@ function itemModel(what) {
       return keg();
     case 'sword':
       return swordInStone();
+    case 'scheit':
+      return logs();
+    case 'henne':
+      return hen();
+    case 'fass':
+      return keg();
     default:
       return sheaf();
   }
@@ -478,6 +518,12 @@ function itemName(what) {
       return 'Bierfässla';
     case 'sword':
       return 'Schwert der tausend Wahrheiten';
+    case 'scheit':
+      return 'Buchenscheite';
+    case 'henne':
+      return 'Ausgebüxtes Huhn';
+    case 'fass':
+      return 'Kerwafass';
     default:
       return 'Weizengarbe';
   }
@@ -1332,6 +1378,7 @@ function castTime(what) {
     case 'carp':
       return 2.5;
     case 'sword':
+    case 'fass':
       return 3;
     default:
       return 1.5;
@@ -1349,6 +1396,10 @@ function castLabel(what) {
       return 'Angeln';
     case 'sword':
       return 'Herausziehen';
+    case 'henne':
+      return 'Einfangen';
+    case 'fass':
+      return 'Ausgraben';
     default:
       return 'Sammeln';
   }

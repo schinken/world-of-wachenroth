@@ -45,11 +45,22 @@ for (const [id, what, n] of [
   ['schwallclub', 'keg', 6],
   ['grinden', 'boar', 20],
   ['schwert', 'sword', 1],
+  ['huehner', 'henne', 6],
+  ['ofen', 'scheit', 6],
+  ['salami', 'boar', 8],
+  ['kerwa', 'fass', 3],
 ]) {
   accept(log, id);
   for (let i = 0; i < n; i++) {
     credit(log, what);
   }
+  assert.ok(finish(log, id), id);
+}
+// the pizza run: each box is handed in where it goes, not at La Vite
+for (const [id, to] of [['diavolo', 'kommandant'], ['klaeranlage', 'klaerwaerter'], ['extrakaese', 'flo']]) {
+  accept(log, id);
+  assert.equal(mark(log, 'pizzaiolo'), '', `${id}: nothing at La Vite`);
+  assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
   assert.ok(finish(log, id), id);
 }
 assert.equal(log.done.length, QUESTS.length);

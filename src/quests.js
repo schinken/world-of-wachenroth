@@ -71,6 +71,38 @@ export const NPCS = [
     look: {shirt: '#f0c84a', dress: '#3a7a5a', apron: true, hair: '#c0502a'},
     chat: 'Ich hab alle Händ voll zu tun. Und der Max hockt scho wieder auf dem Zaun.',
   },
+  {
+    id: 'pizzaiolo',
+    name: 'Der Pizzaiolo',
+    title: 'Pizzeria La Vite',
+    poi: 'lavite',
+    look: {shirt: '#ffffff', hat: 'toque', apron: true, pants: '#2a2a2a', beard: '#1a1410', hair: '#1a1410'},
+    chat: 'Mamma mia, ein Ork! Setz dich, aber fass mir den Ofen net an.',
+  },
+  {
+    id: 'kommandant',
+    name: 'Der Kommandant',
+    title: 'Feuerwehr Wachenroth',
+    poi: 'firestation',
+    look: {shirt: '#2a3a6a', vest: '#c8a020', pants: '#2a3a6a', helmet: '#e8e4d8', beard: '#5a4030', hair: '#5a4030'},
+    chat: 'Wir sind immer einsatzbereit. Gleich nach dem Frühschoppen.',
+  },
+  {
+    id: 'klaerwaerter',
+    name: 'Der Klärwärter',
+    title: 'Kläranlage',
+    poi: 'sewage',
+    look: {shirt: '#d8701a', pants: '#d8701a', hat: '#3a4a2a', beard: '#8a8a88', hair: '#8a8a88'},
+    chat: 'Riechen? Was soll hier riechen? Man gewöhnt sich an alles.',
+  },
+  {
+    id: 'michi',
+    name: 'Michi',
+    title: 'Hühnerwart vom Schwallclub',
+    poi: 'schul22',
+    look: {shirt: '#6a8a3a', vest: '#4a3322', pants: '#3a3a4a', beard: '#7a5a3a', hair: '#7a5a3a'},
+    chat: 'Meine Hühner legen die besten Eier im ganzen Aischgrund. Wenn sie net grad abhauen.',
+  },
 ];
 
 // The guild the hero joins, and who is in it.
@@ -87,7 +119,8 @@ export const GUILD = {
 };
 
 // The quests. A goal is killing (`kill`) or picking up (`collect`) n of
-// something, or just going to see somebody (`talk`).
+// something, or just going to see somebody (`talk`): with an ender other
+// than the giver, that is carrying something to them.
 export const QUESTS = [
   {
     id: 'welcome',
@@ -245,6 +278,115 @@ export const QUESTS = [
       'Acht Stück, und der Sandkasten gehört wieder den Kindern! ' +
       'Die Kleinen ham dir a Bild gemalt: ein grüner Ork mit einer Axt. Häng’s dir fei auf.',
     xp: 200,
+  },
+  {
+    id: 'ofen',
+    title: 'Kalter Ofen',
+    giver: 'pizzaiolo',
+    ender: 'pizzaiolo',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'scheit', n: 6, label: 'Buchenscheite'},
+    task: 'Sammle 6 Buchenscheite im Wäldchen westlich vom Edeka.',
+    text:
+      'Mamma mia, mein Holzofen ist kalt! Ohne Feuer koa Pizza, und ohne Pizza koa La Vite. ' +
+      'Der Holzlaster kommt erst nächste Woch. Im Wäldchen westlich vom Edeka liegen Buchenscheite rum. ' +
+      'Bring mir sechs Stück, aber nur Buche! Fichte stinkt.',
+    done: 'Perfetto! Hörst du, wie das knistert? Jetzt wird der Ofen richtig heiß.',
+    xp: 300,
+  },
+  {
+    id: 'salami',
+    title: 'Salami nach Art des Hauses',
+    giver: 'pizzaiolo',
+    ender: 'pizzaiolo',
+    needs: ['ofen'],
+    goal: {kind: 'kill', what: 'boar', n: 8, label: 'Wildschweine für die Salami'},
+    task: 'Erlege 8 Wildschweine für die Salami von La Vite.',
+    text:
+      'Der Ofen ist heiß, aber die Salami ist aus. Mein Geheimnis: Salami di cinghiale, vom fränkischen Wildschwein. ' +
+      'Auf den Wiesen südlich vom Dorf wühlen genug davon. Erleg mir acht Stück. Der Metzger Braun muss ja net alles kriegen.',
+    done: 'Bellissimo! Die hängen jetzt zum Trocknen im Keller. Und die erste Bestellung ist schon da!',
+    xp: 400,
+  },
+  {
+    id: 'diavolo',
+    title: 'Pizza-Express',
+    giver: 'pizzaiolo',
+    ender: 'kommandant',
+    needs: ['salami'],
+    goal: {kind: 'talk', what: 'kommandant', n: 1},
+    task: 'Bring die Pizza Diavolo zum Kommandanten der Feuerwehr.',
+    text:
+      'Mein Fahrer ist krank, und die Bestellungen stapeln sich bis zur Decke! Du springst ein. ' +
+      'Die Feuerwehr hat eine Diavolo bestellt, extra scharf. Die können ja löschen. ' +
+      'Lauf rüber zur Feuerwehr, solang sie noch heiß ist. Und schüttel den Karton net!',
+    done:
+      'Endlich, die Diavolo! Wir ham scho gedacht, die kommt nimmer. ' +
+      'Allmächd, ist die scharf... Wasser! Nein, ein Seidla! Danke, Ork.',
+    xp: 250,
+  },
+  {
+    id: 'klaeranlage',
+    title: 'Eine Salami für die Kläranlage',
+    giver: 'kommandant',
+    ender: 'klaerwaerter',
+    needs: ['diavolo'],
+    goal: {kind: 'talk', what: 'klaerwaerter', n: 1},
+    task: 'Bring die Pizza Salami zum Klärwärter, ganz im Osten.',
+    text:
+      'Moment, da ist noch ein Karton. Pizza Salami, für den Klärwärter draußen an der Kläranlage. ' +
+      'Wir würden ja selber fahren, aber das Löschfahrzeug ist beim Frühschoppen. Also, die Mannschaft ist es. ' +
+      'Der Weg ist weit, ganz im Osten hinterm Dorf. Halt dir die Nase zu.',
+    done: 'Eine Salami? Für mich? Das hat noch keiner gemacht, hier rausgelaufen. Ehrlich, mir kommen die Tränen. Oder ist das das Becken?',
+    xp: 350,
+  },
+  {
+    id: 'extrakaese',
+    title: 'Mit extra Käse',
+    giver: 'klaerwaerter',
+    ender: 'flo',
+    needs: ['klaeranlage'],
+    goal: {kind: 'talk', what: 'flo', n: 1},
+    task: 'Bring die letzte Pizza zu Flo am Rathaus.',
+    text:
+      'Halt, du hast da noch eine im Karton. Mit extra Käse, und auf dem Zettel steht "Flo". ' +
+      'Und ein Tiramisu! Bring’s ihm zum Rathaus, bevor der Käse kalt wird. Der Flo wird sonst grantig.',
+    done:
+      'Mit extra Käse! Du kennst mich. La Vite will dich übrigens fest anstellen, hab ich gehört. ' +
+      'Das Tiramisu behalt ich. Vermittlungsgebühr.',
+    xp: 400,
+  },
+  {
+    id: 'huehner',
+    title: 'Hühnerjagd',
+    giver: 'michi',
+    ender: 'michi',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'henne', n: 6, label: 'Hühner eingefangen'},
+    task: 'Fang 6 ausgebüxte Hühner rund um Michis Hof.',
+    text:
+      'Notfall! Einer hat das Gatter offen gelassen, und jetzt sind meine Hühner ausgebüxt. ' +
+      'Die rennen in der ganzen Straße rum, und der Fuchs wartet nur drauf. Fang mir sechs ein! ' +
+      'Und wenn meine Mama dich fragt: Du bist kein Hühnerdieb. Die hält jeden für einen.',
+    done: 'Alle wieder im Stall! Die Berta hat sogar gleich ein Ei gelegt, vor Schreck. Da, nimm’s mit.',
+    xp: 300,
+  },
+  {
+    id: 'kerwa',
+    title: 'Kerwa ausgraben',
+    giver: 'flo',
+    ender: 'flo',
+    needs: ['keiler'],
+    goal: {kind: 'collect', what: 'fass', n: 3, label: 'Kerwafässer ausgegraben'},
+    task: 'Grab die 3 Kerwafässer aus, die rund um den Festplatz versteckt sind.',
+    text:
+      'Die Kerwa wird dir zu Ehren gefeiert, aber erst muss sie ausgegraben werden! ' +
+      'Die Kerwasburschen haben letztes Jahr drei Fässer rund um den Festplatz verbuddelt. Zwei mit Wasser, eins mit Bier. ' +
+      'Find alle drei, bevor es die Burschen aus Höchstadt tun.',
+    done:
+      'Drei Fässer! Und das mit dem Bier ist sogar noch voll. Die Kerwa ist eröffnet! ' +
+      'Ozapft is, wie die in München sagen. Bei uns sagt man: Prost, Ork!',
+    xp: 600,
   },
 ];
 
