@@ -7,13 +7,10 @@
 export const LOOKS = {
   pasi: {shirt: '#eef2f8', vest: '#2a5aa8', pants: '#3a3a48', long: true, hair: '#e8d090', beard: '#d8b878'},
   mara: {shirt: '#f4efe0', dress: '#8a1f2a', apron: true, hair: '#3a2418'},
-  michi: {shirt: '#6a8a4a', pants: '#4a3322', hat: '#5a4a2a', hair: '#4a3020', beard: '#4a3020'},
   bernhard: {shirt: '#5a6a7a', pants: '#4a5a6a', long: true, hair: '#2a2018', beard: '#2a2018'},
   josef: {shirt: '#f0ece0', vest: '#1a1a1a', pants: '#1a1a1a', long: true, hat: '#1a1a1a', hair: '#6a4a2a', beard: '#6a4a2a'},
   doris: {shirt: '#f4efe0', dress: '#5a3a7a', apron: true, hair: '#b8b0a8', fat: true},
   gumbrecht: {shirt: '#e86a1a', pants: '#3a3a3a', long: true, helmet: '#f4f4f0', hair: '#5a4a3a'},
-  groenert: {shirt: '#3a5a3a', pants: '#3a3a2a', long: true, hair: '#8a8a8a', beard: '#8a8a8a', fat: true},
-  claudia: {shirt: '#f8e040', dress: '#1a4a9a', apron: true, hair: '#c89040'},
   man1: {shirt: '#f0ece0', vest: '#3a5a2a', pants: '#5a3a20', hat: '#3a4a2a', hair: '#5a3a20'},
   man2: {shirt: '#d8c8a0', pants: '#4a3322', hair: '#2a1a10', beard: '#2a1a10'},
   man3: {shirt: '#e8e4d8', vest: '#5a2a1a', pants: '#3a3a3a', long: true, hat: '#4a4a4a', hair: '#d8d8d0', beard: '#d8d8d0', fat: true},
@@ -61,11 +58,10 @@ const CENTRE = ['church', 'townhall', 'market', 'market', 'adler', 'inn', 'maras
 //   or on the shore; camp: chop, train, or stand by the fire at the Horde
 //   camp.
 export const CAST = [
-  // the Schwallclub, the hero's guild (Pasi gives quests at the club)
+  // the Schwallclub, the hero's guild (Pasi and Michi give quests, as do
+  // Claudia and the Grönert: they are in quests.js)
   {name: 'Mara', title: 'Schwallclub', look: 'mara', group: 'club', job: 'stroll', home: 'maras', homeAct: '', places: ['club', 'market', 'bakery', 'butcher'],
     says: ['Heut gibt\'s Schäufele in der Marktschänke!', 'Kommt\'s rein, die Marktschänke hat offen!', 'Wer hat sei Seidla net zahlt?']},
-  {name: 'Michi', title: 'Schwallclub', look: 'michi', group: 'club', job: 'stroll', home: 'schul22', homeHold: 'basket', homeAct: 'basket', places: ['club', 'club', 'bakery', 'market'],
-    says: ['Meine Hennen ham heut sieben Eier g\'legt!', 'Hat wer mei Henne g\'sehn? Die Berta is wieder ausbüxt.', 'Frische Eier, wer mag?']},
   {name: 'Bernhard', title: 'Schwallclub', look: 'bernhard', group: 'club', job: 'stroll', home: 'club', homeHold: 'mug', homeAct: 'mug', places: ['garage', 'drinks', 'maras', 'firestation'],
     says: ['Mechanic Monkeys: mir richten alles. Sogar Wagenräder.', 'Wer hat scho\' wieder sein Karren in Graben g\'fahren?', 'Des quietscht? Des muss so.']},
   {name: 'Josef', title: 'Schwallclub', look: 'josef', group: 'club', job: 'stroll', home: 'schreinerei', homeHold: 'hammer', homeAct: 'hammer', places: ['club', 'club', 'adler', 'linsner'],
@@ -78,10 +74,6 @@ export const CAST = [
     says: ['Michi, zieh dir a Jacken an!', 'Der Bub kümmert sich mehr um sei Hennen als um sei Mutter.']},
   {name: 'Gumbrecht', title: 'Baufirma', look: 'gumbrecht', group: 'worker', job: 'haul', from: 'gumbrecht', tool: 'shovel', work: 'dig', load: 'sack', to: ['works', 'townhall', 'hall'],
     says: ['Mein Minibagger schafft mehr wie zehn Peons!', 'Die Straß muss auf, des hilft nix.']},
-  {name: 'Grönert', title: 'Lagerhaus', look: 'groenert', group: 'villager', job: 'haul', from: 'warehouse', work: '', load: 'sack', to: ['sammelstelle', 'firestation', 'bakery'],
-    says: ['Im Lagerhaus is Saatgut kommen.', 'Futter für die Hennen? Frag\'n Michi.']},
-  {name: 'Claudia', title: 'Edeka', look: 'claudia', group: 'villager', job: 'stand', at: 'shop', act: '',
-    says: ['Die Edeka hat bis achte offen!', 'Frische Brezn san aus, kommt\'s morgen wieder.', 'Heut im Angebot: Bier. Wie immer.']},
 
   // villagers about their day
   {title: 'Dorfbewohner', look: 'man1', group: 'villager', job: 'stroll', places: VILLAGE},

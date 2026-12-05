@@ -63,6 +63,12 @@ for (const [id, to] of [['diavolo', 'kommandant'], ['klaeranlage', 'klaerwaerter
   assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
   assert.ok(finish(log, id), id);
 }
+// Pasi's K1: three shops, then back to him
+for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi']]) {
+  accept(log, id);
+  assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
+  assert.ok(finish(log, id), id);
+}
 assert.equal(log.done.length, QUESTS.length);
 for (const n of NPCS) {
   assert.equal(mark(log, n.id), '', `${n.id} has nothing left`);

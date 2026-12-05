@@ -100,8 +100,26 @@ export const NPCS = [
     name: 'Michi',
     title: 'Hühnerwart vom Schwallclub',
     poi: 'schul22',
-    look: {shirt: '#6a8a3a', vest: '#4a3322', pants: '#3a3a4a', beard: '#7a5a3a', hair: '#7a5a3a'},
-    chat: 'Meine Hühner legen die besten Eier im ganzen Aischgrund. Wenn sie net grad abhauen.',
+    look: {shirt: '#6a8a4a', pants: '#4a3322', hat: '#5a4a2a', hair: '#4a3020', beard: '#4a3020'},
+    chat: 'Meine Hennen ham heut sieben Eier g’legt! Die Berta is a Wucht.',
+  },
+  {
+    id: 'claudia',
+    name: 'Claudia',
+    title: 'Edeka Claudia',
+    poi: 'shop',
+    look: {shirt: '#f8e040', dress: '#1a4a9a', apron: true, hair: '#c89040'},
+    chat: 'Die Edeka hat bis achte offen! Heut im Angebot: Bier. Wie immer.',
+  },
+  {
+    id: 'groenert',
+    name: 'Der Grönert',
+    title: 'Lagerhaus Grönert',
+    poi: 'warehouse',
+    // on the lane in front of the warehouse, not behind its hedge
+    at: [1658.2, 863],
+    look: {shirt: '#3a5a3a', pants: '#3a3a2a', long: true, hair: '#8a8a8a', beard: '#8a8a8a', fat: true},
+    chat: 'Dünger, Saatgut, Futter. Und ganz hinten im Regal Sachen, nach denen keiner fragt.',
   },
 ];
 
@@ -387,6 +405,71 @@ export const QUESTS = [
       'Drei Fässer! Und das mit dem Bier ist sogar noch voll. Die Kerwa ist eröffnet! ' +
       'Ozapft is, wie die in München sagen. Bei uns sagt man: Prost, Ork!',
     xp: 600,
+  },
+  {
+    id: 'k1',
+    title: 'Pasis K1',
+    giver: 'pasi',
+    ender: 'claudia',
+    needs: ['schwallclub'],
+    goal: {kind: 'talk', what: 'claudia', n: 1},
+    task: 'Hol bei Claudia im Edeka "etwas Alkohol" für Pasis K1.',
+    text:
+      'Heut mach ich meinen berühmten K1! Was da drin ist, ist streng geheim. Perkele, frag net! ' +
+      'Ich brauch drei Zutaten. Erstens: etwas Alkohol. Die Claudia im Edeka weiß schon, welchen. ' +
+      'Sag ihr, Pasi schickt dich. Und sag ihr net, wofür.',
+    done:
+      'Etwas Alkohol für den Pasi? Ich weiß Bescheid. Da, die zwei Flaschen. ' +
+      'Nein, nicht die, die ganz hinten. Mit dem Totenkopf. Pass auf, dass du nix verschüttest.',
+    xp: 200,
+  },
+  {
+    id: 'lakupiippu',
+    title: 'Lakupiippu',
+    giver: 'claudia',
+    ender: 'groenert',
+    needs: ['k1'],
+    goal: {kind: 'talk', what: 'groenert', n: 1},
+    task: 'Hol beim Grönert im Lagerhaus Lakupiippu für Pasis K1.',
+    text:
+      'Was steht noch auf dem Zettel? "Lakupiippu". Was soll das sein? Sowas führ ich net. ' +
+      'Frag mal den Grönert im Lagerhaus, Am Graben. Der hat Sachen im Regal, die kennt sonst keiner.',
+    done:
+      'Lakupiippu? Lakritzpfeifen aus Finnland! Hab ich seit Jahren im Regal, keiner kauft die. ' +
+      'Außer dem Pasi. Nimm alle, die sind eh scho ganz steif.',
+    xp: 250,
+  },
+  {
+    id: 'k1metzger',
+    title: 'Was von der Metzgerei',
+    giver: 'groenert',
+    ender: 'metzger',
+    needs: ['lakupiippu'],
+    goal: {kind: 'talk', what: 'metzger', n: 1},
+    task: 'Hol bei Metzger Braun die letzte Zutat für Pasis K1.',
+    text:
+      'Und die letzte Zutat? Da steht nur "was von der Metzgerei". Mehr will ich ehrlich gesagt gar net wissen. ' +
+      'Geh rüber zum Metzger Braun. Der weiß bestimmt, was der Finne meint.',
+    done:
+      'Für den K1? Ah ja. Da, das Glasl. Was drin ist, sag ich net, sonst schmeckt’s dir nimmer. ' +
+      'Und jetzt bring alles schnell zum Pasi, bevor’s anfängt zu gären.',
+    xp: 250,
+  },
+  {
+    id: 'k1fertig',
+    title: 'Ein K1 auf Wachenroth',
+    giver: 'metzger',
+    ender: 'pasi',
+    needs: ['k1metzger'],
+    goal: {kind: 'talk', what: 'pasi', n: 1},
+    task: 'Bring die drei Zutaten zu Pasi in den Schwallclub.',
+    text:
+      'Jetzt hast du alles: etwas Alkohol, die Lakritzpfeifen und mein Glasl. ' +
+      'Ab zum Pasi in den Schwallclub. Und wenn er dir einen anbietet: Trink langsam.',
+    done:
+      'Alles da! Jetzt kommt alles in den Topf, umrühren, und... fertig! Der K1! ' +
+      'Du kriegst den ersten. Kippis! Na, spürst du’s? Das ist Finnland. Das ist Wachenroth. Das ist K1.',
+    xp: 500,
   },
 ];
 
