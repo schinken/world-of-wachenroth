@@ -108,6 +108,8 @@ export const NPCS = [
     name: 'Claudia',
     title: 'Edeka Claudia',
     poi: 'shop',
+    // buys what the hero brings in
+    vendor: true,
     look: {shirt: '#f8e040', dress: '#1a4a9a', apron: true, hair: '#c89040'},
     chat: 'Die Edeka hat bis achte offen! Heut im Angebot: Bier. Wie immer.',
   },
@@ -116,6 +118,7 @@ export const NPCS = [
     name: 'Der Grönert',
     title: 'Lagerhaus Grönert',
     poi: 'warehouse',
+    vendor: true,
     // on the lane in front of the warehouse, not behind its hedge
     at: [1658.2, 863],
     look: {shirt: '#3a5a3a', pants: '#3a3a2a', long: true, hair: '#8a8a8a', beard: '#8a8a8a', fat: true},

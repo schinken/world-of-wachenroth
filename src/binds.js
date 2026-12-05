@@ -20,6 +20,7 @@ export const ACTIONS = [
   ['interact', 'Reden, sammeln, ein- und absteigen', 'KeyF'],
   ['map', 'Große Karte', 'KeyM'],
   ['quests', 'Questlog', 'KeyL'],
+  ['bag', 'Rucksack', 'KeyB'],
   ['guild', 'Gilde', 'KeyG'],
   ['who', 'Wer ist online', 'KeyO'],
 ];

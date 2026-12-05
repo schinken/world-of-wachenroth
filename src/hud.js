@@ -5,6 +5,7 @@
 
 import * as binds from './binds.js';
 import {DAY_MINUTES} from './daylight.js';
+import {ITEMS, coins} from './loot.js';
 import * as sfx from './sfx.js';
 import {ground, onGround, PX} from './world.js';
 
@@ -404,7 +405,7 @@ export function minimap(x, y, face, pins) {
 // ---------------------------------------------------------------- windows
 
 // The windows a key opens; one at a time.
-const WINDOWS = ['roster', 'questlog', 'who', 'settings'];
+const WINDOWS = ['roster', 'questlog', 'who', 'settings', 'bag', 'loot', 'vendor'];
 // The action waiting for its new key in the settings, if any.
 let waiting = null;
 
@@ -498,6 +499,131 @@ export function questLog(active, done, redraw = false) {
     add(el, 'h3', 'Abgeschlossen');
     add(el, 'p', done.join(' · '), 'done');
   }
+}
+
+/**
+ * Money in coins: gold, silver and copper, each only from the first one that
+ * is not nought.
+ * @param {!Element} to
+ * @param {number} copper
+ */
+function money(to, copper) {
+  const box = add(to, 'span', '', 'money');
+  const {g, s, c} = coins(copper);
+  for (const [n, cls] of [[g, 'gold'], [s, 'silver'], [c, 'copper']]) {
+    if (n || cls === 'copper' || box.childElementCount) {
+      add(box, 'span', `${n}`, cls);
+    }
+  }
+}
+
+/**
+ * A bag slot: the item's icon and how many, in the colour of its quality.
+ * @param {!Element} to
+ * @param {?Array} s [id, count] or null
+ * @return {!Element}
+ */
+function slot(to, s) {
+  const el = add(to, 'div', s ? ITEMS[s[0]].icon : '', s ? `slot ${ITEMS[s[0]].quality}` : 'slot');
+  if (s) {
+    el.title = `${ITEMS[s[0]].name}${s[1] > 1 ? ` (${s[1]})` : ''}`;
+    if (s[1] > 1) {
+      add(el, 'small', `${s[1]}`);
+    }
+  }
+  return el;
+}
+
+/**
+ * The bag: its slots and the hero's money. Toggles.
+ * @param {!Array<?Array>} bag
+ * @param {number} copper
+ * @param {boolean=} redraw Only draw it again if it is open.
+ */
+export function bag(bag, copper, redraw = false) {
+  const el = redraw ? !$('bag').hidden && $('bag') : toggle('bag');
+  if (!el) {
+    return;
+  }
+  el.innerHTML = '';
+  add(el, 'h2', 'Rucksack');
+  const grid = add(el, 'div', '', 'slots');
+  bag.forEach(s => slot(grid, s));
+  money(add(el, 'p', '', 'purse'), copper);
+}
+
+/**
+ * What a slain beast carries: its coins and things, each taken with a
+ * click, or all at once.
+ * @param {?Object} l name, copper, items (ids), or null to close
+ * @param {function(number)} take Index into items, or -1 for the coins.
+ * @param {function()} takeAll
+ */
+export function loot(l, take, takeAll) {
+  const el = $('loot');
+  if (!l) {
+    el.hidden = true;
+    return;
+  }
+  if (el.hidden) {
+    closeWindows();
+    el.hidden = false;
+    sfx.play('open');
+  }
+  el.innerHTML = '';
+  add(el, 'h2', l.name);
+  if (l.copper) {
+    const row = add(el, 'button', '', 'loot');
+    money(row, l.copper);
+    row.onclick = () => take(-1);
+  }
+  l.items.forEach((id, i) => {
+    const row = add(el, 'button', '', `loot ${ITEMS[id].quality}`);
+    add(row, 'span', ITEMS[id].icon, 'icon');
+    add(row, 'span', ITEMS[id].name);
+    row.onclick = () => take(i);
+  });
+  const all = add(el, 'button', 'Alles nehmen', 'all');
+  all.onclick = takeAll;
+  all.focus();
+}
+
+/**
+ * A trader's window: what is in the bag and what each stack fetches. Junk
+ * goes all at once.
+ * @param {?Object} v name, bag, copper, or null to close
+ * @param {function(number)} sellSlot
+ * @param {function()} sellJunk
+ */
+export function vendor(v, sellSlot, sellJunk) {
+  const el = $('vendor');
+  if (!v) {
+    el.hidden = true;
+    return;
+  }
+  if (el.hidden) {
+    closeWindows();
+    el.hidden = false;
+    sfx.play('open');
+  }
+  el.innerHTML = '';
+  add(el, 'h2', v.name);
+  const goods = v.bag.map((s, i) => [s, i]).filter(([s]) => s);
+  if (!goods.length) {
+    add(el, 'p', 'Dein Rucksack ist leer. Bring mir was, dann zahl ich auch.');
+  }
+  for (const [s, i] of goods) {
+    const row = add(el, 'button', '', `loot ${ITEMS[s[0]].quality}`);
+    add(row, 'span', ITEMS[s[0]].icon, 'icon');
+    add(row, 'span', `${ITEMS[s[0]].name}${s[1] > 1 ? ` ×${s[1]}` : ''}`);
+    money(row, ITEMS[s[0]].price * s[1]);
+    row.title = 'Verkaufen';
+    row.onclick = () => sellSlot(i);
+  }
+  if (goods.some(([s]) => ITEMS[s[0]].quality === 'poor')) {
+    add(el, 'button', 'Allen Plunder verkaufen', 'all').onclick = sellJunk;
+  }
+  money(add(el, 'p', 'Dein Geld: ', 'purse'), v.copper);
 }
 
 /**

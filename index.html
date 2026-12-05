@@ -418,6 +418,104 @@
         color: #fff;
         border-color: #fff;
       }
+      /* money, the bag, loot and the trader */
+      .money span {
+        margin-left: 6px;
+        font-weight: 600;
+      }
+      .money span::after {
+        content: '';
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        margin-left: 3px;
+        border-radius: 50%;
+        vertical-align: -1px;
+        box-shadow: inset -2px -2px 0 rgba(0, 0, 0, 0.35);
+      }
+      .money .gold::after {
+        background: #ffd24a;
+      }
+      .money .silver::after {
+        background: #d8dce4;
+      }
+      .money .copper::after {
+        background: #c87038;
+      }
+      .window .slots {
+        display: grid;
+        grid-template-columns: repeat(4, 52px);
+        gap: 6px;
+        justify-content: center;
+      }
+      .window .slot {
+        position: relative;
+        height: 52px;
+        display: grid;
+        place-items: center;
+        font-size: 28px;
+        background: rgba(0, 0, 0, 0.45);
+        border: 2px solid #3a3020;
+        border-radius: 4px;
+      }
+      .window .slot small {
+        position: absolute;
+        right: 3px;
+        bottom: 1px;
+        font-size: 12px;
+        color: #fff;
+        text-shadow: 0 0 3px #000;
+      }
+      .window .purse {
+        margin-top: 10px;
+        text-align: right;
+      }
+      .window .poor {
+        border-color: #9d9d9d;
+        color: #9d9d9d;
+      }
+      .window .common {
+        border-color: #f0f0f0;
+        color: #f0f0f0;
+      }
+      .window .uncommon {
+        border-color: #1eff00;
+        color: #1eff00;
+      }
+      #bag {
+        left: auto;
+        right: 16px;
+        top: auto;
+        bottom: 120px;
+        transform: none;
+        width: 260px;
+      }
+      #loot {
+        left: 30%;
+        width: 260px;
+      }
+      .window button.loot {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        margin: 0 0 4px;
+        padding: 4px 8px;
+        font: 600 14px Alegreya, serif;
+        letter-spacing: 0;
+        text-transform: none;
+        text-align: left;
+      }
+      .window button.loot .money {
+        margin-left: auto;
+      }
+      .window button.loot .icon {
+        font-size: 20px;
+      }
+      .window button.all {
+        width: 100%;
+        margin-top: 4px;
+      }
       #say {
         position: fixed;
         left: 14px;
@@ -828,6 +926,9 @@
       <div id="questlog" class="window" hidden></div>
       <div id="who" class="window" hidden></div>
       <div id="settings" class="window" hidden></div>
+      <div id="bag" class="window" hidden></div>
+      <div id="loot" class="window" hidden></div>
+      <div id="vendor" class="window" hidden></div>
       <div id="dead" hidden>Du bist gestorben<button>Am Friedhof erwachen</button></div>
     </div>
 

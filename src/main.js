@@ -19,6 +19,7 @@ import * as worksYard from './works-yard.js';
 import * as village from './landmark-village.js';
 import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
+import * as L from './loot.js';
 import * as net from './net.js';
 import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
@@ -194,6 +195,9 @@ const me = {
   model: makeOrc(),
 };
 let log = Q.newLog();
+// what the hero carries, and their money in copper
+let bag = L.newBag();
+let copper = 0;
 scene.add(me.model.root);
 
 const maxHp = level => 80 + 25 * level;
@@ -317,7 +321,7 @@ function spawn(m) {
   m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
-  Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1});
+  Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1, loot: null});
   m.model.fallen = 0;
   m.model.root.visible = true;
   label(m);
@@ -775,6 +779,9 @@ addEventListener('keydown', e => {
     case 'quests':
       questLog();
       break;
+    case 'bag':
+      hud.bag(bag, copper);
+      break;
     case 'who':
       hud.who(net.online() ? [me, ...net.players.values()].map(p => ({name: p.name, level: p.level, guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild})) : null);
       break;
@@ -853,7 +860,7 @@ const ray = new THREE.Raycaster();
  */
 function click(x, y, right) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  const roots = [...npcs, ...mobs.filter(m => !m.dead), ...items.filter(i => !i.away && wanted(i.what))].map(o =>
+  const roots = [...npcs, ...mobs.filter(m => !m.dead || m.loot), ...items.filter(i => !i.away && wanted(i.what))].map(o =>
     o.model.root || o.model
   );
   const hit = ray.intersectObjects(roots, true)[0];
@@ -870,6 +877,10 @@ function click(x, y, right) {
   }
   if (owner.what) {
     gather(owner);
+    return;
+  }
+  if (owner.dead) {
+    plunder(owner);
     return;
   }
   select(owner);
@@ -1134,7 +1145,14 @@ function die(m) {
     progressed(q);
   }
   gainXp(gain);
+  const l = L.roll(m.kind, m.level);
+  m.loot = l.copper || l.items.length ? {name: m.name, ...l} : null;
+  if (m.loot && !lootTaught) {
+    lootTaught = true;
+    hud.log(`Beute! Rechtsklick auf ${m.name} oder ${binds.label(binds.code('interact'))}, um zu plündern.`, 'system');
+  }
 }
+let lootTaught = false;
 
 /**
  * Tells how far a quest has come.
@@ -1247,9 +1265,11 @@ function talk(npc) {
   dismount();
   talking = npc;
   const o = Q.offers(log, npc.id);
+  // a trader also offers to deal, whatever else they say
+  const dialog = d => hud.dialog(npc.vendor ? {...d, buttons: [...d.buttons, {label: 'Handeln', act: () => trade(npc)}]} : d);
   if (o.ready.length) {
     const q = o.ready[0];
-    hud.dialog({
+    dialog({
       title: q.title,
       text: q.done,
       xp: q.xp,
@@ -1257,7 +1277,7 @@ function talk(npc) {
     });
   } else if (o.take.length) {
     const q = o.take[0];
-    hud.dialog({
+    dialog({
       title: q.title,
       text: q.text,
       goal: q.task,
@@ -1266,12 +1286,112 @@ function talk(npc) {
     });
   } else if (o.busy.length) {
     const q = o.busy[0];
-    hud.dialog({title: q.title, text: `Und, wie läuft’s? ${q.task}`, buttons: [{label: 'Bin dran'}]});
+    dialog({title: q.title, text: `Und, wie läuft’s? ${q.task}`, buttons: [{label: 'Bin dran'}]});
   } else {
-    hud.dialog({title: npc.name, text: npc.chat, buttons: [{label: 'Servus'}]});
+    dialog({title: npc.name, text: npc.chat, buttons: [{label: 'Servus'}]});
   }
 }
 let talking = null;
+
+/**
+ * Opens what a slain beast carries, if the hero stands by it.
+ * @param {!Object} m
+ */
+function plunder(m) {
+  if (distTo(m) > 5) {
+    hud.warn('Zu weit entfernt', true);
+    return;
+  }
+  dismount();
+  looting = m;
+  hud.loot(m.loot, i => takeLoot(m, i), () => {
+    for (let i = m.loot.items.length - 1; m.loot && i >= -1; i--) {
+      takeLoot(m, i);
+    }
+  });
+}
+let looting = null;
+
+/**
+ * Takes one thing from a corpse: the coins (-1) or an item.
+ * @param {!Object} m
+ * @param {number} i
+ */
+function takeLoot(m, i) {
+  const l = m.loot;
+  if (!l) {
+    return;
+  }
+  if (i < 0) {
+    if (!l.copper) {
+      return;
+    }
+    copper += l.copper;
+    hud.log(`Du erhältst ${L.moneyText(l.copper)}.`, 'xp');
+    sfx.play('clink');
+    l.copper = 0;
+  } else {
+    if (!L.stow(bag, l.items[i])) {
+      hud.warn('Dein Rucksack ist voll', true);
+      return;
+    }
+    hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
+    sfx.play('gathered');
+    l.items.splice(i, 1);
+  }
+  if (!l.copper && !l.items.length) {
+    m.loot = null;
+    looting = null;
+    hud.loot(null);
+  } else if (looting === m) {
+    plunder(m);
+  }
+  hud.bag(bag, copper, true);
+  save();
+}
+
+/**
+ * Deals with a trader: they buy what is in the bag.
+ * @param {!Object} npc
+ */
+function trade(npc) {
+  hud.dialog(null);
+  trading = npc;
+  const sold = slot => {
+    const s = bag[slot];
+    const paid = L.sell(bag, slot);
+    if (paid) {
+      copper += paid;
+      hud.log(`Verkauft: [${L.ITEMS[s[0]].name}]${s[1] > 1 ? ` ×${s[1]}` : ''} für ${L.moneyText(paid)}.`, 'xp');
+    }
+    return paid;
+  };
+  const redraw = () => {
+    hud.vendor({name: npc.name, bag, copper}, sellSlot, sellJunk);
+    hud.bag(bag, copper, true);
+    save();
+  };
+  const sellSlot = slot => {
+    if (sold(slot)) {
+      sfx.play('clink');
+    }
+    redraw();
+  };
+  const sellJunk = () => {
+    let paid = 0;
+    bag.forEach((s, i) => {
+      if (s && L.ITEMS[s[0]].quality === 'poor') {
+        paid += sold(i);
+      }
+    });
+    if (paid) {
+      sfx.play('clink');
+    }
+    redraw();
+  };
+  redraw();
+}
+let trading = null;
 
 /**
  * Takes a quest. A talk quest to the same person ends at once.
@@ -1412,7 +1532,7 @@ function interactNearest() {
     return;
   }
   const parked = vehicles.VEHICLES.filter(v => v.m.seat && !v.route && !v.rider && distTo(v) < 5);
-  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...parked]
+  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...mobs.filter(m => m.dead && m.loot), ...parked]
     .map(o => [o, distTo(o)])
     .sort((a, b) => a[1] - b[1])[0];
   if (!near || near[1] > 7) {
@@ -1421,6 +1541,8 @@ function interactNearest() {
   }
   if (near[0].m) {
     mount(near[0]);
+  } else if (near[0].loot) {
+    plunder(near[0]);
   } else if (near[0].what) {
     gather(near[0]);
   } else {
@@ -1524,7 +1646,7 @@ function guildChat(dt) {
 /** Keeps the hero in the browser. */
 function save() {
   try {
-    localStorage.setItem(SAVE, JSON.stringify({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log}));
+    localStorage.setItem(SAVE, JSON.stringify({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper}));
   } catch {
     // private window: play on without saving
   }
@@ -1689,7 +1811,7 @@ function moveBeasts(dt) {
     if (m.dead) {
       m.deadFor += dt;
       m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
-      m.model.root.visible = m.deadFor < 10;
+      m.model.root.visible = m.deadFor < 10 || !!m.loot;
       if (m.deadFor > m.respawn) {
         if (me.target === m) {
           select(null);
@@ -1768,7 +1890,7 @@ function drawBeast(m, d, dt) {
   if (!seen(m.model, m.x, m.y, d)) {
     return;
   }
-  m.model.root.visible = !m.dead || m.deadFor < 10;
+  m.model.root.visible = !m.dead || m.deadFor < 10 || !!m.loot;
   m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
   m.model.root.rotation.y = m.face;
   animate(m.model, dt, m.speed);
@@ -1919,6 +2041,14 @@ function frame(now) {
     if (talking && distTo(talking) > 9) {
       hud.dialog(null);
       talking = null;
+    }
+    if (trading && distTo(trading) > 9) {
+      hud.vendor(null);
+      trading = null;
+    }
+    if (looting && (distTo(looting) > 6 || !looting.loot)) {
+      hud.loot(null);
+      looting = null;
     }
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
     if (me.mount) {
@@ -2222,6 +2352,9 @@ function moved(m, x, y, face, speed, hp, state, tag) {
     sfx.play(`${m.kind}-aggro`, x, y);
   }
   Object.assign(m, {hp, state, tag, dead});
+  if (!dead) {
+    m.loot = null;
+  }
 }
 
 /**
@@ -2328,8 +2461,12 @@ function start(fresh) {
   if (s) {
     Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
     log = s.log;
+    bag = L.bagFrom(s.bag);
+    copper = Number.isInteger(s.copper) && s.copper > 0 ? s.copper : 0;
   } else {
     log = Q.newLog();
+    bag = L.newBag();
+    copper = 0;
     const flo = npcs.find(n => n.id === 'flo');
     [me.x, me.y] = world.freeSpot(flo.x + 6, flo.y + 4, 0.7);
     me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
