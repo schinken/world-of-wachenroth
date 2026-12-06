@@ -56,6 +56,18 @@
       }
 
       /* title */
+      /* while the world is built: the fly-over as a blurred picture */
+      #backdrop {
+        position: fixed;
+        inset: -24px;
+        background: #1a120a url('backdrop.jpg') center / cover;
+        filter: blur(10px) brightness(0.85);
+        pointer-events: none;
+        transition: opacity 1.6s;
+      }
+      #backdrop.gone {
+        opacity: 0;
+      }
       #title {
         position: fixed;
         inset: 0;
@@ -996,6 +1008,7 @@
   </head>
   <body>
     <div id="game"></div>
+    <div id="backdrop"></div>
 
     <div id="title">
       <h1>World of<br />Wachenroth<small>Steigerwald</small></h1>

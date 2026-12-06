@@ -24,7 +24,7 @@ if (!stamped.includes(name) || stamped.includes('importmap')) {
 }
 writeFileSync('_site/index.html', stamped);
 // the icon and the picture a shared link shows
-for (const file of ['favicon.svg', 'og.jpg']) {
+for (const file of ['favicon.svg', 'og.jpg', 'backdrop.jpg']) {
   copyFileSync(file, `_site/${file}`);
 }
 console.log(`_site/index.html loads ${name}`);

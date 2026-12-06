@@ -3471,6 +3471,10 @@ document.getElementById('offline').onclick = named(() => {
 });
 document.getElementById('loading').hidden = true;
 document.getElementById('menu').hidden = false;
+// the blurred picture gives way to the real fly-over
+const backdrop = document.getElementById('backdrop');
+backdrop.classList.add('gone');
+backdrop.addEventListener('transitionend', () => backdrop.remove());
 // a slow fly-over behind the title screen
 me.x = POI.church[0];
 me.y = POI.church[1];

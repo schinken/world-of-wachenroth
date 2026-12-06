@@ -98,7 +98,7 @@ Set them in the shell or an `.env` file next to `docker-compose.yml`, e.g.
 
 ### nginx
 
-TLS by Let's Encrypt in nginx, which proxies `/ws` and `/metrics` to the container:
+TLS by Let's Encrypt in nginx, which proxies `/ws`, `/metrics` and `/health` to the container:
 
 ```nginx
 location /ws {
@@ -112,6 +112,11 @@ location /ws {
 }
 
 location = /metrics {
+    proxy_pass http://127.0.0.1:7777;
+}
+
+# for an uptime monitor (e.g. Uptime Kuma, keyword "ok"); no header needed
+location = /health {
     proxy_pass http://127.0.0.1:7777;
 }
 ```
