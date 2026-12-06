@@ -114,6 +114,33 @@ how many have a password), copper held, looted and sold, items looted
 (also by item) and sold, quests started and completed (also by quest), and
 heroes by level. Money is in copper: 100 copper make a silver, 10000 a gold.
 
+It also has the operational numbers (`server/src/ops.rs`):
+
+- **Process** (read from `/proc`, so only on Linux): `process_cpu_seconds_total`,
+  `process_resident_memory_bytes` and its peak, `process_threads`, and
+  `process_open_fds` against `process_max_fds`.
+- **Container** (cgroup v2): `wow_container_memory_bytes`, plus the memory
+  and CPU limits when one is set. `wow_cpus` is how many CPUs the server may use.
+- **Host:** `wow_host_load1`, `wow_host_memory_bytes`, and
+  `wow_host_memory_available_bytes`.
+- **Database:**
+  - `wow_db_file_bytes` and `wow_db_wal_file_bytes` on disk.
+  - `wow_db_used_bytes`, and `wow_db_free_bytes`, which is free space inside
+    the file that `VACUUM` gives back.
+  - `wow_db_calls_total`, `wow_db_seconds_total`, `wow_db_errors_total` and
+    `wow_saves_total`.
+- **Server:**
+  - `wow_connections` (title screens included), `wow_messages_total` and
+    `wow_messages_malformed_total`, and `wow_kicks_total`.
+  - `wow_logins_total`, `wow_logins_failed_total` and
+    `wow_login_seconds_total` (password hashing).
+  - `wow_ticks_total` with `wow_tick_seconds_total`: the rate of one over the
+    other is the average tick. `wow_tick_max_seconds` is the slowest tick
+    since the last scrape. A tick should stay well under the 100 ms between
+    ticks.
+- **Missing:** free disk space on the volume. It needs `statvfs`; take it
+  from node_exporter on the host.
+
 ## Beasts on the server
 
 Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in

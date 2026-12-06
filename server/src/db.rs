@@ -270,6 +270,11 @@ impl Db {
         put("wow_bag_items", "gauge", one("SELECT COALESCE(SUM(count), 0) FROM bag")?);
         put("wow_copper_spent_total", "counter", one("SELECT COALESCE(SUM(spent_copper), 0) FROM loot")?);
         put("wow_items_bought_total", "counter", one("SELECT COALESCE(SUM(bought_items), 0) FROM loot")?);
+        // what the pages hold and what is free inside the file (VACUUM gives it back)
+        let page = one("PRAGMA page_size")?;
+        let free = one("PRAGMA freelist_count")?;
+        put("wow_db_used_bytes", "gauge", (one("PRAGMA page_count")? - free) * page);
+        put("wow_db_free_bytes", "gauge", free * page);
         let mut lines = |head: &str, sql: &str, label: &str| -> rusqlite::Result<()> {
             let _ = writeln!(out, "{head}");
             let mut q = conn.prepare(sql)?;

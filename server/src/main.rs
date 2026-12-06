@@ -1,6 +1,7 @@
 //! World of Wachenroth multiplayer server: one WebSocket endpoint `/ws`, see `docs/multiplayer.md`.
 
 mod db;
+mod ops;
 mod world;
 
 use axum::{
@@ -24,6 +25,7 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 use db::{Db, Refused};
+use std::sync::atomic::Ordering::Relaxed;
 use tokio::{
     sync::{mpsc, Semaphore},
     time::MissedTickBehavior,
@@ -43,6 +45,8 @@ struct App {
     db: Db,
     /// Password hashes are slow on purpose: only a few at once.
     logins: Semaphore,
+    db_path: String,
+    ops: ops::Counters,
 }
 
 impl App {
@@ -103,6 +107,8 @@ async fn main() {
         start: Instant::now(),
         db,
         logins: Semaphore::new(2),
+        db_path,
+        ops: ops::Counters::default(),
     });
     tokio::spawn(tick(app.clone()));
     let router = Router::new()
@@ -143,7 +149,9 @@ async fn tick(app: Arc<App>) {
     loop {
         every.tick().await;
         let now = app.now();
+        let started = Instant::now();
         app.world().tick(now);
+        app.ops.tick(started.elapsed());
     }
 }
 
@@ -153,7 +161,7 @@ async fn health(State(app): State<Arc<App>>) -> String {
 
 async fn metrics(State(app): State<Arc<App>>) -> String {
     let uptime = app.now();
-    let live = app.world().metrics(uptime);
+    let live = app.world().metrics(uptime) + &ops::metrics(&app.ops, &app.db_path);
     let stored = tokio::task::spawn_blocking(move || app.db.metrics()).await;
     match stored {
         Ok(Ok(text)) => live + &text,
@@ -170,12 +178,20 @@ async fn metrics(State(app): State<Arc<App>>) -> String {
 
 /// Runs a database call off the async threads; logs what goes wrong.
 async fn on_disk<F: FnOnce(&Db) -> Result<(), String> + Send + 'static>(app: &Arc<App>, what: &'static str, f: F) {
-    let app = app.clone();
-    match tokio::task::spawn_blocking(move || f(&app.db)).await {
-        Ok(Ok(())) => {}
-        Ok(Err(e)) => error!("db {what}: {e}"),
-        Err(e) => error!("db {what}: {e}"),
+    let a = app.clone();
+    let started = Instant::now();
+    let result = tokio::task::spawn_blocking(move || f(&a.db)).await;
+    app.ops.db(started.elapsed());
+    if what == "save" {
+        app.ops.saves.fetch_add(1, Relaxed);
     }
+    let e = match result {
+        Ok(Ok(())) => return,
+        Ok(Err(e)) => e,
+        Err(e) => e.to_string(),
+    };
+    app.ops.db_errors.fetch_add(1, Relaxed);
+    error!("db {what}: {e}");
 }
 
 /// Lets a hero in by name and password: their account and hero, or the
@@ -190,7 +206,12 @@ async fn login(app: &Arc<App>, name: &str, password: String, save: Option<serde_
     };
     let a = app.clone();
     let who = name.clone();
+    let started = Instant::now();
     let result = tokio::task::spawn_blocking(move || a.db.login(&who, &password, save.as_ref())).await;
+    app.ops.login(started.elapsed());
+    if !matches!(result, Ok(Ok(_))) {
+        app.ops.logins_failed.fetch_add(1, Relaxed);
+    }
     match result {
         Ok(Ok(hero)) => Ok(hero),
         Ok(Err(Refused::Password)) => {
@@ -231,6 +252,7 @@ async fn upgrade(
 
 /// One connection: a writer task drains the player's queue, this loop reads.
 async fn client(socket: WebSocket, from: String, app: Arc<App>) {
+    app.ops.connections.fetch_add(1, Relaxed);
     let (mut sink, mut stream) = socket.split();
     let (tx, mut rx) = mpsc::channel::<String>(world::QUEUE);
     let mut writer = tokio::spawn(async move {
@@ -272,6 +294,7 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
             Ok(_) => break,
             Err(_) => {
                 warn!("kick id={id} from={from} reason=\"silent for 60 s\"");
+                app.ops.kicks.fetch_add(1, Relaxed);
                 break;
             }
         };
@@ -280,13 +303,16 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
             Message::Close(_) => break,
             _ => continue,
         };
+        app.ops.messages.fetch_add(1, Relaxed);
         let msg: ClientMsg = match serde_json::from_str(text.as_str()) {
             Ok(msg) => msg,
             Err(e) => {
                 bad += 1;
+                app.ops.malformed.fetch_add(1, Relaxed);
                 debug!("drop id={id} reason=\"malformed json: {e}\"");
                 if bad >= MAX_BAD {
                     warn!("kick id={id} from={from} reason=\"{bad} malformed messages\"");
+                    app.ops.kicks.fetch_add(1, Relaxed);
                     break;
                 }
                 continue;
@@ -359,4 +385,5 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
     {
         writer.abort();
     }
+    app.ops.connections.fetch_sub(1, Relaxed);
 }
