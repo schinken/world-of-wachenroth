@@ -394,7 +394,10 @@ function lineOnGround(m, a, b, w) {
   const nx = ((-(b[1] - a[1]) / len) * w) / 2;
   const ny = (((b[0] - a[0]) / len) * w) / 2;
   const n = Math.max(1, Math.ceil(len / 2));
-  const P = (x, y) => [x, groundAt(x, y) + 0.07, y];
+  // ponytail: well over the paving, as both follow the land in their own
+  // steps, up to 7 cm apart on the slope of the car park; to sit lower, take
+  // the height from the paving's own triangles
+  const P = (x, y) => [x, groundAt(x, y) + 0.15, y];
   for (let k = 0; k < n; k++) {
     const x0 = a[0] + ((b[0] - a[0]) * k) / n;
     const y0 = a[1] + ((b[1] - a[1]) * k) / n;
@@ -419,7 +422,8 @@ function handcart(m, p, a) {
   block(m, p[0], p[2], g + 0.55, 0.9, 0.08, 0.55, a, 'planks', lin('#b08860'));
   for (const v of [-0.55, 0.55]) {
     const q = P(0, v, 0);
-    block(m, q[0], q[2], g + 0.6, 0.9, 0.15, 0.04, a, 'woodDark');
+    // a little longer than the bed, or their ends fight
+    block(m, q[0], q[2], g + 0.6, 0.93, 0.15, 0.04, a, 'woodDark');
     rod(m, P(0, v * 1.12, 0.45), P(0, v * 1.32, 0.45), 0.9, 0.9, 8, 'barrelTop');
   }
   rod(m, P(-0.9, 0.3, 0.65), P(-1.9, 0.35, 0.5), 0.08, 0.07, 4, 'wood');
