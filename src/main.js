@@ -304,6 +304,8 @@ const DENS = [
   {kind: 'keiler', x: 2040, y: 1070, r: 4, n: 1},
   // the kindergarten's garden
   {kind: 'maggot', x: 1433, y: 778, r: 8, n: 10},
+  // and in Oma Gerda's vegetable garden on the Ringstraße
+  {kind: 'maggot', x: 1104, y: 600, r: 7, n: 6},
   // bucks in the crops, to grind on: the farther out, the stronger
   {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
   {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
@@ -477,6 +479,11 @@ const ITEM_DENS = [
   {what: 'keg', x: 1860, y: 1313, r: 30, n: 8},
   // the sword in the stone, among the wolves
   {what: 'sword', x: 1600, y: 150, r: 0, n: 1},
+  // weeds in the front gardens of the Ringstraße
+  {what: 'unkraut', x: 1097.8, y: 608.3, r: 40, n: 12},
+  // Herbert's garden gnomes, hidden round An der Leite, and the leaves there
+  {what: 'zwerg', x: 1859, y: 630, r: 55, n: 7},
+  {what: 'laub', x: 1859, y: 630, r: 40, n: 14},
   // herbs for the inn's potions, here and there; each grows again elsewhere
   {what: 'kraut', x: 1250, y: 1330, r: 140, n: 6, roam: true},
   {what: 'kraut', x: 760, y: 560, r: 80, n: 4, roam: true},
@@ -613,6 +620,41 @@ function herb(bloom, h) {
 }
 
 /**
+ * A garden gnome: red pointed cap, white beard, blue coat.
+ * @return {!THREE.Group}
+ */
+function gnome() {
+  const g = new THREE.Group();
+  const part = (geo, color, y) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color, flatShading: true}));
+    m.position.y = y;
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  part(new THREE.CylinderGeometry(0.13, 0.17, 0.3, 7), '#2a5aa8', 0.15);
+  part(new THREE.SphereGeometry(0.11, 7, 5), '#f0c8a0', 0.38);
+  part(new THREE.ConeGeometry(0.1, 0.18, 6), '#f4f4f0', 0.3).rotation.x = Math.PI;
+  part(new THREE.ConeGeometry(0.12, 0.3, 7), '#d82a20', 0.6);
+  return g;
+}
+
+/**
+ * A heap of fallen leaves, yellow and brown.
+ * @return {!THREE.Group}
+ */
+function leaves() {
+  const g = new THREE.Group();
+  for (const [x, z, s, c] of [[0, 0, 0.45, '#c87a20'], [0.25, 0.1, 0.3, '#a85a18'], [-0.2, 0.15, 0.32, '#d8a030']]) {
+    const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), new THREE.MeshLambertMaterial({color: c, flatShading: true}));
+    m.scale.y = 0.45;
+    m.position.set(x, s * 0.25, z);
+    g.add(m);
+  }
+  return g;
+}
+
+/**
  * A fat brown mushroom on a white stem.
  * @return {!THREE.Group}
  */
@@ -648,6 +690,12 @@ function itemModel(what) {
       return keg();
     case 'kraut':
       return herb('#e8c020', 0.35);
+    case 'unkraut':
+      return herb('#f0e040', 0.55);
+    case 'zwerg':
+      return gnome();
+    case 'laub':
+      return leaves();
     case 'pilz':
       return mushroom();
     default:
@@ -677,6 +725,12 @@ function itemName(what) {
     case 'kraut':
     case 'pilz':
       return L.ITEMS[what].name;
+    case 'unkraut':
+      return 'Unkraut';
+    case 'zwerg':
+      return 'Gartenzwerg';
+    case 'laub':
+      return 'Laubhaufen';
     default:
       return 'Weizengarbe';
   }
@@ -2242,6 +2296,12 @@ function castLabel(what) {
     case 'kraut':
     case 'pilz':
       return 'Pflücken';
+    case 'unkraut':
+      return 'Jäten';
+    case 'zwerg':
+      return 'Aufheben';
+    case 'laub':
+      return 'Zusammenrechen';
     case 'sword':
       return 'Herausziehen';
     case 'henne':

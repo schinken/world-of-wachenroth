@@ -5,6 +5,35 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ---
 
+## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
+
+### Neue Quests in den Wohngebieten
+- **Oma Gerda an der Ringstraße** (Nordwesten):
+  - Unkraut im Vorgarten jäten, bevor der Pfarrer kommt.
+  - Madenwürmer aus dem Gemüsebeet vertreiben.
+  - Die Heckenschere, die sie seit drei Jahren hat, zum Herbert zurückbringen.
+- **Herbert An der Leite** (Nordosten):
+  - Seine entführten Gartenzwerge wiederfinden, darunter Gustav mit der
+    Laterne.
+  - Laub für den Kompost rechen.
+  - Fürs Grillfest die Bratwürste beim Metzger Braun holen.
+
+### Aufgeräumt
+- **Nichts flackert mehr** bei Murk und Edeka Claudia: Flächen lagen genau
+  übereinander. In den Häusern sind es weit weniger geworden.
+- **Türen und Straßen sind frei:**
+  - Keine Bäume, Büsche, Palisaden oder Kram mehr vor Türen oder auf Straßen.
+  - Wo eine Straße einen Zaun kreuzt, gibt es einen Durchgang, zum Beispiel
+    bei Murk.
+  - Randy Marsh steht nicht mehr mitten auf der Hauptstraße.
+- **Ruhigere Lagerfeuer:** sie brennen niedriger und flackern sanfter.
+- **Beim Laden** zeigt ein verschwommenes Bild das Dorf von oben, bis die Welt
+  fertig ist.
+- **Rechtsklick** öffnet nirgends mehr das Menü des Browsers, nur noch in
+  Textfeldern.
+
+---
+
 ## 7. Dezember 2026: Aktionsleiste, Rucksack und Zauberleiste wie in WoW
 
 - **Zwölf Felder** auf 1 bis 0, - und =. Du belegst sie selbst:

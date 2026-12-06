@@ -50,6 +50,10 @@ for (const [id, what, n] of [
   ['ofen', 'scheit', 6],
   ['salami', 'boar', 8],
   ['kerwa', 'fass', 3],
+  ['unkraut', 'unkraut', 8],
+  ['engerlinge', 'maggot', 6],
+  ['gartenzwerge', 'zwerg', 6],
+  ['laub', 'laub', 10],
 ]) {
   accept(log, id);
   for (let i = 0; i < n; i++) {
@@ -65,7 +69,7 @@ for (const [id, to] of [['diavolo', 'kommandant'], ['klaeranlage', 'klaerwaerter
   assert.ok(finish(log, id), id);
 }
 // Pasi's K1: three shops, then back to him
-for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi']]) {
+for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi'], ['heckenschere', 'herbert'], ['grillfest', 'metzger'], ['grillfest2', 'herbert']]) {
   accept(log, id);
   assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
   assert.ok(finish(log, id), id);

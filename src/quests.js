@@ -137,6 +137,24 @@ export const NPCS = [
     look: {troll: true, skin: '#5a8ab8', hair: '#5a8ab8', pants: '#6a4a2a', mohawk: '#d0401a'},
     chat: 'Die Geister flüstern, Mann. Bring Gold, und Zul’mok lehrt dich ihre Worte.',
   },
+  {
+    id: 'gerda',
+    name: 'Oma Gerda',
+    title: 'Ringstraße',
+    // in her front garden on the Ringstraße, in the north-west
+    at: [1097.8, 608.3],
+    look: {shirt: '#e8e0f0', dress: '#5a3a7a', apron: true, hair: '#dcdcd8', fat: true},
+    chat: 'Früher hat mein Willi den Garten gemacht. Jetzt mach ich’s halt allein, so gut es geht.',
+  },
+  {
+    id: 'herbert',
+    name: 'Herbert',
+    title: 'An der Leite',
+    // in the new houses in the north-east
+    at: [1859, 630],
+    look: {shirt: '#ece4cc', vest: '#3a6a3a', pants: '#4a4a3a', hat: '#c8a860', beard: '#a0a098', hair: '#a0a098'},
+    chat: 'Im Neubaugebiet ist der Rasen heilig. Achtzehn Millimeter, keinen mehr.',
+  },
 ];
 
 // The guild the hero joins, and who is in it.
@@ -486,6 +504,112 @@ export const QUESTS = [
       'Alles da! Jetzt kommt alles in den Topf, umrühren, und... fertig! Der K1! ' +
       'Du kriegst den ersten. Kippis! Na, spürst du’s? Das ist Finnland. Das ist Wachenroth. Das ist K1.',
     xp: 500,
+  },
+  {
+    id: 'unkraut',
+    title: 'Unkraut im Vorgarten',
+    giver: 'gerda',
+    ender: 'gerda',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'unkraut', n: 8, label: 'Unkraut gejätet'},
+    task: 'Jäte 8 Büschel Unkraut in den Vorgärten an der Ringstraße.',
+    text:
+      'Schau dir das an! Löwenzahn, Giersch, Brennnesseln, überall. Am Sonntag kommt der Pfarrer vorbei, ' +
+      'und wenn mein Vorgarten so ausschaut, redet die ganze Ringstraße. Meine Knie machen das nimmer mit. ' +
+      'Jät mir acht Büschel raus, Bub, sei so gut.',
+    done: 'Sauber! Jetzt kann der Pfarrer ruhig vorbeikommen. Da, nimm a Stück Zwetschgenbaames, frisch vom Blech.',
+    xp: 250,
+  },
+  {
+    id: 'engerlinge',
+    title: 'Madenwürmer im Gemüsebeet',
+    giver: 'gerda',
+    ender: 'gerda',
+    needs: ['unkraut'],
+    goal: {kind: 'kill', what: 'maggot', n: 6, label: 'Madenwürmer erschlagen'},
+    task: 'Erschlage 6 Madenwürmer in Oma Gerdas Gemüsegarten.',
+    text:
+      'Mein Salat! Irgendwas frisst mir die Wurzeln weg, und die Kartoffeln sind als Nächstes dran. ' +
+      'Fette weiße Madenwürmer, so dick wie a Bratwurscht, wühlen hinterm Haus im Gemüsegarten. ' +
+      'Die Kunni von der Kita sagt, die kommen von ihrem Sandkasten rüber. Mach sie weg, bevor sie mir alles ruinieren.',
+    done: 'Endlich Ruh im Beet! Mein Willi hätt sich gefreut. Der hat immer gesagt: Im Garten sieht man, wer fleißig ist.',
+    xp: 350,
+  },
+  {
+    id: 'heckenschere',
+    title: 'Die geliehene Heckenschere',
+    giver: 'gerda',
+    ender: 'herbert',
+    needs: ['engerlinge'],
+    goal: {kind: 'talk', what: 'herbert', n: 1},
+    task: 'Bring dem Herbert An der Leite seine Heckenschere zurück, ganz im Nordosten.',
+    text:
+      'Der Herbert drüben An der Leite hat mir vor drei Jahren seine Heckenschere geliehen. ' +
+      'Langsam sollt er sie wiederkriegen, sonst denkt er noch, ich hätt sie behalten. ' +
+      'Bringst du sie ihm? Ganz im Nordosten, bei den neuen Häusern. Und sag ihm, die Hecke ist schön geworden.',
+    done:
+      'Meine Heckenschere! Die hab ich drei Jahre gesucht. Schönen Gruß an die Gerda. ' +
+      'Und wo du schon mal da bist: Ich könnt einen starken Ork gebrauchen.',
+    xp: 300,
+  },
+  {
+    id: 'gartenzwerge',
+    title: 'Gartenzwerge in Not',
+    giver: 'herbert',
+    ender: 'herbert',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'zwerg', n: 6, label: 'Gartenzwerge gerettet'},
+    task: 'Find Herberts 6 Gartenzwerge, versteckt in den Gärten An der Leite.',
+    text:
+      'Jemand hat meine Gartenzwerge entführt! Alle sechs, über Nacht! Bestimmt die Kerwasburschen, ' +
+      'die machen das jedes Jahr. Sie haben sie in den Gärten rundum versteckt, ich hab einen hinterm Komposter gesehen. ' +
+      'Bring mir alle zurück. Der mit der Laterne heißt Gustav, auf den pass besonders auf.',
+    done: 'Gustav! Und die anderen! Endlich ist der Vorgarten wieder komplett. Die Nachbarn haben schon gelacht.',
+    xp: 300,
+  },
+  {
+    id: 'laub',
+    title: 'Laub für den Kompost',
+    giver: 'herbert',
+    ender: 'herbert',
+    needs: ['gartenzwerge'],
+    goal: {kind: 'collect', what: 'laub', n: 10, label: 'Laubhaufen eingesammelt'},
+    task: 'Sammle 10 Laubhaufen von den Gehwegen und Rasen An der Leite.',
+    text:
+      'Der Herbst ist da, und die Linden werfen ab wie verrückt. Ein ordentlicher Kompost braucht Laub, ' +
+      'und auf dem Gehweg ist es eh verboten, wegen der Rutschgefahr. Sammel mir zehn Haufen, ' +
+      'bevor der Wind alles zum Nachbarn weht. Der beschwert sich sonst wieder bei der Gemeinde.',
+    done: 'Zehn Haufen! Da wird der Kompost ein Gedicht. Im Frühjahr gibt’s die besten Tomaten im ganzen Neubaugebiet.',
+    xp: 350,
+  },
+  {
+    id: 'grillfest',
+    title: 'Grillfest An der Leite',
+    giver: 'herbert',
+    ender: 'metzger',
+    needs: ['laub'],
+    goal: {kind: 'talk', what: 'metzger', n: 1},
+    task: 'Hol Herberts dreißig Bratwürste bei Metzger Braun ab.',
+    text:
+      'Heut Abend ist Grillfest im Neubaugebiet, und ich hab die Bratwürste vergessen! ' +
+      'Die Holzkohle liegt schon bereit. Lauf runter zum Metzger Braun und hol die Bestellung ab: ' +
+      'dreißig Stück, auf den Namen Herbert. Aber renn, die Nachbarn kommen um sieben.',
+    done: 'Dreißig Bratwürste für den Herbert, ich weiß Bescheid. Da hast du sie, frisch aus dem Rauch. Und lass dir keine klauen!',
+    xp: 250,
+  },
+  {
+    id: 'grillfest2',
+    title: 'Bratwürste fürs Grillfest',
+    giver: 'metzger',
+    ender: 'herbert',
+    needs: ['grillfest'],
+    goal: {kind: 'talk', what: 'herbert', n: 1},
+    task: 'Bring die Bratwürste zu Herbert An der Leite, bevor die Kohle durch ist.',
+    text: 'Jetzt aber fix zurück zum Herbert, bevor die Holzkohle durch ist. Und nicht unterwegs naschen, ich zähl nach!',
+    done:
+      'Rechtzeitig! Die Kohle glüht schon. Bleib doch und iss mit, die erste Bratwurst ist für dich. ' +
+      'Mit Senf und einem Seidla, wie es sich gehört.',
+    xp: 400,
   },
 ];
 
