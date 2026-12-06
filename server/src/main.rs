@@ -1,5 +1,6 @@
 //! World of Wachenroth multiplayer server: one WebSocket endpoint `/ws`, see `docs/multiplayer.md`.
 
+mod db;
 mod world;
 
 use axum::{
@@ -22,17 +23,26 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime},
 };
-use tokio::{sync::mpsc, time::MissedTickBehavior};
+use db::{Db, Refused};
+use tokio::{
+    sync::{mpsc, Semaphore},
+    time::MissedTickBehavior,
+};
 use tracing::{debug, error, info, warn};
 use tracing_subscriber::EnvFilter;
 use world::{ClientMsg, World};
 
 /// Malformed messages a client may send before it is kicked.
 const MAX_BAD: u32 = 20;
+/// A hero is written to disk at most this often while playing, and on leaving.
+const SAVE_EVERY: Duration = Duration::from_secs(2);
 
 struct App {
     world: Mutex<World>,
     start: Instant,
+    db: Db,
+    /// Password hashes are slow on purpose: only a few at once.
+    logins: Semaphore,
 }
 
 impl App {
@@ -63,6 +73,14 @@ async fn main() {
     let max_players: usize = env_or("MAX_PLAYERS", 50);
     let path: String = env_or("SPAWNS", "spawns.json".to_string());
     let motd: String = env_or("MOTD", "Servus in Wachenroth!".to_string());
+    let db_path: String = env_or("DB", "wow.sqlite".to_string());
+    let db = match Db::open(&db_path) {
+        Ok(db) => db,
+        Err(e) => {
+            error!("cannot open the database: {e}");
+            std::process::exit(1);
+        }
+    };
     let spawns = match world::load_spawns(&path) {
         Ok(s) => s,
         Err(e) => {
@@ -75,13 +93,15 @@ async fn main() {
         .map_or(1, |d| d.as_nanos() as u64);
     let world = World::new(spawns, max_players, motd, seed);
     info!(
-        "start port={port} spawns={path} beasts={} items={} max_players={max_players}",
+        "start port={port} spawns={path} db={db_path} beasts={} items={} max_players={max_players}",
         world.mobs.len(),
         world.item_count()
     );
     let app = Arc::new(App {
         world: Mutex::new(world),
         start: Instant::now(),
+        db,
+        logins: Semaphore::new(2),
     });
     tokio::spawn(tick(app.clone()));
     let router = Router::new()
@@ -132,7 +152,62 @@ async fn health(State(app): State<Arc<App>>) -> String {
 
 async fn metrics(State(app): State<Arc<App>>) -> String {
     let uptime = app.now();
-    app.world().metrics(uptime)
+    let live = app.world().metrics(uptime);
+    let stored = tokio::task::spawn_blocking(move || app.db.metrics()).await;
+    match stored {
+        Ok(Ok(text)) => live + &text,
+        Ok(Err(e)) => {
+            error!("metrics from the database: {e}");
+            live
+        }
+        Err(e) => {
+            error!("metrics from the database: {e}");
+            live
+        }
+    }
+}
+
+/// Runs a database call off the async threads; logs what goes wrong.
+async fn on_disk<F: FnOnce(&Db) -> Result<(), String> + Send + 'static>(app: &Arc<App>, what: &'static str, f: F) {
+    let app = app.clone();
+    match tokio::task::spawn_blocking(move || f(&app.db)).await {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => error!("db {what}: {e}"),
+        Err(e) => error!("db {what}: {e}"),
+    }
+}
+
+/// Lets a hero in by name and password: their account and hero, or the
+/// error text for the client.
+async fn login(app: &Arc<App>, name: &str, password: String, save: Option<serde_json::Value>, from: &str) -> Result<(i64, String, serde_json::Value), String> {
+    let name = name.trim().to_string();
+    if !world::valid_name(&name) {
+        return Err("Ungültiger Name".into());
+    }
+    let Ok(_turn) = app.logins.acquire().await else {
+        return Err("Der Server fährt herunter".into());
+    };
+    let a = app.clone();
+    let who = name.clone();
+    let result = tokio::task::spawn_blocking(move || a.db.login(&who, &password, save.as_ref())).await;
+    match result {
+        Ok(Ok(hero)) => Ok(hero),
+        Ok(Err(Refused::Password)) => {
+            warn!("reject hello from={from} name={name:?} reason=\"wrong password\"");
+            // a guess costs a second
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            Err("Dieser Name ist mit einem Passwort gesichert, und es stimmt nicht".into())
+        }
+        Ok(Err(Refused::BadPassword)) => Err("Ein Passwort braucht 4 bis 128 Zeichen".into()),
+        Ok(Err(Refused::Broken(e))) => {
+            error!("db login name={name:?}: {e}");
+            Err("Der Server kann deinen Helden gerade nicht laden".into())
+        }
+        Err(e) => {
+            error!("db login name={name:?}: {e}");
+            Err("Der Server kann deinen Helden gerade nicht laden".into())
+        }
+    }
 }
 
 async fn upgrade(
@@ -148,7 +223,8 @@ async fn upgrade(
         .map(|v| v.trim().to_string())
         .filter(|v| !v.is_empty())
         .unwrap_or_else(|| addr.ip().to_string());
-    ws.max_message_size(4096)
+    // a hero's save with its quest log and bag is a few kilobytes
+    ws.max_message_size(16384)
         .on_upgrade(move |socket| client(socket, from, app))
 }
 
@@ -178,8 +254,18 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
     let _ = tx.try_send(app.world().info().to_string());
 
     let mut id = 0;
+    let mut account = 0;
     let mut bad = 0;
+    // the newest save not yet on disk, and when the last one went
+    let mut pending: Option<serde_json::Value> = None;
+    let mut saved_at = Instant::now() - SAVE_EVERY;
     loop {
+        if account != 0 && saved_at.elapsed() >= SAVE_EVERY {
+            if let Some(hero) = pending.take() {
+                saved_at = Instant::now();
+                on_disk(&app, "save", move |db| db.save(account, &hero)).await;
+            }
+        }
         let frame = match tokio::time::timeout(Duration::from_secs(60), stream.next()).await {
             Ok(Some(Ok(frame))) => frame,
             Ok(_) => break,
@@ -205,13 +291,20 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
                 continue;
             }
         };
-        let now = app.now();
-        let mut world = app.world();
         if id != 0 {
-            if !world.players.contains_key(&id) {
-                break; // kicked by the world
+            match msg {
+                ClientMsg::Save { hero } => pending = Some(hero),
+                ClientMsg::Loot { copper, items } => on_disk(&app, "loot", move |db| db.looted(account, copper, &items)).await,
+                ClientMsg::Sold { copper, items } => on_disk(&app, "sold", move |db| db.sold(account, copper, items)).await,
+                msg => {
+                    let now = app.now();
+                    let mut world = app.world();
+                    if !world.players.contains_key(&id) {
+                        break; // kicked by the world
+                    }
+                    world.handle(now, id, msg);
+                }
             }
-            world.handle(now, id, msg);
             continue;
         }
         let ClientMsg::Hello {
@@ -219,13 +312,29 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
             guild,
             level,
             version,
+            password,
+            save,
         } = msg
         else {
             debug!("drop from={from} reason=\"no hello yet\"");
             continue;
         };
-        match world.hello(now, &name, &guild, level, version, &from, tx.clone()) {
-            Ok(new) => id = new,
+        let (who, name, hero) = match login(&app, &name, password, save, &from).await {
+            Ok(found) => found,
+            Err(text) => {
+                let _ = tx.try_send(json!({"t": "error", "text": text}).to_string());
+                break;
+            }
+        };
+        // the level the server keeps counts, if it keeps one
+        let level = hero.get("level").and_then(serde_json::Value::as_i64).map_or(level, |l| l.clamp(1, 20));
+        let now = app.now();
+        let joined = app.world().hello(now, &name, &guild, level, version, &from, tx.clone(), hero);
+        match joined {
+            Ok(new) => {
+                id = new;
+                account = who;
+            }
             Err(text) => {
                 let _ = tx.try_send(json!({"t": "error", "text": text}).to_string());
                 break;
@@ -236,6 +345,9 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
     if id != 0 {
         let now = app.now();
         app.world().leave(now, id);
+    }
+    if let Some(hero) = pending.take() {
+        on_disk(&app, "save", move |db| db.save(account, &hero)).await;
     }
     drop(tx);
     // let the writer flush (e.g. an error) and close, but not forever

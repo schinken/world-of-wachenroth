@@ -44,7 +44,10 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 
 | t | fields | when |
 |---|---|---|
-| `hello` | `name` (1–16 chars), `guild` ("" or "Schwallclub"), `level` (1–20), `version` (1) | first message, once |
+| `hello` | `name` (1–16 chars), `guild` ("" or "Schwallclub"), `level` (1–20), `version` (1), `password` (optional, 4–128 chars), `save` (optional: the browser's hero, see below) | first message, once |
+| `save` | `hero` (the hero, see below) | every 5 s and after anything worth keeping; the server writes at most every 2 s, and the last one on leaving |
+| `loot` | `copper`, `items` (list of item ids) | the player took coins or an item from a corpse; only counted for the numbers |
+| `sold` | `copper`, `items` (how many pieces) | the player sold to a trader; only counted |
 | `move` | `x`, `y`, `z` (jump lift), `face`, `speed` (m/s, 0 when standing), `dead` (bool), `mount` (number, optional) | about 10 times a second while connected |
 | `level` | `level` | after a level-up |
 | `chat` | `text` (1–200 chars) | the player sends a line |
@@ -56,7 +59,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | t | fields | when |
 |---|---|---|
 | `info` | `players` (how many play), `max`, `build` | at once on every connection, before any `hello`; the title screen reads it and hangs up |
-| `welcome` | `id` (this player's id), `players` (list of player objects), `mobs` (list of mob objects), `items` (list of item objects), `motd` (string), `build` (number) | right after a valid `hello` |
+| `welcome` | `id` (this player's id), `players` (list of player objects), `mobs` (list of mob objects), `items` (list of item objects), `motd` (string), `build` (number), `hero` (the hero the server keeps, or null for a new one) | right after a valid `hello` |
 | `join` | `player` (player object) | somebody else joined |
 | `leave` | `id` | somebody left |
 | `players` | `list`: arrays `[id, x, y, z, face, speed, dead, mount]` | 10 times a second, everybody except the receiver |
@@ -80,6 +83,33 @@ Mob object: `{id, kind, level, maxHp, hp, x, y, face, state, tag}`;
 `dead`; `tag` is the player id that owns the kill, or 0.
 Item object: `{id, what, x, y, away}`; `what` is `sheaf`, `carp` or `keg`.
 The sword of Randy's quest stays per player and is not on the server.
+
+## Heroes on the server
+
+The server keeps every hero in SQLite (`DB`, in Docker `/data/wow.sqlite` on
+the volume `heroes`). A hero is
+`{level, xp, x, y, copper, log: {active: {quest: progress}, done: [quest]}, bag: [[item, count] or null]}`;
+the server holds anything odd in it to its bounds or leaves it out. The game
+decides what happens (quests, loot, money); the server only keeps it.
+
+Accounts are names, the same in any case (`Gromsch` is `gromsch`):
+
+- A name new to the server becomes an account. If the `hello` brings a
+  `save` (the hero the browser kept from before), it becomes the hero.
+- A name without a password can be played by anyone who types it.
+- A `hello` with a password on a name without one locks the name to it.
+  From then on the name needs that password; a wrong one costs a second.
+- Only an Argon2 hash of the password is kept, never the password.
+- One player per name at a time.
+
+The schema grows by migrations: `MIGRATIONS` in `server/src/db.rs`, one SQL
+step each, run once and in order (`PRAGMA user_version` counts them). Never
+change a step that went out; add a new one.
+
+`/metrics` adds the numbers of all heroes from the database: accounts (and
+how many have a password), copper held, looted and sold, items looted
+(also by item) and sold, quests started and completed (also by quest), and
+heroes by level. Money is in copper: 100 copper make a silver, 10000 a gold.
 
 ## Beasts on the server
 

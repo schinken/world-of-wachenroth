@@ -31,6 +31,7 @@ fn start() -> (Server, String) {
             concat!(env!("CARGO_MANIFEST_DIR"), "/spawns.json"),
         )
         .env("RUST_LOG", "warn")
+        .env("DB", std::env::temp_dir().join(format!("wow-test-{port}.sqlite")))
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -149,4 +150,70 @@ async fn two_players_share_a_world() {
     drop(b);
     let leave = expect(&mut a, "leave", |v| v["t"] == "leave").await;
     assert_eq!(leave["id"].as_u64(), Some(ib));
+}
+
+/// Reads the first message that has a type, e.g. an error after a hello.
+async fn first(ws: &mut Ws, what: &str) -> Value {
+    expect(ws, what, |v| v["t"] == "welcome" || v["t"] == "error").await
+}
+
+#[tokio::test]
+async fn heroes_are_kept_and_names_can_be_claimed() {
+    let (_server, url) = start();
+    // a new name brings the browser's hero along
+    let mut a = connect(&url).await;
+    send(&mut a, json!({"t": "hello", "name": "Gromsch", "guild": "", "level": 3, "version": 1,
+        "save": {"level": 3, "xp": 40, "x": 1500, "y": 980, "copper": 77, "log": {"active": {"boars": 2}, "done": ["welcome"]}, "bag": [["zahn", 2]]}})).await;
+    let w = first(&mut a, "welcome").await;
+    assert_eq!(w["hero"]["copper"], 77);
+    assert_eq!(w["hero"]["log"]["done"][0], "welcome");
+    // the game saves; on leaving the last save is written
+    send(&mut a, json!({"t": "save", "hero": {"level": 4, "xp": 10, "x": 1501, "y": 981, "copper": 120,
+        "log": {"active": {}, "done": ["welcome", "boars"]}, "bag": [["zahn", 2], ["pelz", 1]]}})).await;
+    send(&mut a, json!({"t": "loot", "copper": 43, "items": ["pelz"]})).await;
+    // the same name cannot come in twice
+    let mut twice = connect(&url).await;
+    send(&mut twice, json!({"t": "hello", "name": "gromsch", "guild": "", "level": 1, "version": 1})).await;
+    assert_eq!(first(&mut twice, "error").await["t"], "error");
+    a.close(None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+
+    // back again: the server's hero, not the browser's, and the name gets a password
+    let mut b = connect(&url).await;
+    send(&mut b, json!({"t": "hello", "name": "Gromsch", "guild": "", "level": 1, "version": 1, "password": "lokthar",
+        "save": {"level": 1, "copper": 0}})).await;
+    let w = first(&mut b, "welcome").await;
+    assert_eq!(w["hero"]["level"], 4);
+    assert_eq!(w["hero"]["copper"], 120);
+    assert_eq!(w["hero"]["bag"][1], json!(["pelz", 1]));
+    b.close(None).await.unwrap();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+
+    // now it takes the password
+    for wrong in [json!(""), json!("falsch!")] {
+        let mut c = connect(&url).await;
+        send(&mut c, json!({"t": "hello", "name": "Gromsch", "guild": "", "level": 1, "version": 1, "password": wrong})).await;
+        assert_eq!(first(&mut c, "error").await["t"], "error");
+    }
+    let mut d = connect(&url).await;
+    send(&mut d, json!({"t": "hello", "name": "Gromsch", "guild": "", "level": 1, "version": 1, "password": "lokthar"})).await;
+    assert_eq!(first(&mut d, "welcome").await["hero"]["level"], 4);
+
+    // and the numbers know it all
+    let port = url.trim_start_matches("ws://127.0.0.1:").trim_end_matches("/ws");
+    let metrics = metrics_text(port).await;
+    for line in ["wow_accounts 1", "wow_accounts_claimed 1", "wow_copper_looted_total 43", "wow_quests_completed_total 2",
+        "wow_item_looted_total{item=\"pelz\"} 1", "wow_copper_held 120"] {
+        assert!(metrics.lines().any(|l| l == line), "missing {line:?} in\n{metrics}");
+    }
+}
+
+/// GET /metrics by hand: a plain HTTP request over a socket.
+async fn metrics_text(port: &str) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut s = TcpStream::connect(format!("127.0.0.1:{port}")).await.unwrap();
+    s.write_all(b"GET /metrics HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").await.unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).await.unwrap();
+    out
 }

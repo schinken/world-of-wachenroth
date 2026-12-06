@@ -22,7 +22,7 @@ const MAX_JUMP: f64 = 15.0;
 
 /// Raise it, and BUILD in src/main.js with it, when a deploy of the server
 /// needs the new game: a game made for an older build loads itself anew.
-pub const BUILD: u32 = 3;
+pub const BUILD: u32 = 4;
 
 #[derive(Deserialize)]
 pub struct Spawns {
@@ -48,6 +48,12 @@ pub struct ItemSpot {
     pub what: String,
     pub x: f64,
     pub y: f64,
+}
+
+/// A name a hero may have: 1 to 16 characters, none of them a control character.
+pub fn valid_name(name: &str) -> bool {
+    let len = name.chars().count();
+    (1..=16).contains(&len) && !name.chars().any(char::is_control)
 }
 
 /// Reads and checks the spawns file.
@@ -83,6 +89,30 @@ pub enum ClientMsg {
         level: i64,
         #[serde(default)]
         version: i64,
+        /// Empty to play without one; locks the name to it if it has none yet.
+        #[serde(default)]
+        password: String,
+        /// The hero the browser kept, taken over by a name that is new here.
+        #[serde(default)]
+        save: Option<Value>,
+    },
+    /// The hero as the game has it now: kept on disk (main.rs, db.rs).
+    Save {
+        hero: Value,
+    },
+    /// Coins and items the hero took from a corpse, for the numbers.
+    Loot {
+        #[serde(default)]
+        copper: i64,
+        #[serde(default)]
+        items: Vec<String>,
+    },
+    /// What the hero sold to a trader, for the numbers.
+    Sold {
+        #[serde(default)]
+        copper: i64,
+        #[serde(default)]
+        items: i64,
     },
     Move {
         x: f64,
@@ -493,15 +523,18 @@ impl World {
         version: i64,
         from: &str,
         tx: Sender<String>,
+        hero: Value,
     ) -> Result<u32, String> {
         let name = name.trim();
-        let len = name.chars().count();
         let reject = |why: &str, text: &str| {
             warn!("reject hello from={from} name={name:?} reason=\"{why}\"");
             Err(text.to_string())
         };
-        if len == 0 || len > 16 || name.chars().any(char::is_control) {
+        if !valid_name(name) {
             return reject("bad name", "Ungültiger Name");
+        }
+        if self.players.values().any(|p| p.name.to_lowercase() == name.to_lowercase()) {
+            return reject("name online", "Dieser Held ist schon online");
         }
         if !guild.is_empty() && guild != "Schwallclub" {
             return reject("bad guild", "Unbekannte Gilde");
@@ -548,6 +581,7 @@ impl World {
             "items": self.items.iter().map(Item::object).collect::<Vec<_>>(),
             "motd": self.motd,
             "build": BUILD,
+            "hero": hero,
         });
         let join = json!({"t": "join", "player": p.object()});
         self.players.insert(id, p);
@@ -590,7 +624,8 @@ impl World {
             ClientMsg::Hit { mob, dmg, crit, spell } => self.on_hit(now, id, mob, dmg, crit, spell),
             ClientMsg::Gather { item } => self.on_gather(now, id, item),
             ClientMsg::Hello { .. } => debug!("drop id={id} reason=\"second hello\""),
-            ClientMsg::Other => {}
+            // kept on disk by the connection, not the world
+            ClientMsg::Save { .. } | ClientMsg::Loot { .. } | ClientMsg::Sold { .. } | ClientMsg::Other => {}
         }
     }
 
@@ -926,7 +961,8 @@ mod tests {
     /// Joins a player and puts them at (x, y).
     fn join(w: &mut World, level: i64, x: f64, y: f64) -> (u32, Receiver<String>) {
         let (tx, rx) = channel(10_000);
-        let id = w.hello(0.0, "Test", "", level, 1, "test", tx).unwrap();
+        let name = format!("Test{}", w.players.len());
+        let id = w.hello(0.0, &name, "", level, 1, "test", tx, Value::Null).unwrap();
         w.on_move(0.0, id, [x, y, 0.0, 0.0, 0.0], false, 0);
         (id, rx)
     }
@@ -1182,20 +1218,22 @@ mod tests {
     fn hello_is_checked() {
         let mut w = world();
         let (tx, _rx) = channel(10);
-        assert!(w.hello(0.0, "  ", "", 1, 1, "t", tx.clone()).is_err());
-        assert!(w.hello(0.0, "a\nb", "", 1, 1, "t", tx.clone()).is_err());
+        assert!(w.hello(0.0, "  ", "", 1, 1, "t", tx.clone(), Value::Null).is_err());
+        assert!(w.hello(0.0, "a\nb", "", 1, 1, "t", tx.clone(), Value::Null).is_err());
         assert!(w
-            .hello(0.0, &"x".repeat(17), "", 1, 1, "t", tx.clone())
+            .hello(0.0, &"x".repeat(17), "", 1, 1, "t", tx.clone(), Value::Null)
             .is_err());
         assert!(w
-            .hello(0.0, "Gromsch", "Bande", 1, 1, "t", tx.clone())
+            .hello(0.0, "Gromsch", "Bande", 1, 1, "t", tx.clone(), Value::Null)
             .is_err());
-        assert!(w.hello(0.0, "Gromsch", "", 21, 1, "t", tx.clone()).is_err());
-        assert!(w.hello(0.0, "Gromsch", "", 1, 2, "t", tx.clone()).is_err());
+        assert!(w.hello(0.0, "Gromsch", "", 21, 1, "t", tx.clone(), Value::Null).is_err());
+        assert!(w.hello(0.0, "Gromsch", "", 1, 2, "t", tx.clone(), Value::Null).is_err());
         assert!(w
-            .hello(0.0, " Gromsch ", "Schwallclub", 4, 1, "t", tx)
+            .hello(0.0, " Gromsch ", "Schwallclub", 4, 1, "t", tx.clone(), Value::Null)
             .is_ok());
         assert_eq!(w.players.values().next().unwrap().name, "Gromsch");
+        // one hero, one player: the same name in any case is refused while online
+        assert!(w.hello(0.0, "gromsch", "", 1, 1, "t", tx, Value::Null).is_err());
     }
 
     #[test]

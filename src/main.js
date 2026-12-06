@@ -1327,6 +1327,7 @@ function takeLoot(m, i) {
       return;
     }
     copper += l.copper;
+    net.send({t: 'loot', copper: l.copper, items: []});
     hud.log(`Du erhältst ${L.moneyText(l.copper)}.`, 'xp');
     sfx.play('clink');
     l.copper = 0;
@@ -1335,6 +1336,7 @@ function takeLoot(m, i) {
       hud.warn('Dein Rucksack ist voll', true);
       return;
     }
+    net.send({t: 'loot', copper: 0, items: [l.items[i]]});
     hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
     sfx.play('gathered');
     l.items.splice(i, 1);
@@ -1362,6 +1364,7 @@ function trade(npc) {
     const paid = L.sell(bag, slot);
     if (paid) {
       copper += paid;
+      net.send({t: 'sold', copper: paid, items: s[1]});
       hud.log(`Verkauft: [${L.ITEMS[s[0]].name}]${s[1] > 1 ? ` ×${s[1]}` : ''} für ${L.moneyText(paid)}.`, 'xp');
     }
     return paid;
@@ -1643,10 +1646,15 @@ function guildChat(dt) {
   guildSay(text, who);
 }
 
-/** Keeps the hero in the browser. */
+/** @return {!Object} The hero as the browser and the server keep it. */
+const hero = () => ({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper});
+
+/** Keeps the hero in the browser, and on the server while online. */
 function save() {
+  const h = hero();
+  net.send({t: 'save', hero: h});
   try {
-    localStorage.setItem(SAVE, JSON.stringify({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper}));
+    localStorage.setItem(SAVE, JSON.stringify(h));
   } catch {
     // private window: play on without saving
   }
@@ -2192,9 +2200,18 @@ function status(text) {
  * @return {!Object}
  */
 function greeting() {
-  const s = running ? {level: me.level, log} : load();
+  const s = running ? hero() : load();
   const guild = s && s.log.done.includes('schwallclub');
-  return {t: 'hello', name: running ? me.name : heroName(), guild: guild ? Q.GUILD.name : '', level: s ? s.level : 1, version: 1};
+  // the browser's hero goes along: a name new to the server takes it over
+  return {
+    t: 'hello',
+    name: running ? me.name : heroName(),
+    guild: guild ? Q.GUILD.name : '',
+    level: s ? Math.min(20, s.level) : 1,
+    version: 1,
+    password: document.getElementById('password').value,
+    save: s,
+  };
 }
 
 /** Title screen: join the server. */
@@ -2207,7 +2224,7 @@ function join() {
 }
 
 // The server's build this game was made for (BUILD in server/src/world.rs).
-const BUILD = 3;
+const BUILD = 4;
 // How often in a row the server did not let us back in, and the timer of
 // the next try.
 let tries = 0;
@@ -2374,7 +2391,15 @@ function welcome(msg) {
   me.cast = null;
   status(`Verbunden: ${net.count()} Spieler`);
   if (!running) {
-    start(false);
+    // the server keeps the hero (null: a new one); an older server keeps none
+    if ('hero' in msg) {
+      start(!msg.hero, msg.hero);
+    } else {
+      start(false);
+    }
+  } else {
+    // back after a drop: what was played meanwhile counts
+    save();
   }
   hud.log(`Verbunden mit dem Server: ${net.count()} Spieler online.`, 'system');
   if (msg.motd) {
@@ -2529,8 +2554,8 @@ const named = go => () => {
  * Leaves the title screen and puts the hero into the world.
  * @param {boolean} fresh Start over instead of loading the saved hero.
  */
-function start(fresh) {
-  const s = !fresh && load();
+function start(fresh, kept = null) {
+  const s = kept || (!fresh && load());
   me.name = heroName();
   if (s) {
     Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
@@ -2541,6 +2566,8 @@ function start(fresh) {
     log = Q.newLog();
     bag = L.newBag();
     copper = 0;
+  }
+  if (!s || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
     const flo = npcs.find(n => n.id === 'flo');
     [me.x, me.y] = world.freeSpot(flo.x + 6, flo.y + 4, 0.7);
     me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
@@ -2574,6 +2601,8 @@ if (saveGame) {
 function nameButton() {
   document.getElementById('play').textContent = `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
   document.getElementById('chatKey').hidden = !reachable;
+  document.getElementById('password').hidden = !reachable;
+  document.getElementById('passwordHint').hidden = !reachable;
   document.getElementById('online').textContent = playing === null ? '' : playing ? `${playing} Spieler online` : 'Gerade ist niemand online';
 }
 nameButton();
@@ -2636,4 +2665,8 @@ requestAnimationFrame(frame);
 // for testing from the console
 window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, get log() {
   return log;
+}, get bag() {
+  return bag;
+}, get copper() {
+  return copper;
 }, start, Q, gainXp, net, DENS, ITEM_DENS, inDen};

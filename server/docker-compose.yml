@@ -11,3 +11,10 @@ services:
       MAX_PLAYERS: ${MAX_PLAYERS:-50}
       SPAWNS: ${SPAWNS:-/app/spawns.json}
       MOTD: ${MOTD:-Servus in Wachenroth!}
+      DB: /data/wow.sqlite
+    volumes:
+      # the heroes: keep this volume, back it up
+      - heroes:/data
+
+volumes:
+  heroes:

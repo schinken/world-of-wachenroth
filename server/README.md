@@ -48,7 +48,7 @@ Docker only; no Rust needed on the host.
 ```sh
 docker compose -f server/docker-compose.yml up -d --build
 curl localhost:7777/health          # ok players=0
-curl localhost:7777/metrics         # Prometheus text: players, beasts, joins, kills
+curl localhost:7777/metrics         # Prometheus text: players, beasts, joins, kills, and the heroes' numbers
 docker compose -f server/docker-compose.yml logs -f
 docker compose -f server/docker-compose.yml down
 ```
@@ -65,6 +65,18 @@ The container restarts by itself (`unless-stopped`) and listens on
 | `SPAWNS` | `/app/spawns.json` in the image, `spawns.json` otherwise | spawns file |
 | `MOTD` | `Servus in Wachenroth!` | sent in `welcome` |
 | `RUST_LOG` | `info` | log filter; `debug` shows every dropped message |
+| `DB` | `/data/wow.sqlite` in the image, `wow.sqlite` otherwise | the heroes; the volume `heroes` holds `/data` |
+
+### The heroes
+
+They live in the Docker volume `heroes` (`docker volume ls`; the name gets
+the compose project in front, e.g. `server_heroes`). `down` keeps it,
+`down -v` deletes it. A backup while running:
+
+```sh
+docker compose -f server/docker-compose.yml exec wow-server ls /data   # wow.sqlite, -wal, -shm
+docker run --rm -v server_heroes:/data -v "$PWD":/out alpine sh -c 'cp /data/wow.sqlite* /out/'
+```
 
 Set them in the shell or an `.env` file next to `docker-compose.yml`, e.g.
 `MOTD="Heute Abend Keilerjagd" docker compose -f server/docker-compose.yml up -d`.

@@ -141,6 +141,13 @@
         width: 260px;
         accent-color: var(--gold);
       }
+      #title #passwordHint {
+        max-width: 300px;
+        margin: -6px 0 0;
+        font-size: 13px;
+        color: #c8b080;
+        text-align: center;
+      }
       #title #online,
       #title #status {
         min-height: 1.2em;
@@ -862,6 +869,8 @@
       <label id="loading"><span>Lade Wachenroth …</span><progress max="1"></progress></label>
       <div id="menu" hidden>
         <input id="name" maxlength="16" required autofocus placeholder="Wie heißt dein Ork?" aria-label="Name deines Helden" />
+        <input id="password" type="password" maxlength="128" autocomplete="current-password" placeholder="Passwort (freiwillig)" aria-describedby="passwordHint" hidden />
+        <p id="passwordHint" hidden>Ohne Passwort kann jeder mit deinem Namen spielen. Mit Passwort gehört der Name dir.</p>
         <button id="play">Lokal spielen</button>
         <button id="fresh" class="plain" hidden>Neuen Helden beginnen</button>
         <p id="online"></p>
