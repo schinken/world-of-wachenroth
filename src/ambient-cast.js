@@ -148,7 +148,6 @@ export const CAST = [
   {title: 'Grunt', model: 'grunt', group: 'grunt', job: 'camp', role: 'train'},
   {title: 'Peon', model: 'peon', group: 'peon', job: 'camp', role: 'chop'},
   {title: 'Peon', model: 'peon', group: 'peon', job: 'camp', role: 'sit'},
-  {name: 'Zul\'mok', title: 'Schamane', look: 'troll1', group: 'troll', job: 'camp', role: 'fire'},
 
   // out in the fields and at the pond
   {title: 'Bauer', look: 'farmer', group: 'villager', job: 'farm', hold: 'pitchfork',

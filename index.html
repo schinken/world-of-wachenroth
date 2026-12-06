@@ -237,6 +237,18 @@
       .bar.rage i {
         background: linear-gradient(#ff4a3a, #8a0c08);
       }
+      .bar.mana i {
+        background: linear-gradient(#5a9aff, #10308a);
+      }
+      #target .bar.mana,
+      #buffs:empty {
+        display: none;
+      }
+      #buffs {
+        margin-top: 3px;
+        font-size: 13px;
+        color: #f0e0b0;
+      }
       .bar span {
         position: relative;
         display: block;
@@ -424,6 +436,72 @@
       .window .key button.waiting {
         color: #fff;
         border-color: #fff;
+      }
+      /* the potions' count on the action bar */
+      #bar div b {
+        position: absolute;
+        right: 3px;
+        top: 1px;
+        font-size: 12px;
+        color: #fff;
+        text-shadow: 0 0 3px #000;
+      }
+      #bar div[hidden] {
+        display: none;
+      }
+      /* a tip, now and then */
+      #tip {
+        position: fixed;
+        right: 16px;
+        top: 230px;
+        width: 290px;
+        padding: 10px 14px;
+        background: #f0e2bc;
+        color: #3a2a12;
+        border: 2px solid var(--gold-dark);
+        border-radius: 6px;
+        z-index: 8;
+        font-size: 14px;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+      }
+      #tip b {
+        font: 600 15px Cinzel, serif;
+      }
+      #tip p {
+        margin: 6px 0 8px;
+      }
+      #tip .buttons {
+        display: flex;
+        gap: 8px;
+      }
+      #tip button {
+        padding: 4px 10px;
+        font-size: 13px;
+      }
+      #tip button.plain {
+        color: #6a4a2a;
+      }
+      .window .statrows {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 2px 12px;
+        margin-top: 10px;
+      }
+      .window button.loot small {
+        margin-left: auto;
+        font-weight: 400;
+        opacity: 0.8;
+      }
+      .window button.loot.locked {
+        opacity: 0.6;
+      }
+      .window .rare {
+        border-color: #3a8aff;
+        color: #4a9aff;
+      }
+      .window .epic {
+        border-color: #a335ee;
+        color: #c06aff;
       }
       /* money, the bag, loot and the trader */
       .money span {
@@ -894,6 +972,8 @@
         <div class="guild"></div>
         <div class="bar hp"><i></i><span></span></div>
         <div class="bar rage"><i></i><span></span></div>
+        <div class="bar mana"><i></i><span></span></div>
+        <div id="buffs"></div>
       </div>
       <div id="target" class="frame" hidden>
         <div class="portrait"></div>
@@ -916,18 +996,18 @@
       <div id="banner"></div>
       <div id="cast" class="bar" hidden><i></i><span></span></div>
       <div id="bar">
-        <div title="Angriff">
-          ⚔️<kbd>1</kbd><small>Angriff</small>
-        </div>
-        <div title="Wuchtschlag: 20 Wut">
-          🪓<kbd>2</kbd><small>Wuchtschlag</small>
-        </div>
-        <div title="Verband: heilt 40 %">
-          🩹<kbd>3</kbd><small>Verband</small>
-        </div>
-        <div title="Blitzschlag: 1,5 s wirken, trifft bis 30 m weit">
-          ⚡<kbd>4</kbd><small>Blitzschlag</small>
-        </div>
+        <div data-action="attack" title="Angriff">⚔️<kbd>1</kbd><small>Angriff</small></div>
+        <div data-action="heavy" title="Wuchtschlag: 20 Wut">🪓<kbd>2</kbd><small>Wuchtschlag</small></div>
+        <div data-action="bandage" title="Verband: heilt 40 %">🩹<kbd>3</kbd><small>Verband</small></div>
+        <div data-action="bolt" title="Blitzschlag: 15 Mana, 1,5 s wirken, trifft bis 30 m weit">⚡<kbd>4</kbd><small>Blitzschlag</small></div>
+        <div data-action="heal" title="Heilende Woge: 30 Mana, heilt dich oder einen Spieler im Ziel" hidden>💚<kbd>5</kbd><small>Woge</small></div>
+        <div data-action="flame" title="Flammenschock: 25 Mana, sofort" hidden>🔥<kbd>6</kbd><small>Flamme</small></div>
+        <div data-action="stone" title="Steinhaut: 40 Mana, 60 Rüstung für 20 s" hidden>🪨<kbd>7</kbd><small>Steinhaut</small></div>
+        <div data-action="chain" title="Kettenblitz: 45 Mana, springt auf zwei weitere" hidden>🌩️<kbd>8</kbd><small>Kette</small></div>
+        <div data-action="regen" title="Lebensquell: 35 Mana, heilt 12 s lang, dich oder einen Spieler" hidden>🌿<kbd>-</kbd><small>Quell</small></div>
+        <div data-action="might" title="Bärenkraft: 30 Mana, +6 Stärke für 60 s, dir oder einem Spieler" hidden>💪<kbd>=</kbd><small>Kraft</small></div>
+        <div data-action="healPotion" title="Heiltrank trinken">🍷<kbd>9</kbd><small>Heiltrank</small><b></b></div>
+        <div data-action="manaPotion" title="Manatrank trinken">🧪<kbd>0</kbd><small>Manatrank</small><b></b></div>
       </div>
       <div id="xp" class="bar"><i></i><span></span></div>
       <div id="dialog" hidden></div>
@@ -938,6 +1018,9 @@
       <div id="bag" class="window" hidden></div>
       <div id="loot" class="window" hidden></div>
       <div id="vendor" class="window" hidden></div>
+      <div id="character" class="window" hidden></div>
+      <div id="spellbook" class="window" hidden></div>
+      <div id="tip" hidden></div>
       <div id="dead" hidden>Du bist gestorben<button>Am Friedhof erwachen</button></div>
     </div>
 

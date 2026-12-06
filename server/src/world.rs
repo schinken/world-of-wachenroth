@@ -14,6 +14,8 @@ const LEASH: f64 = 55.0;
 const HIT_RANGE: f64 = 8.0;
 /// A spell reaches this far (30 m in the game, and some for the lag).
 const SPELL_RANGE: f64 = 36.0;
+/// How far a friendly spell reaches another player (40 m in the game, a little leeway).
+const CAST_RANGE: f64 = 45.0;
 const HIT_EVERY: f64 = 0.7;
 const ITEM_AWAY: f64 = 30.0;
 const FULL_MOBS_EVERY: f64 = 5.0;
@@ -48,6 +50,9 @@ pub struct ItemSpot {
     pub what: String,
     pub x: f64,
     pub y: f64,
+    /// Where it may grow again after being picked (herbs); empty: always at x, y.
+    #[serde(default)]
+    pub spots: Vec<[f64; 2]>,
 }
 
 /// A name a hero may have: 1 to 16 characters, none of them a control character.
@@ -63,7 +68,7 @@ pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     if let Some(den) = spawns
         .dens
         .iter()
-        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck"))
+        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck" | "alpha" | "fuerst"))
     {
         return Err(format!("{path}: unknown beast kind {:?}", den.kind));
     }
@@ -113,6 +118,18 @@ pub enum ClientMsg {
         copper: i64,
         #[serde(default)]
         items: i64,
+    },
+    /// What the hero paid a trader or the inn, for the numbers.
+    Bought {
+        #[serde(default)]
+        copper: i64,
+        #[serde(default)]
+        items: i64,
+    },
+    /// A friendly spell on another player: the server carries it to them.
+    Cast {
+        target: u32,
+        spell: String,
     },
     Move {
         x: f64,
@@ -181,11 +198,14 @@ struct Stats {
 }
 
 fn stats(kind: &str, level: u32) -> Stats {
-    let elite = kind == "keiler";
+    let elite = matches!(kind, "keiler" | "alpha" | "fuerst");
     let l = level as f64;
-    // health and bite against a boar's: the old one is tough, a maggot soft
+    // health and bite against a boar's: the old one is tough, a maggot soft,
+    // the pack in the north is for many players at once (src/main.js beastStats alike)
     let (tough, e) = match kind {
         "keiler" => (3.5, 1.3),
+        "alpha" => (4.0, 1.5),
+        "fuerst" => (14.0, 2.2),
         "maggot" => (0.6, 0.6),
         _ => (1.0, 1.0),
     };
@@ -197,18 +217,33 @@ fn stats(kind: &str, level: u32) -> Stats {
         ),
         aggro: match kind {
             "wolf" => 13.0,
-            "keiler" => 16.0,
+            "keiler" | "alpha" => 16.0,
+            "fuerst" => 20.0,
             "maggot" => 3.0,
             _ => 9.0,
         },
         run: match kind {
             "wolf" => 7.2,
+            "alpha" | "fuerst" => 7.6,
             "maggot" => 3.5,
             _ => 6.4,
         },
-        roam: if kind == "maggot" { 3.0 } else { 14.0 },
-        respawn: if elite { 60.0 } else { 25.0 },
-        size: if elite { 1.6 } else { 0.8 },
+        roam: match kind {
+            "maggot" => 3.0,
+            "fuerst" => 4.0,
+            _ => 14.0,
+        },
+        respawn: match kind {
+            "fuerst" => 300.0,
+            "alpha" => 90.0,
+            _ if elite => 60.0,
+            _ => 25.0,
+        },
+        size: match kind {
+            "fuerst" => 2.2,
+            _ if elite => 1.6,
+            _ => 0.8,
+        },
     }
 }
 
@@ -233,6 +268,8 @@ pub struct Mob {
     pub state: State,
     pub tag: u32,
     pub target: u32,
+    /// Everybody who hit it since it came back: all share the kill.
+    hitters: Vec<u32>,
     last: Value,
 }
 
@@ -300,6 +337,7 @@ pub struct Player {
     moves: u32,
     chats: VecDeque<f64>,
     hit_at: f64,
+    cast_at: f64,
 }
 
 impl Player {
@@ -328,6 +366,7 @@ struct Item {
     what: String,
     x: f64,
     y: f64,
+    spots: Vec<[f64; 2]>,
     back_at: Option<f64>,
 }
 
@@ -374,6 +413,8 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
         (_, "boar") => (1, 3),
         (_, "wolf") => (3, 5),
         (_, "maggot") => (2, 3),
+        (_, "alpha") => (12, 13),
+        (_, "fuerst") => (15, 15),
         _ => (6, 6),
     };
     m.level = rng.range(lo, hi);
@@ -383,6 +424,7 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
     m.wait = rng.next() * 4.0;
     m.state = State::Idle;
     (m.tag, m.target, m.dead_for, m.swing, m.speed) = (0, 0, 0.0, 1.0, 0.0);
+    m.hitters.clear();
 }
 
 pub struct World {
@@ -430,6 +472,7 @@ impl World {
                     state: State::Idle,
                     tag: 0,
                     target: 0,
+                    hitters: Vec::new(),
                     last: Value::Null,
                 };
                 spawn(&mut m, den, &mut rng);
@@ -444,6 +487,7 @@ impl World {
                 what: s.what,
                 x: s.x,
                 y: s.y,
+                spots: s.spots,
                 back_at: None,
             })
             .collect();
@@ -570,6 +614,7 @@ impl World {
             moves: 0,
             chats: VecDeque::new(),
             hit_at: f64::NEG_INFINITY,
+            cast_at: f64::NEG_INFINITY,
         };
         info!("join id={id} name={name:?} guild={guild:?} level={level} from={from}");
         self.joins += 1;
@@ -625,7 +670,8 @@ impl World {
             ClientMsg::Gather { item } => self.on_gather(now, id, item),
             ClientMsg::Hello { .. } => debug!("drop id={id} reason=\"second hello\""),
             // kept on disk by the connection, not the world
-            ClientMsg::Save { .. } | ClientMsg::Loot { .. } | ClientMsg::Sold { .. } | ClientMsg::Other => {}
+            ClientMsg::Cast { target, spell } => self.on_cast(now, id, target, &spell),
+            ClientMsg::Save { .. } | ClientMsg::Loot { .. } | ClientMsg::Sold { .. } | ClientMsg::Bought { .. } | ClientMsg::Other => {}
         }
     }
 
@@ -700,12 +746,34 @@ impl World {
         self.broadcast(&msg, 0);
     }
 
+    /// A friendly spell on another player near enough: sent on to them, whose
+    /// game heals or strengthens them. One a second at most.
+    fn on_cast(&mut self, now: f64, id: u32, target: u32, spell: &str) {
+        if !matches!(spell, "heal" | "regen" | "might") || target == id {
+            debug!("drop cast id={id} reason=\"bad spell or self\"");
+            return;
+        }
+        let Some((x, y, name, at, dead)) = self.players.get(&id).map(|p| (p.x, p.y, p.name.clone(), p.cast_at, p.dead)) else {
+            return;
+        };
+        let near = self.players.get(&target).is_some_and(|t| t.placed && !t.dead && dist(x, y, t.x, t.y) <= CAST_RANGE);
+        if dead || now - at < 1.0 || !near {
+            debug!("drop cast id={id} target={target} reason=\"too fast, too far or dead\"");
+            return;
+        }
+        if let Some(p) = self.players.get_mut(&id) {
+            p.cast_at = now;
+        }
+        self.send(target, &json!({"t": "buff", "from": id, "name": name, "spell": spell}));
+    }
+
     fn on_hit(&mut self, now: f64, id: u32, mob: u32, dmg: f64, crit: bool, spell: bool) {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
-        // a critical heavy blow with the Sword of a Thousand Truths: 2 · (1.5 · 1.6 · weapon + 6)
-        let max = 5.0 * (12.0 + 4.0 * p.level as f64) + 12.0;
+        // a critical heavy blow with the best weapon, all Stärke of gear and
+        // Bärenkraft: 2 · (1.6 · (1.6 · weapon + 15) + 6)
+        let max = 5.5 * (12.0 + 4.0 * p.level as f64) + 70.0;
         let dmg = dmg.round();
         let why = if !p.placed || p.dead {
             "not placed or dead"
@@ -737,6 +805,9 @@ impl World {
         if m.tag == 0 {
             m.tag = id;
         }
+        if !m.hitters.contains(&id) {
+            m.hitters.push(id);
+        }
         if m.state == State::Idle {
             m.state = State::Fight;
             m.target = id;
@@ -750,11 +821,14 @@ impl World {
         m.state = State::Dead;
         (m.dead_for, m.target, m.speed) = (0.0, 0, 0.0);
         let (tag, kind, level) = (m.tag, m.kind.clone(), m.level);
+        // the tagger, and everyone else who fought it (if still here)
+        let with: Vec<u32> = m.hitters.iter().copied().filter(|h| *h != tag).collect();
+        let with: Vec<u32> = with.into_iter().filter(|h| self.players.contains_key(h)).collect();
         let killer = self.players.get(&tag).map_or("?", |p| p.name.as_str());
-        info!("kill id={tag} name={killer:?} killed={kind} level={level} mob={mob}");
+        info!("kill id={tag} name={killer:?} killed={kind} level={level} mob={mob} with={with:?}");
         self.kills += 1;
         self.broadcast(&hit, 0);
-        self.broadcast(&json!({"t": "kill", "mob": mob, "by": tag}), 0);
+        self.broadcast(&json!({"t": "kill", "mob": mob, "by": tag, "with": with}), 0);
     }
 
     fn on_gather(&mut self, now: f64, id: u32, item: u32) {
@@ -778,17 +852,23 @@ impl World {
         let dt = (now - self.last_tick).clamp(0.0, 1.0);
         self.last_tick = now;
         self.move_beasts(dt);
-        let back: Vec<u32> = self
+        let rng = &mut self.rng;
+        let back: Vec<Value> = self
             .items
             .iter_mut()
             .filter(|i| i.back_at.is_some_and(|t| now >= t))
             .map(|i| {
                 i.back_at = None;
-                i.id
+                // a herb grows again somewhere else in its patch
+                if !i.spots.is_empty() {
+                    let k = ((rng.next() * i.spots.len() as f64) as usize).min(i.spots.len() - 1);
+                    [i.x, i.y] = i.spots[k];
+                }
+                json!({"t": "item", "id": i.id, "away": false, "x": r2(i.x), "y": r2(i.y)})
             })
             .collect();
-        for id in back {
-            self.broadcast(&json!({"t": "item", "id": id, "away": false}), 0);
+        for msg in back {
+            self.broadcast(&msg, 0);
         }
         self.send_players();
         self.send_mobs(now);
@@ -942,12 +1022,22 @@ mod tests {
                 n: 1,
                 levels: None,
             }],
-            items: vec![ItemSpot {
-                id: 7,
-                what: "sheaf".into(),
-                x: 0.0,
-                y: 0.0,
-            }],
+            items: vec![
+                ItemSpot {
+                    id: 7,
+                    what: "sheaf".into(),
+                    x: 0.0,
+                    y: 0.0,
+                    spots: vec![],
+                },
+                ItemSpot {
+                    id: 8,
+                    what: "kraut".into(),
+                    x: 2.0,
+                    y: 0.0,
+                    spots: vec![[3.0, 0.0], [4.0, 0.0]],
+                },
+            ],
         };
         let mut w = World::new(spawns, 50, "hi".into(), 42);
         let m = &mut w.mobs[0];
@@ -1158,6 +1248,49 @@ mod tests {
     }
 
     #[test]
+    fn everybody_who_fought_shares_the_kill() {
+        let mut w = world();
+        let (a, mut ra) = join(&mut w, 20, 102.0, 100.0);
+        let (b, _rb) = join(&mut w, 20, 98.0, 100.0);
+        let (c, _rc) = join(&mut w, 20, 99.0, 100.0);
+        w.on_hit(1.0, a, 1, 5.0, false, false);
+        w.on_hit(1.0, b, 1, 5.0, false, false);
+        w.on_hit(1.0, c, 1, 400.0, true, false);
+        let kills = got(&mut ra, "kill");
+        assert_eq!(kills[0]["by"], a, "the first hitter still tags it");
+        assert_eq!(kills[0]["with"], json!([b, c]));
+    }
+
+    #[test]
+    fn friendly_spells_reach_near_players_only() {
+        let mut w = world();
+        let (a, _ra) = join(&mut w, 5, 100.0, 100.0);
+        let (b, mut rb) = join(&mut w, 5, 130.0, 100.0);
+        let (c, mut rc) = join(&mut w, 5, 300.0, 100.0);
+        w.on_cast(1.0, a, b, "regen");
+        let buffs = got(&mut rb, "buff");
+        assert_eq!((buffs[0]["spell"].as_str(), buffs[0]["from"].as_u64()), (Some("regen"), Some(a as u64)));
+        w.on_cast(1.5, a, b, "heal");
+        assert!(got(&mut rb, "buff").is_empty(), "one a second");
+        w.on_cast(3.0, a, c, "heal");
+        assert!(got(&mut rc, "buff").is_empty(), "too far");
+        w.on_cast(4.0, a, b, "bolt");
+        assert!(got(&mut rb, "buff").is_empty(), "only friendly spells");
+    }
+
+    #[test]
+    fn a_herb_grows_again_elsewhere_in_its_patch() {
+        let mut w = world();
+        let (a, mut rx) = join(&mut w, 1, 2.0, 0.0);
+        w.on_gather(1.0, a, 8);
+        run(&mut w, 1.0, 31.5);
+        let back = got(&mut rx, "item").into_iter().find(|m| m["id"] == 8 && m["away"] == false).unwrap();
+        let x = back["x"].as_f64().unwrap();
+        assert!(x == 3.0 || x == 4.0, "at one of its spots, not {x}");
+        assert_eq!(w.items[1].x, x);
+    }
+
+    #[test]
     fn hits_are_checked() {
         let mut w = world();
         let (a, _rx) = join(&mut w, 1, 109.0, 100.0);
@@ -1165,7 +1298,7 @@ mod tests {
         w.on_hit(1.0, a, 1, 5.0, false, false); // 9 m away
         assert_eq!(w.mobs[0].hp, full);
         w.on_move(1.0, a, [105.0, 100.0, 0.0, 0.0, 0.0], false, 0);
-        w.on_hit(1.0, a, 1, 5.0 * 16.0 + 13.0, false, false); // too strong for level 1
+        w.on_hit(1.0, a, 1, 5.5 * 16.0 + 71.0, false, false); // too strong for level 1
         assert_eq!(w.mobs[0].hp, full);
         w.on_hit(1.0, a, 1, 5.0, false, false);
         assert_eq!(w.mobs[0].hp, full - 5);

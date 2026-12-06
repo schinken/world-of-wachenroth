@@ -20,6 +20,7 @@ import * as village from './landmark-village.js';
 import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
+import * as SP from './spells.js';
 import * as net from './net.js';
 import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
@@ -177,12 +178,16 @@ const me = {
   hp: 105,
   maxHp: 105,
   rage: 0,
+  mana: 52,
+  maxMana: 52,
+  buffs: {}, // seconds left of each buff on the hero, by spell id
+  potionCd: 0,
+  cds: {}, // spell cooldowns by id
   target: null,
   auto: false,
   swing: 0,
   gcd: 0,
   strikeCd: 0,
-  boltCd: 0,
   bandageCd: 0,
   chase: false, // running to the target by himself
   stuck: 0, // seconds of running without getting closer
@@ -198,11 +203,38 @@ let log = Q.newLog();
 // what the hero carries, and their money in copper
 let bag = L.newBag();
 let copper = 0;
+// what the hero wears, by slot, and the spells they know
+let gear = {weapon: 'axt'};
+let spells = ['bolt'];
+// the tips: off for good, and those already shown
+let tips = {off: false, seen: []};
 scene.add(me.model.root);
 
-const maxHp = level => 80 + 25 * level;
-// The Sword of a Thousand Truths hits half as hard again.
-const weapon = () => [8 + 3 * me.level, 12 + 4 * me.level].map(v => Math.round(v * (log.done.includes('schwert') ? 1.5 : 1)));
+/** @return {!Object} What gear and buffs give together. */
+function stats() {
+  const s = L.gearStats(gear);
+  for (const id of Object.keys(me.buffs)) {
+    const sp = SP.spell(id);
+    s.str += sp.str || 0;
+    s.armor += sp.armor || 0;
+  }
+  return s;
+}
+const maxHp = level => 80 + 25 * level + 10 * stats().sta;
+const maxMana = level => 40 + 12 * level + 15 * stats().int;
+// The weapon's power and Stärke make the axe's blows; Intelligenz the spells.
+const weapon = () => {
+  const s = stats();
+  return [8 + 3 * me.level, 12 + 4 * me.level].map(v => Math.round(v * s.power + s.str));
+};
+const spellPower = () => [6 + 3 * me.level, 10 + 4 * me.level].map(v => Math.round(v * (1 + 0.04 * stats().int)));
+/** Health and mana as high as level and gear make them, no higher. */
+function fitPools() {
+  me.maxHp = maxHp(me.level);
+  me.maxMana = maxMana(me.level);
+  me.hp = Math.min(me.hp, me.maxHp);
+  me.mana = Math.min(me.mana, me.maxMana);
+}
 const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
 // ------------------------------------------------------------ villagers
@@ -246,6 +278,9 @@ const DENS = [
   {kind: 'wolf', x: 500, y: 1600, r: 120, n: 10, levels: [11, 14]},
   {kind: 'wolf', x: 220, y: 1080, r: 90, n: 8, levels: [14, 17]},
   {kind: 'boar', x: 2300, y: 1560, r: 100, n: 10, levels: [16, 19]},
+  // deep in the Steigerwald up north: a pack too strong to face alone
+  {kind: 'alpha', x: 1207, y: 70, r: 22, n: 4, levels: [12, 13]},
+  {kind: 'fuerst', x: 1207, y: 62, r: 3, n: 1, levels: [15, 15]},
 ];
 
 /**
@@ -263,6 +298,10 @@ function beastName(kind) {
       return 'Madenwurm';
     case 'buck':
       return 'Rehbock';
+    case 'alpha':
+      return 'Leitwolf';
+    case 'fuerst':
+      return 'Der Graue Fürst';
     default:
       return 'Wildschwein';
   }
@@ -275,21 +314,25 @@ function beastName(kind) {
  * @return {!Object}
  */
 function beastStats(kind, level) {
-  const elite = kind === 'keiler';
+  const elite = kind === 'keiler' || kind === 'alpha' || kind === 'fuerst';
   const maggot = kind === 'maggot';
+  const wolfish = kind === 'wolf' || kind === 'alpha' || kind === 'fuerst';
   // a maggot is soft and slow; ten share a small garden, so they see only
   // what stands right in front of them and stay close to home
   const soft = maggot ? 0.6 : 1;
+  // health and bite against a boar's (server/src/world.rs stats() alike)
+  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [14, 2.2] : [soft, soft];
   return {
     name: beastName(kind),
-    maxHp: Math.round((40 + 22 * level) * (elite ? 3.5 : soft)),
-    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * (elite ? 1.3 : soft))),
-    aggro: kind === 'wolf' ? 13 : elite ? 16 : maggot ? 3 : 9,
-    run: kind === 'wolf' ? 7.2 : maggot ? 3.5 : 6.4,
-    roam: maggot ? 3 : 14,
-    respawn: elite ? 60 : 25,
-    size: elite ? 1.6 : 0.8,
+    maxHp: Math.round((40 + 22 * level) * hp),
+    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * bite)),
+    aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' ? 16 : wolfish ? 13 : maggot ? 3 : 9,
+    run: wolfish ? (elite ? 7.6 : 7.2) : maggot ? 3.5 : 6.4,
+    roam: maggot ? 3 : kind === 'fuerst' ? 4 : 14,
+    respawn: kind === 'fuerst' ? 300 : kind === 'alpha' ? 90 : elite ? 60 : 25,
+    size: kind === 'fuerst' ? 2.2 : elite ? 1.6 : 0.8,
     elite,
+    boss: kind === 'fuerst',
   };
 }
 
@@ -317,7 +360,7 @@ function inDen(den) {
  */
 function spawn(m) {
   const [x, y] = inDen(m.den);
-  const levels = m.den.levels || (m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : [6, 6]);
+  const levels = m.den.levels || (m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : m.kind === 'alpha' ? [12, 13] : m.kind === 'fuerst' ? [15, 15] : [6, 6]);
   m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
@@ -347,12 +390,25 @@ function makeBuck() {
 }
 
 /**
+ * A wolf of the pack in the north: a head bigger, the Fürst much bigger.
+ * @param {string} kind
+ * @return {!Object}
+ */
+function makePackWolf(kind) {
+  const model = makeWolf();
+  const k = kind === 'fuerst' ? 2.2 : 1.5;
+  model.root.scale.setScalar(k);
+  model.height *= k;
+  return model;
+}
+
+/**
  * A new beast in the scene, with its name plate, not yet placed.
  * @param {string} kind
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
+  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
@@ -381,6 +437,15 @@ const ITEM_DENS = [
   {what: 'keg', x: 1860, y: 1313, r: 30, n: 8},
   // the sword in the stone, among the wolves
   {what: 'sword', x: 1600, y: 150, r: 0, n: 1},
+  // herbs for the inn's potions, here and there; each grows again elsewhere
+  {what: 'kraut', x: 1250, y: 1330, r: 140, n: 6, roam: true},
+  {what: 'kraut', x: 760, y: 560, r: 80, n: 4, roam: true},
+  {what: 'kraut', x: 2100, y: 1000, r: 110, n: 5, roam: true},
+  {what: 'kraut', x: 650, y: 417, r: 50, n: 3, roam: true},
+  {what: 'pilz', x: 783, y: 760, r: 25, n: 4, roam: true},
+  {what: 'pilz', x: 1750, y: 228, r: 60, n: 5, roam: true},
+  {what: 'pilz', x: 2011, y: 1061, r: 70, n: 5, roam: true},
+  {what: 'pilz', x: 1636, y: 114, r: 40, n: 3, roam: true},
   // beech logs for La Vite's oven, in the wood west of the Edeka
   {what: 'scheit', x: 783, y: 760, r: 20, n: 9},
   // Michi's hens, run off round his yard
@@ -486,6 +551,43 @@ function hen() {
 }
 
 /**
+ * A tuft of a flowering herb: green stalks with yellow blossoms.
+ * @param {string} bloom
+ * @param {number} h
+ * @return {!THREE.Group}
+ */
+function herb(bloom, h) {
+  const g = new THREE.Group();
+  const leaf = new THREE.MeshLambertMaterial({color: '#4a8a2a', flatShading: true});
+  const flower = new THREE.MeshLambertMaterial({color: bloom, emissive: '#3a2a00', flatShading: true});
+  for (let i = 0; i < 5; i++) {
+    const a = i * 1.3;
+    const stalk = new THREE.Mesh(new THREE.ConeGeometry(0.03, h, 3), leaf);
+    stalk.position.set(Math.cos(a) * 0.1, h / 2, Math.sin(a) * 0.1);
+    stalk.rotation.set(Math.sin(a) * 0.3, 0, Math.cos(a) * 0.3);
+    const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 0), flower);
+    b.position.set(Math.cos(a) * 0.1 + Math.cos(a) * 0.3 * h * 0.3, h, Math.sin(a) * 0.1 + Math.sin(a) * 0.3 * h * 0.3);
+    g.add(stalk, b);
+  }
+  return g;
+}
+
+/**
+ * A fat brown mushroom on a white stem.
+ * @return {!THREE.Group}
+ */
+function mushroom() {
+  const g = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.22, 6), new THREE.MeshLambertMaterial({color: '#f0e8d0'}));
+  stem.position.y = 0.11;
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({color: '#8a5a2a', flatShading: true}));
+  cap.position.y = 0.2;
+  cap.scale.y = 0.75;
+  g.add(stem, cap);
+  return g;
+}
+
+/**
  * The model of a thing to gather.
  * @param {string} what
  * @return {!THREE.Group}
@@ -504,6 +606,10 @@ function itemModel(what) {
       return hen();
     case 'fass':
       return keg();
+    case 'kraut':
+      return herb('#e8c020', 0.35);
+    case 'pilz':
+      return mushroom();
     default:
       return sheaf();
   }
@@ -528,6 +634,9 @@ function itemName(what) {
       return 'Ausgebüxtes Huhn';
     case 'fass':
       return 'Kerwafass';
+    case 'kraut':
+    case 'pilz':
+      return L.ITEMS[what].name;
     default:
       return 'Weizengarbe';
   }
@@ -662,11 +771,16 @@ for (const den of ITEM_DENS) {
     } else {
       [x, y] = inDen(den);
     }
-    items.push(makeItem(den.what, x, y));
+    const it = makeItem(den.what, x, y);
+    it.den = den;
+    items.push(it);
   }
 }
 const ownItems = [...items];
-const wanted = what => Object.keys(log.active).some(id => Q.quest(id).goal.what === what && !Q.isReady(log, Q.quest(id)));
+// How near a herb shows on the minimap.
+const HERB_SEEN = 90;
+const wanted = what =>
+  L.ITEMS[what]?.kind === 'herb' || Object.keys(log.active).some(id => Q.quest(id).goal.what === what && !Q.isReady(log, Q.quest(id)));
 
 // ----------------------------------------------------------------- camera
 
@@ -764,7 +878,25 @@ addEventListener('keydown', e => {
       bandage();
       break;
     case 'bolt':
-      bolt();
+    case 'heal':
+    case 'flame':
+    case 'regen':
+    case 'might':
+    case 'stone':
+    case 'chain':
+      castSpell(binds.action(code));
+      break;
+    case 'healPotion':
+      drink('heiltrank');
+      break;
+    case 'manaPotion':
+      drink('manatrank');
+      break;
+    case 'character':
+      character();
+      break;
+    case 'spellbook':
+      spellbook();
       break;
     case 'target':
       e.preventDefault();
@@ -780,7 +912,7 @@ addEventListener('keydown', e => {
       questLog();
       break;
     case 'bag':
-      hud.bag(bag, copper);
+      hud.bag(bag, copper, false, useSlot);
       break;
     case 'who':
       hud.who(net.online() ? [me, ...net.players.values()].map(p => ({name: p.name, level: p.level, guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild})) : null);
@@ -813,7 +945,15 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(binds.codeOf(e)));
 // a click on the action bar does what its key does
-[attack, heavyBlow, bandage, bolt].forEach((act, i) => (document.getElementById('bar').children[i].onclick = () => running && act()));
+for (const el of document.getElementById('bar').children) {
+  el.onclick = () => {
+    const code = binds.code(el.dataset.action);
+    if (running && code) {
+      dispatchEvent(new KeyboardEvent('keydown', {code}));
+      dispatchEvent(new KeyboardEvent('keyup', {code}));
+    }
+  };
+}
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
 addEventListener('blur', () => keys.clear());
@@ -860,7 +1000,7 @@ const ray = new THREE.Raycaster();
  */
 function click(x, y, right) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  const roots = [...npcs, ...mobs.filter(m => !m.dead || m.loot), ...items.filter(i => !i.away && wanted(i.what))].map(o =>
+  const roots = [...npcs, ...net.players.values(), ...mobs.filter(m => !m.dead || m.loot), ...items.filter(i => !i.away && wanted(i.what))].map(o =>
     o.model.root || o.model
   );
   const hit = ray.intersectObjects(roots, true)[0];
@@ -877,6 +1017,10 @@ function click(x, y, right) {
   }
   if (owner.what) {
     gather(owner);
+    return;
+  }
+  if (owner.player) {
+    select(owner);
     return;
   }
   if (owner.dead) {
@@ -942,6 +1086,8 @@ function targetNearest() {
 const reach = m => 3.6 + m.size;
 const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
+// The pack in the north sounds like the wolves they are.
+const voiceOf = kind => (kind === 'alpha' || kind === 'fuerst' ? 'wolf' : kind);
 
 /**
  * Starts the fight with the target: the hero runs up to it by himself and
@@ -992,48 +1138,185 @@ function heavyBlow() {
 }
 
 /**
- * Blitzschlag: lightning from afar, after standing still for a moment.
+ * Casts a spell the hero knows: checks mana, cooldown, target and range,
+ * then casts it, at once or after its cast time.
+ * @param {string} id
  */
-function bolt() {
-  if (!me.target || me.target.poi || me.target.dead) {
-    targetNearest();
-  }
-  const t = me.target;
-  if (me.dead || !t || t.poi || t.dead) {
-    hud.warn('Kein Ziel', true);
+function castSpell(id) {
+  const sp = SP.spell(id);
+  if (!spells.includes(id)) {
+    hud.warn('Diesen Zauber kennst du noch nicht', true);
     return;
   }
-  if (me.gcd > 0 || me.boltCd > 0 || me.cast) {
+  if (me.dead || me.gcd > 0 || (me.cds[id] || 0) > 0 || me.cast) {
     hud.warn('Noch nicht bereit', true);
     return;
   }
-  if (distTo(t) > BOLT_RANGE) {
-    hud.warn('Zu weit entfernt', true);
+  if (me.mana < sp.mana) {
+    hud.warn('Nicht genug Mana', true);
     return;
+  }
+  let t = null;
+  if (sp.friendly) {
+    // another player in the target and near enough, else the hero
+    t = me.target && me.target.player && !me.target.dead && distTo(me.target) <= sp.range ? me.target : null;
+    if (me.target && me.target.player && !t) {
+      hud.warn('Zu weit entfernt', true);
+      return;
+    }
+  } else if (sp.range) {
+    if (!me.target || me.target.poi || me.target.dead) {
+      targetNearest();
+    }
+    t = me.target;
+    if (!t || t.poi || t.dead) {
+      hud.warn('Kein Ziel', true);
+      return;
+    }
+    if (distTo(t) > sp.range) {
+      hud.warn('Zu weit entfernt', true);
+      return;
+    }
+    me.face = Math.atan2(t.x - me.x, t.y - me.y);
   }
   dismount();
   me.chase = false;
-  me.face = Math.atan2(t.x - me.x, t.y - me.y);
-  me.cast = {bolt: t, t: 0, total: 1.5, label: 'Blitzschlag'};
+  if (sp.cast) {
+    me.cast = {spell: id, at: t, t: 0, total: sp.cast, label: sp.name};
+    return;
+  }
+  release(id, t);
 }
 
 /**
- * The lightning strikes at the end of its cast.
- * @param {!Object} t
+ * A spell takes effect: mana and cooldown are spent now.
+ * @param {string} id
+ * @param {?Object} t Its target, for those that need one.
  */
-function strikeBolt(t) {
-  if (t.dead || distTo(t) > BOLT_RANGE + 5) {
+function release(id, t) {
+  const sp = SP.spell(id);
+  if (t && (t.dead || distTo(t) > sp.range + 5 || (t.player && !net.players.has(t.id)))) {
     hud.warn('Ziel verloren', true);
     return;
   }
+  if (me.mana < sp.mana) {
+    hud.warn('Nicht genug Mana', true);
+    return;
+  }
+  me.mana -= sp.mana;
   me.gcd = 1.5;
-  me.boltCd = 6;
-  // the beast comes running: meet it with the axe
+  me.cds[id] = sp.cd;
+  tip('mana');
+  if (sp.friendly && t) {
+    // the other player's game heals or strengthens them; the server carries it
+    net.send({t: 'cast', target: t.id, spell: id});
+    sfx.play('bandage');
+    hud.log(`${sp.name} auf ${t.name}.`, 'combat');
+    return;
+  }
+  switch (id) {
+    case 'heal':
+    case 'regen':
+    case 'might':
+    case 'stone':
+      takeSpell(id);
+      break;
+    case 'chain':
+      chainLightning(sp, t);
+      break;
+    default:
+      // Blitzschlag and Flammenschock: one blow from afar
+      zap(sp, t);
+  }
+}
+
+/**
+ * Lightning or fire on one beast; it comes running, so meet it with the axe.
+ * @param {!Object} sp
+ * @param {!Object} t
+ */
+function zap(sp, t) {
   me.auto = me.target === t;
   flashT = 0.25;
   flashAt = t;
+  flash.material.color.set(sp.id === 'flame' ? '#ff9a3a' : '#cfeaff');
   sfx.play('bolt', t.x, t.y);
-  hurt(t, Math.round(roll(weapon()) * 1.2 + 4), true, true);
+  hurt(t, Math.round(roll(spellPower()) * sp.hit + 4), true, true);
+}
+
+/**
+ * Kettenblitz: the target, then up to `jumps` beasts near it, each a little
+ * weaker.
+ * @param {!Object} sp
+ * @param {!Object} t
+ */
+function chainLightning(sp, t) {
+  zap(sp, t);
+  const near = mobs
+    .filter(m => m !== t && !m.dead && Math.hypot(m.x - t.x, m.y - t.y) < 10)
+    .sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y));
+  near.slice(0, sp.jumps).forEach((m, k) => {
+    setTimeout(() => !m.dead && hurt(m, Math.round(roll(spellPower()) * sp.hit * (0.7 - 0.15 * k) + 2), true, true), 200 * (k + 1));
+  });
+}
+
+/**
+ * A friendly spell lands on the hero, theirs or another player's: a heal at
+ * once, or a buff for a while.
+ * @param {string} id
+ * @param {string=} from Who cast it, if not the hero.
+ */
+function takeSpell(id, from = '') {
+  const sp = SP.spell(id);
+  if (!sp || me.dead) {
+    return;
+  }
+  if (sp.heal) {
+    const h = Math.round(me.maxHp * sp.heal);
+    me.hp = Math.min(me.maxHp, me.hp + h);
+    const at = screenAt(me.x, me.y, 2.4);
+    if (at) {
+      hud.float(at[0], at[1], `+${h}`, 'heal');
+    }
+  }
+  if (sp.buff) {
+    me.buffs[id] = sp.buff;
+    fitPools();
+  }
+  sfx.play(sp.armor ? 'crit' : 'bandage');
+  if (from) {
+    hud.log(`${from} wirkt ${sp.name} auf dich.`, 'combat');
+  }
+}
+
+/** Blitzschlag: lightning from afar, after standing still for a moment. */
+const bolt = () => castSpell('bolt');
+
+/**
+ * Drinks the first potion of a kind in the bag.
+ * @param {string} id 'heiltrank' or 'manatrank'
+ */
+function drink(id) {
+  if (me.dead || me.potionCd > 0) {
+    hud.warn('Noch nicht bereit', true);
+    return;
+  }
+  if (!L.take(bag, id)) {
+    hud.warn(`Du hast keinen ${L.ITEMS[id].name}`, true);
+    return;
+  }
+  const it = L.ITEMS[id];
+  me.potionCd = 60;
+  if (it.heal) {
+    me.hp = Math.min(me.maxHp, me.hp + me.maxHp * it.heal);
+  }
+  if (it.mana) {
+    me.mana = Math.min(me.maxMana, me.mana + me.maxMana * it.mana);
+  }
+  sfx.play('gathered');
+  hud.log(`Du trinkst einen ${it.name}.`, 'combat');
+  hud.bag(bag, copper, true, useSlot);
+  save();
 }
 
 // The lightning: three jagged strands from the hero's hand to what it
@@ -1136,10 +1419,10 @@ function hurt(m, dmg, special = false, spell = false) {
 function die(m) {
   m.dead = true;
   m.state = 'dead';
-  sfx.play(`${m.kind}-die`, m.x, m.y);
+  sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
   m.hp = 0;
   me.auto = false;
-  const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.elite ? 3 : 1));
+  const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.boss ? 8 : m.elite ? 3 : 1));
   hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
   for (const q of Q.credit(log, m.kind)) {
     progressed(q);
@@ -1147,12 +1430,10 @@ function die(m) {
   gainXp(gain);
   const l = L.roll(m.kind, m.level);
   m.loot = l.copper || l.items.length ? {name: m.name, ...l} : null;
-  if (m.loot && !lootTaught) {
-    lootTaught = true;
-    hud.log(`Beute! Rechtsklick auf ${m.name} oder ${binds.label(binds.code('interact'))}, um zu plündern.`, 'system');
+  if (m.loot) {
+    tip('loot');
   }
 }
-let lootTaught = false;
 
 /**
  * Tells how far a quest has come.
@@ -1184,9 +1465,16 @@ function gainXp(n) {
     me.xp -= Q.xpToLevel(me.level);
     me.level++;
     net.send({t: 'level', level: me.level});
-    me.maxHp = maxHp(me.level);
+    fitPools();
     me.hp = me.maxHp;
+    me.mana = me.maxMana;
     sfx.play('levelup');
+    if (me.level === 3) {
+      tip('spells');
+    }
+    if (me.level === 10) {
+      tip('group');
+    }
     hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
     if (inGuild()) {
       setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
@@ -1203,6 +1491,7 @@ function gainXp(n) {
  * @param {number=} dmg Rolled here offline, by the server online.
  */
 function hitMe(m, dmg = roll(m.hit)) {
+  dmg = Math.max(1, Math.round(dmg * (1 - L.armorCut(stats().armor, m.level))));
   me.hp -= dmg;
   me.rage = Math.min(100, me.rage + 5);
   me.calm = 0;
@@ -1218,7 +1507,7 @@ function hitMe(m, dmg = roll(m.hit)) {
     me.auto = me.target === m;
   }
   strike(m.model);
-  sfx.play(`${m.kind}-bite`, m.x, m.y);
+  sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);
   sfx.play('hurt');
   const at = screenAt(me.x, me.y, 2.6);
   if (at) {
@@ -1266,7 +1555,8 @@ function talk(npc) {
   talking = npc;
   const o = Q.offers(log, npc.id);
   // a trader also offers to deal, whatever else they say
-  const dialog = d => hud.dialog(npc.vendor ? {...d, buttons: [...d.buttons, {label: 'Handeln', act: () => trade(npc)}]} : d);
+  const extra = [...(npc.vendor ? [{label: 'Handeln', act: () => trade(npc)}] : []), ...(npc.brewer ? [{label: 'Tränke brauen', act: () => brewing(npc)}] : [])];
+  const dialog = d => hud.dialog({...d, buttons: [...d.buttons, ...extra]});
   if (o.ready.length) {
     const q = o.ready[0];
     dialog({
@@ -1339,6 +1629,7 @@ function takeLoot(m, i) {
     net.send({t: 'loot', copper: 0, items: [l.items[i]]});
     hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
     sfx.play('gathered');
+    tip(L.kindOf(l.items[i]) === 'gear' ? 'gear' : 'bag');
     l.items.splice(i, 1);
   }
   if (!l.copper && !l.items.length) {
@@ -1348,7 +1639,7 @@ function takeLoot(m, i) {
   } else if (looting === m) {
     plunder(m);
   }
-  hud.bag(bag, copper, true);
+  hud.bag(bag, copper, true, useSlot);
   save();
 }
 
@@ -1369,10 +1660,28 @@ function trade(npc) {
     }
     return paid;
   };
+  const stock = L.SHOPS[npc.id] || [];
   const redraw = () => {
-    hud.vendor({name: npc.name, bag, copper}, sellSlot, sellJunk);
-    hud.bag(bag, copper, true);
+    hud.vendor({name: npc.name, bag, copper, stock, level: me.level}, sellSlot, sellJunk, buy);
+    hud.bag(bag, copper, true, useSlot);
     save();
+  };
+  const buy = id => {
+    const price = L.buyPrice(id);
+    if (copper < price) {
+      hud.warn('Nicht genug Geld', true);
+      return;
+    }
+    if (!L.stow(bag, id)) {
+      hud.warn('Dein Rucksack ist voll', true);
+      return;
+    }
+    copper -= price;
+    net.send({t: 'bought', copper: price, items: 1});
+    sfx.play('clink');
+    hud.log(`Gekauft: [${L.ITEMS[id].name}] für ${L.moneyText(price)}.`, 'xp');
+    tip(L.kindOf(id) === 'scroll' ? 'scroll' : L.kindOf(id) === 'gear' ? 'gear' : 'bag');
+    redraw();
   };
   const sellSlot = slot => {
     if (sold(slot)) {
@@ -1395,6 +1704,198 @@ function trade(npc) {
   redraw();
 }
 let trading = null;
+
+/**
+ * The inn brews potions from herbs, for a small fee.
+ * @param {!Object} npc
+ */
+function brewing(npc) {
+  hud.dialog(null);
+  trading = npc;
+  const redraw = () =>
+    hud.brew({name: npc.name, copper, recipes: L.RECIPES.map(r => ({...r, have: r.needs.map(([id, n]) => [id, n, L.count(bag, id)])}))}, make);
+  const make = i => {
+    const r = L.RECIPES[i];
+    if (copper < r.fee) {
+      hud.warn('Nicht genug Geld', true);
+      return;
+    }
+    if (!L.brew(bag, r)) {
+      hud.warn(r.needs.every(([id, n]) => L.count(bag, id) >= n) ? 'Dein Rucksack ist voll' : 'Dir fehlen Kräuter', true);
+      return;
+    }
+    copper -= r.fee;
+    net.send({t: 'bought', copper: r.fee, items: 0});
+    sfx.play('gathered');
+    hud.log(`${npc.name} braut dir einen [${L.ITEMS[r.make].name}].`, 'xp');
+    hud.bag(bag, copper, true, useSlot);
+    redraw();
+    save();
+  };
+  redraw();
+}
+
+/**
+ * Puts something into the bag, or says it does not fit.
+ * @param {string} id
+ * @return {boolean}
+ */
+function give(id) {
+  if (!L.stow(bag, id)) {
+    hud.warn('Dein Rucksack ist voll', true);
+    hud.log(`Kein Platz für [${L.ITEMS[id].name}]. Mach Platz im Rucksack!`, 'system');
+    return false;
+  }
+  hud.log(`Du erhältst [${L.ITEMS[id].name}].`, 'xp');
+  hud.bag(bag, copper, true, useSlot);
+  return true;
+}
+
+/**
+ * A click on something in the bag: gear is put on, a potion drunk, a scroll
+ * read.
+ * @param {number} i
+ */
+function useSlot(i) {
+  const s = bag[i];
+  if (!s || me.dead) {
+    return;
+  }
+  switch (L.kindOf(s[0])) {
+    case 'gear': {
+      const why = L.equip(bag, gear, i, me.level);
+      if (why) {
+        hud.warn(why, true);
+        return;
+      }
+      sfx.play('open');
+      fitPools();
+      hud.log(`Angelegt: [${L.ITEMS[s[0]].name}].`, 'system');
+      break;
+    }
+    case 'potion':
+      drink(s[0]);
+      return;
+    case 'scroll':
+      if (!learn(i)) {
+        return;
+      }
+      break;
+    default:
+      hud.warn('Das kauft dir ein Händler ab', true);
+      return;
+  }
+  hud.bag(bag, copper, true, useSlot);
+  character(true);
+  save();
+}
+
+/**
+ * Reads a scroll: its spell is the hero's from now on.
+ * @param {number} i Bag slot.
+ * @return {boolean} Whether it was learnt.
+ */
+function learn(i) {
+  const it = L.ITEMS[bag[i][0]];
+  const sp = SP.spell(it.spell);
+  if (spells.includes(sp.id)) {
+    hud.warn('Diesen Zauber kennst du schon', true);
+    return false;
+  }
+  if (me.level < it.lvl) {
+    hud.warn(`Erst ab Stufe ${it.lvl}`, true);
+    return false;
+  }
+  L.take(bag, bag[i][0]);
+  spells = SP.spellsFrom([...spells, sp.id]);
+  sfx.play('quest-done');
+  hud.banner(sp.name, `Neuer Zauber! Taste ${binds.label(binds.code(sp.action))}`);
+  hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
+  return true;
+}
+
+/**
+ * The character window: what is worn and what it makes of the hero.
+ * @param {boolean=} redraw Only if it is open.
+ */
+function character(redraw = false) {
+  const s = stats();
+  const dmg = weapon();
+  const magic = spellPower();
+  hud.character(
+    {
+      name: me.name,
+      level: me.level,
+      gear,
+      rows: [
+        ['Schaden', `${dmg[0]}–${dmg[1]}`],
+        ['Zauberschaden', `${magic[0]}–${magic[1]}`],
+        ['Gesundheit', `${me.maxHp}`],
+        ['Mana', `${me.maxMana}`],
+        ...L.STATS.map(([k, name]) => [name, `${s[k]}`]),
+        ['Schutz gegen Stufe ' + me.level, `${Math.round(100 * L.armorCut(s.armor, me.level))} %`],
+      ],
+    },
+    where => {
+      if (!L.unequip(bag, gear, where)) {
+        hud.warn('Dein Rucksack ist voll', true);
+        return;
+      }
+      fitPools();
+      hud.bag(bag, copper, true, useSlot);
+      character(true);
+      save();
+    },
+    redraw
+  );
+}
+
+/** The spellbook: every spell, known or where to learn it. */
+function spellbook() {
+  hud.spellbook(
+    SP.SPELLS.map(sp => ({...sp, known: spells.includes(sp.id), key: binds.label(binds.code(sp.action)), from: Object.values(L.ITEMS).find(it => it.spell === sp.id)})),
+    id => castSpell(id)
+  );
+}
+
+// What the tips say, the first time it matters.
+const TIPS = {
+  start:
+    'Willkommen! Wer ein gelbes ! über dem Kopf trägt, hat Arbeit für dich: Rechtsklick oder F. ' +
+    'W und S laufen, A und D drehen, Q und E seitwärts. Mit der rechten Maustaste lenkst du.',
+  loot: 'Glitzert ein besiegter Gegner, trägt er Beute. Rechtsklick auf ihn oder F, und nimm sie dir.',
+  bag: 'B öffnet deinen Rucksack. Graues Zeug kaufen dir Claudia im Edeka und der Grönert im Lagerhaus ab.',
+  gear: 'Ausrüstung! Klick sie im Rucksack (B) an, um sie anzulegen. C zeigt, was du trägst und wie stark du bist.',
+  herb: 'Kräuter und Pilze braut dir die Wirtin im Grünen Baum zu Heil- und Manatränken. Trinken: 9 und 0.',
+  mana: 'Zauber kosten Mana, den blauen Balken. Es kommt von selbst zurück, schneller, wenn du nicht kämpfst.',
+  spells: 'Zul’mok, der Schamane im Hordenlager südwestlich vom Dorf, verkauft Schriftrollen mit neuen Zaubern. P öffnet dein Zauberbuch.',
+  scroll: 'Klick die Schriftrolle im Rucksack an, um den Zauber zu lernen. Heilen und Stärken geht auch auf andere Spieler: klick sie erst an.',
+  group:
+    'Im Norden, tief im Steigerwald, hausen Leitwölfe und der Graue Fürst. Allein schaffst du die kaum: geht zu mehreren. ' +
+    'Wer mitkämpft, bekommt Erfahrung und Beute.',
+};
+
+hud.onTipsBack(() => {
+  tips = {off: false, seen: []};
+  save();
+});
+
+/**
+ * Shows a tip once, unless the player turned them off.
+ * @param {string} id
+ */
+function tip(id) {
+  if (tips.off || tips.seen.includes(id)) {
+    return;
+  }
+  tips.seen.push(id);
+  hud.tip(TIPS[id], () => {
+    tips.off = true;
+    hud.log('Keine Tipps mehr. In den Einstellungen (Esc) kannst du sie wieder einschalten.', 'system');
+    save();
+  });
+  save();
+}
 
 /**
  * Takes a quest. A talk quest to the same person ends at once.
@@ -1423,7 +1924,8 @@ function handIn(npc, q) {
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
   gainXp(q.xp);
   if (q.sword) {
-    hud.banner('Schwert der tausend Wahrheiten', 'Dein Schaden steigt um 50 %!');
+    give('schwert');
+    hud.banner('Schwert der tausend Wahrheiten', 'Klick es im Rucksack an, um es anzulegen!');
   }
   if (q.guild) {
     joinGuild();
@@ -1483,6 +1985,10 @@ function gather(item) {
   if (!wanted(item.what) || item.away) {
     return;
   }
+  if (L.ITEMS[item.what] && !bag.includes(null) && !bag.some(s => s && s[0] === item.what && s[1] < L.STACK)) {
+    hud.warn('Dein Rucksack ist voll', true);
+    return;
+  }
   if (distTo(item) > (item.what === 'carp' ? 7 : 4)) {
     hud.warn('Zu weit entfernt', true);
     return;
@@ -1517,6 +2023,9 @@ function castLabel(what) {
   switch (what) {
     case 'carp':
       return 'Angeln';
+    case 'kraut':
+    case 'pilz':
+      return 'Pflücken';
     case 'sword':
       return 'Herausziehen';
     case 'henne':
@@ -1647,7 +2156,7 @@ function guildChat(dt) {
 }
 
 /** @return {!Object} The hero as the browser and the server keep it. */
-const hero = () => ({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper});
+const hero = () => ({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper, gear, spells, tips});
 
 /** Keeps the hero in the browser, and on the server while online. */
 function save() {
@@ -1772,8 +2281,15 @@ function moveHero(dt) {
     view.yaw -= 2.2 * dt;
   }
   const held = action => keys.has(binds.code(action));
+  // A and D turn, as in the old game; with the right mouse button down they step sideways
+  const steer = !!drag && drag.button === 2;
+  const turn = steer ? 0 : (held('turnLeft') ? 1 : 0) - (held('turnRight') ? 1 : 0);
+  if (turn) {
+    view.yaw += 2.6 * turn * dt;
+    me.face = view.yaw;
+  }
   const ahead = (held('forward') || keys.has('ArrowUp') || mouseRun ? 1 : 0) - (held('back') || keys.has('ArrowDown') ? 1 : 0);
-  const side = (held('right') ? 1 : 0) - (held('left') ? 1 : 0);
+  const side = (held('right') || (steer && held('turnRight')) ? 1 : 0) - (held('left') || (steer && held('turnLeft')) ? 1 : 0);
   const fx = Math.sin(view.yaw);
   const fy = Math.cos(view.yaw);
   let dx = fx * ahead - fy * side;
@@ -1828,8 +2344,21 @@ function fightHero(dt) {
   me.swing -= dt;
   me.gcd -= dt;
   me.strikeCd -= dt;
-  me.boltCd -= dt;
   me.bandageCd -= dt;
+  me.potionCd -= dt;
+  for (const id of Object.keys(me.cds)) {
+    me.cds[id] -= dt;
+  }
+  for (const id of Object.keys(me.buffs)) {
+    const hot = SP.spell(id).hot;
+    if (hot && !me.dead) {
+      me.hp = Math.min(me.maxHp, me.hp + me.maxHp * hot * Math.min(dt, me.buffs[id]));
+    }
+    if ((me.buffs[id] -= dt) <= 0) {
+      delete me.buffs[id];
+      fitPools();
+    }
+  }
   me.calm += dt;
   if (me.dead) {
     return;
@@ -1843,6 +2372,8 @@ function fightHero(dt) {
     me.hp = Math.min(me.maxHp, me.hp + me.maxHp * 0.05 * dt);
     me.rage = Math.max(0, me.rage - 4 * dt);
   }
+  // mana comes back slowly, faster at rest
+  me.mana = Math.min(me.maxMana, me.mana + me.maxMana * (me.calm > 5 ? 0.04 : 0.012) * dt);
   const t = me.target;
   if (me.auto && t && !t.dead && me.swing <= 0 && distTo(t) <= reach(t)) {
     me.swing = 2.2;
@@ -1854,16 +2385,21 @@ function fightHero(dt) {
   if (me.cast) {
     me.cast.t += dt;
     if (me.cast.t >= me.cast.total) {
-      const {item: it, bolt: struck} = me.cast;
+      const {item: it, spell: sp, at} = me.cast;
       me.cast = null;
-      if (struck) {
-        strikeBolt(struck);
+      if (sp) {
+        release(sp, at);
       } else if (wanted(it.what) && !it.away && it.id) {
         // the server's: credit when it says yes
         net.send({t: 'gather', item: it.id});
       } else if (wanted(it.what) && !it.away) {
         it.away = 30;
         collect(it);
+        if (it.den?.roam) {
+          // it grows again somewhere else in its patch
+          [it.x, it.y] = inDen(it.den);
+          it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
+        }
       }
     }
   }
@@ -1875,6 +2411,11 @@ function fightHero(dt) {
  */
 function collect(it) {
   sfx.play('gathered');
+  if (L.ITEMS[it.what]?.kind === 'herb') {
+    give(it.what);
+    net.send({t: 'loot', copper: 0, items: [it.what]});
+    tip('herb');
+  }
   for (const q of Q.credit(log, it.what)) {
     progressed(q);
   }
@@ -1914,7 +2455,7 @@ function moveBeasts(dt) {
       }
       if (!me.dead && d < m.aggro && me.level <= m.level + 4) {
         m.state = 'fight';
-        sfx.play(`${m.kind}-aggro`, m.x, m.y);
+        sfx.play(`${voiceOf(m.kind)}-aggro`, m.x, m.y);
         hud.log(`${m.name} greift dich an!`, 'combat');
       }
     } else if (m.state === 'fight') {
@@ -2004,29 +2545,38 @@ function walk(m, x, y, speed, dt) {
  * @param {number} now
  */
 function drawHud(now) {
-  hud.frame('unit', {name: me.name, guild: inGuild() ? Q.GUILD.name : '', level: me.level, hp: me.hp, maxHp: me.maxHp, rage: me.rage, icon: '🪓'});
+  hud.frame('unit', {name: me.name, guild: inGuild() ? Q.GUILD.name : '', level: me.level, hp: me.hp, maxHp: me.maxHp, rage: me.rage, mana: me.mana, maxMana: me.maxMana, icon: '🪓'});
   const t = me.target;
   hud.frame(
     'target',
     t && {
       name: t.name,
-      level: t.poi ? '' : t.level,
-      hp: t.poi ? 100 : t.hp,
-      maxHp: t.poi ? 100 : t.maxHp,
-      hostile: !t.poi,
+      level: t.player ? t.level : t.poi ? '' : t.level,
+      hp: t.poi || t.player ? 100 : t.hp,
+      maxHp: t.poi || t.player ? 100 : t.maxHp,
+      hostile: !t.poi && !t.player,
       elite: t.elite,
-      icon: t.poi ? '🧑' : t.kind === 'wolf' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
+      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
   const hasTarget = t && !t.poi && !t.dead;
   const away = hasTarget ? distTo(t) : 0;
-  hud.actions([
-    {left: 0, total: 1, ok: hasTarget, active: me.auto, far: hasTarget && away > reach(t)},
-    {left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far: hasTarget && away > reach(t)},
-    {left: me.bandageCd, total: 40, ok: me.hp < me.maxHp},
-    {left: Math.max(me.gcd, me.boltCd), total: 6, ok: hasTarget, far: away > BOLT_RANGE},
-  ]);
+  const ready = id => {
+    const sp = SP.spell(id);
+    const t2 = sp.friendly ? (me.target && me.target.player ? me.target : me) : t;
+    const ok = spells.includes(id) && me.mana >= sp.mana && (!sp.range || sp.friendly || hasTarget);
+    return {left: Math.max(me.gcd, me.cds[id] || 0), total: sp.cd || 1.5, ok, far: !!sp.range && t2 !== me && !!t2 && distTo(t2) > sp.range, hidden: !spells.includes(id)};
+  };
+  hud.actions({
+    attack: {left: 0, total: 1, ok: hasTarget, active: me.auto, far: hasTarget && away > reach(t)},
+    heavy: {left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far: hasTarget && away > reach(t)},
+    bandage: {left: me.bandageCd, total: 40, ok: me.hp < me.maxHp},
+    ...Object.fromEntries(SP.SPELLS.map(sp => [sp.action, ready(sp.id)])),
+    healPotion: {left: me.potionCd, total: 60, ok: L.count(bag, 'heiltrank') > 0, count: L.count(bag, 'heiltrank')},
+    manaPotion: {left: me.potionCd, total: 60, ok: L.count(bag, 'manatrank') > 0, count: L.count(bag, 'manatrank')},
+  });
+  hud.buffs(Object.entries(me.buffs).map(([id, left]) => ({icon: SP.spell(id).icon, name: SP.spell(id).name, left})));
   hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
   for (const n of npcs) {
     const d = distTo(n);
@@ -2054,7 +2604,11 @@ function drawHud(now) {
     me.x,
     me.y,
     me.face,
-    [...items.filter(it => it.model.visible).map(it => ({x: it.x, y: it.y, mark: 'item'})), ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(log, n.id)})), ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'}))]
+    [
+      // quest things wherever they are; herbs only near enough, in their colour
+      ...items
+        .filter(it => it.model.visible && (L.ITEMS[it.what]?.kind !== 'herb' || distTo(it) < HERB_SEEN))
+        .map(it => ({x: it.x, y: it.y, mark: L.ITEMS[it.what]?.kind === 'herb' ? it.what : 'item'})), ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(log, n.id)})), ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'}))]
   );
 }
 
@@ -2315,6 +2869,9 @@ function clearServer() {
  */
 function onNet(msg) {
   switch (msg.t) {
+    case 'buff':
+      takeSpell(msg.spell, msg.name);
+      break;
     case 'welcome':
       welcome(msg);
       return;
@@ -2342,6 +2899,11 @@ function onNet(msg) {
       const it = items.find(i => i.id === msg.id);
       if (it) {
         it.away = msg.away ? Infinity : 0;
+        // a herb grows again where the server says
+        if (msg.x !== undefined) {
+          [it.x, it.y] = [msg.x, msg.y];
+          it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
+        }
       }
       return;
     }
@@ -2448,7 +3010,7 @@ function moved(m, x, y, face, speed, hp, state, tag) {
     m.model.fallen = 0;
   }
   if (state === 'fight' && m.state !== 'fight' && !dead) {
-    sfx.play(`${m.kind}-aggro`, x, y);
+    sfx.play(`${voiceOf(m.kind)}-aggro`, x, y);
   }
   Object.assign(m, {hp, state, tag, dead});
   if (!dead) {
@@ -2501,7 +3063,7 @@ function bite(msg) {
     hitMe(m, msg.dmg);
   } else {
     strike(m.model);
-    sfx.play(`${m.kind}-bite`, m.x, m.y);
+    sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);
   }
 }
 
@@ -2518,12 +3080,12 @@ function kill(msg) {
     m.deadFor = 0;
     m.model.fallen = 0;
   }
-  if (msg.by === net.id()) {
+  if (msg.by === net.id() || (msg.with || []).includes(net.id())) {
     die(m);
     return;
   }
   if (!m.dead) {
-    sfx.play(`${m.kind}-die`, m.x, m.y);
+    sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
   }
   Object.assign(m, {dead: true, state: 'dead', hp: 0});
   if (me.target === m) {
@@ -2562,10 +3124,21 @@ function start(fresh, kept = null) {
     log = s.log;
     bag = L.bagFrom(s.bag);
     copper = Number.isInteger(s.copper) && s.copper > 0 ? s.copper : 0;
+    // a hero from before gear came wears the old axe
+    gear = s.gear ? L.gearFrom(s.gear) : {weapon: 'axt'};
+    spells = SP.spellsFrom(s.spells);
+    tips = {off: !!s.tips?.off, seen: Array.isArray(s.tips?.seen) ? s.tips.seen.filter(id => id in TIPS) : []};
+    // the sword was a quest's reward before it was a thing to carry
+    if (log.done.includes('schwert') && gear.weapon !== 'schwert' && !L.count(bag, 'schwert')) {
+      gear.weapon = 'schwert';
+    }
   } else {
     log = Q.newLog();
     bag = L.newBag();
     copper = 0;
+    gear = {weapon: 'axt'};
+    spells = ['bolt'];
+    tips = {off: false, seen: []};
   }
   if (!s || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
     const flo = npcs.find(n => n.id === 'flo');
@@ -2573,7 +3146,9 @@ function start(fresh, kept = null) {
     me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
   }
   view.yaw = me.face;
-  me.maxHp = me.hp = maxHp(me.level);
+  fitPools();
+  me.hp = me.maxHp;
+  me.mana = me.maxMana;
   document.getElementById('title').hidden = true;
   document.getElementById('hud').hidden = false;
   running = true;
@@ -2586,6 +3161,7 @@ function start(fresh, kept = null) {
   if (!s) {
     hud.log(`Flo hat Arbeit für dich: Rechtsklick auf ihn oder ${binds.label(binds.code('interact'))} drücken.`, 'quest');
   }
+  setTimeout(() => tip('start'), 3000);
 }
 
 const saveGame = load();
@@ -2669,4 +3245,10 @@ window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, ge
   return bag;
 }, get copper() {
   return copper;
+}, set copper(v) {
+  copper = v;
+}, get gear() {
+  return gear;
+}, get spells() {
+  return spells;
 }, start, Q, gainXp, net, DENS, ITEM_DENS, inDen};

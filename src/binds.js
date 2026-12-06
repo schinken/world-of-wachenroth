@@ -8,29 +8,49 @@ const KEY = 'world-of-wachenroth-keys';
 export const ACTIONS = [
   ['forward', 'Vorwärts laufen', 'KeyW'],
   ['back', 'Rückwärts laufen', 'KeyS'],
-  ['left', 'Seitwärts nach links', 'KeyA'],
-  ['right', 'Seitwärts nach rechts', 'KeyD'],
+  ['turnLeft', 'Nach links drehen (mit rechter Maustaste: seitwärts)', 'KeyA'],
+  ['turnRight', 'Nach rechts drehen (mit rechter Maustaste: seitwärts)', 'KeyD'],
+  ['left', 'Seitwärts nach links', 'KeyQ'],
+  ['right', 'Seitwärts nach rechts', 'KeyE'],
   ['sprint', 'Sprinten (halten)', 'Shift'],
   ['jump', 'Springen', 'Space'],
   ['attack', 'Angriff', 'Digit1'],
   ['heavy', 'Wuchtschlag', 'Digit2'],
   ['bandage', 'Verband', 'Digit3'],
   ['bolt', 'Blitzschlag', 'Digit4'],
+  ['heal', 'Heilende Woge', 'Digit5'],
+  ['flame', 'Flammenschock', 'Digit6'],
+  ['stone', 'Steinhaut', 'Digit7'],
+  ['chain', 'Kettenblitz', 'Digit8'],
+  ['regen', 'Lebensquell', 'Minus'],
+  ['might', 'Bärenkraft', 'Equal'],
+  ['healPotion', 'Heiltrank trinken', 'Digit9'],
+  ['manaPotion', 'Manatrank trinken', 'Digit0'],
   ['target', 'Nächsten Gegner wählen', 'Tab'],
-  ['interact', 'Reden, sammeln, ein- und absteigen', 'KeyF'],
+  ['interact', 'Reden, sammeln, plündern, ein- und absteigen', 'KeyF'],
   ['map', 'Große Karte', 'KeyM'],
   ['quests', 'Questlog', 'KeyL'],
   ['bag', 'Rucksack', 'KeyB'],
-  ['guild', 'Gilde', 'KeyG'],
+  ['character', 'Charakter', 'KeyC'],
+  ['spellbook', 'Zauberbuch', 'KeyP'],
+  ['guild', 'Gilde', 'KeyJ'],
   ['who', 'Wer ist online', 'KeyO'],
 ];
 
 const DEFAULTS = Object.fromEntries(ACTIONS.map(([id, , code]) => [id, code]));
 const BOUND = {...DEFAULTS};
 try {
-  for (const [id, code] of Object.entries(JSON.parse(localStorage.getItem(KEY)) || {})) {
+  const stored = JSON.parse(localStorage.getItem(KEY)) || {};
+  for (const [id, code] of Object.entries(stored)) {
     if (id in BOUND && typeof code === 'string' && free(code)) {
       BOUND[id] = code;
+    }
+  }
+  // a key the player kept stays theirs: an action new since then, or one
+  // whose first key moved onto it, goes without a key
+  for (const id of Object.keys(BOUND)) {
+    if (!(id in stored) && Object.keys(stored).some(o => o !== id && stored[o] === BOUND[id])) {
+      BOUND[id] = '';
     }
   }
 } catch {
@@ -58,7 +78,7 @@ export const codeOf = e => e.code.replace(/^(Shift|Control|Alt|Meta)(Left|Right)
 export const code = action => BOUND[action];
 
 /** @return {string|undefined} The action of a key, if it has one. */
-export const action = code => Object.keys(BOUND).find(id => BOUND[id] === code);
+export const action = code => (code ? Object.keys(BOUND).find(id => BOUND[id] === code) : undefined);
 
 function save() {
   try {
@@ -101,4 +121,4 @@ const NAMES = {Space: 'Leertaste', Control: 'Strg', ArrowUp: '↑', ArrowDown: '
  * @param {string} code
  * @return {string}
  */
-export const label = code => NAMES[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ');
+export const label = code => (code ? NAMES[code] || code.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'Num ') : '–');

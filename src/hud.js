@@ -5,7 +5,7 @@
 
 import * as binds from './binds.js';
 import {DAY_MINUTES} from './daylight.js';
-import {ITEMS, coins} from './loot.js';
+import {ITEMS, SLOTS, STATS, buyPrice, coins} from './loot.js';
 import * as sfx from './sfx.js';
 import {ground, onGround, PX} from './world.js';
 
@@ -67,6 +67,10 @@ export function frame(id, u) {
   if (u.rage !== undefined) {
     bar(rage, u.rage, 100);
   }
+  const mana = el.querySelector('.mana');
+  if (mana) {
+    bar(mana, u.mana, Math.round(u.maxMana));
+  }
 }
 
 /**
@@ -93,12 +97,23 @@ export function xp(xp, need, level) {
 
 /**
  * Shows the cooldowns and what can be used on the action bar.
- * @param {!Array<{left: number, total: number, ok: boolean, active: (boolean|undefined), far: (boolean|undefined)}>} slots
- *     `far`: the target is out of reach, the key turns red.
+ * @param {!Object<string, {left: number, total: number, ok: boolean, active: (boolean|undefined), far: (boolean|undefined), hidden: (boolean|undefined), count: (number|undefined)}>} slots
+ *     By action. `far`: the target is out of reach, the key turns red;
+ *     `hidden`: a spell not yet learnt; `count`: how many potions.
  */
 export function actions(slots) {
-  slots.forEach((s, i) => {
-    const el = $('bar').children[i];
+  for (const el of $('bar').children) {
+    const s = slots[el.dataset.action];
+    if (!s) {
+      continue;
+    }
+    if (el.hidden !== !!s.hidden) {
+      el.hidden = !!s.hidden;
+    }
+    const n = el.querySelector('b');
+    if (n) {
+      setText(n, s.count ? `${s.count}` : '');
+    }
     const cd = s.left > 0 ? `${Math.round((360 * s.left) / s.total)}deg` : '0deg';
     if (el.style.getPropertyValue('--cd') !== cd) {
       el.style.setProperty('--cd', cd);
@@ -106,7 +121,51 @@ export function actions(slots) {
     el.classList.toggle('off', !s.ok);
     el.classList.toggle('on', !!s.active);
     el.classList.toggle('far', !!s.far);
-  });
+  }
+}
+
+/**
+ * The buffs on the hero, under their frame: icon and seconds left.
+ * @param {!Array<{icon: string, name: string, left: number}>} list
+ */
+export function buffs(list) {
+  const el = $('buffs');
+  const text = list.map(b => `${b.icon} ${Math.ceil(b.left)}`).join('  ');
+  setText(el, text);
+  el.title = list.map(b => b.name).join(', ');
+}
+
+let tipsBack = null;
+
+/**
+ * A tip on parchment, with a button that turns tips off for good.
+ * @param {?string} text Or null to close.
+ * @param {function()=} off
+ */
+export function tip(text, off) {
+  const el = $('tip');
+  el.hidden = !text;
+  if (!text) {
+    return;
+  }
+  el.innerHTML = '';
+  add(el, 'b', 'Tipp');
+  add(el, 'p', text);
+  const row = add(el, 'div', '', 'buttons');
+  add(row, 'button', 'Verstanden').onclick = () => (el.hidden = true);
+  add(row, 'button', 'Keine Tipps mehr', 'plain').onclick = () => {
+    el.hidden = true;
+    off();
+  };
+  sfx.play('open');
+}
+
+/**
+ * What the settings offer to bring the tips back.
+ * @param {function()} fn
+ */
+export function onTipsBack(fn) {
+  tipsBack = fn;
 }
 
 /**
@@ -380,8 +439,8 @@ export function minimap(x, y, face, pins) {
     }
     mg.lineWidth = 3;
     mg.strokeStyle = '#000';
-    mg.fillStyle = p.mark === 'player' ? '#6ab8ff' : p.mark === 'busy' ? '#b0b0b0' : p.mark ? '#ffd200' : '#7fdc4a';
-    const sign = p.mark === 'take' ? '!' : ['', 'item', 'player'].includes(p.mark) ? '•' : '?';
+    mg.fillStyle = PIN[p.mark] || (p.mark ? '#ffd200' : '#7fdc4a');
+    const sign = p.mark === 'take' ? '!' : ['', 'item', 'player', 'kraut', 'pilz'].includes(p.mark) ? '•' : '?';
     mg.strokeText(sign, px, py);
     mg.fillText(sign, px, py);
   }
@@ -405,9 +464,12 @@ export function minimap(x, y, face, pins) {
 // ---------------------------------------------------------------- windows
 
 // The windows a key opens; one at a time.
-const WINDOWS = ['roster', 'questlog', 'who', 'settings', 'bag', 'loot', 'vendor'];
+const WINDOWS = ['roster', 'questlog', 'who', 'settings', 'bag', 'loot', 'vendor', 'character', 'spellbook'];
 // The action waiting for its new key in the settings, if any.
 let waiting = null;
+
+// The colour of a pin on the minimap that is not a quest sign.
+const PIN = {player: '#6ab8ff', busy: '#b0b0b0', kraut: '#9aff4a', pilz: '#d0884a'};
 
 /**
  * Closes whichever window is open.
@@ -540,7 +602,7 @@ function slot(to, s) {
  * @param {number} copper
  * @param {boolean=} redraw Only draw it again if it is open.
  */
-export function bag(bag, copper, redraw = false) {
+export function bag(bag, copper, redraw = false, use = null) {
   const el = redraw ? !$('bag').hidden && $('bag') : toggle('bag');
   if (!el) {
     return;
@@ -548,8 +610,106 @@ export function bag(bag, copper, redraw = false) {
   el.innerHTML = '';
   add(el, 'h2', 'Rucksack');
   const grid = add(el, 'div', '', 'slots');
-  bag.forEach(s => slot(grid, s));
+  bag.forEach((s, i) => {
+    const box = slot(grid, s);
+    if (s) {
+      box.title = describe(s[0]) + (s[1] > 1 ? ` (${s[1]})` : '');
+      if (use) {
+        box.onclick = () => use(i);
+      }
+    }
+  });
   money(add(el, 'p', '', 'purse'), copper);
+}
+
+/**
+ * An item as its tooltip tells it: name, where worn, stats, level, use.
+ * @param {string} id
+ * @return {string}
+ */
+function describe(id) {
+  const it = ITEMS[id];
+  const lines = [it.name];
+  if (it.slot) {
+    lines.push(SLOTS.find(([k]) => k === it.slot)[1] + (it.power ? ` · ${Math.round(it.power * 100)} % Wucht` : ''));
+    for (const [k, name] of STATS) {
+      if (it[k]) {
+        lines.push(`+${it[k]} ${name}`);
+      }
+    }
+  }
+  if (it.lvl) {
+    lines.push(`Benötigt Stufe ${it.lvl}`);
+  }
+  if (it.heal) {
+    lines.push(`Benutzen: heilt ${it.heal * 100} %`);
+  }
+  if (it.mana) {
+    lines.push(`Benutzen: ${it.mana * 100} % Mana`);
+  }
+  if (it.kind === 'scroll') {
+    lines.push('Benutzen: lehrt einen Zauber');
+  }
+  if (it.kind === 'herb') {
+    lines.push('Zum Brauen im Grünen Baum');
+  }
+  return lines.join('\n');
+}
+
+/**
+ * The character window: worn gear, each slot a click to take it off, and
+ * the hero's numbers. Toggles.
+ * @param {!Object} c name, level, gear, rows [label, value]
+ * @param {function(string)} off
+ * @param {boolean=} redraw
+ */
+export function character(c, off, redraw = false) {
+  const el = redraw ? !$('character').hidden && $('character') : toggle('character');
+  if (!el) {
+    return;
+  }
+  el.innerHTML = '';
+  add(el, 'h2', `${c.name} · Stufe ${c.level}`);
+  for (const [k, label] of SLOTS) {
+    const id = c.gear[k];
+    const row = add(el, 'button', '', `loot ${id ? ITEMS[id].quality : ''}`);
+    add(row, 'span', id ? ITEMS[id].icon : '·', 'icon');
+    add(row, 'span', id ? ITEMS[id].name : `(${label}: nichts)`);
+    add(row, 'small', label);
+    if (id) {
+      row.title = `${describe(id)}\nKlick: ablegen`;
+      row.onclick = () => off(k);
+    }
+  }
+  const table = add(el, 'div', '', 'statrows');
+  for (const [k, v] of c.rows) {
+    add(table, 'span', k);
+    add(table, 'b', v);
+  }
+}
+
+/**
+ * The spellbook: every spell, how to cast it, and where to learn those not
+ * yet known. A click on a known one casts it. Toggles.
+ * @param {!Array<!Object>} list
+ * @param {function(string)} cast
+ */
+export function spellbook(list, cast) {
+  const el = toggle('spellbook');
+  if (!el) {
+    return;
+  }
+  add(el, 'h2', 'Zauberbuch');
+  for (const sp of list) {
+    const row = add(el, 'button', '', `loot ${sp.known ? 'common' : 'poor'}`);
+    add(row, 'span', sp.icon, 'icon');
+    const txt = add(row, 'span', '');
+    add(txt, 'b', `${sp.name}${sp.known ? ` [${sp.key}]` : ''}`);
+    add(txt, 'small', ` ${sp.mana} Mana${sp.cast ? `, ${sp.cast} s` : ', sofort'}. ${sp.text}${sp.known ? '' : ` Lernen: ${sp.from.name}, ab Stufe ${sp.from.lvl}.`}`);
+    if (sp.known) {
+      row.onclick = () => cast(sp.id);
+    }
+  }
 }
 
 /**
@@ -595,7 +755,7 @@ export function loot(l, take, takeAll) {
  * @param {function(number)} sellSlot
  * @param {function()} sellJunk
  */
-export function vendor(v, sellSlot, sellJunk) {
+export function vendor(v, sellSlot, sellJunk, buy) {
   const el = $('vendor');
   if (!v) {
     el.hidden = true;
@@ -608,6 +768,19 @@ export function vendor(v, sellSlot, sellJunk) {
   }
   el.innerHTML = '';
   add(el, 'h2', v.name);
+  if (v.stock.length) {
+    add(el, 'h3', 'Zu kaufen');
+    for (const id of v.stock) {
+      const it = ITEMS[id];
+      const row = add(el, 'button', '', `loot ${it.quality}${it.lvl > v.level ? ' locked' : ''}`);
+      add(row, 'span', it.icon, 'icon');
+      add(row, 'span', it.name);
+      money(row, buyPrice(id));
+      row.title = `${describe(id)}\nKlick: kaufen`;
+      row.onclick = () => buy(id);
+    }
+    add(el, 'h3', 'Verkaufen');
+  }
   const goods = v.bag.map((s, i) => [s, i]).filter(([s]) => s);
   if (!goods.length) {
     add(el, 'p', 'Dein Rucksack ist leer. Bring mir was, dann zahl ich auch.');
@@ -617,13 +790,46 @@ export function vendor(v, sellSlot, sellJunk) {
     add(row, 'span', ITEMS[s[0]].icon, 'icon');
     add(row, 'span', `${ITEMS[s[0]].name}${s[1] > 1 ? ` ×${s[1]}` : ''}`);
     money(row, ITEMS[s[0]].price * s[1]);
-    row.title = 'Verkaufen';
+    row.title = `${describe(s[0])}\nKlick: verkaufen`;
     row.onclick = () => sellSlot(i);
   }
   if (goods.some(([s]) => ITEMS[s[0]].quality === 'poor')) {
     add(el, 'button', 'Allen Plunder verkaufen', 'all').onclick = sellJunk;
   }
   money(add(el, 'p', 'Dein Geld: ', 'purse'), v.copper);
+}
+
+/**
+ * The inn's brewing: each recipe, the herbs it needs (and how many the hero
+ * has) and its fee. Uses the trader's window.
+ * @param {?Object} b name, copper, recipes [{make, needs, fee, have: [id, n, has]}], or null
+ * @param {function(number)} make
+ */
+export function brew(b, make) {
+  const el = $('vendor');
+  if (!b) {
+    el.hidden = true;
+    return;
+  }
+  if (el.hidden) {
+    closeWindows();
+    el.hidden = false;
+    sfx.play('open');
+  }
+  el.innerHTML = '';
+  add(el, 'h2', `${b.name}: Tränke brauen`);
+  b.recipes.forEach((r, i) => {
+    const can = r.have.every(([, n, has]) => has >= n);
+    const row = add(el, 'button', '', `loot ${can ? ITEMS[r.make].quality : 'poor'}`);
+    add(row, 'span', ITEMS[r.make].icon, 'icon');
+    const txt = add(row, 'span', '');
+    add(txt, 'b', ITEMS[r.make].name);
+    add(txt, 'small', ` aus ${r.have.map(([id, n, has]) => `${n}× ${ITEMS[id].name} (${has})`).join(', ')}`);
+    money(row, r.fee);
+    row.onclick = () => make(i);
+  });
+  add(el, 'p', 'Kräuter und Pilze wachsen auf den Wiesen und im Wald rund ums Dorf.');
+  money(add(el, 'p', 'Dein Geld: ', 'purse'), b.copper);
 }
 
 /**
@@ -650,12 +856,12 @@ export function who(list) {
  */
 export function keyLabels() {
   const k = id => binds.label(binds.code(id));
-  [...$('bar').children].forEach((el, i) => (el.querySelector('kbd').textContent = k(['attack', 'heavy', 'bandage', 'bolt'][i])));
+  [...$('bar').children].forEach(el => (el.querySelector('kbd').textContent = k(el.dataset.action)));
   $('hints').textContent =
-    `${k('forward')} ${k('left')} ${k('back')} ${k('right')} laufen · ${k('sprint')}: sprinten · Maus ziehen: Kamera · ` +
+    `${k('forward')} ${k('back')} laufen · ${k('turnLeft')} ${k('turnRight')} drehen · ${k('left')} ${k('right')} seitwärts · ${k('sprint')}: sprinten · Maus ziehen: Kamera · ` +
     `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('attack')} ${k('heavy')} ${k('bandage')} ${k('bolt')} Fähigkeiten · ` +
     `${k('target')}: nächstes Ziel · ${k('interact')}: reden/sammeln/einsteigen · ${k('map')}: Karte · ` +
-    `${k('quests')}: Questlog · ${k('jump')}: springen · Esc: Einstellungen und alle Tasten`;
+    `${k('quests')}: Questlog · ${k('bag')}: Rucksack · ${k('character')}: Charakter · ${k('spellbook')}: Zauberbuch · ${k('jump')}: springen · Esc: Einstellungen und alle Tasten`;
 }
 keyLabels();
 
@@ -682,6 +888,12 @@ function drawSettings(el) {
     drawSettings(el);
     keyLabels();
   };
+  if (tipsBack) {
+    add(el, 'button', 'Tipps wieder anzeigen', 'plain').onclick = () => {
+      tipsBack();
+      add(el, 'p', 'Die Tipps kommen wieder.');
+    };
+  }
   add(el, 'h3', 'Fest belegt');
   for (const line of [
     'Maus ziehen: Kamera drehen. Mit der rechten Taste dreht sich der Held mit.',

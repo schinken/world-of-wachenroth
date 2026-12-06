@@ -205,7 +205,9 @@ function add(o) {
   }
   const model = makeOrc();
   window.wow.scene.add(model.root);
-  const p = {...o, mount: 0, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
+  // `player` and `poi`: a friendly target to click, never one to attack
+  const p = {...o, player: true, poi: 'player', mount: 0, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
+  model.root.userData.owner = p;
   seat(p, o.mount || 0);
   plateName(p);
   // 0, 0 means not placed yet: wait for the first tick

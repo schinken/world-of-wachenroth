@@ -296,6 +296,7 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
                 ClientMsg::Save { hero } => pending = Some(hero),
                 ClientMsg::Loot { copper, items } => on_disk(&app, "loot", move |db| db.looted(account, copper, &items)).await,
                 ClientMsg::Sold { copper, items } => on_disk(&app, "sold", move |db| db.sold(account, copper, items)).await,
+                ClientMsg::Bought { copper, items } => on_disk(&app, "bought", move |db| db.bought(account, copper, items)).await,
                 msg => {
                     let now = app.now();
                     let mut world = app.world();

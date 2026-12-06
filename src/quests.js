@@ -35,6 +35,8 @@ export const NPCS = [
     name: 'Wirtin vom Grünen Baum',
     title: 'Gasthaus Grüner Baum',
     poi: 'inn',
+    // brews potions from herbs
+    brewer: true,
     look: {shirt: '#f4efe0', dress: '#2f6a3a', apron: true, hair: '#7a3a1a'},
     chat: 'Setz dich, ein Seidla geht aufs Haus. Aber nur eins!',
   },
@@ -123,6 +125,16 @@ export const NPCS = [
     at: [1658.2, 863],
     look: {shirt: '#3a5a3a', pants: '#3a3a2a', long: true, hair: '#8a8a8a', beard: '#8a8a8a', fat: true},
     chat: 'Dünger, Saatgut, Futter. Und ganz hinten im Regal Sachen, nach denen keiner fragt.',
+  },
+  {
+    id: 'zulmok',
+    name: 'Zul’mok',
+    title: 'Schamane im Hordenlager',
+    // by the fire of the Horde camp south-west of the village
+    at: [1129.6, 1253.4],
+    vendor: true,
+    look: {troll: true, skin: '#5a8ab8', hair: '#5a8ab8', pants: '#6a4a2a', mohawk: '#d0401a'},
+    chat: 'Die Geister flüstern, Mann. Bring Gold, und Zul’mok lehrt dich ihre Worte.',
   },
 ];
 

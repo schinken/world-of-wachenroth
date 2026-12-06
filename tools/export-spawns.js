@@ -16,7 +16,11 @@ const PAGE = `
     kind: d.kind, x: d.x, y: d.y, r: d.r, n: d.n, levels: d.levels,
     spots: Array.from({length: 4 * d.n}, () => wow.inDen(d).map(r)),
   }));
-  const items = wow.items.filter(i => i.what !== 'sword').map((i, k) => ({id: k + 1, what: i.what, x: r(i.x), y: r(i.y)}));
+  // a herb may grow again anywhere in its patch: eight spots to choose from
+  const items = wow.items.filter(i => i.what !== 'sword').map((i, k) => ({
+    id: k + 1, what: i.what, x: r(i.x), y: r(i.y),
+    ...(i.den?.roam ? {spots: Array.from({length: 8}, () => wow.inDen(i.den).map(r))} : {}),
+  }));
   return {dens, items};
 `;
 

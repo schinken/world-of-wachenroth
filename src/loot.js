@@ -1,12 +1,32 @@
 /**
- * @fileoverview Money, loot and the bag. Coins as in the old days: 100
- * copper make a silver, 100 silver a gold. No drawing here, so
+ * @fileoverview Money, loot, gear, potions and the bag. Coins as in the old
+ * days: 100 copper make a silver, 100 silver a gold. No drawing here, so
  * tools/check.js can run it in Node.
  */
 
+// Where gear is worn, and what the character window calls it.
+export const SLOTS = [
+  ['weapon', 'Waffe'],
+  ['head', 'Kopf'],
+  ['chest', 'Brust'],
+  ['legs', 'Beine'],
+  ['feet', 'Füße'],
+];
+
+// The stats gear gives, as the game writes them.
+export const STATS = [
+  ['str', 'Stärke'],
+  ['sta', 'Ausdauer'],
+  ['int', 'Intelligenz'],
+  ['armor', 'Rüstung'],
+];
+
 // Everything that can lie in a bag: name, icon, quality ('poor' grey junk,
-// 'common' white, 'uncommon' green) and what a trader pays for one, in
-// copper.
+// 'common' white, 'uncommon' green, 'rare' blue, 'epic' purple) and what a
+// trader pays for one, in copper; a trader sells for four times that.
+// `kind` is 'junk' unless said: 'gear' is worn in `slot` from level `lvl`
+// (weapons hit `power` times as hard as the plain axe), a 'potion' heals or
+// gives mana, a 'scroll' teaches a spell, a 'herb' is for brewing.
 export const ITEMS = {
   hauer: {name: 'Abgebrochener Hauer', icon: '🦷', quality: 'poor', price: 9},
   schwarte: {name: 'Zähe Schwarte', icon: '🥓', quality: 'poor', price: 6},
@@ -18,16 +38,70 @@ export const ITEMS = {
   rehfell: {name: 'Rehfell', icon: '🟫', quality: 'common', price: 30},
   altehauer: {name: 'Hauer des Alten Keilers', icon: '🐗', quality: 'uncommon', price: 450},
   seidla: {name: 'Leeres Seidla', icon: '🍺', quality: 'poor', price: 3},
+
+  // weapons
+  axt: {name: 'Rostige Axt', icon: '🪓', quality: 'common', price: 5, kind: 'gear', slot: 'weapon', lvl: 1, power: 1},
+  knueppel: {name: 'Eichenknüppel', icon: '🏏', quality: 'common', price: 30, kind: 'gear', slot: 'weapon', lvl: 2, power: 1.1, str: 1},
+  beil: {name: 'Holzfällerbeil', icon: '🪓', quality: 'uncommon', price: 90, kind: 'gear', slot: 'weapon', lvl: 3, power: 1.2, str: 2},
+  hackl: {name: 'Metzgers Hackbeil', icon: '🔪', quality: 'uncommon', price: 160, kind: 'gear', slot: 'weapon', lvl: 5, power: 1.25, str: 2, sta: 1},
+  mistgabel: {name: 'Mistgabel vom Bauernhof', icon: '🔱', quality: 'uncommon', price: 140, kind: 'gear', slot: 'weapon', lvl: 4, power: 1.2, sta: 2},
+  stab: {name: 'Försterstab', icon: '🦯', quality: 'uncommon', price: 150, kind: 'gear', slot: 'weapon', lvl: 4, power: 1, int: 4},
+  keilerzahn: {name: 'Keilerzahn-Axt', icon: '🪓', quality: 'rare', price: 600, kind: 'gear', slot: 'weapon', lvl: 6, power: 1.4, str: 3, sta: 2},
+  schwert: {name: 'Schwert der tausend Wahrheiten', icon: '🗡️', quality: 'epic', price: 2500, kind: 'gear', slot: 'weapon', lvl: 1, power: 1.5, str: 5, sta: 5, int: 5},
+
+  // armour
+  kappe: {name: 'Lederkappe', icon: '🧢', quality: 'common', price: 20, kind: 'gear', slot: 'head', lvl: 1, armor: 5},
+  feuerhelm: {name: 'Alter Feuerwehrhelm', icon: '⛑️', quality: 'rare', price: 400, kind: 'gear', slot: 'head', lvl: 6, armor: 20, sta: 2},
+  wams: {name: 'Lederwams', icon: '🦺', quality: 'common', price: 40, kind: 'gear', slot: 'chest', lvl: 1, armor: 12},
+  wolfsweste: {name: 'Wolfsfellweste', icon: '🧥', quality: 'uncommon', price: 180, kind: 'gear', slot: 'chest', lvl: 4, armor: 20, sta: 2},
+  kettenhemd: {name: 'Kettenhemd', icon: '👕', quality: 'rare', price: 700, kind: 'gear', slot: 'chest', lvl: 8, armor: 40, str: 2},
+  lederhose: {name: 'Lederhose', icon: '🩳', quality: 'common', price: 35, kind: 'gear', slot: 'legs', lvl: 1, armor: 10},
+  trachtenhose: {name: 'Trachtenhose', icon: '👖', quality: 'uncommon', price: 160, kind: 'gear', slot: 'legs', lvl: 5, armor: 16, str: 1, sta: 1},
+  haferl: {name: 'Haferlschuhe', icon: '👞', quality: 'common', price: 25, kind: 'gear', slot: 'feet', lvl: 1, armor: 6},
+  stiefel: {name: 'Wanderstiefel', icon: '🥾', quality: 'uncommon', price: 120, kind: 'gear', slot: 'feet', lvl: 4, armor: 10, sta: 1},
+
+  // herbs and potions
+  kraut: {name: 'Johanniskraut', icon: '🌼', quality: 'common', price: 3, kind: 'herb'},
+  pilz: {name: 'Steinpilz', icon: '🍄', quality: 'common', price: 4, kind: 'herb'},
+  heiltrank: {name: 'Heiltrank', icon: '🍷', quality: 'common', price: 15, kind: 'potion', heal: 0.4},
+  manatrank: {name: 'Manatrank', icon: '🧪', quality: 'common', price: 15, kind: 'potion', mana: 0.4},
+
+  // spell scrolls: read one to learn its spell (spells.js)
+  rolle_heil: {name: 'Schriftrolle: Heilende Woge', icon: '📜', quality: 'uncommon', price: 15, kind: 'scroll', spell: 'heal', lvl: 3},
+  rolle_regen: {name: 'Schriftrolle: Lebensquell', icon: '📜', quality: 'uncommon', price: 25, kind: 'scroll', spell: 'regen', lvl: 4},
+  rolle_kraft: {name: 'Schriftrolle: Bärenkraft', icon: '📜', quality: 'uncommon', price: 50, kind: 'scroll', spell: 'might', lvl: 6},
+  rolle_flamme: {name: 'Schriftrolle: Flammenschock', icon: '📜', quality: 'uncommon', price: 40, kind: 'scroll', spell: 'flame', lvl: 5},
+  rolle_stein: {name: 'Schriftrolle: Steinhaut', icon: '📜', quality: 'rare', price: 75, kind: 'scroll', spell: 'stone', lvl: 7},
+  rolle_kette: {name: 'Schriftrolle: Kettenblitz', icon: '📜', quality: 'rare', price: 200, kind: 'scroll', spell: 'chain', lvl: 10},
 };
+
+// What a trader sells, by the villager's id.
+export const SHOPS = {
+  groenert: ['knueppel', 'mistgabel', 'hackl', 'stab', 'kappe', 'wams', 'lederhose', 'haferl', 'stiefel', 'kettenhemd'],
+  claudia: ['heiltrank', 'manatrank'],
+  zulmok: ['rolle_heil', 'rolle_regen', 'rolle_flamme', 'rolle_kraft', 'rolle_stein', 'rolle_kette'],
+};
+
+// What the inn brews: the potion, its herbs, and what the brewing costs.
+export const RECIPES = [
+  {make: 'heiltrank', needs: [['kraut', 2]], fee: 5},
+  {make: 'manatrank', needs: [['pilz', 2]], fee: 5},
+];
+
+/** @return {string} What an item is: 'junk', 'gear', 'potion', 'scroll' or 'herb'. */
+export const kindOf = id => ITEMS[id].kind || 'junk';
+
+/** @return {number} What a trader asks for an item. */
+export const buyPrice = id => ITEMS[id].price * 4;
 
 // What each kind of beast may carry: copper per level (from, to), and items
 // with their chance.
 const DROPS = {
-  boar: {coins: [2, 6], items: [['hauer', 0.45], ['schwarte', 0.35], ['keule', 0.2]]},
-  wolf: {coins: [3, 8], items: [['pelz', 0.4], ['zahn', 0.45]]},
-  maggot: {coins: [1, 3], items: [['schleim', 0.6]]},
-  buck: {coins: [2, 7], items: [['geweih', 0.35], ['rehfell', 0.25]]},
-  keiler: {coins: [25, 40], items: [['altehauer', 1], ['schwarte', 1], ['keule', 0.8]]},
+  boar: {coins: [2, 6], items: [['hauer', 0.45], ['schwarte', 0.35], ['keule', 0.2], ['beil', 0.02], ['kappe', 0.03], ['haferl', 0.03]]},
+  wolf: {coins: [3, 8], items: [['pelz', 0.4], ['zahn', 0.45], ['wolfsweste', 0.04], ['stiefel', 0.03], ['beil', 0.02]]},
+  maggot: {coins: [1, 3], items: [['schleim', 0.6], ['kappe', 0.02]]},
+  buck: {coins: [2, 7], items: [['geweih', 0.35], ['rehfell', 0.25], ['lederhose', 0.04], ['trachtenhose', 0.015], ['feuerhelm', 0.005]]},
+  keiler: {coins: [25, 40], items: [['altehauer', 1], ['schwarte', 1], ['keule', 0.8], ['keilerzahn', 0.35], ['trachtenhose', 0.2]]},
 };
 
 // Anything at all, now and then: a lost beer mug.
@@ -89,7 +163,8 @@ export const newBag = () => Array(BAG_SLOTS).fill(null);
  * @return {boolean} Whether it fitted.
  */
 export function stow(bag, id) {
-  const stack = bag.find(s => s && s[0] === id && s[1] < STACK);
+  // gear does not stack
+  const stack = kindOf(id) !== 'gear' && bag.find(s => s && s[0] === id && s[1] < STACK);
   if (stack) {
     stack[1]++;
     return true;
@@ -129,8 +204,141 @@ export function bagFrom(saved) {
   }
   saved.slice(0, BAG_SLOTS).forEach((s, i) => {
     if (Array.isArray(s) && s[0] in ITEMS && Number.isInteger(s[1]) && s[1] > 0) {
-      bag[i] = [s[0], Math.min(s[1], STACK)];
+      bag[i] = [s[0], Math.min(s[1], kindOf(s[0]) === 'gear' ? 1 : STACK)];
     }
   });
   return bag;
+}
+
+/**
+ * How many of an item are in the bag.
+ * @param {!Array<?Array>} bag
+ * @param {string} id
+ * @return {number}
+ */
+export const count = (bag, id) => bag.reduce((n, s) => n + (s && s[0] === id ? s[1] : 0), 0);
+
+/**
+ * Takes n of an item out of the bag, from the last stacks first.
+ * @param {!Array<?Array>} bag
+ * @param {string} id
+ * @param {number} n
+ * @return {boolean} Whether there were that many.
+ */
+export function take(bag, id, n = 1) {
+  if (count(bag, id) < n) {
+    return false;
+  }
+  for (let i = bag.length - 1; i >= 0 && n > 0; i--) {
+    const s = bag[i];
+    if (s && s[0] === id) {
+      const k = Math.min(n, s[1]);
+      s[1] -= k;
+      n -= k;
+      if (!s[1]) {
+        bag[i] = null;
+      }
+    }
+  }
+  return true;
+}
+
+/**
+ * Brews a recipe: its herbs out of the bag, the potion in.
+ * @param {!Array<?Array>} bag
+ * @param {!Object} recipe
+ * @return {boolean} Whether all was there and the potion fitted.
+ */
+export function brew(bag, recipe) {
+  if (!recipe.needs.every(([id, n]) => count(bag, id) >= n)) {
+    return false;
+  }
+  const before = bag.map(s => s && [...s]);
+  recipe.needs.forEach(([id, n]) => take(bag, id, n));
+  if (stow(bag, recipe.make)) {
+    return true;
+  }
+  // no room for the potion: everything back as it was
+  before.forEach((s, i) => (bag[i] = s));
+  return false;
+}
+
+/**
+ * Worn gear from a save: slot to item id, only what fits the slot.
+ * @param {*} saved
+ * @return {!Object<string, string>}
+ */
+export function gearFrom(saved) {
+  const gear = {};
+  for (const [slot] of SLOTS) {
+    const id = saved && typeof saved === 'object' ? saved[slot] : null;
+    if (typeof id === 'string' && ITEMS[id]?.slot === slot) {
+      gear[slot] = id;
+    }
+  }
+  return gear;
+}
+
+/**
+ * Everything worn adds up: stats, and the weapon's power (bare fists 0.8).
+ * @param {!Object<string, string>} gear
+ * @return {{str: number, sta: number, int: number, armor: number, power: number}}
+ */
+export function gearStats(gear) {
+  const out = {str: 0, sta: 0, int: 0, armor: 0, power: gear.weapon ? ITEMS[gear.weapon].power : 0.8};
+  for (const id of Object.values(gear)) {
+    for (const [k] of STATS) {
+      out[k] += ITEMS[id][k] || 0;
+    }
+  }
+  return out;
+}
+
+/**
+ * How much of a beast's bite armour takes away: more against weak beasts,
+ * at most 60 %.
+ * @param {number} armor
+ * @param {number} level The beast's.
+ * @return {number} 0..0.6
+ */
+export const armorCut = (armor, level) => Math.min(0.6, armor / (armor + 40 + 15 * level));
+
+/**
+ * Puts on a piece of gear from a bag slot; what was worn there goes into
+ * its place in the bag.
+ * @param {!Array<?Array>} bag
+ * @param {!Object<string, string>} gear
+ * @param {number} slot
+ * @param {number} level The hero's.
+ * @return {string} '' if done, else why not.
+ */
+export function equip(bag, gear, slot, level) {
+  const s = bag[slot];
+  const it = s && ITEMS[s[0]];
+  if (!it || it.kind !== 'gear') {
+    return 'Das kann man nicht anlegen';
+  }
+  if (level < it.lvl) {
+    return `Erst ab Stufe ${it.lvl}`;
+  }
+  const was = gear[it.slot];
+  gear[it.slot] = s[0];
+  bag[slot] = was ? [was, 1] : null;
+  return '';
+}
+
+/**
+ * Takes off what is worn in a gear slot, into the bag.
+ * @param {!Array<?Array>} bag
+ * @param {!Object<string, string>} gear
+ * @param {string} where
+ * @return {boolean} Whether there was room.
+ */
+export function unequip(bag, gear, where) {
+  const id = gear[where];
+  if (!id || !stow(bag, id)) {
+    return false;
+  }
+  delete gear[where];
+  return true;
 }

@@ -60,7 +60,26 @@ const MIGRATIONS: &[&str] = &[
         item TEXT PRIMARY KEY,
         count INTEGER NOT NULL
     );",
+    // 2: what heroes wear, the spells they learnt, their tips, what they spent
+    "CREATE TABLE gear (
+        account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        slot TEXT NOT NULL,
+        item TEXT NOT NULL,
+        PRIMARY KEY (account, slot)
+    );
+    CREATE TABLE spells (
+        account INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+        spell TEXT NOT NULL,
+        learned INTEGER NOT NULL,
+        PRIMARY KEY (account, spell)
+    );
+    ALTER TABLE heroes ADD COLUMN tips TEXT;
+    ALTER TABLE loot ADD COLUMN spent_copper INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE loot ADD COLUMN bought_items INTEGER NOT NULL DEFAULT 0;",
 ];
+
+/// Where gear is worn (src/loot.js SLOTS).
+const SLOTS: &[&str] = &["weapon", "head", "chest", "legs", "feet"];
 
 pub const BAG_SLOTS: usize = 16;
 const STACK: i64 = 20;
@@ -195,6 +214,18 @@ impl Db {
         tx.commit().map_err(|e| e.to_string())
     }
 
+    /// Counts what a hero paid a trader or the inn.
+    pub fn bought(&self, account: i64, copper: i64, items: i64) -> Result<(), String> {
+        self.conn()
+            .execute(
+                "INSERT INTO loot (account, spent_copper, bought_items) VALUES (?1, ?2, ?3)
+                 ON CONFLICT(account) DO UPDATE SET spent_copper = spent_copper + ?2, bought_items = bought_items + ?3",
+                params![account, copper.clamp(0, MAX_GAIN), items.clamp(0, 10)],
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
     /// Counts what a hero sold to a trader.
     pub fn sold(&self, account: i64, copper: i64, items: i64) -> Result<(), String> {
         self.conn()
@@ -231,6 +262,8 @@ impl Db {
         put("wow_quests_started_total", "counter", one("SELECT COUNT(*) FROM quests")?);
         put("wow_quests_completed_total", "counter", one("SELECT COUNT(*) FROM quests WHERE done IS NOT NULL")?);
         put("wow_bag_items", "gauge", one("SELECT COALESCE(SUM(count), 0) FROM bag")?);
+        put("wow_copper_spent_total", "counter", one("SELECT COALESCE(SUM(spent_copper), 0) FROM loot")?);
+        put("wow_items_bought_total", "counter", one("SELECT COALESCE(SUM(bought_items), 0) FROM loot")?);
         let mut lines = |head: &str, sql: &str, label: &str| -> rusqlite::Result<()> {
             let _ = writeln!(out, "{head}");
             let mut q = conn.prepare(sql)?;
@@ -255,6 +288,16 @@ impl Db {
             "# TYPE wow_quest_completed_total counter",
             "SELECT quest, COUNT(*), 'wow_quest_completed_total' FROM quests WHERE done IS NOT NULL GROUP BY quest ORDER BY quest",
             "quest",
+        )?;
+        lines(
+            "# TYPE wow_spell_learned gauge",
+            "SELECT spell, COUNT(*), 'wow_spell_learned' FROM spells GROUP BY spell ORDER BY spell",
+            "spell",
+        )?;
+        lines(
+            "# TYPE wow_gear_worn gauge",
+            "SELECT item, COUNT(*), 'wow_gear_worn' FROM gear GROUP BY item ORDER BY item",
+            "item",
         )?;
         lines(
             "# TYPE wow_item_looted_total counter",
@@ -356,6 +399,38 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
         )
         .map_err(e)?;
     }
+    tx.execute("DELETE FROM gear WHERE account = ?1", [account]).map_err(e)?;
+    if let Some(gear) = save.get("gear").and_then(Value::as_object) {
+        for (slot, item) in gear {
+            if let (true, Some(item)) = (SLOTS.contains(&slot.as_str()), item.as_str().filter(|i| valid_id(i))) {
+                tx.execute("INSERT INTO gear (account, slot, item) VALUES (?1, ?2, ?3)", params![account, slot, item]).map_err(e)?;
+            }
+        }
+    }
+    let known: Vec<&str> = save
+        .get("spells")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).filter(|id| valid_id(id)).take(50).collect())
+        .unwrap_or_default();
+    let mut q = tx.prepare("SELECT spell FROM spells WHERE account = ?1").map_err(e)?;
+    let forgot: Vec<String> = q
+        .query_map([account], |r| r.get::<_, String>(0))
+        .map_err(e)?
+        .filter_map(Result::ok)
+        .filter(|id| !known.contains(&id.as_str()))
+        .collect();
+    for id in forgot {
+        tx.execute("DELETE FROM spells WHERE account = ?1 AND spell = ?2", params![account, id]).map_err(e)?;
+    }
+    for id in known {
+        tx.execute("INSERT OR IGNORE INTO spells (account, spell, learned) VALUES (?1, ?2, ?3)", params![account, id, t]).map_err(e)?;
+    }
+    // the tips: off for good, and which were shown; as JSON, it is small
+    let tips = save.get("tips").map(|v| {
+        let seen: Vec<&str> = v.get("seen").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).filter(|id| valid_id(id)).take(30).collect()).unwrap_or_default();
+        json!({"off": v.get("off").and_then(Value::as_bool).unwrap_or(false), "seen": seen}).to_string()
+    });
+    tx.execute("UPDATE heroes SET tips = ?1 WHERE account = ?2", params![tips, account]).map_err(e)?;
     tx.execute("DELETE FROM bag WHERE account = ?1", [account]).map_err(e)?;
     if let Some(bag) = save.get("bag").and_then(Value::as_array) {
         for (slot, s) in bag.iter().enumerate().take(BAG_SLOTS) {
@@ -376,12 +451,12 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
 
 /// A hero as the game reads it, or null if the account has none yet.
 fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
-    let row: Option<(i64, i64, Option<f64>, Option<f64>, i64)> = conn
-        .query_row("SELECT level, xp, x, y, copper FROM heroes WHERE account = ?1", [account], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+    let row: Option<(i64, i64, Option<f64>, Option<f64>, i64, Option<String>)> = conn
+        .query_row("SELECT level, xp, x, y, copper, tips FROM heroes WHERE account = ?1", [account], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
         })
         .optional()?;
-    let Some((level, xp, x, y, copper)) = row else {
+    let Some((level, xp, x, y, copper, tips)) = row else {
         return Ok(Value::Null);
     };
     let mut active = Map::new();
@@ -403,10 +478,21 @@ fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
             *s = json!([item, count]);
         }
     }
+    let mut gear = Map::new();
+    let mut g = conn.prepare("SELECT slot, item FROM gear WHERE account = ?1")?;
+    for row in g.query_map([account], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))? {
+        let (slot, item) = row?;
+        gear.insert(slot, Value::String(item));
+    }
+    let mut sp = conn.prepare("SELECT spell FROM spells WHERE account = ?1 ORDER BY learned, rowid")?;
+    let spells: Vec<String> = sp.query_map([account], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let tips: Value = tips.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    // a hero kept before gear came has none: the game gives them the old axe
+    let gear = if gear.is_empty() { Value::Null } else { Value::Object(gear) };
     Ok(json!({
         "level": level, "xp": xp, "x": x, "y": y, "copper": copper,
         "log": {"active": active, "done": done},
-        "bag": bag,
+        "bag": bag, "gear": gear, "spells": spells, "tips": tips,
     }))
 }
 
@@ -447,6 +533,38 @@ mod tests {
         assert_eq!(again, id, "names are the same in any case");
         assert_eq!(name, "Gromsch", "and keep how they were first written");
         assert_eq!(hero["level"], 4);
+    }
+
+    #[test]
+    fn gear_spells_and_tips_are_kept() {
+        let d = db();
+        let (id, _, _) = d.login("Rexxar", "", None).unwrap();
+        d.save(id, &json!({"level": 5, "gear": {"weapon": "beil", "head": "kappe", "ring": "magic", "feet": "<x>"},
+            "spells": ["bolt", "heal", "bad id!"], "tips": {"off": true, "seen": ["start", "loot"]}})).unwrap();
+        let (_, _, hero) = d.login("Rexxar", "", None).unwrap();
+        assert_eq!(hero["gear"], json!({"weapon": "beil", "head": "kappe"}), "only real slots and ids");
+        assert_eq!(hero["spells"], json!(["bolt", "heal"]));
+        assert_eq!(hero["tips"], json!({"off": true, "seen": ["start", "loot"]}));
+        d.save(id, &json!({"level": 5, "gear": {}, "spells": ["bolt"]})).unwrap();
+        let (_, _, hero) = d.login("Rexxar", "", None).unwrap();
+        assert_eq!(hero["gear"], Value::Null, "nothing worn reads as a hero from before gear");
+        assert_eq!(hero["spells"], json!(["bolt"]));
+        d.bought(id, 120, 1).unwrap();
+        let m = d.metrics().unwrap();
+        assert!(m.lines().any(|l| l == "wow_copper_spent_total 120"), "{m}");
+        assert!(m.lines().any(|l| l == "wow_spell_learned{spell=\"bolt\"} 1"), "{m}");
+    }
+
+    #[test]
+    fn a_database_of_the_first_schema_grows_to_the_last() {
+        let conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch(&format!("BEGIN; {}; PRAGMA user_version = 1; COMMIT;", MIGRATIONS[0])).unwrap();
+        conn.execute("INSERT INTO accounts (name, created, seen) VALUES ('Alt', 1, 1)", []).unwrap();
+        conn.execute("INSERT INTO heroes (account, level, xp, copper, saved) VALUES (1, 7, 0, 3, 1)", []).unwrap();
+        migrate(&conn).unwrap();
+        let hero = hero(&conn, 1).unwrap();
+        assert_eq!(hero["level"], 7, "the hero from before is still there");
+        assert_eq!(hero["gear"], Value::Null);
     }
 
     #[test]
