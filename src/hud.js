@@ -999,9 +999,37 @@ keyLabels();
  * and where the rest is kept.
  * @param {!Element} el
  */
+// Frames a second at most: 30 spares a laptop's battery and fan, 0 is as
+// many as the screen shows. Remembered in this browser.
+const FPS_KEY = 'wow-fps';
+let fps = 60;
+try {
+  const n = Number(localStorage.getItem(FPS_KEY) ?? 60);
+  fps = [0, 30, 60].includes(n) ? n : 60;
+} catch {
+  // no storage: the default
+}
+/** @return {number} The most frames a second, 0 for no limit. */
+export const fpsCap = () => fps;
+
 function drawSettings(el) {
   el.innerHTML = '';
   add(el, 'h2', 'Einstellungen');
+  add(el, 'h3', 'Grafik');
+  add(el, 'p', 'Weniger Bilder pro Sekunde schonen Akku und Lüfter, gerade am Laptop.');
+  const row = add(el, 'div', 'Bilder pro Sekunde', 'key');
+  const choices = add(row, 'span');
+  for (const [n, text] of [[30, '30'], [60, '60'], [0, 'unbegrenzt']]) {
+    add(choices, 'button', text, n === fps ? 'on' : '').onclick = () => {
+      fps = n;
+      try {
+        localStorage.setItem(FPS_KEY, String(n));
+      } catch {
+        // private window: for this visit only
+      }
+      drawSettings(el);
+    };
+  }
   add(el, 'h3', 'Tasten');
   add(el, 'p', 'Klick auf eine Taste und drück die neue. Esc bricht ab. Hatte die neue Taste schon eine Aufgabe, tauschen die beiden.');
   for (const [id, text] of binds.ACTIONS) {

@@ -7,6 +7,14 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
 
+### Schont den Laptop
+- In den Einstellungen (Esc) lässt sich die Bildrate begrenzen: 30, 60 oder
+  unbegrenzt. Voreingestellt sind 60. Mit 30 bleiben Akku und Lüfter
+  ruhiger.
+- Kein Browsermenü mehr bei Rechtsklick, auch nicht beim Laden. Der Held
+  läuft nicht mehr von allein weiter, wenn doch einmal eines aufging.
+- Flüsse sehen nach langem Spielen nicht mehr verschmiert aus.
+
 ### Ausrüstung, die man sieht
 - Was du anlegst, trägt dein Ork jetzt sichtbar: Kappe oder Feuerwehrhelm,
   Lederwams, Wolfsfellweste oder Kettenhemd, Lederhose mit Hosenträgern oder

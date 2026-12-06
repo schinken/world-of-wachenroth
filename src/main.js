@@ -3060,7 +3060,8 @@ function sharpness(ms) {
     return;
   }
   spans.sort((a, b) => a - b);
-  const slow = spans[45] > 22;
+  // slow against the frames a second asked for (60 when there is no limit)
+  const slow = spans[45] > 1300 / (hud.fpsCap() || 60);
   spans.length = 0;
   if (!slow || ratio <= 1) {
     return;
@@ -3074,6 +3075,12 @@ function sharpness(ms) {
  * @param {number} now
  */
 function frame(now) {
+  // at most as many frames as the settings allow: skip the screen's others
+  const cap = hud.fpsCap();
+  if (cap && now - last < (1000 / cap) * 0.85) {
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.min(0.05, (now - last) / 1000);
   sharpness(now - last);
   last = now;
