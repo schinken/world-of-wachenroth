@@ -93,7 +93,8 @@ async fn main() {
         .map_or(1, |d| d.as_nanos() as u64);
     let world = World::new(spawns, max_players, motd, seed);
     info!(
-        "start port={port} spawns={path} db={db_path} beasts={} items={} max_players={max_players}",
+        "start commit={} port={port} spawns={path} db={db_path} beasts={} items={} max_players={max_players}",
+        world::COMMIT,
         world.mobs.len(),
         world.item_count()
     );
@@ -147,7 +148,7 @@ async fn tick(app: Arc<App>) {
 }
 
 async fn health(State(app): State<Arc<App>>) -> String {
-    format!("ok players={}\n", app.world().players.len())
+    format!("ok players={} commit={}\n", app.world().players.len(), world::COMMIT)
 }
 
 async fn metrics(State(app): State<Arc<App>>) -> String {

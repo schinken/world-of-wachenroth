@@ -3455,7 +3455,7 @@ function fences(r) {
         }
         place('fencePost', Math.floor(r() * 4), x, y, r() * TAU);
         claim(x, y, 0.2);
-        fileTrunk(x, y, 0.15);
+        fileTrunk(x, y, 0.15, true);
         const gap = prev ? Math.hypot(prev[0] - x, prev[2] - y) : 9;
         if (gap < 4.5 && hash(Math.round(x), Math.round(y)) < 0.07) {
           // a gate or a stile in place of the rails

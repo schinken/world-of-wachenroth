@@ -25,6 +25,8 @@ const MAX_JUMP: f64 = 15.0;
 /// Raise it, and BUILD in src/main.js with it, when a deploy of the server
 /// needs the new game: a game made for an older build loads itself anew.
 pub const BUILD: u32 = 4;
+/// The commit the server was built from (build.rs).
+pub const COMMIT: &str = env!("GIT_SHA");
 
 #[derive(Deserialize)]
 pub struct Spawns {
@@ -236,6 +238,7 @@ fn stats(kind: &str, level: u32) -> Stats {
         respawn: match kind {
             "fuerst" => 300.0,
             "alpha" => 90.0,
+            "maggot" => 60.0,
             _ if elite => 60.0,
             _ => 25.0,
         },
@@ -535,7 +538,7 @@ impl World {
     /// What the server says of itself to whoever connects, before any hello:
     /// the title screen shows how many play.
     pub fn info(&self) -> Value {
-        json!({"t": "info", "players": self.players.len(), "max": self.max_players, "build": BUILD})
+        json!({"t": "info", "players": self.players.len(), "max": self.max_players, "build": BUILD, "commit": COMMIT})
     }
 
     /// Prometheus text format for `/metrics`.
@@ -548,7 +551,8 @@ impl World {
              # TYPE wow_joins_total counter\nwow_joins_total {}\n\
              # TYPE wow_kills_total counter\nwow_kills_total {}\n\
              # TYPE wow_uptime_seconds gauge\nwow_uptime_seconds {uptime:.0}\n\
-             # TYPE wow_build gauge\nwow_build {BUILD}\n",
+             # TYPE wow_build gauge\nwow_build {BUILD}\n\
+             # TYPE wow_build_info gauge\nwow_build_info{{commit=\"{COMMIT}\"}} 1\n",
             self.players.len(),
             self.max_players,
             self.joins,
@@ -1199,7 +1203,7 @@ mod tests {
     #[test]
     fn the_server_says_how_many_play() {
         let mut w = world();
-        assert_eq!(w.info(), json!({"t": "info", "players": 0, "max": 50, "build": BUILD}));
+        assert_eq!(w.info(), json!({"t": "info", "players": 0, "max": 50, "build": BUILD, "commit": COMMIT}));
         let _a = join(&mut w, 1, 300.0, 300.0);
         assert_eq!(w.info()["players"], 1);
     }

@@ -329,7 +329,8 @@ function beastStats(kind, level) {
     aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' ? 16 : wolfish ? 13 : maggot ? 3 : 9,
     run: wolfish ? (elite ? 7.6 : 7.2) : maggot ? 3.5 : 6.4,
     roam: maggot ? 3 : kind === 'fuerst' ? 4 : 14,
-    respawn: kind === 'fuerst' ? 300 : kind === 'alpha' ? 90 : elite ? 60 : 25,
+    // maggots take their time: the garden is not to be emptied in a moment
+    respawn: kind === 'fuerst' ? 300 : kind === 'alpha' ? 90 : elite || maggot ? 60 : 25,
     size: kind === 'fuerst' ? 2.2 : elite ? 1.6 : 0.8,
     elite,
     boss: kind === 'fuerst',
@@ -2314,7 +2315,7 @@ function moveHero(dt) {
     me.face = ahead < 0 && !side ? view.yaw : Math.atan2(dx, dy);
     // ponytail: a ridden machine is one circle as wide as it is, so its nose
     // pokes into walls; push out each of its circles if that shows
-    [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, me.mount ? me.mount.m.wid / 2 : 0.6);
+    [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, me.mount ? me.mount.m.wid / 2 : 0.6, me.lift);
     me.x = clamp(me.x, 15, W - 15);
     me.y = clamp(me.y, 15, H - 15);
     me.speed = speed;

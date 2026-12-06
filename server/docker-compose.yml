@@ -1,6 +1,10 @@
 services:
   wow-server:
-    build: .
+    build:
+      context: .
+      args:
+        # GIT_SHA=$(git rev-parse --short HEAD) docker compose ... up -d --build
+        GIT_SHA: ${GIT_SHA:-unknown}
     image: wow-server
     restart: unless-stopped
     ports:

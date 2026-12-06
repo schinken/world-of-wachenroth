@@ -290,7 +290,7 @@ function around(grid, x, y, r) {
  * @param {number} r
  * @return {!Array<number>} The new x, y.
  */
-export function pushOut(x, y, r) {
+export function pushOut(x, y, r, lift = 0) {
   for (const b of around(HOUSES, x, y, r)) {
     if (x + r < b.x0 || x - r > b.x1 || y + r < b.y0 || y - r > b.y1) {
       continue;
@@ -309,6 +309,10 @@ export function pushOut(x, y, r) {
     }
   }
   for (const t of around(TRUNKS, x, y, r)) {
+    // high enough in a jump, a low fence is below the feet
+    if (t[3] && lift > JUMP_CLEAR) {
+      continue;
+    }
     const dx = x - t[0];
     const dy = y - t[1];
     const d = Math.hypot(dx, dy);
@@ -358,8 +362,9 @@ export function fileHouse(b) {
  * @param {number} r
  * @return {!Array<number>} The trunk as filed, for unfileTrunk.
  */
-export function fileTrunk(x, y, r) {
-  const t = [x, y, r];
+export function fileTrunk(x, y, r, low = false) {
+  // a low one (a fence) can be jumped over
+  const t = [x, y, r, low];
   file(TRUNKS, t, x, y, x, y);
   return t;
 }
@@ -409,6 +414,9 @@ const WATER = MAP.areas.filter(a => a.k === 'water');
  * @param {number} r
  * @return {boolean}
  */
+// How high the feet must be to clear a low fence (a jump reaches 1.2 m).
+const JUMP_CLEAR = 0.75;
+
 export function blocked(x, y, r) {
   const [px, py] = pushOut(x, y, r);
   return (

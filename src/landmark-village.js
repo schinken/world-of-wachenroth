@@ -707,7 +707,8 @@ function playground(s, r) {
   const m = s.detail;
   const garden = [[1411.5, 763], [1411.5, 789.5], [1445.5, 789.5], [1455.5, 772], [1456, 765]];
   for (let i = 0; i + 1 < garden.length; i++) {
-    picketFence(s, garden[i], garden[i + 1], r);
+    // a gate in the south side, by the road: the way in to the maggots
+    picketFence(s, garden[i], garden[i + 1], r, i === 1 ? 18 : -1);
   }
   // a sandpit framed with logs
   // north of the hedge that crosses the garden, clear of its trees
@@ -730,14 +731,16 @@ function playground(s, r) {
 }
 
 /**
- * A picket fence of dark brown boards from a to b.
+ * A picket fence of dark brown boards from a to b, low enough to jump.
  * @param {!Object} s
  * @param {!Array<number>} a
  * @param {!Array<number>} b
  * @param {function(): number} r
+ * @param {number=} gate Metres from a to the middle of a gate, or -1.
  */
-function picketFence(s, a, b, r) {
+function picketFence(s, a, b, r, gate = -1) {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const open = t => gate >= 0 && Math.abs(t - gate) < 1.1;
   const d = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
   const P = (t, z) => {
     const x = a[0] + d[0] * t;
@@ -745,22 +748,38 @@ function picketFence(s, a, b, r) {
     return [x, groundAt(x, y) + z, y];
   };
   for (const z of [0.35, 0.85]) {
-    for (let t = 0; t < len; t += 2) {
-      bar(s.detail, P(t, z), P(Math.min(len, t + 2), z), 0.06, 'woodDark');
+    for (let t = 0; t < len; t += 0.5) {
+      if (!open(t) && !open(t + 0.5)) {
+        bar(s.detail, P(t, z), P(Math.min(len, t + 0.5), z), 0.06, 'woodDark');
+      }
+    }
+  }
+  if (gate >= 0) {
+    // the gate posts
+    for (const t of [gate - 1.15, gate + 1.15]) {
+      rod(s.detail, P(t, -0.1), P(t, 1.3), 0.14, 0.14, 4, 'woodDark');
     }
   }
   for (let t = 0.1; t < len; t += 0.16) {
+    if (open(t)) {
+      continue;
+    }
     const h = 1.05;
     quadT(s.detail, P(t, -0.1), P(t + 0.09, -0.1), P(t + 0.09, h - 0.06), P(t, h - 0.06), 'woodDark', vary('#ffffff', r, 0.3), 1, [0, 0, 0.3, 1]);
     poly(s.detail, [P(t, h - 0.06), P(t + 0.09, h - 0.06), P(t + 0.045, h + 0.04)], [uvIn('woodDark', 0, 0), uvIn('woodDark', 0.3, 0), uvIn('woodDark', 0.15, 0.3)], WHITE, 1);
   }
   // seen from afar: one strip
-  for (let t = 0; t < len; t += 3) {
-    const t1 = Math.min(len, t + 3);
-    quadT(s.main, P(t, 0), P(t1, 0), P(t1, 0.9), P(t, 0.9), 'woodDark', lin('#a08070'), 0.8, [0, 0, 1, 0.6]);
+  for (let t = 0; t < len; t += 1) {
+    const t1 = Math.min(len, t + 1);
+    if (!open(t) && !open(t1)) {
+      quadT(s.main, P(t, 0), P(t1, 0), P(t1, 0.9), P(t, 0.9), 'woodDark', lin('#a08070'), 0.8, [0, 0, 1, 0.6]);
+    }
   }
-  for (let t = 0; t <= len; t += 1.5) {
-    fileTrunk(a[0] + d[0] * t, a[1] + d[1] * t, 0.25);
+  // posts close enough that nobody slips through, but low: a jump clears them
+  for (let t = 0; t <= len; t += 0.6) {
+    if (!open(t)) {
+      fileTrunk(a[0] + d[0] * t, a[1] + d[1] * t, 0.25, true);
+    }
   }
 }
 
