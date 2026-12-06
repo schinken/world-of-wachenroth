@@ -79,7 +79,8 @@ const HEAPS = [
   [1236, 1092, 8, 4.8, '#c89a68', 1.4, 0.1],
   [1240, 1120, 9, 6.0, '#b8b4ac', 1.2, 0.5],
   [1262, 1100, 7, 4.2, '#d8c088', 1.3, -0.4],
-  [1266, 1136, 6.5, 3.8, '#e8e4dc', 1.1, 0.2],
+  // 2 m west of the hall and smaller than it was: it lay before its door
+  [1264, 1136, 5, 3.2, '#e8e4dc', 1.1, 0.2],
 ];
 // Concrete aprons over the busiest yards: by the long hall, round the
 // tower, west of the long hall.

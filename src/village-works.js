@@ -24,7 +24,7 @@ import {MAP} from '../map.js';
 import {GLOW, WHITE, drum, lin, list, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {at, bar, block, cover, extent, flat, frame, gable, groundRange, heap, local, mapAt, outline as kitOutline, pairs, sign, TAU, vary} from './village-kit.js';
 import {KR_BLUE, paintWorks} from './works-paint.js';
-import {fileTrunk, groundAt, pip} from './world.js';
+import {fileTrunk, groundAt, nearDoor, pip} from './world.js';
 
 const BLUE = KR_BLUE;
 const SILO = '#5a94dc';
@@ -1622,7 +1622,9 @@ function belt(p, B) {
   for (let k = 1; k <= nt; k++) {
     const t = k / (nt + 1);
     const mid = P(t, 0, -0.3);
-    if (mid[1] - groundAt(mid[0], mid[2]) < 2) {
+    // none where a foot would stand before a door
+    const feet = [-1, 1].map(side => [mid[0] + nx * side * 2.4, mid[2] + ny * side * 2.4]);
+    if (mid[1] - groundAt(mid[0], mid[2]) < 2 || feet.some(([fx, fy]) => nearDoor(fx, fy, 0.35))) {
       continue;
     }
     const legs = [];

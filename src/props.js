@@ -3621,8 +3621,14 @@ function wilds(r) {
         const side = r() < 0.5 ? 1 : -1;
         const x = road.p[i] + (dx * s) / len - (dy / len) * side * (road.w / 2 + 0.3 + r());
         const y = road.p[i + 1] + (dy * s) / len + (dx / len) * side * (road.w / 2 + 0.3 + r());
-        if (!blocked(x, y, 0.6)) {
-          place('pebbles', Math.floor(r() * 8), x, y, r() * TAU);
+        if (blocked(x, y, 0.6)) {
+          continue;
+        }
+        const v = Math.floor(r() * 8);
+        const turn = r() * TAU;
+        // not on the next way at a junction; drawn first, so the rest stay put
+        if (roadGap(x, y) > 0) {
+          place('pebbles', v, x, y, turn);
         }
       }
     }
@@ -3642,12 +3648,19 @@ function wilds(r) {
     const x = side === 0 ? -d : side === 1 ? W + d : t * W;
     const y = side === 2 ? -d : side === 3 ? H + d : t * H;
     const s = 3 + r() * 9;
+    // none on a way running out to the hills; drawn first, so the rest stay put
     if (k % 14 === 0) {
       const h = 14 + r() * 22;
-      place('spire', Math.floor(r() * 6), x, y, r() * TAU, [h, h, h], groundAt(x, y) - 1);
+      const [v, turn] = [Math.floor(r() * 6), r() * TAU];
+      if (roadGap(x, y) > h * 0.25) {
+        place('spire', v, x, y, turn, [h, h, h], groundAt(x, y) - 1);
+      }
       continue;
     }
-    place('rock', Math.floor(r() * 6), x, y, r() * TAU, [s * (1 + r() * 0.6), s * (0.8 + r() * 0.8), s], groundAt(x, y) - s * 0.3, 0.3);
+    const [v, turn, size] = [Math.floor(r() * 6), r() * TAU, [s * (1 + r() * 0.6), s * (0.8 + r() * 0.8), s]];
+    if (roadGap(x, y) > s) {
+      place('rock', v, x, y, turn, size, groundAt(x, y) - s * 0.3, 0.3);
+    }
   }
 }
 
