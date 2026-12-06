@@ -936,6 +936,24 @@ function roleOf(H, b, j, nb, row, gable, door, barnDoor) {
 }
 
 /**
+ * How far wall ends reach past each corner per metre out from the wall, so
+ * that faces standing out from two walls meet in a mitre.
+ * @param {!Array<!Array<number>>} q
+ * @return {!Array<number>}
+ */
+function cornerReach(q) {
+  const n = q.length;
+  return q.map((c, i) => {
+    const a = q[(i + n - 1) % n];
+    const d = q[(i + 1) % n];
+    const e1 = [c[0] - a[0], c[1] - a[1]];
+    const e2 = [d[0] - c[0], d[1] - c[1]];
+    const turn = Math.atan2(e1[0] * e2[1] - e1[1] * e2[0], e1[0] * e2[0] + e1[1] * e2[1]);
+    return clamp(Math.tan(turn / 2), -1.5, 1.5);
+  });
+}
+
+/**
  * Adds all walls of a building, bay by bay, up under the roof, with corner
  * posts, storey beams and the joist ends of the jetties.
  * @param {!Object} L Lists: low (ground floor) and up (the rest).
@@ -949,15 +967,7 @@ function roleOf(H, b, j, nb, row, gable, door, barnDoor) {
  */
 function walls(L, b, q, R, H, F, front, r) {
   const n = q.length;
-  // how far wall ends reach past a corner per metre of jetty
-  const reach = q.map((c, i) => {
-    const a = q[(i + n - 1) % n];
-    const d = q[(i + 1) % n];
-    const e1 = [c[0] - a[0], c[1] - a[1]];
-    const e2 = [d[0] - c[0], d[1] - c[1]];
-    const turn = Math.atan2(e1[0] * e2[1] - e1[1] * e2[0], e1[0] * e2[0] + e1[1] * e2[1]);
-    return clamp(Math.tan(turn / 2), -1.5, 1.5);
-  });
+  const reach = cornerReach(q);
   const barnDoor = 'ydgi'.includes(b.k);
   for (let i = 0; i < n; i++) {
     const A = q[i];
@@ -1037,14 +1047,19 @@ function walls(L, b, q, R, H, F, front, r) {
       if (row.gable || H.ground === 'none') {
         continue;
       }
-      // the beam along the top of the storey, standing proud of the wall
-      const t = 0.32;
+      // the beam along the top of the storey, standing proud of the wall;
+      // beams of neighbouring walls differ in thickness so their faces do not
+      // fight where they cross at the corner
+      const t = 0.32 + 0.07 * (n % 2 && i === n - 1 ? -1 : i % 2);
       const zb = z1 - 0.05;
+      // the front 2.5 cm off a jetty of 0.2 or 0.25 above
+      const bo = off + 0.225 - t / 2;
       if (zb < lineAt(lines, len / 2) + 0.1) {
-        const e0 = -off * reach[i] - 0.1;
-        const e1 = len + off * reach[(i + 1) % n] + 0.1;
-        const p0 = [A[0] + dir[0] * e0 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e0 + nrm[1] * (off + 0.08)];
-        const p1 = [A[0] + dir[0] * e1 + nrm[0] * (off + 0.08), zb, A[1] + dir[1] * e1 + nrm[1] * (off + 0.08)];
+        // past the corners, but not into the beams of the next house of a row
+        const e0 = rowGoesOn(b, A, dir, nrm, -0.3) ? 0 : -off * reach[i] - 0.1;
+        const e1 = rowGoesOn(b, A, dir, nrm, len + 0.3) ? len : len + off * reach[(i + 1) % n] + 0.1;
+        const p0 = [A[0] + dir[0] * e0 + nrm[0] * bo, zb, A[1] + dir[1] * e0 + nrm[1] * bo];
+        const p1 = [A[0] + dir[0] * e1 + nrm[0] * bo, zb, A[1] + dir[1] * e1 + nrm[1] * bo];
         const wood = H.post === 'postIron' ? 'woodDark' : H.post === 'logRope' ? 'log' : H.post;
         beam(out.t, p0, p1, t, wood, 1, back);
         beam(H.far, p0, p1, t, wood, 1, [back, UP, DOWN]);
@@ -1052,11 +1067,13 @@ function walls(L, b, q, R, H, F, front, r) {
       // a log band lashed to stone and clay walls, held by iron brackets
       if (H.bands && (fam === 'stone' || fam === 'adobe') && len > 2) {
         const zl = row.z0 + F.sh * 0.84;
+        // the brackets end 3.5 cm under the storey beam
+        const zc = Math.min(zl, zb - t / 2 - 0.275);
         const q0 = [A[0] + nrm[0] * (off + 0.16), zl, A[1] + nrm[1] * (off + 0.16)];
         const q1 = [A[0] + dir[0] * len + nrm[0] * (off + 0.16), zl, A[1] + dir[1] * len + nrm[1] * (off + 0.16)];
         pole(out.t, q0, q1, 0.3, 'logRope', 1, back);
         for (let s = 0.8; s < len - 0.5; s += 2.2) {
-          const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zl, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
+          const c = [A[0] + dir[0] * s + nrm[0] * (off + 0.1), zc, A[1] + dir[1] * s + nrm[1] * (off + 0.1)];
           box(H.dn, c, [dir[0] * 0.09, 0, dir[1] * 0.09], [0, 0.24, 0], [nrm[0] * 0.13, 0, nrm[1] * 0.13], 'iron', WHITE, 'iron', back);
         }
       }
@@ -1071,7 +1088,7 @@ function walls(L, b, q, R, H, F, front, r) {
     }
     [H.d, H.dn] = keep;
   }
-  corners(L, q, R, H, F, reach);
+  corners(L, b, q, R, H, F, reach);
 }
 
 // Where the painted window sits in its bay, by wall family: half its width
@@ -1231,13 +1248,14 @@ function piece(m, rect, lines, A, dir, nrm, off, c0, c1, z0, sh, tile, tint, mir
 /**
  * Adds the corner posts, storey by storey, following the jetties.
  * @param {!Object} L
+ * @param {!Object} b
  * @param {!Array<!Array<number>>} q
  * @param {!Object} R
  * @param {!Object} H
  * @param {!Object} F
  * @param {!Array<number>} reach
  */
-function corners(L, q, R, H, F, reach) {
+function corners(L, b, q, R, H, F, reach) {
   const n = q.length;
   for (let i = 0; i < n; i++) {
     if (reach[i] < 0.2 || (H.round && i % 3)) {
@@ -1251,6 +1269,10 @@ function corners(L, q, R, H, F, reach) {
     // the corner's outward direction, as long as one metre of jetty needs
     const n1 = [(c[1] - a[1]) / la, -(c[0] - a[0]) / la];
     const n2 = [(d[1] - c[1]) / ld, -(d[0] - c[0]) / ld];
+    // where a row of houses joins, the house before has the post
+    if (rowGoesOn(b, c, [-n2[1], n2[0]], n2, -0.3)) {
+      continue;
+    }
     const mx = n1[0] + n2[0];
     const my = n1[1] + n2[1];
     const k = 1 / Math.max(0.3, (mx * n1[0] + my * n1[1]));
@@ -1284,14 +1306,16 @@ function corners(L, q, R, H, F, reach) {
 /**
  * Adds the stone plinth all round, a little wider than the walls.
  * @param {!Object} m WALLS list.
+ * @param {!Object} b
  * @param {!Array<!Array<number>>} q
  * @param {number} lo Lowest ground.
  * @param {number} base Top of the plinth.
  * @param {!Object} H
  * @param {?Object} door Leaves a gap there.
  */
-function plinth(m, q, lo, base, H, door) {
+function plinth(m, b, q, lo, base, H, door) {
   const n = q.length;
+  const reach = cornerReach(q);
   for (let i = 0; i < n; i++) {
     const A = q[i];
     const B = q[(i + 1) % n];
@@ -1299,18 +1323,20 @@ function plinth(m, q, lo, base, H, door) {
     const dir = [(B[0] - A[0]) / len, (B[1] - A[1]) / len];
     const nrm = [dir[1], -dir[0]];
     const o = 0.14;
+    // no reach past a corner into the next house of a row
+    const ends = [rowGoesOn(b, A, dir, nrm, -0.3) ? 0 : reach[i], rowGoesOn(b, A, dir, nrm, len + 0.3) ? 0 : reach[(i + 1) % n]];
     for (let s = -o; s < len + o - 0.01; s += 6) {
       const s1 = Math.min(len + o, s + 6);
       if (door && door.edge === i && s1 > door.s0 && s < door.s1) {
         // leave the doorway open
         for (const [g0, g1] of [[s, door.s0 + 0.15], [door.s1 - 0.15, s1]]) {
           if (g1 > g0 + 0.05) {
-            plinthPiece(m, A, dir, nrm, o, g0, g1, lo, base, H, len);
+            plinthPiece(m, A, dir, nrm, o, g0, g1, lo, base, H, len, ends);
           }
         }
         continue;
       }
-      plinthPiece(m, A, dir, nrm, o, s, s1, lo, base, H, len);
+      plinthPiece(m, A, dir, nrm, o, s, s1, lo, base, H, len, ends);
     }
   }
 }
@@ -1328,8 +1354,9 @@ function plinth(m, q, lo, base, H, door) {
  * @param {number} base
  * @param {!Object} H
  * @param {number} len Length of the wall.
+ * @param {!Array<number>} ends Corner reach at its start and end.
  */
-function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
+function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len, ends) {
   const pt = (s, z, out) => [A[0] + dir[0] * s + nrm[0] * out, z, A[1] + dir[1] * s + nrm[1] * out];
   // down to the ground under this piece only, not the lowest of the house
   let ground = Infinity;
@@ -1340,21 +1367,23 @@ function plinthPiece(m, A, dir, nrm, o, s0, s1, lo, base, H, len) {
   lo = Math.max(lo, ground);
   // the plinth leans out towards its foot, battered like a fort wall
   const out = z => o + 0.32 * clamp((base - z) / 1.4, 0, 1);
-  const a = z => (s0 <= -o + 1e-6 ? -out(z) : s0);
-  const b = z => (s1 >= len + o - 1e-6 ? len + out(z) : s1);
+  // at the corners, by how far out from the wall: mitred, so the plinths of
+  // two walls meet instead of overlapping
+  const a = d => (s0 <= -o + 1e-6 ? -d * ends[0] : s0);
+  const b = d => (s1 >= len + o - 1e-6 ? len + d * ends[1] : s1);
   // rows of the metre-high tile, stretched to 1.3 m at most
   const rows = Math.ceil((base - lo + 0.6) / 1.3 - 0.01);
   for (let k = 0; k < rows; k++) {
     const z1 = base - k * 1.3;
     const z0 = Math.max(lo - 0.6, z1 - 1.3);
-    quadT(m, pt(a(z0), z0, out(z0)), pt(b(z0), z0, out(z0)), pt(b(z1), z1, out(z1)), pt(a(z1), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, z1 - z0)]);
+    quadT(m, pt(a(out(z0)), z0, out(z0)), pt(b(out(z0)), z0, out(z0)), pt(b(out(z1)), z1, out(z1)), pt(a(out(z1)), z1, out(z1)), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, z1 - z0)]);
   }
   // the top, a ledge back to the wall
-  quadT(m, pt(a(base), base, o), pt(b(base), base, o), pt(b(base), base, -0.05), pt(a(base), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
+  quadT(m, pt(a(o), base, o), pt(b(o), base, o), pt(b(-0.05), base, -0.05), pt(a(-0.05), base, -0.05), 'plinth', H.stone, 1, [0, 0.8, (s1 - s0) / 6, 1]);
   // far away one face down to the ground
   const foot = lo - 0.6;
   for (const far of [H.far, H.vfar]) {
-    quadT(far, pt(a(foot), foot, out(foot)), pt(b(foot), foot, out(foot)), pt(b(base), base, o), pt(a(base), base, o), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, base - foot)]);
+    quadT(far, pt(a(out(foot)), foot, out(foot)), pt(b(out(foot)), foot, out(foot)), pt(b(o), base, o), pt(a(o), base, o), 'plinth', H.stone, [0.6, 0.6, 0.85, 0.85], [0, 0, (s1 - s0) / 6, Math.min(1, base - foot)]);
   }
 }
 
@@ -1495,7 +1524,7 @@ function trimmings(L, b, q, R, H, F, r) {
     // a round shield or two on the front wall
     if (H.fancy < 0.6 && F.n > 1 && 'hc'.includes(b.k)) {
       const ss = clamp(sm + (r() < 0.5 ? -1 : 1) * (w / 2 + 2.2), 0.8, D.len - 0.8);
-      shieldOn(L.up.t, onWall(D, ss, H.jetty + 0.2, F.base + F.sh + 1.3), D, 0.55, r);
+      shieldOn(L.up.t, onWall(D, ss, H.jetty + 0.23, F.base + F.sh + 1.3), D, 0.55, r);
     }
   }
   // a chimney of stone through the roof
@@ -1510,7 +1539,8 @@ function trimmings(L, b, q, R, H, F, r) {
     const ez = [-R.uy * size, 0, R.ux * size];
     box(L.up.w, [foot[0], (zr - 1 + h) / 2, foot[2]], ex, [0, (h - zr + 1) / 2, 0], ez, 'rock', H.stone);
     box(L.up.t, [foot[0], h + 0.08, foot[2]], ex.map(v => v * 1.25), [0, 0.1, 0], ez.map(v => v * 1.25), 'rock', H.stone);
-    quadT(L.up.t, [foot[0] - ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 - ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] + ex[2] * 0.7 + ez[2] * 0.7], [foot[0] - ex[0] * 0.7 + ez[0] * 0.7, h + 0.19, foot[2] - ex[2] * 0.7 + ez[2] * 0.7], 'dark');
+    // the smoke hole 3.5 cm over the cap
+    quadT(L.up.t, [foot[0] - ex[0] * 0.7 - ez[0] * 0.7, h + 0.215, foot[2] - ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 - ez[0] * 0.7, h + 0.215, foot[2] + ex[2] * 0.7 - ez[2] * 0.7], [foot[0] + ex[0] * 0.7 + ez[0] * 0.7, h + 0.215, foot[2] + ex[2] * 0.7 + ez[2] * 0.7], [foot[0] - ex[0] * 0.7 + ez[0] * 0.7, h + 0.215, foot[2] - ex[2] * 0.7 + ez[2] * 0.7], 'dark');
     for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       spike(L.up.d, [foot[0] + (ex[0] * sx + ez[0] * sz) * 1.1, h + 0.15, foot[2] + (ex[2] * sx + ez[2] * sz) * 1.1], [sx * ex[0] / size * 0.3 + sz * ez[0] / size * 0.3, 0.9, sx * ex[2] / size * 0.3 + sz * ez[2] / size * 0.3], 0.5, 0.1);
     }
@@ -1666,10 +1696,10 @@ function shieldOn(m, p, D, rad, r) {
     uvs.push(uvIn(tile, 0.5 + Math.cos(a) * 0.49, 0.5 + Math.sin(a) * 0.49));
   }
   poly(m, ring, uvs, tint, 1);
-  // crossed spears behind it
+  // crossed spears behind it, far enough not to flicker through
   for (const s of [-1, 1]) {
-    const a = [p[0] + D.dir[0] * s * rad * 1.6 - D.nrm[0] * 0.05, p[1] - rad * 1.6, p[2] + D.dir[1] * s * rad * 1.6 - D.nrm[1] * 0.05];
-    const c = [p[0] - D.dir[0] * s * rad * 1.6 - D.nrm[0] * 0.05, p[1] + rad * 1.6, p[2] - D.dir[1] * s * rad * 1.6 - D.nrm[1] * 0.05];
+    const a = [p[0] + D.dir[0] * s * rad * 1.6 - D.nrm[0] * 0.09, p[1] - rad * 1.6, p[2] + D.dir[1] * s * rad * 1.6 - D.nrm[1] * 0.09];
+    const c = [p[0] - D.dir[0] * s * rad * 1.6 - D.nrm[0] * 0.09, p[1] + rad * 1.6, p[2] - D.dir[1] * s * rad * 1.6 - D.nrm[1] * 0.09];
     pole(m, a, c, 0.07, 'woodDark');
     spike(m, c, [-D.dir[0] * s * 0.7, 0.7, -D.dir[1] * s * 0.7], 0.35, 0.09);
   }
@@ -1925,7 +1955,7 @@ function building(L, b, r) {
     shelter(L, b, q, R, H, F);
   } else {
     walls(L, b, q, R, H, F, front, r);
-    plinth(L.low.t, q, lo, base, H, b.enter ? b.door : null);
+    plinth(L.low.t, b, q, lo, base, H, b.enter ? b.door : null);
   }
   roof(L.up.t, b, q, R, H, r);
   doorway(L, b, H, F, r);
@@ -2380,6 +2410,20 @@ function otherAt(b, x, y) {
   }
   const list = OUTLINES.get(Math.floor(x / 32) * 4096 + Math.floor(y / 32)) || [];
   return list.some(o => o !== b && pip(x, y, o.p));
+}
+
+/**
+ * Whether the next house of a row stands just past an end of a wall: at s
+ * along it, a little behind its face.
+ * @param {!Object} b
+ * @param {!Array<number>} A Start of the wall.
+ * @param {!Array<number>} dir
+ * @param {!Array<number>} nrm
+ * @param {number} s
+ * @return {boolean}
+ */
+function rowGoesOn(b, A, dir, nrm, s) {
+  return otherAt(b, A[0] + dir[0] * s - nrm[0] * 0.2, A[1] + dir[1] * s - nrm[1] * 0.2);
 }
 
 /**
