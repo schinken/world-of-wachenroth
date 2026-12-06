@@ -44,6 +44,9 @@ renderer.toneMappingExposure = 1.0;
 document.getElementById('game').append(renderer.domElement);
 
 const scene = new THREE.Scene();
+// the scene itself never moves: left to update, it would make every object
+// below it work out its matrices anew each frame
+scene.matrixAutoUpdate = false;
 // a blue-violet haze, so far mountains fade like in a painting
 const HAZE = new THREE.Color('#aab6cc');
 // far enough to see the mountains all round the valley, blue in the haze
@@ -133,12 +136,13 @@ function loading(text, done) {
   });
 }
 
-// Each part tags what it adds, so tools/count.js can count per part.
+// Each part tags what it adds, so tools/count.js can count per part. A part
+// marked still never moves its meshes: their matrices are worked out once.
 const PARTS = [
   ['world', world.build, 'Hügel aufschütten …'],
-  ['houses', houses.build, 'Häuser zimmern …'],
-  ['landmarks', homes.build, 'Das Rathaus richten …'],
-  ['landmarks', village.build, 'Den Laden einräumen …'],
+  ['houses', houses.build, 'Häuser zimmern …', true],
+  ['landmarks', homes.build, 'Das Rathaus richten …', true],
+  ['landmarks', village.build, 'Den Laden einräumen …', true],
   ['landmarks', murk.build, 'Die Halle aufstellen …'],
   ['landmarks', worksYard.build, 'Den Werkshof pflastern …'],
   ['trees', trees.build, 'Bäume pflanzen …'],
@@ -146,11 +150,19 @@ const PARTS = [
   ['vehicles', vehicles.build, 'Karren abstellen …'],
   ['ambient', ambient.build, 'Die Dorfleut wecken …'],
 ];
-for (const [i, [part, build, text]] of PARTS.entries()) {
+for (const [i, [part, build, text, still]] of PARTS.entries()) {
   await loading(text, i / PARTS.length);
   const before = scene.children.length;
   build(scene);
-  scene.children.slice(before).forEach(o => (o.userData.part = part));
+  for (const o of scene.children.slice(before)) {
+    o.userData.part = part;
+    // meshes only: a part's lights and smoke may still move
+    if (still && (o.isGroup || o.isMesh)) {
+      o.updateMatrixWorld(true);
+      o.traverse(c => (c.matrixAutoUpdate = false));
+      o.userData.still = true;
+    }
+  }
 }
 await loading('Wildsäu aufscheuchen …', 1);
 
@@ -706,6 +718,24 @@ function seen(model, x, y, d) {
 }
 
 /**
+ * A hidden model (a beast or villager far off, with all its bones) stops
+ * working out its matrices until it shows again: three.js would otherwise
+ * do it for every part of it every frame.
+ */
+function freezeHidden() {
+  for (const o of scene.children) {
+    if (o.userData.still) {
+      continue;
+    }
+    const frozen = !o.visible;
+    if (frozen !== !!o.userData.frozen) {
+      o.userData.frozen = frozen;
+      o.traverse(c => (c.matrixAutoUpdate = !frozen));
+    }
+  }
+}
+
+/**
  * Critters wander about their den and run off when the hero comes close.
  * @param {number} dt
  */
@@ -1033,9 +1063,9 @@ const ray = new THREE.Raycaster();
  */
 function click(x, y, right) {
   ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  const roots = [...npcs, ...net.players.values(), ...mobs.filter(m => !m.dead || m.loot), ...items.filter(i => !i.away && wanted(i.what))].map(o =>
-    o.model.root || o.model
-  );
+  const roots = [...npcs, ...net.players.values(), ...mobs.filter(m => !m.dead || m.loot), ...items.filter(i => !i.away && wanted(i.what))]
+    .map(o => o.model.root || o.model)
+    .filter(root => root.visible);
   const hit = ray.intersectObjects(roots, true)[0];
   let o = hit && hit.object;
   while (o && !o.userData.owner) {
@@ -2770,6 +2800,7 @@ function frame(now) {
   village.update(me.x, me.y);
   murk.update(me.x, me.y);
   world.update(dt);
+  freezeHidden();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
