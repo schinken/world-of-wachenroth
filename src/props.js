@@ -567,12 +567,13 @@ function fireMat() {
       .replace(
         '#include <begin_vertex>',
         `vec3 rel = position - foot.xyz;
-        float t = time * 9.0 + foot.w;
-        float flick = 0.85 + 0.2 * sin(t) * sin(t * 1.7 + 1.3);
+        // a calm fire: it breathes, it does not shoot up
+        float t = time * 5.0 + foot.w;
+        float flick = 0.92 + 0.1 * sin(t) * sin(t * 1.7 + 1.3);
         rel.y *= flick;
-        rel.xz *= 1.1 - 0.2 * flick;
-        rel.x += sin(t * 0.7) * 0.12 * rel.y;
-        rel.z += cos(t * 0.6) * 0.1 * rel.y;
+        rel.xz *= 1.05 - 0.1 * flick;
+        rel.x += sin(t * 0.7) * 0.06 * rel.y;
+        rel.z += cos(t * 0.6) * 0.05 * rel.y;
         vec3 transformed = foot.xyz + rel;`
       );
   };
@@ -994,7 +995,7 @@ function brazierParts(b, f) {
     sweep(b, [p, [p[0] * 1.15, 1.6, p[2] * 1.15]], [0.05, 0.001], 4, T.IRON);
   }
   if (f) {
-    flame(f, 0, 1.25, 0, 0.8, 1.3);
+    flame(f, 0, 1.25, 0, 0.8, 0.9);
   }
 }
 
@@ -1465,8 +1466,8 @@ function campfire(b, f, seed, seats) {
     log(b, [Math.cos(a) * 0.65, 0.02, Math.sin(a) * 0.65], [Math.cos(a) * 0.08, 0.75, Math.sin(a) * 0.08], 0.09, 0.07, T.BARK, tint('#b09080'), 6);
   }
   blob(b, at(0, 0.12, 0, 0, [0.4, 0.12, 0.4]), 1, 0.05, seed, T.ASH, WHITE, 1.2);
-  flame(f, 0, 0.05, 0, 1.3, 1.9);
-  flame(f, 0.25, 0.05, 0.15, 0.8, 1.2);
+  flame(f, 0, 0.05, 0, 1.2, 1.2);
+  flame(f, 0.25, 0.05, 0.15, 0.75, 0.8);
   // a spit on two forked sticks
   for (const s of [-1, 1]) {
     const x = s * 1.25;
@@ -3699,7 +3700,7 @@ const eye = new THREE.Vector3();
 export function brazier(x, y) {
   place('brazier', 0, x, y);
   const f = fireBag();
-  flame(f, 0, 0, 0, 1.0, 1.7);
+  flame(f, 0, 0, 0, 0.95, 1.1);
   const fire = fireMesh(f);
   // the fire's foot sits in the bowl, so scaling it keeps it there
   fire.position.y = 1.25;

@@ -436,6 +436,7 @@ function fences(beds) {
   const logs = [];
   beds.set('palisade', logs);
   for (const f of MAP.fences) {
+    const gates = roadsAcross(f);
     along(f, 1.5, (x, y, dx, dy) => {
       const cx = x + dx * 0.75;
       const cy = y + dy * 0.75;
@@ -443,7 +444,12 @@ function fences(beds) {
         return; // a gap in the palisade where it would block a door
       }
       const g = 0.85 + r() * 0.3;
-      logs.push([cx, cy, groundAt(cx, cy), 1, 0.9 + r() * 0.25, -Math.atan2(dy, dx) + (r() < 0.5 ? 0 : Math.PI), g, g * 0.96, g * 0.92]);
+      const log = [cx, cy, groundAt(cx, cy), 1, 0.9 + r() * 0.25, -Math.atan2(dy, dx) + (r() < 0.5 ? 0 : Math.PI), g, g * 0.96, g * 0.92];
+      // a way in where a road goes through (drawn after the dice, so the
+      // other palisades stay as they were)
+      if (!gates.some(([gx, gy, gr]) => Math.hypot(cx - gx, cy - gy) < gr)) {
+        logs.push(log);
+      }
     });
   }
   for (const h of MAP.hedges) {
@@ -455,6 +461,43 @@ function fences(beds) {
       plant(beds, r() < 0.7 ? 'shrub' : 'bush', x, y, s * 1.2, s, r);
     });
   }
+}
+
+/**
+ * Where roads cross a fence: there the palisade leaves a way in, as wide as
+ * the road and a metre more on each side.
+ * @param {!Array<number>} f
+ * @return {!Array<!Array<number>>} x, y and half the gap.
+ */
+function roadsAcross(f) {
+  const [x0, y0, x1, y1] = bounds(f);
+  const out = [];
+  for (const rd of MAP.roads) {
+    const p = rd.p;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const [ax, ay, bx, by] = [p[i], p[i + 1], p[i + 2], p[i + 3]];
+      if (Math.max(ax, bx) < x0 || Math.min(ax, bx) > x1 || Math.max(ay, by) < y0 || Math.min(ay, by) > y1) {
+        continue;
+      }
+      for (let j = 0; j + 3 < f.length; j += 2) {
+        const [cx, cy, dx, dy] = [f[j], f[j + 1], f[j + 2], f[j + 3]];
+        const rx = bx - ax;
+        const ry = by - ay;
+        const sx = dx - cx;
+        const sy = dy - cy;
+        const den = rx * sy - ry * sx;
+        if (!den) {
+          continue;
+        }
+        const t = ((cx - ax) * sy - (cy - ay) * sx) / den;
+        const u = ((cx - ax) * ry - (cy - ay) * rx) / den;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+          out.push([ax + rx * t, ay + ry * t, rd.w / 2 + 1]);
+        }
+      }
+    }
+  }
+  return out;
 }
 
 /**

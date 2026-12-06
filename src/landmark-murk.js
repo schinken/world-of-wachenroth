@@ -595,12 +595,12 @@ function storeWall(s, a, b, n, zBase, z0, top, plinthed) {
   if (!plinthed) {
     return;
   }
-  // wooden corbels under the cornice
+  // wooden corbels under the cornice, their backs 2 cm off the wall (on it, they flicker)
   for (let t = 1.25; t < len - 0.5; t += 2.5) {
     const c = [A0[0] + e[0] * t, A0[1] + e[1] * t];
     const tn = Math.atan2(n[1], n[0]);
-    cube(s.detail, c[0] + n[0] * 0.18, c[1] + n[1] * 0.18, top - 1.15, 0.18, 0.07, 0.45, all('woodDark'), WHITE, tn);
-    cube(s.detail, c[0] + n[0] * 0.1, c[1] + n[1] * 0.1, top - 1.45, 0.1, 0.07, 0.3, all('woodDark'), WHITE, tn);
+    cube(s.detail, c[0] + n[0] * 0.2, c[1] + n[1] * 0.2, top - 1.15, 0.18, 0.07, 0.45, all('woodDark'), WHITE, tn);
+    cube(s.detail, c[0] + n[0] * 0.12, c[1] + n[1] * 0.12, top - 1.45, 0.1, 0.07, 0.3, all('woodDark'), WHITE, tn);
   }
   const np = Math.max(1, Math.round(len / 2.5));
   for (let k = 0; k < np; k++) {
@@ -812,7 +812,9 @@ function hangBanner(s, u, v, n, z) {
   const Lp = [c[0] + d[0] * w, c[1] + d[1] * w];
   const Rp = [c[0] - d[0] * w, c[1] - d[1] * w];
   upright(s.detail, Lp, Rp, z - h, z, 'banner', WHITE, 1, [0, 0.2, 1, 1]);
-  poly(s.detail, [P(...Lp, z - h), P(...Rp, z - h), P(...c, z - h + 0.5)], [uvIn('banner', 0, 0.2), uvIn('banner', 1, 0.2), uvIn('banner', 0.5, 0.05)], WHITE, 1);
+  // the point over the banner's foot, a centimetre in front of it (in its plane, it flickers)
+  const F1 = q => [q[0] + n[0] * 0.01, q[1] + n[1] * 0.01];
+  poly(s.detail, [P(...F1(Lp), z - h), P(...F1(Rp), z - h), P(...F1(c), z - h + 0.5)], [uvIn('banner', 0, 0.2), uvIn('banner', 1, 0.2), uvIn('banner', 0.5, 0.05)], WHITE, 1);
   poly(s.detail, [P(...Lp, z - h), P(...c, z - h + 0.5), P(...Lp, z - h - 0.6)], [uvIn('banner', 0, 0.2), uvIn('banner', 0.5, 0.05), uvIn('banner', 0, 0)], WHITE, 1);
   poly(s.detail, [P(...c, z - h + 0.5), P(...Rp, z - h), P(...Rp, z - h - 0.6)], [uvIn('banner', 0.5, 0.05), uvIn('banner', 1, 0.2), uvIn('banner', 1, 0)], WHITE, 1);
   rod(s.detail, P(Lp[0] + d[0] * 0.15, Lp[1] + d[1] * 0.15, z + 0.05), P(Rp[0] - d[0] * 0.15, Rp[1] - d[1] * 0.15, z + 0.05), 0.08, 0.08, 6, 'brass');
@@ -1088,9 +1090,10 @@ function furnish(s, L, r) {
     [[25.05, 26.3], [25.05, 33.95], annex],
     [[25.05, 33.95], [50.75, 33.95], annex],
     [[50.75, 33.95], [50.75, -7.3], annex],
-    [[50.75, -7.3], [38.6, -7.3], annex],
-    [[38.6, -7.3], [38.6, BACK_V + 0.1], top],
-    [[38.6, BACK_V + 0.1], [-37.3, BACK_V + 0.1], top],
+    // 15 cm inside the wall at u 38.6, as everywhere else: on it, the two flicker
+    [[50.75, -7.3], [38.45, -7.3], annex],
+    [[38.45, -7.3], [38.45, BACK_V + 0.1], top],
+    [[38.45, BACK_V + 0.1], [-37.3, BACK_V + 0.1], top],
   ];
   const plaster = lin('#f0e4cc');
   for (const [u0, u1, z0] of [[-7.55, 1.05, L.base + 3.45], [17.08, 24.9, L.base + 3.3]]) {
@@ -2196,6 +2199,10 @@ export function build(scene) {
     s.innerMesh = meshOr(s.inner, MAT.main, false);
     s.floorMesh = meshOr(s.floor, MAT.ground, false);
     s.detailMesh.visible = s.innerMesh.visible = s.floorMesh.visible = false;
+    // named, so tools/zfight.js can say which pieces meet
+    for (const k of ['main', 'detail', 'ground', 'up', 'inner', 'floor']) {
+      s[`${k}Mesh`].name = `${s.name}.${k}`;
+    }
     group.add(s.mainMesh, s.detailMesh, s.groundMesh, s.upMesh, s.innerMesh, s.floorMesh);
     tris[s.name] = [s.main, s.detail, s.ground, s.up, s.inner, s.floor].map(m => m.n / 3);
   }
