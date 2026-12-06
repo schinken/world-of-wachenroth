@@ -905,7 +905,8 @@ export function vendor(v, sellSlot, sellJunk, buy) {
     }
     add(el, 'h3', 'Verkaufen');
   }
-  const goods = v.bag.map((s, i) => [s, i]).filter(([s]) => s);
+  // a quest's things are not for sale
+  const goods = v.bag.map((s, i) => [s, i]).filter(([s]) => s && ITEMS[s[0]].kind !== 'quest');
   if (!goods.length) {
     add(el, 'p', 'Dein Rucksack ist leer. Bring mir was, dann zahl ich auch.');
   }

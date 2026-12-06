@@ -155,6 +155,15 @@ export const NPCS = [
     look: {shirt: '#ece4cc', vest: '#3a6a3a', pants: '#4a4a3a', hat: '#c8a860', beard: '#a0a098', hair: '#a0a098'},
     chat: 'Im Neubaugebiet ist der Rasen heilig. Achtzehn Millimeter, keinen mehr.',
   },
+  {
+    id: 'brigitte',
+    name: 'Brigitte',
+    title: 'Bürgerbüro der Gemeinde',
+    // by the Rathaus, beside Flo
+    at: [1509.2, 987.5],
+    look: {shirt: '#f4f0e8', vest: '#2a4a7a', pants: '#2a2a3a', hair: '#8a5a3a'},
+    chat: 'Bürgerbüro, Montag bis Freitag. Und donnerstags bis halb sieben, wegen der Leute, die arbeiten.',
+  },
 ];
 
 // The guild the hero joins, and who is in it.
@@ -172,7 +181,9 @@ export const GUILD = {
 
 // The quests. A goal is killing (`kill`) or picking up (`collect`) n of
 // something, or just going to see somebody (`talk`): with an ender other
-// than the giver, that is carrying something to them.
+// than the giver, that is carrying something to them. `deliver` brings one
+// of something to each of several people (`to`); its progress is a bit per
+// person, so each counts once.
 export const QUESTS = [
   {
     id: 'welcome',
@@ -521,26 +532,11 @@ export const QUESTS = [
     xp: 250,
   },
   {
-    id: 'engerlinge',
-    title: 'Madenwürmer im Gemüsebeet',
-    giver: 'gerda',
-    ender: 'gerda',
-    needs: ['unkraut'],
-    goal: {kind: 'kill', what: 'maggot', n: 6, label: 'Madenwürmer erschlagen'},
-    task: 'Erschlage 6 Madenwürmer in Oma Gerdas Gemüsegarten.',
-    text:
-      'Mein Salat! Irgendwas frisst mir die Wurzeln weg, und die Kartoffeln sind als Nächstes dran. ' +
-      'Fette weiße Madenwürmer, so dick wie a Bratwurscht, wühlen hinterm Haus im Gemüsegarten. ' +
-      'Die Kunni von der Kita sagt, die kommen von ihrem Sandkasten rüber. Mach sie weg, bevor sie mir alles ruinieren.',
-    done: 'Endlich Ruh im Beet! Mein Willi hätt sich gefreut. Der hat immer gesagt: Im Garten sieht man, wer fleißig ist.',
-    xp: 350,
-  },
-  {
     id: 'heckenschere',
     title: 'Die geliehene Heckenschere',
     giver: 'gerda',
     ender: 'herbert',
-    needs: ['engerlinge'],
+    needs: ['unkraut'],
     goal: {kind: 'talk', what: 'herbert', n: 1},
     task: 'Bring dem Herbert An der Leite seine Heckenschere zurück, ganz im Nordosten.',
     text:
@@ -611,6 +607,32 @@ export const QUESTS = [
       'Mit Senf und einem Seidla, wie es sich gehört.',
     xp: 400,
   },
+  {
+    id: 'gelbesaecke',
+    title: 'Gelbe Säcke für Wachenroth',
+    giver: 'brigitte',
+    ender: 'brigitte',
+    needs: ['welcome'],
+    goal: {kind: 'deliver', what: 'gelbesack', to: ['gerda', 'herbert', 'michi', 'kunni', 'randy'], n: 5, label: 'Gelbe Säcke verteilt'},
+    task: 'Bring je eine Rolle Gelbe Säcke zu Oma Gerda, Herbert, Michi, Kunni und Randy.',
+    text:
+      'Allmächd, schon wieder! Die Müllfirma hat die Gelben Säcke net richtig verteilt, ' +
+      'und jetzt ruft das halbe Dorf bei mir an. Hier ist ein Packen. Bring jedem, der sich beschwert hat, eine Rolle: ' +
+      'der Oma Gerda an der Ringstraße, dem Herbert An der Leite, dem Michi in der Schulstraße, ' +
+      'der Kunni in der Kita und dem Randy an der Hauptstraße. Und sag ihnen: Abholung ist am Donnerstag. Net am Mittwoch!',
+    done:
+      'Alle versorgt? Dann klingelt mein Telefon vielleicht endlich mal net. ' +
+      'Wenn die Müllfirma wüsste, was die uns für Arbeit macht. Ich schreib denen einen Brief. Einen strengen.',
+    xp: 450,
+    // what each says when the roll comes
+    thanks: {
+      gerda: 'Endlich! Ich hab meinen Joghurtbecher schon im Flur gestapelt, der Willi hätt geschimpft.',
+      herbert: 'Na also. Im Neubaugebiet wird nämlich ordentlich getrennt, net wie bei den Alten unten im Dorf.',
+      michi: 'Super, danke! Die Hennen haben schon an den Verpackungen gepickt.',
+      kunni: 'Gott sei Dank! Bei uns fallen jeden Tag zwanzig Quetschbeutel an. Die Kinder sagen danke!',
+      randy: 'Gelbe Säcke? Echt jetzt? Die Pizzakartons stapeln sich bis zur Decke. Ich hab seit Tagen nichts weggeworfen.',
+    },
+  },
 ];
 
 export const quest = id => QUESTS.find(q => q.id === id);
@@ -638,7 +660,56 @@ export function canTake(log, q) {
  * @return {boolean}
  */
 export function isReady(log, q) {
-  return q.id in log.active && (q.goal.kind === 'talk' || log.active[q.id] >= q.goal.n);
+  return q.id in log.active && (q.goal.kind === 'talk' || done(log, q) >= q.goal.n);
+}
+
+/**
+ * How far a quest under way has come: kills, finds, or people reached.
+ * @param {!Object} log
+ * @param {!Object} q
+ * @return {number}
+ */
+export function done(log, q) {
+  const n = log.active[q.id] || 0;
+  if (q.goal.kind !== 'deliver') {
+    return n;
+  }
+  return q.goal.to.filter((_, i) => n & (1 << i)).length;
+}
+
+/**
+ * Hands one of the things of a `deliver` quest to somebody waiting for it.
+ * @param {!Object} log
+ * @param {string} npc
+ * @return {!Array<!Object>} The quests that moved on.
+ */
+export function deliver(log, npc) {
+  const moved = [];
+  for (const id of Object.keys(log.active)) {
+    const q = quest(id);
+    const i = q.goal.kind === 'deliver' ? q.goal.to.indexOf(npc) : -1;
+    if (i >= 0 && !(log.active[id] & (1 << i))) {
+      log.active[id] |= 1 << i;
+      moved.push(q);
+    }
+  }
+  return moved;
+}
+
+/**
+ * A log from a save with the quests that are no more taken out.
+ * @param {!Object} log
+ * @return {!Object}
+ */
+export function cleanLog(log) {
+  const known = id => QUESTS.some(q => q.id === id);
+  const active = {};
+  for (const [id, n] of Object.entries(log?.active || {})) {
+    if (known(id)) {
+      active[id] = n;
+    }
+  }
+  return {active, done: (log?.done || []).filter(known)};
 }
 
 /**
@@ -662,7 +733,7 @@ export function credit(log, what) {
   const moved = [];
   for (const id of Object.keys(log.active)) {
     const q = quest(id);
-    if (q.goal.what === what && q.goal.kind !== 'talk' && log.active[id] < q.goal.n) {
+    if (q.goal.what === what && (q.goal.kind === 'kill' || q.goal.kind === 'collect') && log.active[id] < q.goal.n) {
       log.active[id]++;
       moved.push(q);
     }

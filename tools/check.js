@@ -1,7 +1,7 @@
 // Plays the whole quest chain without graphics. Run: node tools/check.js
 import assert from 'node:assert/strict';
 import * as L from '../src/loot.js';
-import {NPCS, QUESTS, accept, credit, finish, mark, newLog, offers} from '../src/quests.js';
+import {NPCS, QUESTS, accept, cleanLog, credit, deliver, done, finish, mark, newLog, offers} from '../src/quests.js';
 
 const log = newLog();
 assert.equal(mark(log, 'flo'), 'take');
@@ -51,7 +51,6 @@ for (const [id, what, n] of [
   ['salami', 'boar', 8],
   ['kerwa', 'fass', 3],
   ['unkraut', 'unkraut', 8],
-  ['engerlinge', 'maggot', 6],
   ['gartenzwerge', 'zwerg', 6],
   ['laub', 'laub', 10],
 ]) {
@@ -68,6 +67,18 @@ for (const [id, to] of [['diavolo', 'kommandant'], ['klaeranlage', 'klaerwaerter
   assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
   assert.ok(finish(log, id), id);
 }
+// the yellow bags: one to each who waits, each only once
+accept(log, 'gelbesaecke');
+const bags = QUESTS.find(q => q.id === 'gelbesaecke');
+assert.equal(deliver(log, 'pasi').length, 0, 'Pasi waits for none');
+for (const who of bags.goal.to) {
+  assert.equal(deliver(log, who).length, 1, who);
+  assert.equal(deliver(log, who).length, 0, `${who} only once`);
+}
+assert.equal(done(log, bags), bags.goal.to.length);
+assert.deepEqual(offers(log, 'brigitte').ready.map(q => q.id), ['gelbesaecke']);
+assert.ok(finish(log, 'gelbesaecke'));
+assert.deepEqual(cleanLog({active: {gone: 1, unkraut: 2}, done: ['welcome', 'gone']}), {active: {unkraut: 2}, done: ['welcome']}, 'quests no more drop out of a save');
 // Pasi's K1: three shops, then back to him
 for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi'], ['heckenschere', 'herbert'], ['grillfest', 'metzger'], ['grillfest2', 'herbert']]) {
   accept(log, id);

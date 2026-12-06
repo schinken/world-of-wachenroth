@@ -10,8 +10,12 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 ### Neue Quests in den Wohngebieten
 - **Oma Gerda an der Ringstraße** (Nordwesten):
   - Unkraut im Vorgarten jäten, bevor der Pfarrer kommt.
-  - Madenwürmer aus dem Gemüsebeet vertreiben.
   - Die Heckenschere, die sie seit drei Jahren hat, zum Herbert zurückbringen.
+- **Gelbe Säcke für Wachenroth:** Die Müllfirma hat sie nicht richtig
+  verteilt.
+  - Brigitte vom Bürgerbüro gibt dir einen Packen.
+  - Du bringst je eine Rolle zu Oma Gerda, Herbert, Michi, Kunni und Randy.
+  - Jeder hat dazu etwas zu sagen.
 - **Herbert An der Leite** (Nordosten):
   - Seine entführten Gartenzwerge wiederfinden, darunter Gustav mit der
     Laterne.

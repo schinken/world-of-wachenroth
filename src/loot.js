@@ -66,6 +66,9 @@ export const ITEMS = {
   heiltrank: {name: 'Heiltrank', icon: '🍷', quality: 'common', price: 15, kind: 'potion', heal: 0.4},
   manatrank: {name: 'Manatrank', icon: '🧪', quality: 'common', price: 15, kind: 'potion', mana: 0.4},
 
+  // things a quest gives to carry
+  gelbesack: {name: 'Rolle Gelbe Säcke', icon: '🟨', quality: 'common', price: 0, kind: 'quest'},
+
   // spell scrolls: read one to learn its spell (spells.js)
   rolle_heil: {name: 'Schriftrolle: Heilende Woge', icon: '📜', quality: 'uncommon', price: 15, kind: 'scroll', spell: 'heal', lvl: 3},
   rolle_regen: {name: 'Schriftrolle: Lebensquell', icon: '📜', quality: 'uncommon', price: 25, kind: 'scroll', spell: 'regen', lvl: 4},

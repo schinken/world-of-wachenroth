@@ -304,8 +304,6 @@ const DENS = [
   {kind: 'keiler', x: 2040, y: 1070, r: 4, n: 1},
   // the kindergarten's garden
   {kind: 'maggot', x: 1433, y: 778, r: 8, n: 10},
-  // and in Oma Gerda's vegetable garden on the Ringstraße
-  {kind: 'maggot', x: 1104, y: 600, r: 7, n: 6},
   // bucks in the crops, to grind on: the farther out, the stronger
   {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
   {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
@@ -1689,7 +1687,7 @@ function die(m) {
  * @param {!Object} q
  */
 function progressed(q) {
-  const n = log.active[q.id];
+  const n = Q.done(log, q);
   hud.warn(`${q.goal.label}: ${n}/${q.goal.n}`);
   if (n >= q.goal.n) {
     hud.log(`${q.title} abgeschlossen. Zurück zu ${Q.NPCS.find(p => p.id === q.ender).name}!`, 'quest');
@@ -1802,6 +1800,18 @@ function talk(npc) {
   }
   dismount();
   talking = npc;
+  // somebody waiting for a delivery gets it first
+  const handed = Q.deliver(log, npc.id);
+  if (handed.length) {
+    const q = handed[0];
+    L.take(bag, q.goal.what);
+    sfx.play('gathered');
+    progressed(q);
+    hud.bag(bag, copper, true, useSlot);
+    save();
+    hud.dialog({title: q.title, text: (q.thanks && q.thanks[npc.id]) || 'Danke!', buttons: [{label: 'Gern geschehen', act: () => talk(npc)}]});
+    return;
+  }
   const o = Q.offers(log, npc.id);
   // a trader also offers to deal, whatever else they say
   const extra = [...(npc.vendor ? [{label: 'Handeln', act: () => trade(npc)}] : []), ...(npc.brewer ? [{label: 'Tränke brauen', act: () => brewing(npc)}] : [])];
@@ -1901,6 +1911,10 @@ function trade(npc) {
   trading = npc;
   const sold = slot => {
     const s = bag[slot];
+    // a quest's things stay
+    if (!s || L.kindOf(s[0]) === 'quest') {
+      return 0;
+    }
     const paid = L.sell(bag, slot);
     if (paid) {
       copper += paid;
@@ -2043,7 +2057,7 @@ function useSlot(i) {
       }
       break;
     default:
-      hud.warn('Das kauft dir ein Händler ab', true);
+      hud.warn(L.kindOf(s[0]) === 'quest' ? 'Das gehört zu einer Quest' : 'Das kauft dir ein Händler ab', true);
       return;
   }
   hud.bag(bag, copper, true, useSlot);
@@ -2176,6 +2190,12 @@ function take(npc, q) {
   Q.accept(log, q.id);
   sfx.play('quest-take');
   hud.log(`Quest angenommen: ${q.title}`, 'quest');
+  // a delivery: one of the things for each who waits for it
+  if (q.goal.kind === 'deliver') {
+    q.goal.to.forEach(() => L.stow(bag, q.goal.what));
+    hud.log(`Du erhältst ${q.goal.to.length}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
+    hud.bag(bag, copper, true, useSlot);
+  }
   refresh();
   hud.dialog(null);
   save();
@@ -2233,7 +2253,7 @@ function underWay() {
       text: q.text,
       xp: q.xp,
       ready,
-      line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${log.active[id]}/${q.goal.n}`,
+      line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${Q.done(log, q)}/${q.goal.n}`,
     };
   });
 }
@@ -3434,7 +3454,8 @@ function start(fresh, kept = null) {
   me.name = heroName();
   if (s) {
     Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
-    log = s.log;
+    // quests that are no more drop out of an old save
+    log = Q.cleanLog(s.log);
     bag = L.bagFrom(s.bag);
     copper = Number.isInteger(s.copper) && s.copper > 0 ? s.copper : 0;
     // a hero from before gear came wears the old axe

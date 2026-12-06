@@ -269,7 +269,7 @@ stopServer();
 await a.waitForFunction(() => !wow.net.online(), null, {timeout: 5000});
 await wait(300);
 const off = await a.evaluate(() => [wow.mobs.length, wow.mobs.some(m => m.id), wow.items.length, wow.net.players.size]);
-assert.deepEqual(off, [144, false, 115, 0], 'own beasts and items are back');
+assert.deepEqual(off, [138, false, 115, 0], 'own beasts and items are back');
 assert.ok((await a.textContent('#chat')).includes('Verbindung zum Server verloren'));
 console.log('ok: falls back to offline');
 
