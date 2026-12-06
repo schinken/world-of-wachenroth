@@ -1137,7 +1137,13 @@ document.getElementById('gear').addEventListener('mousedown', e => e.preventDefa
 document.getElementById('gear').addEventListener('click', hud.settings);
 addEventListener('blur', () => keys.clear());
 const canvas = renderer.domElement;
-canvas.addEventListener('contextmenu', e => e.preventDefault());
+// the right button is the game's everywhere: no browser menu, except in a
+// text field (name, password, chat), where it still pastes
+addEventListener('contextmenu', e => {
+  if (!e.target.closest?.('input, textarea')) {
+    e.preventDefault();
+  }
+});
 // The mouse as in the old game: the left button turns the camera round the
 // hero, the right one turns the hero with it, both run forward; mouse button
 // 4 runs by itself.
