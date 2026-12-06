@@ -67,6 +67,21 @@ The container restarts by itself (`unless-stopped`) and listens on
 | `RUST_LOG` | `info` | log filter; `debug` shows every dropped message |
 | `DB` | `/data/wow.sqlite` in the image, `wow.sqlite` otherwise | the heroes; the volume `heroes` holds `/data` |
 
+### Update
+
+```sh
+git pull
+docker run --rm -v server_heroes:/data -v "$PWD":/out alpine sh -c 'cp /data/wow.sqlite* /out/'   # backup first
+GIT_SHA=$(git rev-parse --short HEAD) docker compose -f server/docker-compose.yml up -d --build
+curl localhost:7777/health   # ok players=0 commit=<the commit you pulled>
+```
+
+The volume `heroes` outlives the container, so the heroes stay. A newer
+server brings its schema up to date by itself at start (`MIGRATIONS` in
+`src/db.rs`; the log says nothing unless it fails). Leave `-v` off `down`,
+it deletes the volume. The first start of a server with a database makes the
+volume; there is nothing to copy over.
+
 ### The heroes
 
 They live in the Docker volume `heroes` (`docker volume ls`; the name gets

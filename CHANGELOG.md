@@ -1,0 +1,165 @@
+# Was ist neu in World of Wachenroth?
+
+Alles, was sich im Spiel getan hat, das Neueste oben.
+Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
+
+---
+
+## 6. Dezember 2026: Ausrüstung, Zauber, Tränke und Helden auf dem Server
+
+### Ausrüstung
+- **Waffen und Rüstung** in fünf Plätzen: Waffe, Kopf, Brust, Beine, Füße.
+- Jedes Teil bringt **Stärke** (mehr Schaden), **Ausdauer** (mehr Leben),
+  **Intelligenz** (mehr Mana und Zauberschaden) oder **Rüstung** (weniger
+  Schaden durch Bisse).
+- Seltenheiten wie in WoW: grau, weiß, grün, blau und lila. Manches braucht
+  eine Mindeststufe.
+- Gegner lassen Ausrüstung fallen, zum Beispiel die Wolfsfellweste oder die
+  Keilerzahn-Axt vom Alten Keiler. Der **Grönert im Lagerhaus** verkauft
+  Knüppel, Hackbeil, Försterstab, Lederhose, Haferlschuhe und mehr.
+- Das **Schwert der tausend Wahrheiten** ist jetzt ein echter Gegenstand mit
+  starken Werten.
+- **C** öffnet das Charakterfenster: was du trägst und was es aus dir macht.
+
+### Zauber und Mana
+- Ein **blauer Manabalken**. Zauber kosten Mana, und es kommt von selbst
+  zurück.
+- **Zul’mok**, der Schamane im Hordenlager südwestlich vom Dorf, verkauft
+  Schriftrollen mit neuen Zaubern:
+  - Heilende Woge (Heilung)
+  - Lebensquell (heilt nach und nach)
+  - Bärenkraft (mehr Stärke)
+  - Flammenschock
+  - Steinhaut
+  - Kettenblitz
+- **Heilen und Stärken geht auch auf andere Spieler:** erst anklicken, dann
+  zaubern.
+- **P** öffnet das Zauberbuch. Die Zauber liegen auf den Tasten 5 bis 8, - und
+  =.
+
+### Kräuter und Tränke
+- **Johanniskraut und Steinpilze** wachsen auf den Wiesen und im Wald rund ums
+  Dorf. Gepflückt wachsen sie woanders nach und zeigen sich in der Nähe als
+  farbiger Punkt auf der Minikarte.
+- Die **Wirtin im Grünen Baum** braut daraus Heil- und Manatränke. Trinken:
+  9 und 0.
+- Claudia im Edeka verkauft auch fertige Tränke.
+
+### Zusammen stärker
+- Tief im Steigerwald im Norden leben **Leitwölfe und der Graue Fürst**. Allein
+  schafft man die kaum.
+- **Wer mitkämpft, bekommt Erfahrung und Beute**, nicht mehr nur der, der
+  zuerst zugeschlagen hat.
+
+### Dein Held auf dem Server
+- Auf dem Server liegt dein Held jetzt auf dem Server, mit Stufe, Quests,
+  Rucksack, Geld, Ausrüstung und Zaubern. Du kommst von jedem Rechner wieder
+  rein.
+- **Wer schon gespielt hat, verliert nichts:** Beim ersten Beitreten nimmt der
+  Server den Helden aus deinem Browser mit.
+- **Name sichern, wenn du willst:** Ohne Passwort kann jeder mit dem Namen
+  spielen, zum schnell Ausprobieren. Gibst du ein Passwort ein, gehört der Name
+  ab dann dir. Gespeichert wird nur ein Hash, nie das Passwort.
+- Jeder Name gibt es nur einmal.
+
+### Bedienung wie in WoW
+- **A und D drehen**, **Q und E gehen seitwärts**. Mit gedrückter rechter
+  Maustaste gehen A und D seitwärts.
+- **B** Rucksack, **C** Charakter, **P** Zauberbuch, **J** Gilde, **L** Questlog,
+  **M** Karte, **O** wer ist online.
+- **Tipps** erklären beim ersten Mal, was geht. „Keine Tipps mehr“ schaltet sie
+  für immer ab, und in den Einstellungen kann man sie wieder einschalten.
+
+### Kleinigkeiten
+- Über **niedrige Zäune** springt man jetzt verlässlich, durchschlüpfen geht
+  nicht mehr.
+- Der **Garten der Kita** hat ein Tor, und die Madenwürmer kommen erst nach
+  einer Minute wieder.
+
+---
+
+## 5. Dezember 2026: Neue Quests, Beute und Geld
+
+### Neue Quests
+- **Pizzeria La Vite:**
+  - Der Pizzaiolo braucht Buchenscheite für seinen kalten Ofen und
+    Wildschweine für seine Salami.
+  - Dann lieferst du Pizza aus: eine Diavolo zur Feuerwehr, eine Salami zum
+    Klärwärter und eine mit extra Käse zu Flo.
+- **Hühnerjagd:** Michis Hühner sind ausgebüxt.
+- **Kerwa ausgraben:** drei Fässer rund um den Festplatz, nach dem Alten
+  Keiler.
+- **Pasis K1:** etwas Alkohol von Claudia, Lakupiippu vom Grönert, und was von
+  der Metzgerei. Frag net.
+- **Neue Leute:** der Pizzaiolo, der Kommandant der Feuerwehr, der Klärwärter,
+  Michi, Claudia und der Grönert.
+
+### Beute und Geld
+- **Gold, Silber und Kupfer:** 100 Kupfer sind 1 Silber, 100 Silber sind 1
+  Gold.
+- Besiegte Gegner tragen Münzen und Sachen: Hauer, Felle, Geweihe, ab und zu
+  ein leeres Seidla.
+- Leichen mit Beute **glitzern golden**.
+- **Rucksack** mit 16 Plätzen (Taste B).
+- **Claudia und der Grönert** kaufen dir alles ab, grauen Plunder auf einen
+  Klick.
+
+---
+
+## 1. bis 3. Dezember 2026: Ein Tag, eine Nacht, ein Server
+
+- **Der Mehrspieler-Server ist offen:** realm.world-of-wachenroth.de. Das Spiel
+  heißt jetzt www.world-of-wachenroth.de.
+- **Tag und Nacht:** ein Spieltag dauert zwei Stunden. Nachts leuchten
+  Laternen, Feuer und die Lampen der Maschinen.
+- **Kämpfen wie im alten WoW:** Der Held läuft selbst zum Ziel und schlägt zu.
+  Dazu Wut, Wuchtschlag und der Blitzschlag.
+- **Madenwürmer** in der Kita und Kunnis Quest „Maden im Sandkasten“.
+- **Zum Leveln:** Rehböcke in den Feldern und acht Reviere mit Wildschweinen,
+  Wölfen und Böcken rund ums Dorf. Je weiter draußen, desto stärker.
+- **Auf Maschinen reiten:** mit F auf die geparkten Dampfmaschinen.
+- **Neue Fenster:**
+  - große Karte (M)
+  - Questlog (L)
+  - wer ist online (O)
+  - Einstellungen mit frei belegbaren Tasten
+  - ein Regler für die Lautstärke
+- Quest-Sachen und andere Spieler zeigen sich auf der Minikarte.
+- **Ladebildschirm und Titelflug** über das Dorf. Dein Name statt „Gromsch“.
+- **Kleinigkeiten:** Brücken von Ufer zu Ufer, Stufen vor den Türen, Wasser
+  bleibt im Bachbett.
+- Ein Zeichen fürs Spiel und ein Bild für geteilte Links.
+
+---
+
+## 30. November 2026: Wachenroth entsteht
+
+- **Das Dorf in 3D**, nach den echten Karten, Gebäuden, Bäumen und dem Gelände
+  der Bayerischen Vermessungsverwaltung, im Stil der Horde:
+  - Fachwerk und Häute auf den Dächern
+  - Palisaden und Wachtürme
+  - gepflasterte Straßen und der Marktplatz
+  - Bäche, Weiher, Felder
+  - Berge am Horizont
+- **Echte Orte nachgebaut:**
+  - das Rathaus
+  - Flos Haus
+  - Edeka Claudia
+  - die Kita Villa Kunterbunt
+  - die Ebrachtalhalle
+  - Röckeleins Werk mit Hallen und Kränen
+  - Murk mit Bekleidungshaus, Tankautomat und Waschstraße
+- **Dein Ork** und die Leute im Dorf: fränkische Bauern mit Bart, Hut und
+  Dirndl, dazu Peons, Grunts, Trolle, Kinder und der Schwallclub.
+- **Tiere:** Wildschweine, Wölfe, der Alte Keiler, dazu Hasen, Frösche, Rehe,
+  Schafe, Krähen und Michis Hühner.
+- **Die ersten Quests:** Flo, Metzger Braun, der Bäck, die Wirtin, der Förster,
+  Pasi und Randy Marsh mit dem Schwert der tausend Wahrheiten. Dazu die Gilde
+  **Schwallclub**.
+- **Leben im Dorf:** Dampfmaschinen fahren durchs Dorf, Leute laufen herum,
+  grüßen und setzen sich auf Bänke.
+- **Klang:** Musik, die beim Spielen entsteht, und Geräusche für Schritte,
+  Kämpfe, Tiere und die Welt drumherum.
+- **Mehrspieler:** andere Spieler sehen, zusammen kämpfen, chatten.
+- **Schnell genug für Laptops:** Häuser, Bäume und Land werden in der Ferne
+  einfacher gezeichnet.

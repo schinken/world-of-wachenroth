@@ -1,110 +1,146 @@
-# World of Wachenroth
+<p align="center">
+  <img src="favicon.svg" width="110" alt="Das Zeichen von World of Wachenroth">
+</p>
 
-A small fantasy role-playing game in 3D, set in Wachenroth, a market village in
-the Steigerwald in Upper Franconia. You play an orc who turns up in the village.
-The villagers have work for you: wild boars on the meadows, wolves in the woods,
-wheat for the baker, carp for the inn, and an old tusker behind the mill.
+<h1 align="center">World of Wachenroth</h1>
 
-The game speaks German.
+<p align="center">
+  Ein kleines 3D-Rollenspiel im Stil des alten World of Warcraft,<br>
+  mitten in Wachenroth im Steigerwald. Im Browser, kostenlos, auch zu mehreren.
+</p>
 
-## Play
+<p align="center">
+  <a href="https://www.world-of-wachenroth.de/"><b>▶ Jetzt spielen: www.world-of-wachenroth.de</b></a>
+  &nbsp;·&nbsp;
+  <a href="CHANGELOG.md">Was ist neu?</a>
+</p>
 
-**In the browser:** https://schinken.github.io/world-of-wachenroth/
+<p align="center">
+  <img src="og.jpg" width="820" alt="Das Titelbild: Wachenroth von oben am Abend">
+</p>
 
-Locally:
+## Worum es geht
+
+Du bist ein Ork, der in Wachenroth auftaucht. Statt dich zu verjagen, haben
+die Leute im Dorf Arbeit für dich: Wildsäu auf den Wiesen, Wölfe im
+Steigerwald, Karpfen für den Grünen Baum, Pizza für die Feuerwehr. Das Dorf
+ist nach den echten Karten und Luftbildern gebaut, mit Rathaus, Kirche,
+Edeka, Kita, Röckelein, Murk und vielem mehr, nur eben so, wie es im Land
+der Horde aussehen würde.
+
+Das Spiel spricht Deutsch, und ab und zu Fränkisch.
+
+| | |
+|---|---|
+| ![Der Marktplatz am Abend](docs/img/dorf.jpg) | ![Beute von einem Steigerwaldwolf](docs/img/beute.jpg) |
+| ![Charakterfenster und Rucksack](docs/img/ausruestung.jpg) | ![Der Garten der Kita mit den Madenwürmern](docs/img/kita.jpg) |
+
+## Was du machen kannst
+
+- ⚔️ **Kämpfen wie früher in WoW:** Gegner anklicken, Rechtsklick, und dein
+  Ork schlägt von selbst zu. Wut für den Wuchtschlag, Mana für Zauber.
+- 📜 **21 Quests** bei 14 Leuten im Dorf, von Flos Begrüßung bis zum Alten
+  Keiler hinter der Mühle.
+- 💰 **Beute und Geld:** Gold, Silber und Kupfer (100 Kupfer sind 1 Silber,
+  100 Silber 1 Gold). Besiegte Gegner glitzern, solange sie Beute tragen.
+- 🛡️ **Ausrüstung:** Waffen und Rüstung mit Stärke, Ausdauer, Intelligenz und
+  Rüstung, von grau bis lila. Manches fällt Gegnern aus der Tasche, anderes
+  verkauft der Grönert im Lagerhaus.
+- ✨ **Zauber lernen:** Zul’mok, der Schamane im Hordenlager, verkauft
+  Schriftrollen: Heilen, Stärken (auch für andere Spieler), Flammenschock,
+  Steinhaut, Kettenblitz.
+- 🌼 **Kräuter und Tränke:** Johanniskraut und Steinpilze wachsen rund ums
+  Dorf und zeigen sich auf der Karte. Die Wirtin im Grünen Baum braut daraus
+  Heil- und Manatränke.
+- 🎒 **Handeln:** Claudia im Edeka und der Grönert kaufen dir alles ab, was du
+  findest, und verkaufen Tränke und Ausrüstung.
+- 🐺 **Zusammen spielen:** Auf dem Server siehst du die anderen, chattest, und
+  jeder, der mitkämpft, bekommt Erfahrung und Beute. Tief im Steigerwald im
+  Norden warten Leitwölfe und der Graue Fürst, die schafft man nur zu mehreren.
+- 🏰 **Gilde:** Werde Mitglied im Schwallclub.
+- 🌙 **Tag und Nacht:** Ein Tag dauert zwei Stunden. Nachts leuchten Laternen
+  und Feuer.
+- 🚜 **Fahren:** Steig mit F auf die geparkten Dampfmaschinen.
+
+### Dein Held
+
+Spielst du lokal, merkt sich dein Browser den Helden. Auf dem Server liegt er
+auf dem Server: Du kommst mit deinem Namen wieder rein, auch von einem
+anderen Rechner. Wer den Namen nur ausprobieren will, lässt das Passwort weg.
+Wer ihn behalten will, gibt beim Beitreten ein Passwort ein, und ab dann
+gehört der Name ihm. Gespeichert wird nur ein Hash des Passworts, nie das
+Passwort selbst.
+
+### Die Quests
+
+| Wer | Quests |
+|---|---|
+| Flo, Rathaus | Ein Fremder in Wachenroth · Kerwa ausgraben |
+| Metzger Braun | Wildschweinplage |
+| Der Bäck | Ohne Mehl koa Brezn |
+| Wirtin vom Grünen Baum | Aischgründer Karpfen |
+| Der Förster | Die Wölfe vom Steigerwald · Der Alte Keiler |
+| Pasi, Schwallclub | Aufnahme in den Schwallclub · Pasis K1 (vier Teile) |
+| Randy Marsh | Grinden · Das Schwert der tausend Wahrheiten |
+| Erzieherin Kunni, Kita | Maden im Sandkasten |
+| Der Pizzaiolo, La Vite | Kalter Ofen · Salami nach Art des Hauses · Pizza-Express, von dort weiter zur Feuerwehr, zur Kläranlage und zu Flo |
+| Michi, Hühnerwart | Hühnerjagd |
+
+## Tasten
+
+Wie in World of Warcraft. Jede Taste lässt sich in den Einstellungen (Esc)
+neu belegen.
+
+| Taste | Was sie tut |
+|---|---|
+| W / S | vorwärts / rückwärts |
+| A / D | drehen (mit gedrückter rechter Maustaste: seitwärts) |
+| Q / E | seitwärts |
+| Leertaste | springen, auch über niedrige Zäune |
+| Shift | sprinten |
+| Maus ziehen, Mausrad | Kamera drehen, näher oder weiter |
+| Klick · Rechtsklick | Ziel wählen · angreifen, reden, sammeln, plündern |
+| 1 2 3 4 | Angriff, Wuchtschlag, Verband, Blitzschlag |
+| 5 6 7 8 - = | gelernte Zauber |
+| 9 / 0 | Heiltrank / Manatrank |
+| Tab | nächster Gegner |
+| F | reden, sammeln, plündern, aufsteigen |
+| B · C · P | Rucksack · Charakter · Zauberbuch |
+| L · M · J · O | Questlog · Karte · Gilde · wer ist online |
+| Enter | chatten (auf dem Server) |
+| Esc | Fenster zu, Ziel weg, sonst Einstellungen |
+
+## Für Entwickler
 
 ```sh
 npm install
-npm run serve   # python3 -m http.server 8790
+npm run serve        # http://localhost:8790, ohne Bauschritt
+npm run check        # spielt alle Quests durch, prüft Beute, Tasten, Klang
+npm run build        # bündelt alles nach _site/
 ```
 
-Open http://localhost:8790. While developing there is no build step: three.js
-comes from a CDN through an import map. `npm run build` bundles the game and
-three.js into `_site/`, which GitHub Pages serves after every push to master.
+Jeder Push auf `master` geht über GitHub Pages live auf
+**www.world-of-wachenroth.de**. Der Mehrspieler-Server ist ein Rust-Programm
+in `server/` (Docker, SQLite für die Helden), erreichbar unter
+`wss://realm.world-of-wachenroth.de/ws`; wie er läuft und wie man ihn
+aktualisiert, steht in [server/README.md](server/README.md), die Nachrichten
+zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
-| Key              | Does                                  |
-| ---------------- | ------------------------------------- |
-| W A S D          | run                                   |
-| Shift            | sprint                                |
-| drag the mouse   | turn the camera (right drag: turn you) |
-| wheel            | zoom                                  |
-| click            | pick a target                         |
-| right click      | attack, talk, gather                  |
-| 1 / 2 / 3 / 4    | attack, heavy blow, bandage, lightning |
-| Tab              | nearest enemy                         |
-| F                | talk, gather, get into or off a parked machine |
-| M                | big map, and back                     |
-| L                | quest log                             |
-| G                | guild                                 |
-| O                | who is online                         |
-| Space            | jump                                  |
-| Esc              | close a window, drop the target, else the settings |
+| Datei | Was drin ist |
+|---|---|
+| `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Handel, Kamera |
+| `src/quests.js` | Leute im Dorf und ihre Quests |
+| `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
+| `src/spells.js` | Zauber |
+| `src/hud.js` | Fenster, Leisten, Minikarte, Tipps |
+| `src/world.js`, `src/houses.js`, `src/props.js`, `src/trees.js` | Land, Häuser, Kram, Bäume |
+| `src/actors.js` | Ork, Dorfleute, Tiere |
+| `server/src/` | der Server: Welt, Tiere, Datenbank |
+| `map.js` | die Karte, geteilt mit [Grand Theft Wachenroth](https://github.com/schinken/grand-theft-wachenroth) |
 
-Every key but Esc, Enter and the mouse can be set anew in the settings (Esc,
-or the gear by the minimap); `src/binds.js` keeps them.
+## Quellen
 
-The game saves itself in the browser's localStorage: the hero under
-`world-of-wachenroth` (name, level, experience, place, quest log), the volume
-under `wow-volume`, the keys under `world-of-wachenroth-keys`.
-Nothing of it is on the server, so another browser starts anew.
-
-## Fighting
-
-As in the old World of Warcraft: pick a beast (click or Tab), then right
-click it or press 1. The hero runs up to it and swings every 2.2 s by
-himself while it is in reach (about 4.4 m); a key whose number is red is out
-of reach. Bitten with nothing picked, he picks the biter and hits back.
-Swings and bites build rage; 2 spends 20 of it on a heavy blow. 4 casts a
-bolt of lightning: stand still for 1.5 s, it strikes up to 30 m away and
-is ready again after 6 s. `tools/fight-test.js` plays this.
-
-## Quests
-
-1. **Ein Fremder in Wachenroth**: Flo sends you to the butcher.
-2. **Wildschweinplage**: kill 10 boars south of the village.
-3. **Ohne Mehl koa Brezn**: 8 sheaves of wheat for the baker.
-4. **Aischgründer Karpfen**: 5 carp from the pond for the inn.
-5. **Die Wölfe vom Steigerwald**: 6 wolves for the forester.
-6. **Der Alte Keiler**: the elite boar behind the mill.
-
-On the side: **Maden im Sandkasten**: slay 8 maggot worms in the kindergarten's garden.
-
-To grind: beasts all round the village, stronger the farther out. Bucks in
-the fields north of it (levels 4–6), south (7–9), east (5–7), west (3–5) and
-far west (10–13); boars in the north-west (3–5), the south-east (8–10) and
-the far south-east (16–19); wolves in the north-east (6–8), the south-west
-(11–14) and the far west (14–17). Every beast is back 25 s after it fell;
-`DENS` in `src/main.js` lists them and `node tools/export-spawns.js` writes
-their places for the server.
-
-The game has its own day of two hours (`DAY_MINUTES` in `src/daylight.js`):
-day, dusk, a night with moon and stars, dawn, the same hour for everybody.
-By night the lanterns and fires shine on the ground and the machines' lamps
-ahead of them.
-`?hour=22.5` in the address stops the clock at an hour. The minimap shows the things
-a quest wants as yellow dots.
-
-`favicon.svg` is the game's sign, `og.jpg` the picture a shared link shows:
-the title screen at 1200x630 with the sign on it. To make it anew:
-
-```
-node tools/shot.js --title --size 1200x630 --page "index.html?hour=17" --out og.png --js "document.getElementById('menu').hidden = true; document.querySelector('#title .keys').hidden = true; const img = new Image(); img.src = '/favicon.svg'; img.width = img.height = 170; img.style.filter = 'drop-shadow(0 6px 16px rgba(0,0,0,.7))'; document.getElementById('title').prepend(img); await img.decode(); document.querySelector('#title p').style.fontSize = '28px';"
-sips -s format jpeg -s formatOptions 85 og.png --out og.jpg && rm og.png
-```
-
-## Files
-
-- `src/world.js`: hills, painted ground, houses with hide roofs, trees, palisades, ponds
-- `src/props.js`: bridges, signposts, barrels, crates, wagons, boulders, braziers
-- `src/actors.js`: the orc, villagers, boars, wolves and maggots
-- `src/daylight.js`: sun, moon and the colours of the hour
-- `src/quests.js`: villagers and quests; `tools/check.js` plays the chain (`npm run check`)
-- `src/hud.js`: unit frames, action bar, minimap, quest log, dialogs
-- `src/main.js`: fighting, beasts, camera, game loop
-- `map.js`: map data, shared with [Grand Theft Wachenroth](https://github.com/schinken/grand-theft-wachenroth)
-
-## Credits
-
-Map data © OpenStreetMap contributors, ODbL. Buildings, trees, terrain and roof
-colours: Bayerische Vermessungsverwaltung, www.geodaten.bayern.de, CC BY 4.0,
-simplified.
+Kartendaten © OpenStreetMap-Mitwirkende, ODbL. Gebäude, Bäume, Gelände und
+Dachfarben: Bayerische Vermessungsverwaltung, www.geodaten.bayern.de, CC BY
+4.0, vereinfacht. Alle Texturen, Modelle, Klänge und die Musik macht das Spiel
+selbst; nichts davon stammt aus World of Warcraft.
