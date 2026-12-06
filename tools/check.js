@@ -54,6 +54,8 @@ for (const [id, what, n] of [
   ['gartenzwerge', 'zwerg', 6],
   ['laub', 'laub', 10],
   ['diebe', 'diebesgut', 2],
+  ['leinen', 'leinen', 6],
+  ['waid', 'waid', 8],
 ]) {
   accept(log, id);
   for (let i = 0; i < n; i++) {

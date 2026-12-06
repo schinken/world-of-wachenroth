@@ -2140,6 +2140,11 @@ const CT = {
   henHead: [0, 448, 64, 64],
   comb: [64, 448, 32, 32],
   henLeg: [96, 448, 32, 64],
+  raccoon: [128, 448, 128, 64],
+  raccoonHead: [256, 448, 128, 64],
+  raccoonTail: [384, 448, 64, 64],
+  raccoonLeg: [448, 448, 32, 64],
+  raccoonEar: [480, 448, 32, 32],
 };
 
 /**
@@ -2254,6 +2259,35 @@ function paintCritters() {
   }
   fill(g, CT.comb, ['#f03a2a', '#b8180e']);
   fill(g, CT.henLeg, ['#f0c040', '#c89020']);
+  // raccoon: grizzled grey, a black mask under white brows, a ringed tail;
+  // the snout is at the top of the head tile, its crown in the middle column
+  furTile(g, CT.raccoon, ['#5a5650', '#7a7468'], ['#a8a090', '#8a8478'], ['#2a2622', '#c8c0b0', '#4a4640'], rand, 1.5);
+  const RH = CT.raccoonHead;
+  furTile(g, RH, ['#6a6458', '#8a8478'], ['#d8d2c8', '#a8a090'], ['#3a3630', '#e8e4dc'], rand);
+  blob(g, RH[0] + 64, RH[1] + 4, 80, 16, '#f0ece4', 1);
+  const oval = (x, y, rx, ry, c) => {
+    g.fillStyle = c;
+    g.beginPath();
+    g.ellipse(RH[0] + x, RH[1] + y, rx, ry, 0, 0, Math.PI * 2);
+    g.fill();
+  };
+  for (const u of [0.34, 0.66]) {
+    const out = u < 0.5 ? -1 : 1;
+    oval(u * 128, 40, 17, 3.5, '#f4f0e8');
+    oval(u * 128, 28, 19, 8, '#100e0c');
+    oval(u * 128 + out * 14, 33, 12, 7, '#100e0c');
+    oval(u * 128 - 1, 27, 1.8, 1.8, '#ffffff');
+  }
+  g.fillStyle = '#2a2622';
+  g.fillRect(RH[0] + 62, RH[1] + 10, 4, 34);
+  const RT = CT.raccoonTail;
+  soft(RT, ['#8a8478', '#6a6458'], ['#c8c0b0', '#3a3630'], 2);
+  for (let i = 0; i < 5; i++) {
+    g.fillStyle = '#24201c';
+    g.fillRect(RT[0], RT[1] + i * 13, RT[2], 7);
+  }
+  soft(CT.raccoonLeg, ['#6a6458', '#3a3630', '#141210'], ['#8a8478', '#000000']);
+  fill(g, CT.raccoonEar, ['#e8e4dc', '#2a2622', '#2a2622']);
   return texture(g);
 }
 
@@ -2526,6 +2560,78 @@ function buildSheep(detail) {
   return finish(k);
 }
 
+const RACCOON = {
+  body: [0, 0.3, -0.02],
+  front: [0, 0.28, 0.14],
+  back: [0, 0.33, -0.16],
+  neck: [0, 0.3, 0.24],
+  head: [0, 0.31, 0.29],
+  jaw: [0, 0.26, 0.36],
+  tail: [0, 0.34, -0.29],
+  tail2: [0, 0.3, -0.44],
+  fl: {hip: [0.07, 0.24, 0.15], knee: [0.07, 0.13, 0.16], ankle: [0.07, 0.03, 0.15]},
+  bl: {hip: [0.08, 0.27, -0.18], knee: [0.08, 0.15, -0.12], ankle: [0.08, 0.03, -0.2]},
+};
+
+/**
+ * Builds a raccoon: a hunched grey back, a masked face and a bushy ringed
+ * tail.
+ * @return {!Object}
+ */
+function buildRaccoon(detail) {
+  const k = kit(512, detail);
+  quadBones(k, RACCOON);
+  bodyAlongZ(
+    k,
+    [
+      [-0.3, 0.32, 0.06, 0.06, 0.06, 'back'],
+      [-0.25, 0.33, 0.13, 0.12, 0.12, 'back'],
+      [-0.13, 0.33, 0.15, 0.14, 0.14, 'back'],
+      [0.0, 0.3, 0.14, 0.13, 0.13, 'body'],
+      [0.12, 0.28, 0.12, 0.11, 0.11, 'front'],
+      [0.2, 0.29, 0.09, 0.08, 0.08, 'front'],
+      [0.24, 0.3, 0.06, 0.06, 0.06, 'neck'],
+    ],
+    {seg: 12, tile: CT.raccoon, cap: [true, true], dome: 0.5}
+  );
+  bodyAlongZ(
+    k,
+    [
+      [0.2, 0.31, 0.065, 0.065, 0.06],
+      [0.26, 0.315, 0.09, 0.075, 0.07],
+      [0.31, 0.3, 0.065, 0.055, 0.05],
+      [0.36, 0.28, 0.03, 0.026, 0.024],
+      [0.38, 0.275, 0.014, 0.012, 0.012],
+    ],
+    {seg: 10, tile: CT.raccoonHead, bone: 'head', dome: 0.5}
+  );
+  loft(k, [{at: [0, 0.276, 0.375], r: 0.015}, {at: [0, 0.276, 0.392], r: 0.01}], {seg: 8, tile: CT.nose, bone: 'head', dome: 0.8});
+  for (const s of [-1, 1]) {
+    loft(
+      k,
+      [
+        {at: [s * 0.045, 0.365, 0.25], r: [0.03, 0.008]},
+        {at: [s * 0.06, 0.4, 0.245], r: [0.024, 0.007]},
+        {at: [s * 0.065, 0.42, 0.24], r: [0.006, 0.003]},
+      ],
+      {seg: 6, tile: CT.raccoonEar, bone: 'head', front: [0, 0, 1], flip: s < 0}
+    );
+  }
+  loft(
+    k,
+    [
+      {at: [0, 0.34, -0.27], r: 0.035, bone: 'tail'},
+      {at: [0, 0.33, -0.35], r: 0.05, bone: 'tail'},
+      {at: [0, 0.3, -0.45], r: 0.052, bone: 'tail2'},
+      {at: [0, 0.27, -0.55], r: 0.04, bone: 'tail2'},
+      {at: [0, 0.25, -0.61], r: 0.012, bone: 'tail2'},
+    ],
+    {seg: 8, tile: CT.raccoonTail, dome: 0.4}
+  );
+  quadLegs(k, RACCOON, CT.raccoonLeg, [0.022, 0.018, 0.022, 0.035, 0.05], 0.02);
+  return finish(k);
+}
+
 const CROW = {
   body: [0, 0.18, 0],
   neck: [0, 0.24, 0.08],
@@ -2614,7 +2720,7 @@ function buildCrow(detail, hen = false) {
 }
 
 /**
- * A harmless critter: 'rabbit', 'crow', 'frog', 'deer', 'sheep' or 'hen'. Rabbits
+ * A critter: 'rabbit', 'crow', 'frog', 'deer', 'sheep', 'hen' or 'raccoon'. Rabbits
  * and frogs hop, deer and sheep graze, and a crow that goes faster than
  * 2.5 m/s takes off and flies about 3 m up (lower than that it hops on the
  * ground).
@@ -2631,6 +2737,8 @@ export function makeCritter(kind) {
       return Object.assign(rig('deer', once('deer', buildDeer, crittersPaint, DETAIL.critter), 1.9, 1.6), {stride: 1.5, halfWidth: 0.16});
     case 'sheep':
       return Object.assign(rig('sheep', once('sheep', buildSheep, crittersPaint, DETAIL.critter), 1.3, 1.4), {stride: 1.0, halfWidth: 0.3});
+    case 'raccoon':
+      return Object.assign(rig('raccoon', once('raccoon', buildRaccoon, crittersPaint, DETAIL.critter), 0.5, 0.7), {stride: 0.45, halfWidth: 0.12});
     case 'crow':
       return Object.assign(rig('crow', once('crow', buildCrow, crittersPaint, DETAIL.critter), 0.7, 4), {stride: 0.25, air: 0});
     case 'hen': {
@@ -3199,7 +3307,8 @@ function animateBeast(m, dt, speed) {
   const ph = m.phase;
   const still = 1 - mv;
   const breathe = Math.sin(m.time * 2.4);
-  const wolf = m.kind === 'wolf';
+  // a raccoon bites and carries its tail like a wolf
+  const wolf = m.kind === 'wolf' || m.kind === 'raccoon';
   // graze (boar: root in the dirt) or sniff when not looking around
   const graze = m.lookTo === 0 && m.lookIn > 0.6 ? 1 : 0;
   m.graze += (graze * still - m.graze) * Math.min(1, dt * 2.5);
@@ -3397,6 +3506,7 @@ export function animate(m, dt, speed) {
     case 'wolf':
     case 'deer':
     case 'sheep':
+    case 'raccoon':
       animateBeast(m, dt, speed);
       return;
     case 'maggot':

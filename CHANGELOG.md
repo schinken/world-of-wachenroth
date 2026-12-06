@@ -29,6 +29,15 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
     sein eigenes Diebesgut.
   - Erledigte Diebe kommen nach zwei Minuten wieder, mit mehr Spielern auf der
     Quest schneller, wie in WoW.
+- **Leinen für den Murk:** Schneiderin Waltraud steht vor dem Murk.
+  - Waschbären haben ihr Leinen für die Trachtenwochen von der Leine geholt.
+  - Sie wohnen jetzt an der Reichen Ebrach, östlich der Kläranlage.
+  - Hol sechs Ballen Leinen zurück. Nicht jeder Waschbär hat einen dabei.
+  - Neben dem Leinen haben sie Waschbärfelle und einzelne Socken.
+- **Blau wie früher:** Danach will Waltraud das Leinen färben, wie man es
+  früher in Franken gemacht hat.
+  - Ernte acht Büschel Färberwaid auf dem Acker südöstlich vom Murk.
+  - Er blüht gelb, aber in den Blättern steckt das Blau.
 
 ### Aufgeräumt
 - **Nichts flackert mehr** bei Murk und Edeka Claudia: Flächen lagen genau

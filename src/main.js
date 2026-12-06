@@ -307,6 +307,8 @@ const DENS = [
   // the two thieves who broke into Claudia's shop, hiding at the old station
   // only while the quest is under way (on the server: while anyone has it)
   {kind: 'dieb', x: 1660.7, y: 1090.9, r: 10, n: 2, levels: [5, 6], quest: 'diebe'},
+  // raccoons on the bank of the Reiche Ebrach, with Murk's linen in their dens
+  {kind: 'waschbaer', x: 2205, y: 1000, r: 30, n: 8, levels: [4, 6]},
   // bucks in the crops, to grind on: the farther out, the stronger
   {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
   {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
@@ -346,6 +348,8 @@ function beastName(kind) {
       return 'Der Graue Fürst';
     case 'dieb':
       return 'Nachtdieb';
+    case 'waschbaer':
+      return 'Diebischer Waschbär';
     default:
       return 'Wildschwein';
   }
@@ -434,6 +438,17 @@ function makeBuck() {
   return model;
 }
 
+/**
+ * A raccoon, half as big again as a real one, up to the orc's knee.
+ * @return {!Object}
+ */
+function makeRaccoon() {
+  const model = makeCritter('raccoon');
+  model.root.scale.setScalar(1.5);
+  model.height *= 1.5;
+  return model;
+}
+
 // The thieves: black clothes and caps.
 const THIEF = {shirt: '#2a2a30', vest: '#16161a', pants: '#1a1a22', hat: '#141414', beard: '#3a2a1a', hair: '#2a1a10'};
 
@@ -464,7 +479,7 @@ function makePackWolf(kind) {
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'dieb' ? makeVillager(THIEF) : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
+  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'dieb' ? makeVillager(THIEF) : kind === 'waschbaer' ? makeRaccoon() : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
@@ -498,6 +513,8 @@ const ITEM_DENS = [
   // Herbert's garden gnomes, hidden round An der Leite, and the leaves there
   {what: 'zwerg', x: 1859, y: 630, r: 55, n: 7},
   {what: 'laub', x: 1859, y: 630, r: 40, n: 14},
+  // woad for Waltraud's blue dye, on the field south-east of Murk
+  {what: 'waid', x: 1954, y: 905, r: 30, n: 10},
   // herbs for the inn's potions, here and there; each grows again elsewhere
   {what: 'kraut', x: 1250, y: 1330, r: 140, n: 6, roam: true},
   {what: 'kraut', x: 760, y: 560, r: 80, n: 4, roam: true},
@@ -706,6 +723,9 @@ function itemModel(what) {
       return herb('#e8c020', 0.35);
     case 'unkraut':
       return herb('#f0e040', 0.55);
+    case 'waid':
+      // tall, with clusters of small yellow flowers
+      return herb('#e8d020', 0.95);
     case 'zwerg':
       return gnome();
     case 'laub':
@@ -741,6 +761,8 @@ function itemName(what) {
       return L.ITEMS[what].name;
     case 'unkraut':
       return 'Unkraut';
+    case 'waid':
+      return 'Färberwaid';
     case 'zwerg':
       return 'Gartenzwerg';
     case 'laub':
@@ -1350,7 +1372,7 @@ const TURN = Math.PI;
 const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
 // The pack in the north sounds like the wolves they are.
-const voiceOf = kind => (kind === 'alpha' || kind === 'fuerst' ? 'wolf' : kind === 'dieb' ? 'buck' : kind);
+const voiceOf = kind => (kind === 'alpha' || kind === 'fuerst' ? 'wolf' : kind === 'dieb' || kind === 'waschbaer' ? 'buck' : kind);
 
 /**
  * Starts the fight with the target: the hero runs up to it by himself and
@@ -1675,6 +1697,9 @@ function hurt(m, dmg, special = false, spell = false) {
   }
 }
 
+// Each thief has Claudia's goods; most raccoons a bale of Murk's linen.
+const QUEST_DROPS = {dieb: ['diebesgut', 1], waschbaer: ['leinen', 0.6]};
+
 /**
  * A beast falls: experience, quest credit, and back to its den later.
  * @param {!Object} m
@@ -1692,9 +1717,10 @@ function die(m) {
   }
   gainXp(gain);
   const l = L.roll(m.kind, m.level);
-  // a thief carries Claudia's goods while the quest wants them
-  if (m.kind === 'dieb' && wanted('diebesgut')) {
-    l.items.push('diebesgut');
+  // what a quest wants a beast to carry, and how often it does
+  const [what, chance] = QUEST_DROPS[m.kind] || [];
+  if (what && wanted(what) && Math.random() < chance) {
+    l.items.push(what);
   }
   m.loot = l.copper || l.items.length ? {name: m.name, ...l} : null;
   if (m.loot) {
@@ -2946,7 +2972,7 @@ function drawHud(now) {
       maxHp: t.poi || t.player ? 100 : t.maxHp,
       hostile: !t.poi && !t.player,
       elite: t.elite,
-      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'dieb' ? '🦹' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
+      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'dieb' ? '🦹' : t.kind === 'waschbaer' ? '🦝' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);

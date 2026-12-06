@@ -89,6 +89,7 @@ Passwort selbst.
 | Claudia, Edeka | Einbruch im Edeka (zwei Nachtdiebe am alten Bahnhof) · Lakupiippu |
 | Brigitte, Bürgerbüro der Gemeinde | Gelbe Säcke für Wachenroth (fünf Leute im Dorf beliefern) |
 | Herbert, An der Leite | Gartenzwerge in Not · Laub für den Kompost · Grillfest An der Leite (mit Metzger Braun) |
+| Waltraud, Schneiderin im Murk | Leinen für den Murk (Waschbären an der Reichen Ebrach) · Blau wie früher (Färberwaid ernten) |
 
 ## Tasten
 

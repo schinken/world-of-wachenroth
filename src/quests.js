@@ -164,6 +164,15 @@ export const NPCS = [
     look: {shirt: '#f4f0e8', vest: '#2a4a7a', pants: '#2a2a3a', hair: '#8a5a3a'},
     chat: 'Bürgerbüro, Montag bis Freitag. Und donnerstags bis halb sieben, wegen der Leute, die arbeiten.',
   },
+  {
+    id: 'waltraud',
+    name: 'Waltraud',
+    title: 'Schneiderin im Murk',
+    // on the forecourt, beside the main door of the Bekleidungshaus
+    at: [1890.5, 818],
+    look: {shirt: '#f0e8d8', dress: '#7a2a3a', apron: true, hair: '#b8b0a8'},
+    chat: 'Ein Saum, ein Knopf, ein Hosenbein zu lang? Bring’s rein, des mach ich dir bis morgen.',
+  },
 ];
 
 // The guild the hero joins, and who is in it.
@@ -649,6 +658,41 @@ export const QUESTS = [
     done:
       'Meine Ware! Und kaum was kaputt. Nimm dir was aus dem Regal, geht aufs Haus. ' +
       'Und wenn die zwei nochmal kommen, weiß ich, wen ich anruf.',
+    xp: 500,
+  },
+  {
+    id: 'leinen',
+    title: 'Leinen für den Murk',
+    giver: 'waltraud',
+    ender: 'waltraud',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'leinen', n: 6, label: 'Ballen Leinen'},
+    task: 'Hol Waltraud sechs Ballen Leinen von den Waschbären an der Reichen Ebrach, östlich der Kläranlage.',
+    text:
+      'Gestern kam die Lieferung Leinen für die Trachtenwochen, sechs Ballen, feinstes Leinen aus Franken. ' +
+      'Ich hab sie hinten zum Lüften aufgehängt, und heut früh: alles weg! Nur Pfotenabdrücke und eine Socke. ' +
+      'Waschbären, sag ich dir. Seit die da sind, ist nix mehr sicher, keine Mülltonne, kein Dachboden, keine Wäscheleine. ' +
+      'Die haben ihre Baue unten an der Reichen Ebrach, hinter der Kläranlage. Hol mir mein Leinen zurück, bevor die es im Bach waschen!',
+    done:
+      'Alle sechs! Ein bisschen zerknittert und es riecht nach Bach, aber des wasch ich raus. ' +
+      'Jetzt kann ich die Dirndl doch noch nähen. Und wenn du mal was Feines zum Anziehen brauchst: Du weißt, wo der Murk ist.',
+    xp: 450,
+  },
+  {
+    id: 'waid',
+    title: 'Blau wie früher',
+    giver: 'waltraud',
+    ender: 'waltraud',
+    needs: ['leinen'],
+    goal: {kind: 'collect', what: 'waid', n: 8, label: 'Färberwaid geerntet'},
+    task: 'Ernte acht Büschel Färberwaid auf dem Acker südöstlich vom Murk.',
+    text:
+      'Sauber ist es wieder, aber weiß. Für die Trachtenwochen brauch ich blaue Schürzen, und zwar richtig gefärbt, net aus der Tube. ' +
+      'Früher hat man in Franken mit Färberwaid gefärbt, das war das Blau der Bauern. Gelb blüht er, aber in den Blättern steckt das Blau. ' +
+      'Auf dem Acker südöstlich vom Murk wächst noch welcher, seit der alte Bauer ihn mal angebaut hat. Bring mir acht Büschel, dann setz ich die Brühe an.',
+    done:
+      'Schön frisch! Jetzt kommen die Blätter in den Topf und dürfen ein paar Tage gären. Riechen tut des, sag ich dir, des willst net wissen. ' +
+      'Und dann das Wunder: Das Leinen kommt gelbgrün aus der Brühe und wird an der Luft blau, vor deinen Augen. Komm zu den Trachtenwochen, dann siehst du’s an den Schürzen.',
     xp: 500,
   },
 ];
