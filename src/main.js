@@ -1243,13 +1243,22 @@ function toBag(what, i) {
 }
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
-addEventListener('blur', () => keys.clear());
 const canvas = renderer.domElement;
-// the right button is the game's everywhere: no browser menu, except in a
-// text field (name, password, chat), where it still pastes
-addEventListener('contextmenu', e => {
-  if (!e.target.closest?.('input, textarea')) {
-    e.preventDefault();
+// A menu or another window takes the mouse and keys, and their releases go
+// there: let go of everything rather than run on (index.html keeps the
+// browser's menu away but in text fields).
+function letGo() {
+  keys.clear();
+  buttons = 0;
+  drag = null;
+}
+addEventListener('blur', letGo);
+addEventListener('contextmenu', e => e.defaultPrevented || letGo());
+// a button let go of where we did not hear it
+addEventListener('pointermove', e => {
+  if (!e.buttons && (buttons || drag)) {
+    buttons = 0;
+    drag = null;
   }
 });
 // The mouse as in the old game: the left button turns the camera round the
@@ -1287,7 +1296,6 @@ canvas.addEventListener('pointerup', e => {
 });
 // the side buttons would go back a page in the browser
 addEventListener('mouseup', e => (e.button === 3 || e.button === 4) && e.preventDefault());
-addEventListener('blur', () => (buttons = 0));
 canvas.addEventListener('wheel', e => {
   view.dist = clamp(view.dist * (e.deltaY > 0 ? 1.1 : 0.9), 4, 40);
 });

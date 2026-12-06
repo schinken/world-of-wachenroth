@@ -372,9 +372,18 @@ void main() {
   vec2 p = vPos.xz;
   // the depth is measured on the ground below, pixel by pixel
   float depth = vPos.y - heightAt((p - grid.xy) / grid.z);
-  vec2 f = vFlow * time;
-  vec4 a = texture2D(ripples, (p - f) / 9.0 + vec2(time * 0.011, time * 0.004));
-  vec4 b = texture2D(ripples, mat2(0.8, -0.6, 0.6, 0.8) * (p - f * 1.3) / 5.3 - vec2(time * 0.006, time * 0.013));
+  // the ripples go with the current: each of two layers slides along for a
+  // cycle and starts over, faded out while it jumps back and the other one
+  // shows, so a river's ripples never stretch however long one plays
+  float ph = fract(time / 3.0);
+  vec2 f0 = vFlow * ph * 3.0;
+  vec2 f1 = vFlow * fract(ph + 0.5) * 3.0;
+  float w1 = abs(2.0 * ph - 1.0);
+  vec2 da = vec2(time * 0.011, time * 0.004);
+  vec2 db = vec2(time * 0.006, time * 0.013);
+  mat2 turn = mat2(0.8, -0.6, 0.6, 0.8);
+  vec4 a = mix(texture2D(ripples, (p - f0) / 9.0 + da), texture2D(ripples, (p - f1) / 9.0 + da + 0.37), w1);
+  vec4 b = mix(texture2D(ripples, turn * (p - f0 * 1.3) / 5.3 - db), texture2D(ripples, turn * (p - f1 * 1.3) / 5.3 - db + 0.61), w1);
   vec3 nrm = normalize(vec3((a.x + b.x - 1.0) * 0.35, 1.0, (a.y + b.y - 1.0) * 0.35));
   vec3 v = normalize(cameraPosition - vPos);
   float fres = pow(1.0 - max(dot(nrm, v), 0.0), 3.0);
