@@ -858,7 +858,7 @@ export function keyLabels() {
   const k = id => binds.label(binds.code(id));
   [...$('bar').children].forEach(el => (el.querySelector('kbd').textContent = k(el.dataset.action)));
   $('hints').textContent =
-    `${k('forward')} ${k('back')} laufen · ${k('turnLeft')} ${k('turnRight')} drehen · ${k('left')} ${k('right')} seitwärts · ${k('sprint')}: sprinten · Maus ziehen: Kamera · ` +
+    `${k('forward')} ${k('back')} laufen · ${k('turnLeft')} ${k('turnRight')} drehen · ${k('left')} ${k('right')} seitwärts · links ziehen: Kamera · rechts ziehen: lenken · beide Maustasten: laufen · ${k('autorun')}: automatisch laufen · ` +
     `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('attack')} ${k('heavy')} ${k('bandage')} ${k('bolt')} Fähigkeiten · ` +
     `${k('target')}: nächstes Ziel · ${k('interact')}: reden/sammeln/einsteigen · ${k('map')}: Karte · ` +
     `${k('quests')}: Questlog · ${k('bag')}: Rucksack · ${k('character')}: Charakter · ${k('spellbook')}: Zauberbuch · ${k('jump')}: springen · Esc: Einstellungen und alle Tasten`;
@@ -896,9 +896,11 @@ function drawSettings(el) {
   }
   add(el, 'h3', 'Fest belegt');
   for (const line of [
-    'Maus ziehen: Kamera drehen. Mit der rechten Taste dreht sich der Held mit.',
+    'Linke Maustaste ziehen: Kamera um den Helden drehen.',
+    'Rechte Maustaste ziehen: Held und Kamera drehen; dabei gehen A und D seitwärts.',
+    'Beide Maustasten: vorwärts laufen und mit der Maus lenken. Maustaste 4: automatisch laufen.',
     'Mausrad: Kamera näher oder weiter.',
-    'Klick: Ziel wählen. Rechtsklick: angreifen, reden, sammeln.',
+    'Klick: Ziel wählen. Rechtsklick: angreifen, reden, sammeln, plündern.',
     'Pfeiltasten: ↑ ↓ laufen, ← → drehen.',
     'Enter: chatten (nur auf dem Server).',
     'Esc: Fenster schließen, Ziel abwählen, sonst dieses Menü.',

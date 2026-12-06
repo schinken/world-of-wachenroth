@@ -173,6 +173,9 @@ const me = {
   lift: 0, // height above the ground while jumping
   climb: 0,
   face: 0,
+  heading: 0, // where W runs: the hero's own way, apart from the camera
+  autorun: false,
+  walk: false,
   level: 1,
   xp: 0,
   hp: 105,
@@ -857,7 +860,15 @@ function screenAt(x, y, up) {
 
 const keys = new Set();
 let drag = null;
-let mouseRun = false;
+// mouse buttons held over the world: 1 left, 2 right
+let buttons = 0;
+
+/** Num Lock or mouse button 4: the hero runs on by himself. */
+function toggleAutorun() {
+  if (running && !me.dead) {
+    me.autorun = !me.autorun;
+  }
+}
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT') {
     return;
@@ -889,6 +900,19 @@ addEventListener('keydown', e => {
       break;
     case 'healPotion':
       drink('heiltrank');
+      break;
+    case 'autorun':
+      toggleAutorun();
+      break;
+    case 'walk':
+      me.walk = !me.walk;
+      hud.warn(me.walk ? 'Gehen' : 'Laufen');
+      break;
+    case 'forward':
+    case 'back':
+    case 'ArrowUp':
+    case 'ArrowDown':
+      me.autorun = false;
       break;
     case 'manaPotion':
       drink('manatrank');
@@ -960,12 +984,21 @@ document.getElementById('gear').addEventListener('click', hud.settings);
 addEventListener('blur', () => keys.clear());
 const canvas = renderer.domElement;
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// The mouse as in the old game: the left button turns the camera round the
+// hero, the right one turns the hero with it, both run forward; mouse button
+// 4 runs by itself.
 canvas.addEventListener('pointerdown', e => {
+  if (e.button === 3 || e.button === 4) {
+    e.preventDefault();
+    toggleAutorun();
+    return;
+  }
   drag = {x: e.clientX, y: e.clientY, moved: 0, button: e.button};
   canvas.setPointerCapture(e.pointerId);
-  mouseRun = e.buttons === 3;
+  buttons = e.buttons;
 });
 canvas.addEventListener('pointermove', e => {
+  buttons = e.buttons;
   if (!drag) {
     return;
   }
@@ -976,18 +1009,17 @@ canvas.addEventListener('pointermove', e => {
   drag.y = e.clientY;
   view.yaw -= dx * 0.006;
   view.pitch = clamp(view.pitch + dy * 0.005, -0.2, 1.35);
-  if (drag.button === 2) {
-    me.face = view.yaw;
-  }
-  mouseRun = e.buttons === 3;
 });
 canvas.addEventListener('pointerup', e => {
   if (drag && drag.moved < 6) {
     click(e.clientX, e.clientY, drag.button === 2);
   }
   drag = null;
-  mouseRun = false;
+  buttons = e.buttons;
 });
+// the side buttons would go back a page in the browser
+addEventListener('mouseup', e => (e.button === 3 || e.button === 4) && e.preventDefault());
+addEventListener('blur', () => (buttons = 0));
 canvas.addEventListener('wheel', e => {
   view.dist = clamp(view.dist * (e.deltaY > 0 ? 1.1 : 0.9), 4, 40);
 });
@@ -1085,6 +1117,8 @@ function targetNearest() {
 // How far the axe reaches (about the five yards of the old game), and the
 // lightning.
 const reach = m => 3.6 + m.size;
+// How fast A and D turn: half a turn a second, as in the old game.
+const TURN = Math.PI;
 const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
 // The pack in the north sounds like the wolves they are.
@@ -2275,24 +2309,29 @@ function moveHero(dt) {
     me.speed = 0;
     return;
   }
-  if (keys.has('ArrowLeft')) {
-    view.yaw += 2.2 * dt;
-  }
-  if (keys.has('ArrowRight')) {
-    view.yaw -= 2.2 * dt;
-  }
   const held = action => keys.has(binds.code(action));
-  // A and D turn, as in the old game; with the right mouse button down they step sideways
-  const steer = !!drag && drag.button === 2;
-  const turn = steer ? 0 : (held('turnLeft') ? 1 : 0) - (held('turnRight') ? 1 : 0);
-  if (turn) {
-    view.yaw += 2.6 * turn * dt;
-    me.face = view.yaw;
+  const orbit = (buttons & 1) !== 0;
+  // the right mouse button steers: the hero faces where the camera looks,
+  // and A and D step sideways
+  const steer = (buttons & 2) !== 0;
+  if (steer) {
+    me.heading = view.yaw;
+    me.face = me.heading;
   }
-  const ahead = (held('forward') || keys.has('ArrowUp') || mouseRun ? 1 : 0) - (held('back') || keys.has('ArrowDown') ? 1 : 0);
+  const turn = (held('turnLeft') && !steer) - (held('turnRight') && !steer) + keys.has('ArrowLeft') - keys.has('ArrowRight');
+  if (turn) {
+    me.heading += TURN * turn * dt;
+    me.face = me.heading;
+    // the camera turns along, unless the left button holds it
+    if (!orbit) {
+      view.yaw += TURN * turn * dt;
+    }
+  }
+  const forward = held('forward') || keys.has('ArrowUp') || (buttons & 3) === 3 || me.autorun;
+  const ahead = (forward ? 1 : 0) - (held('back') || keys.has('ArrowDown') ? 1 : 0);
   const side = (held('right') || (steer && held('turnRight')) ? 1 : 0) - (held('left') || (steer && held('turnLeft')) ? 1 : 0);
-  const fx = Math.sin(view.yaw);
-  const fy = Math.cos(view.yaw);
+  const fx = Math.sin(me.heading);
+  const fy = Math.cos(me.heading);
   let dx = fx * ahead - fy * side;
   let dy = fy * ahead + fx * side;
   let len = Math.hypot(dx, dy);
@@ -2303,16 +2342,21 @@ function moveHero(dt) {
     me.chase = false;
   } else if (me.chase && me.auto && t && !t.dead && far > reach(t) - 0.8) {
     [dx, dy, len] = [t.x - me.x, t.y - me.y, far];
+    me.heading = Math.atan2(dx, dy);
   }
   me.speed = 0;
   if (len > 0) {
     me.cast = null;
     // Shift sprints, but only forwards
     const sprint = ahead > 0 && held('sprint');
-    const speed = ahead < 0 && !side ? 4.5 : me.mount ? 15 : sprint ? 12 : 8;
+    const speed = me.walk && !me.mount ? 2.5 : ahead < 0 && !side ? 4.5 : me.mount ? 15 : sprint ? 12 : 8;
     dx /= len;
     dy /= len;
-    me.face = ahead < 0 && !side ? view.yaw : Math.atan2(dx, dy);
+    me.face = ahead < 0 && !side ? me.heading : Math.atan2(dx, dy);
+    // on the move the camera swings back behind the hero, unless the left button holds it
+    if (!orbit) {
+      view.yaw += Math.atan2(Math.sin(me.heading - view.yaw), Math.cos(me.heading - view.yaw)) * Math.min(1, dt * 3);
+    }
     // ponytail: a ridden machine is one circle as wide as it is, so its nose
     // pokes into walls; push out each of its circles if that shows
     [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, me.mount ? me.mount.m.wid / 2 : 0.6, me.lift);
@@ -3147,6 +3191,7 @@ function start(fresh, kept = null) {
     me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
   }
   view.yaw = me.face;
+  me.heading = me.face;
   fitPools();
   me.hp = me.maxHp;
   me.mana = me.maxMana;

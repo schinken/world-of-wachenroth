@@ -91,15 +91,24 @@ Passwort selbst.
 Wie in World of Warcraft. Jede Taste lässt sich in den Einstellungen (Esc)
 neu belegen.
 
+| Maus | Was sie tut |
+|---|---|
+| linke Taste ziehen | Kamera um den Helden drehen, der Held bleibt, wie er steht |
+| rechte Taste ziehen | Held und Kamera drehen; dabei gehen A und D seitwärts |
+| beide Tasten | vorwärts laufen und mit der Maus lenken |
+| Klick · Rechtsklick | Ziel wählen · angreifen, reden, sammeln, plündern |
+| Mausrad · Maustaste 4 | Kamera näher oder weiter · automatisch laufen |
+
+Beim Laufen schwenkt die Kamera von selbst hinter den Helden zurück.
+
 | Taste | Was sie tut |
 |---|---|
 | W / S | vorwärts / rückwärts |
 | A / D | drehen (mit gedrückter rechter Maustaste: seitwärts) |
 | Q / E | seitwärts |
+| Num Lock · Num / | automatisch laufen · gehen oder laufen |
 | Leertaste | springen, auch über niedrige Zäune |
-| Shift | sprinten |
-| Maus ziehen, Mausrad | Kamera drehen, näher oder weiter |
-| Klick · Rechtsklick | Ziel wählen · angreifen, reden, sammeln, plündern |
+| Shift | sprinten (gibt’s in WoW nicht, hier schon) |
 | 1 2 3 4 | Angriff, Wuchtschlag, Verband, Blitzschlag |
 | 5 6 7 8 - = | gelernte Zauber |
 | 9 / 0 | Heiltrank / Manatrank |

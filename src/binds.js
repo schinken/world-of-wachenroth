@@ -12,6 +12,8 @@ export const ACTIONS = [
   ['turnRight', 'Nach rechts drehen (mit rechter Maustaste: seitwärts)', 'KeyD'],
   ['left', 'Seitwärts nach links', 'KeyQ'],
   ['right', 'Seitwärts nach rechts', 'KeyE'],
+  ['autorun', 'Automatisch laufen (auch Maustaste 4)', 'NumLock'],
+  ['walk', 'Gehen oder laufen', 'NumpadDivide'],
   ['sprint', 'Sprinten (halten)', 'Shift'],
   ['jump', 'Springen', 'Space'],
   ['attack', 'Angriff', 'Digit1'],
@@ -112,7 +114,7 @@ export function reset() {
   save();
 }
 
-const NAMES = {Space: 'Leertaste', Control: 'Strg', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→'};
+const NAMES = {Space: 'Leertaste', Control: 'Strg', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', NumLock: 'Num Lock', NumpadDivide: 'Num /', Minus: '-', Equal: '='};
 
 /**
  * What is written on a key.

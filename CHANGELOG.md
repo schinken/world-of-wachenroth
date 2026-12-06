@@ -5,6 +5,20 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ---
 
+## 6. Dezember 2026, später: Steuern wie in World of Warcraft
+
+- **Linke Maustaste ziehen** dreht nur die Kamera um deinen Helden. Er läuft
+  weiter dahin, wohin er schaut.
+- **Rechte Maustaste ziehen** dreht deinen Helden mit, und A und D gehen dabei
+  seitwärts.
+- **Beide Maustasten** zusammen: laufen und mit der Maus lenken.
+- **Automatisch laufen** mit Num Lock oder Maustaste 4, W oder S hält an.
+  **Num /** schaltet zwischen Gehen und Laufen.
+- Beim Laufen schwenkt die Kamera von selbst hinter dich zurück.
+- A und D drehen so schnell wie im Original: eine halbe Drehung pro Sekunde.
+
+---
+
 ## 6. Dezember 2026: Ausrüstung, Zauber, Tränke und Helden auf dem Server
 
 ### Ausrüstung
