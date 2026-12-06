@@ -257,13 +257,35 @@ const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 // ------------------------------------------------------------ villagers
 
 const flames = [];
+// Around a quest giver: where their banner and brazier may stand.
+const BESIDE = [[2.5, 1], [-2.5, -1.5], [1, 2.5], [-1.5, 2.5], [2.5, -1.5], [-2.5, 1], [1, -2.5], [-1, -2.5]];
+
+/**
+ * A free spot beside a quest giver, off the road, not taken yet.
+ * @param {number} x
+ * @param {number} y
+ * @param {!Array<!Array<number>>} taken
+ * @return {!Array<number>}
+ */
+function beside(x, y, taken) {
+  for (const [dx, dy] of BESIDE) {
+    const p = world.freeSpot(x + dx, y + dy, 0.6);
+    if (!trees.onRoad(...p) && taken.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 1.2)) {
+      taken.push(p);
+      return p;
+    }
+  }
+  return world.freeSpot(x + BESIDE[taken.length][0], y + BESIDE[taken.length][1], 0.6);
+}
+
 const npcs = Q.NPCS.map(d => {
   const [x, y] = world.freeSpot(...(d.at || POI[d.poi]), 1.5);
   const model = makeVillager(d.look);
   scene.add(model.root);
-  const [bx, by] = world.freeSpot(x + 2.5, y + 1, 0.6);
+  const taken = [];
+  const [bx, by] = beside(x, y, taken);
   scene.add(banner(bx, by));
-  const [fx, fy] = world.freeSpot(x - 2.5, y - 1.5, 0.6);
+  const [fx, fy] = beside(x, y, taken);
   const fire = brazier(fx, fy);
   flames.push(fire.userData.flame);
   scene.add(fire);
@@ -2325,7 +2347,7 @@ function guildSay(text, who) {
 function joinGuild() {
   sfx.play('guild');
   hud.log(`Du bist der Gilde <${Q.GUILD.name}> beigetreten.`, 'guild');
-  hud.banner(`<${Q.GUILD.name}>`, 'Willkommen in der Gilde! (G: Mitglieder)');
+  hud.banner(`<${Q.GUILD.name}>`, `Willkommen in der Gilde! (${binds.label(binds.code('guild'))}: Mitglieder)`);
   setTimeout(() => guildSay(`Servus ${me.name}! Willkommen im Club!`, 'Mara'), 2000);
   setTimeout(() => guildSay('Perkele! Die erste Runde geht auf dich.', 'Pasi'), 4500);
 }

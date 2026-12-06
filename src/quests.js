@@ -60,7 +60,8 @@ export const NPCS = [
     id: 'randy',
     name: 'Randy Marsh',
     title: 'Hat seit Tagen nicht geschlafen',
-    at: [1462, 948],
+    // by the Hauptstraße, off it
+    at: [1467.4, 942.4],
     look: {shirt: '#4a78b8', pants: '#2a3a5a', beard: '#4a2e18', hair: '#4a2e18'},
     chat: 'Ich spiel nur noch eine Runde. Dann geh ich ins Bett. Ehrlich.',
   },

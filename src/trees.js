@@ -400,7 +400,7 @@ function fileWays() {
  * @param {number} y
  * @return {boolean}
  */
-function onRoad(x, y) {
+export function onRoad(x, y) {
   return (WAYS.get(cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET))) || []).some(([ax, ay, bx, by, hw]) => {
     const dx = bx - ax;
     const dy = by - ay;
