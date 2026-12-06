@@ -101,6 +101,13 @@ neu belegen.
 
 Beim Laufen schwenkt die Kamera von selbst hinter den Helden zurück.
 
+**Die Aktionsleiste belegst du selbst**, wie in WoW: Zauber und Angriffe aus
+dem Zauberbuch (P), Tränke und alles andere aus dem Rucksack (B) auf ein Feld
+ziehen. Felder untereinander tauschen, oder von der Leiste ziehen, dann ist
+das Feld frei. Ausrüstung ziehst du aus dem Rucksack an den Körper im
+Charakterfenster (C) und zurück. Am Händler verkauft ein Klick im Rucksack.
+Die Leiste merkt sich der Server.
+
 | Taste | Was sie tut |
 |---|---|
 | W / S | vorwärts / rückwärts |
@@ -109,9 +116,7 @@ Beim Laufen schwenkt die Kamera von selbst hinter den Helden zurück.
 | Num Lock · Num / | automatisch laufen · gehen oder laufen |
 | Leertaste | springen, auch über niedrige Zäune |
 | Shift | sprinten (gibt’s in WoW nicht, hier schon) |
-| 1 2 3 4 | Angriff, Wuchtschlag, Verband, Blitzschlag |
-| 5 6 7 8 - = | gelernte Zauber |
-| 9 / 0 | Heiltrank / Manatrank |
+| 1 bis 0, - und = | die zwölf Felder der Aktionsleiste |
 | Tab | nächster Gegner |
 | F | reden, sammeln, plündern, aufsteigen |
 | B · C · P | Rucksack · Charakter · Zauberbuch |

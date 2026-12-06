@@ -16,18 +16,18 @@ export const ACTIONS = [
   ['walk', 'Gehen oder laufen', 'NumpadDivide'],
   ['sprint', 'Sprinten (halten)', 'Shift'],
   ['jump', 'Springen', 'Space'],
-  ['attack', 'Angriff', 'Digit1'],
-  ['heavy', 'Wuchtschlag', 'Digit2'],
-  ['bandage', 'Verband', 'Digit3'],
-  ['bolt', 'Blitzschlag', 'Digit4'],
-  ['heal', 'Heilende Woge', 'Digit5'],
-  ['flame', 'Flammenschock', 'Digit6'],
-  ['stone', 'Steinhaut', 'Digit7'],
-  ['chain', 'Kettenblitz', 'Digit8'],
-  ['regen', 'Lebensquell', 'Minus'],
-  ['might', 'Bärenkraft', 'Equal'],
-  ['healPotion', 'Heiltrank trinken', 'Digit9'],
-  ['manaPotion', 'Manatrank trinken', 'Digit0'],
+  ['slot1', 'Aktionsleiste, Feld 1', 'Digit1'],
+  ['slot2', 'Aktionsleiste, Feld 2', 'Digit2'],
+  ['slot3', 'Aktionsleiste, Feld 3', 'Digit3'],
+  ['slot4', 'Aktionsleiste, Feld 4', 'Digit4'],
+  ['slot5', 'Aktionsleiste, Feld 5', 'Digit5'],
+  ['slot6', 'Aktionsleiste, Feld 6', 'Digit6'],
+  ['slot7', 'Aktionsleiste, Feld 7', 'Digit7'],
+  ['slot8', 'Aktionsleiste, Feld 8', 'Digit8'],
+  ['slot9', 'Aktionsleiste, Feld 9', 'Digit9'],
+  ['slot10', 'Aktionsleiste, Feld 10', 'Digit0'],
+  ['slot11', 'Aktionsleiste, Feld 11', 'Minus'],
+  ['slot12', 'Aktionsleiste, Feld 12', 'Equal'],
   ['target', 'Nächsten Gegner wählen', 'Tab'],
   ['interact', 'Reden, sammeln, plündern, ein- und absteigen', 'KeyF'],
   ['map', 'Große Karte', 'KeyM'],
@@ -51,7 +51,7 @@ try {
   // a key the player kept stays theirs: an action new since then, or one
   // whose first key moved onto it, goes without a key
   for (const id of Object.keys(BOUND)) {
-    if (!(id in stored) && Object.keys(stored).some(o => o !== id && stored[o] === BOUND[id])) {
+    if (!(id in stored) && Object.keys(stored).some(o => o !== id && o in BOUND && stored[o] === BOUND[id])) {
       BOUND[id] = '';
     }
   }

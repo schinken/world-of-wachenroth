@@ -95,33 +95,127 @@ export function xp(xp, need, level) {
   setText($('xp').lastElementChild, `Stufe ${level} · ${xp} / ${need} EP`);
 }
 
+// ------------------------------------------------------- drag and drop
+
+// What is being dragged: from the action bar {from: 'bar', slot}, the bag
+// {from: 'bag', slot, id}, the character {from: 'gear', where, id}, or the
+// spellbook {from: 'book', kind, id}. The game says what a drop does.
+let dragging = null;
+let onDrop = () => {};
+
 /**
- * Shows the cooldowns and what can be used on the action bar.
- * @param {!Object<string, {left: number, total: number, ok: boolean, active: (boolean|undefined), far: (boolean|undefined), hidden: (boolean|undefined), count: (number|undefined)}>} slots
- *     By action. `far`: the target is out of reach, the key turns red;
- *     `hidden`: a spell not yet learnt; `count`: how many potions.
+ * Tells the HUD what to do when something is dropped.
+ * @param {function(!Object, ?Object)} fn Gets what was dragged and where it
+ *     went ({to: 'bar', slot}, {to: 'bag', slot}, {to: 'gear', where}), or
+ *     null for nowhere.
+ */
+export function onDropped(fn) {
+  onDrop = fn;
+}
+
+/**
+ * Lets an element be picked up.
+ * @param {!Element} el
+ * @param {!Object} what
+ */
+function draggable(el, what) {
+  el.draggable = true;
+  el.ondragstart = e => {
+    dragging = what;
+    e.dataTransfer.setData('text/plain', '');
+    e.dataTransfer.effectAllowed = 'move';
+  };
+  el.ondragend = e => {
+    // dropped where nothing takes it
+    if (dragging && e.dataTransfer.dropEffect === 'none') {
+      onDrop(dragging, null);
+    }
+    dragging = null;
+  };
+}
+
+/**
+ * Lets things be dropped on an element.
+ * @param {!Element} el
+ * @param {!Object} where
+ */
+function droppable(el, where) {
+  el.ondragover = e => {
+    if (dragging) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    }
+  };
+  el.ondrop = e => {
+    e.preventDefault();
+    const what = dragging;
+    dragging = null;
+    if (what) {
+      onDrop(what, where);
+    }
+  };
+}
+
+// ---------------------------------------------------------- action bar
+
+/**
+ * The twelve slots of the action bar: icon, cooldown, what can be used.
+ * @param {!Array<?{icon: string, name: string, text: string, left: number, total: number, ok: boolean, active: (boolean|undefined), far: (boolean|undefined), mana: (boolean|undefined), count: (number|undefined)}>} slots
+ *     `far`: out of reach, the icon turns red; `mana`: not enough of it, blue.
  */
 export function actions(slots) {
-  for (const el of $('bar').children) {
-    const s = slots[el.dataset.action];
-    if (!s) {
-      continue;
-    }
-    if (el.hidden !== !!s.hidden) {
-      el.hidden = !!s.hidden;
-    }
-    const n = el.querySelector('b');
-    if (n) {
-      setText(n, s.count ? `${s.count}` : '');
-    }
-    const cd = s.left > 0 ? `${Math.round((360 * s.left) / s.total)}deg` : '0deg';
+  [...$('bar').children].forEach((el, i) => {
+    const s = slots[i];
+    setText(el.querySelector('.icon'), s ? s.icon : '');
+    el.title = s ? `${s.name}\n${s.text}` : 'Leer: zieh einen Zauber aus dem Zauberbuch (P) oder etwas aus dem Rucksack (B) hierher.';
+    setText(el.querySelector('b'), s && s.count !== undefined ? `${s.count}` : '');
+    const cd = s && s.left > 0 ? `${Math.round((360 * s.left) / s.total)}deg` : '0deg';
     if (el.style.getPropertyValue('--cd') !== cd) {
       el.style.setProperty('--cd', cd);
     }
-    el.classList.toggle('off', !s.ok);
-    el.classList.toggle('on', !!s.active);
-    el.classList.toggle('far', !!s.far);
-  }
+    el.classList.toggle('empty', !s);
+    el.classList.toggle('off', !!s && !s.ok);
+    el.classList.toggle('on', !!s && !!s.active);
+    el.classList.toggle('far', !!s && !!s.far);
+    el.classList.toggle('nomana', !!s && !!s.mana);
+    el.draggable = !!s;
+  });
+}
+
+// every slot can be picked up, dropped on and clicked
+[...$('bar').children].forEach((el, i) => {
+  draggable(el, {from: 'bar', slot: i});
+  droppable(el, {to: 'bar', slot: i});
+});
+
+/**
+ * Clicking a slot of the action bar.
+ * @param {function(number)} fn
+ */
+export function onBarClick(fn) {
+  [...$('bar').children].forEach((el, i) => (el.onclick = () => fn(i)));
+}
+
+// the micro menu: each button does what its key does
+for (const el of $('micro').children) {
+  el.addEventListener('mousedown', e => e.preventDefault());
+  el.onclick = () => {
+    const code = binds.code(el.dataset.action);
+    if (el.dataset.action === 'settings') {
+      settings();
+    } else if (code) {
+      dispatchEvent(new KeyboardEvent('keydown', {code}));
+      dispatchEvent(new KeyboardEvent('keyup', {code}));
+    }
+  };
+}
+
+/**
+ * How many bag slots are free, on the bag button.
+ * @param {number} n
+ */
+export function freeSlots(n) {
+  setText($('micro').querySelector('[data-action=bag] b'), `${n}`);
 }
 
 /**
@@ -366,14 +460,33 @@ export function dialog(d) {
  * The cast bar while gathering or bandaging.
  * @param {?Object} c label, t (seconds done), total
  */
+let casting = null;
+let castEnd = 0;
+
 export function cast(c) {
   const el = $('cast');
-  if (el.hidden !== !c) {
-    el.hidden = !c;
-  }
+  const now = performance.now();
   if (c) {
+    casting = c;
+    castEnd = 0;
+    el.className = 'bar';
+    el.hidden = false;
     setStyle(el.firstElementChild, 'width', `${+((100 * c.t) / c.total).toFixed(1)}%`);
     setText(el.lastElementChild, c.label);
+    return;
+  }
+  if (casting) {
+    // it ended: green if it went through, red if it was broken off
+    const done = casting.t >= casting.total - 0.08;
+    el.className = `bar ${done ? 'done' : 'broken'}`;
+    setStyle(el.firstElementChild, 'width', '100%');
+    setText(el.lastElementChild, done ? casting.label : 'Unterbrochen');
+    casting = null;
+    castEnd = now;
+  }
+  if (castEnd && now - castEnd > 600) {
+    castEnd = 0;
+    el.hidden = true;
   }
 }
 
@@ -475,8 +588,8 @@ const PIN = {player: '#6ab8ff', busy: '#b0b0b0', kraut: '#9aff4a', pilz: '#d0884
  * Closes whichever window is open.
  * @return {boolean} Whether one was.
  */
-export function closeWindows() {
-  const open = WINDOWS.filter(id => !$(id).hidden);
+export function closeWindows(keepBag = false) {
+  const open = WINDOWS.filter(id => !$(id).hidden && !(keepBag && id === 'bag'));
   open.forEach(id => ($(id).hidden = true));
   waiting = null;
   return open.length > 0;
@@ -484,14 +597,18 @@ export function closeWindows() {
 
 /**
  * Opens a window, empty, in place of any other; closes it if it was open.
+ * The bag stays open beside the others, as in the old game.
  * @param {string} id
  * @return {?Element} The window, if it is open now.
  */
 function toggle(id) {
   const el = $(id);
   const was = !el.hidden;
-  closeWindows();
+  if (id !== 'bag') {
+    closeWindows(true);
+  }
   if (was) {
+    el.hidden = true;
     return null;
   }
   el.innerHTML = '';
@@ -612,8 +729,10 @@ export function bag(bag, copper, redraw = false, use = null) {
   const grid = add(el, 'div', '', 'slots');
   bag.forEach((s, i) => {
     const box = slot(grid, s);
+    droppable(box, {to: 'bag', slot: i});
     if (s) {
-      box.title = describe(s[0]) + (s[1] > 1 ? ` (${s[1]})` : '');
+      box.title = `${describe(s[0])}${s[1] > 1 ? ` (${s[1]})` : ''}\nKlick: benutzen · ziehen: auf die Leiste, an den Körper, anders sortieren`;
+      draggable(box, {from: 'bag', slot: i, id: s[0]});
       if (use) {
         box.onclick = () => use(i);
       }
@@ -676,9 +795,11 @@ export function character(c, off, redraw = false) {
     add(row, 'span', id ? ITEMS[id].icon : '·', 'icon');
     add(row, 'span', id ? ITEMS[id].name : `(${label}: nichts)`);
     add(row, 'small', label);
+    droppable(row, {to: 'gear', where: k});
     if (id) {
-      row.title = `${describe(id)}\nKlick: ablegen`;
+      row.title = `${describe(id)}\nKlick oder in den Rucksack ziehen: ablegen`;
       row.onclick = () => off(k);
+      draggable(row, {from: 'gear', where: k, id});
     }
   }
   const table = add(el, 'div', '', 'statrows');
@@ -705,9 +826,12 @@ export function spellbook(list, cast) {
     add(row, 'span', sp.icon, 'icon');
     const txt = add(row, 'span', '');
     add(txt, 'b', `${sp.name}${sp.known ? ` [${sp.key}]` : ''}`);
-    add(txt, 'small', ` ${sp.mana} Mana${sp.cast ? `, ${sp.cast} s` : ', sofort'}. ${sp.text}${sp.known ? '' : ` Lernen: ${sp.from.name}, ab Stufe ${sp.from.lvl}.`}`);
+    const cost = sp.kind === 'skill' ? '' : ` ${sp.mana} Mana${sp.cast ? `, ${sp.cast} s` : ', sofort'}.`;
+    add(txt, 'small', `${cost} ${sp.text}${sp.known ? '' : ` Lernen: ${sp.from.name}, ab Stufe ${sp.from.lvl}.`}`);
     if (sp.known) {
-      row.onclick = () => cast(sp.id);
+      row.onclick = () => cast(sp.kind, sp.id);
+      row.title = 'Klick: zaubern · auf die Aktionsleiste ziehen';
+      draggable(row, {from: 'book', kind: sp.kind, id: sp.id});
     }
   }
 }
@@ -726,7 +850,7 @@ export function loot(l, take, takeAll) {
     return;
   }
   if (el.hidden) {
-    closeWindows();
+    closeWindows(true);
     el.hidden = false;
     sfx.play('open');
   }
@@ -762,7 +886,7 @@ export function vendor(v, sellSlot, sellJunk, buy) {
     return;
   }
   if (el.hidden) {
-    closeWindows();
+    closeWindows(true);
     el.hidden = false;
     sfx.play('open');
   }
@@ -812,7 +936,7 @@ export function brew(b, make) {
     return;
   }
   if (el.hidden) {
-    closeWindows();
+    closeWindows(true);
     el.hidden = false;
     sfx.play('open');
   }
@@ -856,10 +980,14 @@ export function who(list) {
  */
 export function keyLabels() {
   const k = id => binds.label(binds.code(id));
-  [...$('bar').children].forEach(el => (el.querySelector('kbd').textContent = k(el.dataset.action)));
+  [...$('bar').children].forEach((el, i) => (el.querySelector('kbd').textContent = k(`slot${i + 1}`)));
+  for (const el of $('micro').children) {
+    const key = el.dataset.action === 'settings' ? 'Esc' : k(el.dataset.action);
+    el.title = `${el.dataset.name} (${key})`;
+  }
   $('hints').textContent =
     `${k('forward')} ${k('back')} laufen · ${k('turnLeft')} ${k('turnRight')} drehen · ${k('left')} ${k('right')} seitwärts · links ziehen: Kamera · rechts ziehen: lenken · beide Maustasten: laufen · ${k('autorun')}: automatisch laufen · ` +
-    `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('attack')} ${k('heavy')} ${k('bandage')} ${k('bolt')} Fähigkeiten · ` +
+    `Klick: Ziel wählen · Rechtsklick: angreifen, reden, sammeln · ${k('slot1')} bis ${k('slot12')}: Aktionsleiste · ` +
     `${k('target')}: nächstes Ziel · ${k('interact')}: reden/sammeln/einsteigen · ${k('map')}: Karte · ` +
     `${k('quests')}: Questlog · ${k('bag')}: Rucksack · ${k('character')}: Charakter · ${k('spellbook')}: Zauberbuch · ${k('jump')}: springen · Esc: Einstellungen und alle Tasten`;
 }
@@ -943,9 +1071,17 @@ addEventListener(
   },
   true
 );
-// a clicked button does not keep the keyboard, so Space still jumps
+// a clicked button does not keep the keyboard, so Space still jumps; one
+// that can be dragged must not be held, or it never starts to move
 for (const id of WINDOWS) {
-  $(id).addEventListener('mousedown', e => e.target.tagName === 'BUTTON' && e.preventDefault());
+  $(id).addEventListener('mousedown', e => {
+    const btn = e.target.closest('button');
+    if (btn && !btn.draggable) {
+      e.preventDefault();
+    }
+  });
+  // after a drag the keyboard goes back to the game
+  $(id).addEventListener('dragend', () => document.activeElement?.blur());
 }
 
 /**

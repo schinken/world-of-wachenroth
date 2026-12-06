@@ -76,7 +76,13 @@ const MIGRATIONS: &[&str] = &[
     ALTER TABLE heroes ADD COLUMN tips TEXT;
     ALTER TABLE loot ADD COLUMN spent_copper INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE loot ADD COLUMN bought_items INTEGER NOT NULL DEFAULT 0;",
+    // 3: the action bar, twelve slots of [kind, id] or null, as JSON: a bar
+    // with every slot empty is not the same as none kept
+    "ALTER TABLE heroes ADD COLUMN bar TEXT;",
 ];
+
+/// Slots of the action bar (src/spells.js BAR_SIZE).
+const BAR_SIZE: usize = 12;
 
 /// Where gear is worn (src/loot.js SLOTS).
 const SLOTS: &[&str] = &["weapon", "head", "chest", "legs", "feet"];
@@ -431,6 +437,16 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
         json!({"off": v.get("off").and_then(Value::as_bool).unwrap_or(false), "seen": seen}).to_string()
     });
     tx.execute("UPDATE heroes SET tips = ?1 WHERE account = ?2", params![tips, account]).map_err(e)?;
+    // the action bar, if the game sent one: anything odd in a slot empties it
+    if let Some(bar) = save.get("bar").and_then(Value::as_array) {
+        let slot = |s: &Value| match (s.get(0).and_then(Value::as_str), s.get(1).and_then(Value::as_str)) {
+            (Some(kind), Some(id)) if matches!(kind, "skill" | "spell" | "item") && valid_id(id) => json!([kind, id]),
+            _ => Value::Null,
+        };
+        let slots: Vec<Value> = (0..BAR_SIZE).map(|i| bar.get(i).map_or(Value::Null, slot)).collect();
+        tx.execute("UPDATE heroes SET bar = ?1 WHERE account = ?2", params![Value::Array(slots).to_string(), account])
+            .map_err(e)?;
+    }
     tx.execute("DELETE FROM bag WHERE account = ?1", [account]).map_err(e)?;
     if let Some(bag) = save.get("bag").and_then(Value::as_array) {
         for (slot, s) in bag.iter().enumerate().take(BAG_SLOTS) {
@@ -451,12 +467,13 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
 
 /// A hero as the game reads it, or null if the account has none yet.
 fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
-    let row: Option<(i64, i64, Option<f64>, Option<f64>, i64, Option<String>)> = conn
-        .query_row("SELECT level, xp, x, y, copper, tips FROM heroes WHERE account = ?1", [account], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?))
+    type Row = (i64, i64, Option<f64>, Option<f64>, i64, Option<String>, Option<String>);
+    let row: Option<Row> = conn
+        .query_row("SELECT level, xp, x, y, copper, tips, bar FROM heroes WHERE account = ?1", [account], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))
         })
         .optional()?;
-    let Some((level, xp, x, y, copper, tips)) = row else {
+    let Some((level, xp, x, y, copper, tips, bar)) = row else {
         return Ok(Value::Null);
     };
     let mut active = Map::new();
@@ -487,12 +504,14 @@ fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
     let mut sp = conn.prepare("SELECT spell FROM spells WHERE account = ?1 ORDER BY learned, rowid")?;
     let spells: Vec<String> = sp.query_map([account], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let tips: Value = tips.and_then(|t| serde_json::from_str(&t).ok()).unwrap_or(Value::Null);
+    // a hero with no bar kept (null) gets the game's own
+    let bar: Value = bar.and_then(|b| serde_json::from_str(&b).ok()).unwrap_or(Value::Null);
     // a hero kept before gear came has none: the game gives them the old axe
     let gear = if gear.is_empty() { Value::Null } else { Value::Object(gear) };
     Ok(json!({
         "level": level, "xp": xp, "x": x, "y": y, "copper": copper,
         "log": {"active": active, "done": done},
-        "bag": bag, "gear": gear, "spells": spells, "tips": tips,
+        "bag": bag, "gear": gear, "spells": spells, "tips": tips, "bar": bar,
     }))
 }
 
@@ -553,6 +572,30 @@ mod tests {
         let m = d.metrics().unwrap();
         assert!(m.lines().any(|l| l == "wow_copper_spent_total 120"), "{m}");
         assert!(m.lines().any(|l| l == "wow_spell_learned{spell=\"bolt\"} 1"), "{m}");
+    }
+
+    #[test]
+    fn the_action_bar_is_kept() {
+        let d = db();
+        let (id, _, _) = d.login("Varok", "", None).unwrap();
+        d.save(id, &json!({"level": 2, "bar": [["skill", "attack"], null, ["spell", "bolt"], ["item", "heiltrank"], ["weird", "x"], ["spell", "<b>"]]})).unwrap();
+        let (_, _, hero) = d.login("Varok", "", None).unwrap();
+        let bar = hero["bar"].as_array().unwrap();
+        assert_eq!(bar.len(), BAR_SIZE);
+        assert_eq!(bar[0], json!(["skill", "attack"]));
+        assert_eq!(bar[1], Value::Null);
+        assert_eq!(bar[2], json!(["spell", "bolt"]));
+        assert_eq!(bar[3], json!(["item", "heiltrank"]));
+        assert_eq!(bar[4], Value::Null, "an unknown kind is left out");
+        assert_eq!(bar[5], Value::Null, "an odd id is left out");
+        // a save without a bar keeps the one there is
+        d.save(id, &json!({"level": 2})).unwrap();
+        let (_, _, hero) = d.login("Varok", "", None).unwrap();
+        assert_eq!(hero["bar"][0], json!(["skill", "attack"]));
+        // an emptied bar stays empty, it does not come back as the game's own
+        d.save(id, &json!({"level": 2, "bar": []})).unwrap();
+        let (_, _, hero) = d.login("Varok", "", None).unwrap();
+        assert_eq!(hero["bar"], json!(vec![Value::Null; BAR_SIZE]));
     }
 
     #[test]

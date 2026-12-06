@@ -41,3 +41,64 @@ export function spellsFrom(saved) {
   }
   return SPELLS.map(s => s.id).filter(id => known.has(id));
 }
+
+// The hero's own moves, no mana: they go on the action bar like spells.
+export const SKILLS = [
+  {id: 'attack', name: 'Angriff', icon: '⚔️', text: 'Zum Ziel laufen und von selbst zuschlagen.'},
+  {id: 'heavy', name: 'Wuchtschlag', icon: '🪓', text: 'Ein harter Schlag für 20 Wut.'},
+  {id: 'bandage', name: 'Verband', icon: '🩹', text: 'Heilt 40 % in sechs Sekunden.'},
+];
+
+// The action bar: twelve slots on 1 to 0, - and =, as in the old game. A
+// slot holds [kind, id]: 'skill', 'spell' or 'item' (an item of loot.js), or
+// null when empty.
+export const BAR_SIZE = 12;
+
+// Where a spell learnt goes by itself: the first of these slots that is free.
+const SPELL_SLOTS = [3, 4, 5, 6, 7, 10, 11, 9, 8];
+
+/**
+ * Puts a spell on the bar if it is not there and a slot is free.
+ * @param {!Array<?Array<string>>} bar
+ * @param {string} id
+ */
+export function placeSpell(bar, id) {
+  if (bar.some(s => s && s[0] === 'spell' && s[1] === id)) {
+    return;
+  }
+  const free = SPELL_SLOTS.find(i => !bar[i]);
+  if (free !== undefined) {
+    bar[free] = ['spell', id];
+  }
+}
+
+/**
+ * The bar a hero starts with: the moves, the spells they know, the potions.
+ * @param {!Array<string>} known
+ * @return {!Array<?Array<string>>}
+ */
+export function defaultBar(known) {
+  const bar = Array(BAR_SIZE).fill(null);
+  SKILLS.forEach((s, i) => (bar[i] = ['skill', s.id]));
+  bar[8] = ['item', 'heiltrank'];
+  bar[9] = ['item', 'manatrank'];
+  known.forEach(id => placeSpell(bar, id));
+  return bar;
+}
+
+/**
+ * A bar from a save, with what is unknown left out; none saved: the default.
+ * @param {*} saved
+ * @param {!Array<string>} known Spells known.
+ * @param {function(string): boolean} isItem
+ * @return {!Array<?Array<string>>}
+ */
+export function barFrom(saved, known, isItem) {
+  if (!Array.isArray(saved)) {
+    return defaultBar(known);
+  }
+  const ok = s =>
+    Array.isArray(s) &&
+    ((s[0] === 'skill' && SKILLS.some(k => k.id === s[1])) || (s[0] === 'spell' && known.includes(s[1])) || (s[0] === 'item' && isItem(s[1])));
+  return Array.from({length: BAR_SIZE}, (_, i) => (ok(saved[i]) ? [saved[i][0], saved[i][1]] : null));
+}

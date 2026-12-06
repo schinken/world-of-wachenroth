@@ -441,7 +441,7 @@
       #bar div b {
         position: absolute;
         right: 3px;
-        top: 1px;
+        bottom: 1px;
         font-size: 12px;
         color: #fff;
         text-shadow: 0 0 3px #000;
@@ -667,13 +667,62 @@
         color: #fff;
         text-shadow: 0 1px 1px #000;
       }
-      #bar small {
+      #bar .icon {
+        font-size: 28px;
+        pointer-events: none;
+      }
+      /* an empty slot: a dark square to drop something on */
+      #bar div.empty {
+        background: rgba(0, 0, 0, 0.45);
+        border-style: dashed;
+        border-color: #4a3e2a;
+      }
+      /* out of reach: red; not enough mana: blue, as in the old game */
+      #bar div.far .icon {
+        filter: sepia(1) saturate(6) hue-rotate(-35deg) brightness(0.8);
+      }
+      #bar div.nomana .icon {
+        filter: sepia(1) saturate(5) hue-rotate(180deg) brightness(0.7);
+      }
+      #bar div[draggable='true'] {
+        cursor: grab;
+      }
+      /* the bag, the windows and the menu, bottom right */
+      #micro {
+        position: fixed;
+        right: 14px;
+        bottom: 26px;
+        display: flex;
+        gap: 3px;
+        padding: 4px;
+        background: var(--panel);
+        border: 2px solid var(--gold-dark);
+        border-radius: 6px;
+      }
+      /* where the action bar would run into it, the menu goes up a row */
+      @media (max-width: 1450px) {
+        #micro {
+          bottom: 92px;
+        }
+        #bag {
+          bottom: 150px !important;
+        }
+      }
+      #micro button {
+        position: relative;
+        width: 38px;
+        height: 38px;
+        padding: 0;
+        font-size: 20px;
+        letter-spacing: 0;
+      }
+      #micro button b {
         position: absolute;
-        bottom: -18px;
-        font-size: 11px;
-        white-space: nowrap;
-        color: #e0d0a0;
-        text-shadow: 0 1px 1px #000;
+        right: 2px;
+        bottom: 0;
+        font: 700 11px Alegreya, serif;
+        color: #fff;
+        text-shadow: 0 0 3px #000;
       }
       #xp {
         position: fixed;
@@ -908,6 +957,13 @@
       #cast i {
         background: linear-gradient(#ffd84a, #c07a10);
       }
+      /* the cast went through: a short green; broken off: red */
+      #cast.done i {
+        background: linear-gradient(#8aff6a, #2a8a10);
+      }
+      #cast.broken i {
+        background: linear-gradient(#ff5a4a, #8a1008);
+      }
       #cast span {
         line-height: 18px;
         font-size: 13px;
@@ -996,18 +1052,28 @@
       <div id="banner"></div>
       <div id="cast" class="bar" hidden><i></i><span></span></div>
       <div id="bar">
-        <div data-action="attack" title="Angriff">⚔️<kbd>1</kbd><small>Angriff</small></div>
-        <div data-action="heavy" title="Wuchtschlag: 20 Wut">🪓<kbd>2</kbd><small>Wuchtschlag</small></div>
-        <div data-action="bandage" title="Verband: heilt 40 %">🩹<kbd>3</kbd><small>Verband</small></div>
-        <div data-action="bolt" title="Blitzschlag: 15 Mana, 1,5 s wirken, trifft bis 30 m weit">⚡<kbd>4</kbd><small>Blitzschlag</small></div>
-        <div data-action="heal" title="Heilende Woge: 30 Mana, heilt dich oder einen Spieler im Ziel" hidden>💚<kbd>5</kbd><small>Woge</small></div>
-        <div data-action="flame" title="Flammenschock: 25 Mana, sofort" hidden>🔥<kbd>6</kbd><small>Flamme</small></div>
-        <div data-action="stone" title="Steinhaut: 40 Mana, 60 Rüstung für 20 s" hidden>🪨<kbd>7</kbd><small>Steinhaut</small></div>
-        <div data-action="chain" title="Kettenblitz: 45 Mana, springt auf zwei weitere" hidden>🌩️<kbd>8</kbd><small>Kette</small></div>
-        <div data-action="regen" title="Lebensquell: 35 Mana, heilt 12 s lang, dich oder einen Spieler" hidden>🌿<kbd>-</kbd><small>Quell</small></div>
-        <div data-action="might" title="Bärenkraft: 30 Mana, +6 Stärke für 60 s, dir oder einem Spieler" hidden>💪<kbd>=</kbd><small>Kraft</small></div>
-        <div data-action="healPotion" title="Heiltrank trinken">🍷<kbd>9</kbd><small>Heiltrank</small><b></b></div>
-        <div data-action="manaPotion" title="Manatrank trinken">🧪<kbd>0</kbd><small>Manatrank</small><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+        <div><span class="icon"></span><kbd></kbd><b></b></div>
+      </div>
+      <div id="micro">
+        <button data-action="bag" data-name="Rucksack">🎒<b></b></button>
+        <button data-action="character" data-name="Charakter">🧌</button>
+        <button data-action="spellbook" data-name="Zauberbuch">📖</button>
+        <button data-action="quests" data-name="Questlog">📜</button>
+        <button data-action="guild" data-name="Gilde">🛡️</button>
+        <button data-action="who" data-name="Wer ist online">👥</button>
+        <button data-action="map" data-name="Karte">🗺️</button>
+        <button data-action="settings" data-name="Menü">⚙️</button>
       </div>
       <div id="xp" class="bar"><i></i><span></span></div>
       <div id="dialog" hidden></div>

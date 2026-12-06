@@ -221,6 +221,8 @@ let copper = 0;
 // what the hero wears, by slot, and the spells they know
 let gear = {weapon: 'axt'};
 let spells = ['bolt'];
+// the action bar: twelve slots of [kind, id] (spells.js)
+let bar = SP.defaultBar(spells);
 // the tips: off for good, and those already shown
 let tips = {off: false, seen: []};
 scene.add(me.model.root);
@@ -909,28 +911,12 @@ addEventListener('keydown', e => {
     return;
   }
   // the action the player gave the key, else the key itself
-  switch (binds.action(code) || code) {
-    case 'attack':
-      attack();
-      break;
-    case 'heavy':
-      heavyBlow();
-      break;
-    case 'bandage':
-      bandage();
-      break;
-    case 'bolt':
-    case 'heal':
-    case 'flame':
-    case 'regen':
-    case 'might':
-    case 'stone':
-    case 'chain':
-      castSpell(binds.action(code));
-      break;
-    case 'healPotion':
-      drink('heiltrank');
-      break;
+  const act = binds.action(code) || code;
+  if (act.startsWith('slot')) {
+    useBar(Number(act.slice(4)) - 1);
+    return;
+  }
+  switch (act) {
     case 'autorun':
       toggleAutorun();
       break;
@@ -943,9 +929,6 @@ addEventListener('keydown', e => {
     case 'ArrowUp':
     case 'ArrowDown':
       me.autorun = false;
-      break;
-    case 'manaPotion':
-      drink('manatrank');
       break;
     case 'character':
       character();
@@ -1000,14 +983,133 @@ addEventListener('keydown', e => {
 });
 addEventListener('keyup', e => keys.delete(binds.codeOf(e)));
 // a click on the action bar does what its key does
-for (const el of document.getElementById('bar').children) {
-  el.onclick = () => {
-    const code = binds.code(el.dataset.action);
-    if (running && code) {
-      dispatchEvent(new KeyboardEvent('keydown', {code}));
-      dispatchEvent(new KeyboardEvent('keyup', {code}));
+hud.onBarClick(i => running && useBar(i));
+hud.onDropped((what, where) => running && putDown(what, where));
+
+/**
+ * Uses what lies in a slot of the action bar.
+ * @param {number} i
+ */
+function useBar(i) {
+  const s = bar[i];
+  if (!s) {
+    return;
+  }
+  const [kind, id] = s;
+  switch (kind) {
+    case 'skill':
+      useSkill(id);
+      break;
+    case 'spell':
+      castSpell(id);
+      break;
+    default:
+      useItem(id);
+  }
+}
+
+/**
+ * One of the hero's own moves.
+ * @param {string} id
+ */
+function useSkill(id) {
+  switch (id) {
+    case 'attack':
+      attack();
+      break;
+    case 'heavy':
+      heavyBlow();
+      break;
+    default:
+      bandage();
+  }
+}
+
+/**
+ * Uses the first of an item in the bag, as a click on it would.
+ * @param {string} id
+ */
+function useItem(id) {
+  const i = bag.findIndex(s => s && s[0] === id);
+  if (i < 0) {
+    hud.warn(`Kein ${L.ITEMS[id].name} im Rucksack`, true);
+    return;
+  }
+  useSlot(i);
+}
+
+/**
+ * Something dragged was dropped: on the action bar, in the bag, on the
+ * body, or nowhere (off the bar, it leaves it).
+ * @param {!Object} what From hud.js: from 'bar', 'bag', 'gear' or 'book'.
+ * @param {?Object} where To 'bar', 'bag' or 'gear', or null.
+ */
+function putDown(what, where) {
+  if (!where) {
+    if (what.from === 'bar') {
+      bar[what.slot] = null;
     }
-  };
+  } else if (where.to === 'bar') {
+    toBar(what, where.slot);
+  } else if (where.to === 'bag') {
+    toBag(what, where.slot);
+  } else if (what.from === 'bag') {
+    if (L.ITEMS[what.id].slot !== where.where) {
+      hud.warn('Das passt da nicht hin', true);
+      return;
+    }
+    useSlot(what.slot);
+  }
+  hud.bag(bag, copper, true, useSlot);
+  character(true);
+  save();
+}
+
+/**
+ * Onto a slot of the action bar: from the bar it swaps, from the book or
+ * the bag it takes the slot.
+ * @param {!Object} what
+ * @param {number} i
+ */
+function toBar(what, i) {
+  switch (what.from) {
+    case 'bar':
+      [bar[i], bar[what.slot]] = [bar[what.slot], bar[i]];
+      break;
+    case 'book':
+      bar[i] = [what.kind, what.id];
+      break;
+    default:
+      bar[i] = ['item', what.id];
+  }
+}
+
+/**
+ * Into a slot of the bag: from the bag it swaps, from the body it is taken
+ * off there (or put on in its place, if that fits the same spot).
+ * @param {!Object} what
+ * @param {number} i
+ */
+function toBag(what, i) {
+  if (what.from === 'bag') {
+    [bag[i], bag[what.slot]] = [bag[what.slot], bag[i]];
+    return;
+  }
+  if (what.from !== 'gear') {
+    return;
+  }
+  if (!bag[i]) {
+    bag[i] = [gear[what.where], 1];
+    delete gear[what.where];
+  } else if (L.ITEMS[bag[i][0]].slot === what.where) {
+    const why = L.equip(bag, gear, i, me.level);
+    if (why) {
+      hud.warn(why, true);
+    }
+  } else if (!L.unequip(bag, gear, what.where)) {
+    hud.warn('Dein Rucksack ist voll', true);
+  }
+  fitPools();
 }
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
@@ -1726,6 +1828,11 @@ function trade(npc) {
     return paid;
   };
   const stock = L.SHOPS[npc.id] || [];
+  // the bag opens with the trader, and a click in it sells
+  selling = i => sellSlot(i);
+  if (document.getElementById('bag').hidden) {
+    hud.bag(bag, copper, false, useSlot);
+  }
   const redraw = () => {
     hud.vendor({name: npc.name, bag, copper, stock, level: me.level}, sellSlot, sellJunk, buy);
     hud.bag(bag, copper, true, useSlot);
@@ -1769,6 +1876,8 @@ function trade(npc) {
   redraw();
 }
 let trading = null;
+// While a trader's window is open: sells a bag slot.
+let selling = null;
 
 /**
  * The inn brews potions from herbs, for a small fee.
@@ -1777,6 +1886,7 @@ let trading = null;
 function brewing(npc) {
   hud.dialog(null);
   trading = npc;
+  selling = null;
   const redraw = () =>
     hud.brew({name: npc.name, copper, recipes: L.RECIPES.map(r => ({...r, have: r.needs.map(([id, n]) => [id, n, L.count(bag, id)])}))}, make);
   const make = i => {
@@ -1826,6 +1936,10 @@ function useSlot(i) {
   if (!s || me.dead) {
     return;
   }
+  if (selling && !document.getElementById('vendor').hidden) {
+    selling(i);
+    return;
+  }
   switch (L.kindOf(s[0])) {
     case 'gear': {
       const why = L.equip(bag, gear, i, me.level);
@@ -1873,8 +1987,10 @@ function learn(i) {
   }
   L.take(bag, bag[i][0]);
   spells = SP.spellsFrom([...spells, sp.id]);
+  SP.placeSpell(bar, sp.id);
   sfx.play('quest-done');
-  hud.banner(sp.name, `Neuer Zauber! Taste ${binds.label(binds.code(sp.action))}`);
+  const at = bar.findIndex(b => b && b[0] === 'spell' && b[1] === sp.id);
+  hud.banner(sp.name, at < 0 ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.' : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${at + 1}`))}`);
   hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
   return true;
 }
@@ -1917,9 +2033,16 @@ function character(redraw = false) {
 
 /** The spellbook: every spell, known or where to learn it. */
 function spellbook() {
+  const key = (kind, id) => {
+    const at = bar.findIndex(b => b && b[0] === kind && b[1] === id);
+    return at < 0 ? '' : binds.label(binds.code(`slot${at + 1}`));
+  };
   hud.spellbook(
-    SP.SPELLS.map(sp => ({...sp, known: spells.includes(sp.id), key: binds.label(binds.code(sp.action)), from: Object.values(L.ITEMS).find(it => it.spell === sp.id)})),
-    id => castSpell(id)
+    [
+      ...SP.SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: key('skill', sk.id)})),
+      ...SP.SPELLS.map(sp => ({...sp, kind: 'spell', known: spells.includes(sp.id), key: key('spell', sp.id), from: Object.values(L.ITEMS).find(it => it.spell === sp.id)})),
+    ],
+    (kind, id) => (kind === 'skill' ? useSkill(id) : castSpell(id))
   );
 }
 
@@ -2221,7 +2344,7 @@ function guildChat(dt) {
 }
 
 /** @return {!Object} The hero as the browser and the server keep it. */
-const hero = () => ({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper, gear, spells, tips});
+const hero = () => ({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper, gear, spells, tips, bar});
 
 /** Keeps the hero in the browser, and on the server while online. */
 function save() {
@@ -2616,6 +2739,44 @@ function walk(m, x, y, speed, dt) {
 }
 
 /**
+ * What a slot of the action bar shows: icon, cooldown, whether it can be used.
+ * @param {!Array<string>} slot [kind, id]
+ * @param {?Object} t The target.
+ * @param {boolean} hasTarget A beast to fight.
+ * @param {number} away How far it is.
+ * @return {!Object}
+ */
+function slotState([kind, id], t, hasTarget, away) {
+  if (kind === 'skill') {
+    const sk = SP.SKILLS.find(k => k.id === id);
+    const far = hasTarget && away > reach(t);
+    switch (id) {
+      case 'attack':
+        return {...sk, left: 0, total: 1, ok: hasTarget, active: me.auto, far};
+      case 'heavy':
+        return {...sk, left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far};
+      default:
+        return {...sk, left: me.bandageCd, total: 40, ok: me.hp < me.maxHp};
+    }
+  }
+  if (kind === 'spell') {
+    const sp = SP.spell(id);
+    const on = sp.friendly ? (me.target && me.target.player ? me.target : me) : t;
+    return {
+      ...sp,
+      left: Math.max(me.gcd, me.cds[id] || 0),
+      total: sp.cd || 1.5,
+      ok: me.mana >= sp.mana && (!sp.range || sp.friendly || hasTarget),
+      far: !!sp.range && !!on && on !== me && distTo(on) > sp.range,
+      mana: me.mana < sp.mana,
+    };
+  }
+  const it = L.ITEMS[id];
+  const n = L.count(bag, id);
+  return {icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: 60, ok: n > 0, count: n};
+}
+
+/**
  * Name plates, unit frames, action bar, minimap.
  * @param {number} now
  */
@@ -2637,20 +2798,8 @@ function drawHud(now) {
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
   const hasTarget = t && !t.poi && !t.dead;
   const away = hasTarget ? distTo(t) : 0;
-  const ready = id => {
-    const sp = SP.spell(id);
-    const t2 = sp.friendly ? (me.target && me.target.player ? me.target : me) : t;
-    const ok = spells.includes(id) && me.mana >= sp.mana && (!sp.range || sp.friendly || hasTarget);
-    return {left: Math.max(me.gcd, me.cds[id] || 0), total: sp.cd || 1.5, ok, far: !!sp.range && t2 !== me && !!t2 && distTo(t2) > sp.range, hidden: !spells.includes(id)};
-  };
-  hud.actions({
-    attack: {left: 0, total: 1, ok: hasTarget, active: me.auto, far: hasTarget && away > reach(t)},
-    heavy: {left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far: hasTarget && away > reach(t)},
-    bandage: {left: me.bandageCd, total: 40, ok: me.hp < me.maxHp},
-    ...Object.fromEntries(SP.SPELLS.map(sp => [sp.action, ready(sp.id)])),
-    healPotion: {left: me.potionCd, total: 60, ok: L.count(bag, 'heiltrank') > 0, count: L.count(bag, 'heiltrank')},
-    manaPotion: {left: me.potionCd, total: 60, ok: L.count(bag, 'manatrank') > 0, count: L.count(bag, 'manatrank')},
-  });
+  hud.actions(bar.map(slot => slot && slotState(slot, t, hasTarget, away)));
+  hud.freeSlots(bag.filter(s => !s).length);
   hud.buffs(Object.entries(me.buffs).map(([id, left]) => ({icon: SP.spell(id).icon, name: SP.spell(id).name, left})));
   hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
   for (const n of npcs) {
@@ -3203,6 +3352,7 @@ function start(fresh, kept = null) {
     // a hero from before gear came wears the old axe
     gear = s.gear ? L.gearFrom(s.gear) : {weapon: 'axt'};
     spells = SP.spellsFrom(s.spells);
+    bar = SP.barFrom(s.bar, spells, id => id in L.ITEMS);
     tips = {off: !!s.tips?.off, seen: Array.isArray(s.tips?.seen) ? s.tips.seen.filter(id => id in TIPS) : []};
     // the sword was a quest's reward before it was a thing to carry
     if (log.done.includes('schwert') && gear.weapon !== 'schwert' && !L.count(bag, 'schwert')) {
@@ -3214,6 +3364,7 @@ function start(fresh, kept = null) {
     copper = 0;
     gear = {weapon: 'axt'};
     spells = ['bolt'];
+    bar = SP.defaultBar(spells);
     tips = {off: false, seen: []};
   }
   if (!s || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
@@ -3328,4 +3479,6 @@ window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, ge
   return gear;
 }, get spells() {
   return spells;
+}, get bar() {
+  return bar;
 }, start, Q, gainXp, net, DENS, ITEM_DENS, inDen};

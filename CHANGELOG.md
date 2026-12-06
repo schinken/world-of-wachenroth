@@ -5,6 +5,28 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ---
 
+## 7. Dezember 2026: Aktionsleiste, Rucksack und Zauberleiste wie in WoW
+
+- **Zwölf Felder** auf 1 bis 0, - und =. Du belegst sie selbst:
+  - Zauber und Angriffe aus dem Zauberbuch (P) auf ein Feld ziehen.
+  - Tränke und alles andere aus dem Rucksack (B) auf ein Feld ziehen.
+  - Felder untereinander tauschen.
+  - Von der Leiste ziehen, dann ist das Feld frei.
+- Neue Zauber legen sich von selbst auf ein freies Feld.
+- **Rot**, wenn das Ziel zu weit weg ist, **blau**, wenn das Mana nicht
+  reicht. Die Taste steht oben rechts, die Anzahl unten rechts.
+- **Ausrüstung** aus dem Rucksack an den Körper ziehen (Charakter, C) und
+  zurück. Im Rucksack kann man umsortieren.
+- Der **Rucksack bleibt offen** neben den anderen Fenstern. Am Händler öffnet
+  er sich von selbst, und ein Klick darin verkauft.
+- **Menüleiste unten rechts** wie im Original: Rucksack (mit freien Plätzen),
+  Charakter, Zauberbuch, Questlog, Gilde, wer ist online, Karte, Menü.
+- **Zauberleiste:** golden beim Wirken, kurz grün, wenn der Zauber durch ist,
+  rot mit „Unterbrochen“, wenn du ihn abbrichst.
+- Der Server merkt sich deine Leiste.
+
+---
+
 ## 6. Dezember 2026, später: Steuern wie in World of Warcraft
 
 - **Linke Maustaste ziehen** dreht nur die Kamera um deinen Helden. Er läuft
