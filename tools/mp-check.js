@@ -158,6 +158,23 @@ await jump(b, boar.x - 2, boar.y);
 await wait(800);
 console.log('ok: the other player is on the minimap');
 
+// Arni puts on the epic sword from his bag: Berta sees it on him, glowing
+await a.evaluate(() => {
+  wow.bag[0] = ['schwert', 1];
+  document.getElementById('tip').hidden = true;
+});
+await a.keyboard.press('b');
+await a.click('#bag .slot >> nth=0');
+await a.keyboard.press('b');
+await wait(600);
+const worn = await b.evaluate(() => {
+  const arni = [...wow.net.players.values()][0];
+  return arni.model.gear.map(g => [g.geometry.uuid !== undefined, g.material.emissiveIntensity > 0.3]);
+});
+assert.deepEqual(worn, [[true, true]], 'Berta sees the glowing sword in Arni\'s fist');
+assert.equal(await a.evaluate(() => wow.gear.weapon), 'schwert');
+console.log('ok: the others see the gear');
+
 // Arni rides a parked machine: Berta sees it go with him, and stay where he gets off
 const car = await a.evaluate(async () => {
   const {VEHICLES} = await import('/src/vehicles.js');
@@ -269,7 +286,7 @@ stopServer();
 await a.waitForFunction(() => !wow.net.online(), null, {timeout: 5000});
 await wait(300);
 const off = await a.evaluate(() => [wow.mobs.length, wow.mobs.some(m => m.id), wow.items.length, wow.net.players.size]);
-assert.deepEqual(off, [148, false, 115, 0], 'own beasts and items are back');
+assert.deepEqual(off, [148, false, 125, 0], 'own beasts and items are back');
 assert.ok((await a.textContent('#chat')).includes('Verbindung zum Server verloren'));
 console.log('ok: falls back to offline');
 

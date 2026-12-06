@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, lod, makeOrc} from './actors.js';
+import {animate, dress, lod, makeOrc} from './actors.js';
 import * as hud from './hud.js';
 import {standAt as groundAt} from './props.js';
 import * as vehicles from './vehicles.js';
@@ -187,6 +187,13 @@ function receive(msg, onGame) {
     case 'level':
       levelled(msg.id, msg.level);
       return;
+    case 'look': {
+      const p = players.get(msg.id);
+      if (p && Array.isArray(msg.gear)) {
+        dress(p.model, msg.gear);
+      }
+      return;
+    }
     case 'chat':
       chat(msg);
       return;
@@ -204,6 +211,9 @@ function add(o) {
     return;
   }
   const model = makeOrc();
+  if (Array.isArray(o.look) && o.look.length) {
+    dress(model, o.look);
+  }
   window.wow.scene.add(model.root);
   // `player` and `poi`: a friendly target to click, never one to attack
   const p = {...o, player: true, poi: 'player', mount: 0, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};

@@ -51,6 +51,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `phase` | `quests` (ids of quests under way that have beasts of their own) | on joining, and when such a quest is taken or handed in |
 | `move` | `x`, `y`, `z` (jump lift), `face`, `speed` (m/s, 0 when standing), `dead` (bool), `mount` (number, optional) | about 10 times a second while connected |
 | `level` | `level` | after a level-up |
+| `look` | `gear` (up to 5 item ids, `[a-z_]`, 1–20 chars) | after welcome and when the gear changes |
 | `chat` | `text` (1–200 chars) | the player sends a line |
 | `hit` | `mob` (id), `dmg` (int), `crit` (bool), `spell` (bool, optional) | the player's swing, Wuchtschlag or Blitzschlag (`spell: true`) lands |
 | `gather` | `item` (id) | the player's gathering cast finished |
@@ -65,6 +66,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `leave` | `id` | somebody left |
 | `players` | `list`: arrays `[id, x, y, z, face, speed, dead, mount]` | 10 times a second, everybody except the receiver |
 | `level` | `id`, `level` | somebody levelled up |
+| `look` | `id`, `gear` | somebody put on or took off gear |
 | `chat` | `id`, `name`, `text` | anybody chatted (also echoed to the sender) |
 | `mobs` | `list`: arrays `[id, x, y, face, speed, hp, state, tag]` | 10 times a second; only mobs that changed since the last tick, or all of them every 5 s |
 | `mobhit` | `mob`, `by` (player id), `dmg`, `crit`, `hp` | a hit was applied |
@@ -75,7 +77,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `gathered` | `item` | to the gatherer only: the gather was accepted, give credit |
 | `error` | `text` | e.g. bad hello, server full, too fast |
 
-Player object: `{id, name, guild, level, x, y, z, face, speed, dead, mount}`.
+Player object: `{id, name, guild, level, x, y, z, face, speed, dead, mount, look}`.
 `mount` is the machine the player rides: its place in the game's list of
 machines (`VEHICLES` in `src/vehicles.js`, the same on every client) plus 1,
 or 0 on foot. The server only passes it on.

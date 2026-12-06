@@ -7,6 +7,16 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
 
+### Ausrüstung, die man sieht
+- Was du anlegst, trägt dein Ork jetzt sichtbar: Kappe oder Feuerwehrhelm,
+  Lederwams, Wolfsfellweste oder Kettenhemd, Lederhose mit Hosenträgern oder
+  Trachtenhose, Haferlschuhe oder Wanderstiefel.
+- Jede Waffe hat ihr eigenes Aussehen, vom Eichenknüppel bis zur
+  Keilerzahn-Axt.
+- Seltenes schimmert blau, Episches leuchtet lila, zum Beispiel das Schwert
+  der tausend Wahrheiten.
+- Die anderen Spieler sehen deine Ausrüstung auch.
+
 ### Neue Quests in den Wohngebieten
 - **Oma Gerda an der Ringstraße** (Nordwesten):
   - Unkraut im Vorgarten jäten, bevor der Pfarrer kommt.

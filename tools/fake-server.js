@@ -61,6 +61,10 @@ wss.on('connection', ws => {
       case 'move':
         Object.assign(me, {x: msg.x, y: msg.y, z: msg.z, face: msg.face, speed: msg.speed, dead: msg.dead, mount: msg.mount || 0});
         return;
+      case 'look':
+        me.look = msg.gear;
+        all({t: 'look', id: me.id, gear: msg.gear}, me.id);
+        return;
       case 'level':
         me.level = msg.level;
         all({t: 'level', id: me.id, level: msg.level}, me.id);

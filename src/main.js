@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, strike} from './actors.js';
+import {animate, dress, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import * as daylight from './daylight.js';
@@ -245,8 +245,26 @@ const weapon = () => {
   return [8 + 3 * me.level, 12 + 4 * me.level].map(v => Math.round(v * s.power + s.str));
 };
 const spellPower = () => [6 + 3 * me.level, 10 + 4 * me.level].map(v => Math.round(v * (1 + 0.04 * stats().int)));
+/** Tells the server what the hero wears. */
+function look() {
+  net.send({t: 'look', gear: L.SLOTS.map(([slot]) => gear[slot]).filter(Boolean)});
+}
+
+let worn = '';
+/** Shows on the hero what they wear, here and to the others. */
+function wear() {
+  const ids = L.SLOTS.map(([slot]) => gear[slot]).filter(Boolean);
+  if (ids.join() === worn) {
+    return;
+  }
+  worn = ids.join();
+  dress(me.model, ids);
+  look();
+}
+
 /** Health and mana as high as level and gear make them, no higher. */
 function fitPools() {
+  wear();
   me.maxHp = maxHp(me.level);
   me.maxMana = maxMana(me.level);
   me.hp = Math.min(me.hp, me.maxHp);
@@ -3051,6 +3069,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   sharpness(now - last);
   last = now;
+  shimmer(now / 1000);
   if (running) {
     moveHero(dt);
     fightHero(dt);
@@ -3357,8 +3376,10 @@ function welcome(msg) {
   }
   me.cast = null;
   status(`Verbunden: ${net.count()} Spieler`);
-  // the quests under way that call beasts: the server brings them
+  // the quests under way that call beasts: the server brings them; and what
+  // the hero wears, for the others to see
   setTimeout(phase);
+  setTimeout(look);
   if (!running) {
     // the server keeps the hero (null: a new one); an older server keeps none
     if ('hero' in msg) {

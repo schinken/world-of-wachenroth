@@ -6,3 +6,4 @@ ref/
 _site/
 server/target/
 server/*.sqlite*
+server/target-docker/

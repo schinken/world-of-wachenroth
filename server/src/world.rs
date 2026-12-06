@@ -161,6 +161,11 @@ pub enum ClientMsg {
     Level {
         level: i64,
     },
+    /// The gear the player wears, item ids, for the others to see.
+    Look {
+        #[serde(default)]
+        gear: Vec<String>,
+    },
     Chat {
         text: String,
     },
@@ -359,13 +364,15 @@ pub struct Player {
     cast_at: f64,
     /// The quests under way that call beasts of their own (Den::quest).
     phases: Vec<String>,
+    /// The gear worn, only passed on to the others.
+    look: Vec<String>,
 }
 
 impl Player {
     fn object(&self) -> Value {
         json!({"id": self.id, "name": self.name, "guild": self.guild, "level": self.level,
             "x": r2(self.x), "y": r2(self.y), "z": r2(self.z), "face": r2(self.face),
-            "speed": r2(self.speed), "dead": self.dead, "mount": self.mount})
+            "speed": r2(self.speed), "dead": self.dead, "mount": self.mount, "look": self.look})
     }
 
     fn row(&self) -> Value {
@@ -644,6 +651,7 @@ impl World {
             hit_at: f64::NEG_INFINITY,
             cast_at: f64::NEG_INFINITY,
             phases: Vec::new(),
+            look: Vec::new(),
         };
         info!("join id={id} name={name:?} guild={guild:?} level={level} from={from}");
         self.joins += 1;
@@ -694,6 +702,7 @@ impl World {
                 mount,
             } => self.on_move(now, id, [x, y, z, face, speed], dead, mount),
             ClientMsg::Level { level } => self.on_level(id, level),
+            ClientMsg::Look { gear } => self.on_look(id, gear),
             ClientMsg::Chat { text } => self.on_chat(now, id, &text),
             ClientMsg::Hit { mob, dmg, crit, spell } => self.on_hit(now, id, mob, dmg, crit, spell),
             ClientMsg::Gather { item } => self.on_gather(now, id, item),
@@ -754,6 +763,24 @@ impl World {
         p.level = level as u32;
         info!("level id={id} name={:?} level={level}", p.name);
         self.broadcast(&json!({"t": "level", "id": id, "level": level}), id);
+    }
+
+    fn on_look(&mut self, id: u32, gear: Vec<String>) {
+        let Some(p) = self.players.get_mut(&id) else {
+            return;
+        };
+        // one item per slot, item ids as the game writes them
+        let ok = |g: &String| (1..=20).contains(&g.len()) && g.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+        if gear.len() > 5 || !gear.iter().all(ok) {
+            debug!("drop look id={id}");
+            return;
+        }
+        if p.look == gear {
+            return;
+        }
+        let msg = json!({"t": "look", "id": id, "gear": gear});
+        p.look = gear;
+        self.broadcast(&msg, id);
     }
 
     fn on_chat(&mut self, now: f64, id: u32, text: &str) {
@@ -1160,6 +1187,23 @@ mod tests {
         assert_eq!((m.aggro, m.run, m.roam), (3.0, 3.5, 3.0));
         let m = stats("maggot", 2);
         assert_eq!((m.max_hp, m.bite), (50, (4, 6)));
+    }
+
+    #[test]
+    fn the_others_see_what_a_player_wears() {
+        let mut w = World::new(Spawns { dens: vec![], items: vec![] }, 50, "hi".into(), 42);
+        let (a, _) = join(&mut w, 5, 0.0, 0.0);
+        let (_, mut rx) = join(&mut w, 5, 1.0, 1.0);
+        w.handle(1.0, a, ClientMsg::Look { gear: vec!["schwert".into(), "kettenhemd".into()] });
+        let looks = got(&mut rx, "look");
+        assert_eq!(looks.len(), 1);
+        assert_eq!(looks[0]["gear"], json!(["schwert", "kettenhemd"]));
+        assert_eq!(w.players[&a].object()["look"], json!(["schwert", "kettenhemd"]));
+        // nothing that is not an item id, and no more than five
+        w.handle(2.0, a, ClientMsg::Look { gear: vec!["<b>".into()] });
+        w.handle(2.0, a, ClientMsg::Look { gear: vec!["a".into(); 6] });
+        assert!(got(&mut rx, "look").is_empty());
+        assert_eq!(w.players[&a].look, vec!["schwert", "kettenhemd"]);
     }
 
     #[test]

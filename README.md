@@ -45,7 +45,9 @@ Das Spiel spricht Deutsch, und ab und zu Fränkisch.
   100 Silber 1 Gold). Besiegte Gegner glitzern, solange sie Beute tragen.
 - 🛡️ **Ausrüstung:** Waffen und Rüstung mit Stärke, Ausdauer, Intelligenz und
   Rüstung, von grau bis lila. Manches fällt Gegnern aus der Tasche, anderes
-  verkauft der Grönert im Lagerhaus.
+  verkauft der Grönert im Lagerhaus. Was du trägst, sieht man an deinem Ork,
+  auch die anderen Spieler: Helm, Weste, Hose, Stiefel und Waffe. Seltenes
+  schimmert blau, Episches leuchtet lila.
 - ✨ **Zauber lernen:** Zul’mok, der Schamane im Hordenlager, verkauft
   Schriftrollen: Heilen, Stärken (auch für andere Spieler), Flammenschock,
   Steinhaut, Kettenblitz.
