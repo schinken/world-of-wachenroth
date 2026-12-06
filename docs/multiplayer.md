@@ -68,7 +68,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `level` | `id`, `level` | somebody levelled up |
 | `look` | `id`, `gear` | somebody put on or took off gear |
 | `chat` | `id`, `name`, `text` | anybody chatted (also echoed to the sender) |
-| `mobs` | `list`: arrays `[id, x, y, face, speed, hp, state, tag]` | 10 times a second; only mobs that changed since the last tick, or all of them every 5 s |
+| `mobs` | `list`: arrays `[id, x, y, face, speed, hp, state, tag]`; `out` (optional): ids that went out of sight | 10 times a second, only mobs within 170 m of the player: those that changed since the last tick, all of them every 5 s, and one that comes near at once. A mob farther than 185 m goes `out` once and is hidden until it is sent again |
 | `mobhit` | `mob`, `by` (player id), `dmg`, `crit`, `hp` | a hit was applied |
 | `bite` | `mob`, `target` (player id), `dmg` | a beast bit somebody; only the target loses health, everybody plays the animation |
 | `kill` | `mob`, `by` (player id of the tag owner) | a beast died; only `by` gets experience and quest credit |

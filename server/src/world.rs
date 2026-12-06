@@ -3,7 +3,7 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, HashSet, VecDeque};
 use tokio::sync::mpsc::{error::TrySendError, Sender};
 use tracing::{debug, info, warn};
 
@@ -21,6 +21,10 @@ const CAST_RANGE: f64 = 45.0;
 const HIT_EVERY: f64 = 0.7;
 const ITEM_AWAY: f64 = 30.0;
 const FULL_MOBS_EVERY: f64 = 5.0;
+/// A player hears of the beasts this near (the game draws them up to 150 m),
+/// and forgets them only a little farther out, so none flickers at the edge.
+const VIEW: f64 = 170.0;
+const VIEW_LEAVE: f64 = 185.0;
 const SUMMARY_EVERY: f64 = 60.0;
 const MAX_JUMP: f64 = 15.0;
 
@@ -366,6 +370,8 @@ pub struct Player {
     phases: Vec<String>,
     /// The gear worn, only passed on to the others.
     look: Vec<String>,
+    /// The beasts the player hears of (VIEW): only theirs are sent.
+    seen: HashSet<u32>,
 }
 
 impl Player {
@@ -652,6 +658,8 @@ impl World {
             cast_at: f64::NEG_INFINITY,
             phases: Vec::new(),
             look: Vec::new(),
+            // the welcome tells of all of them: the far ones go out at the first tick
+            seen: self.mobs.iter().map(|m| m.id).collect(),
         };
         info!("join id={id} name={name:?} guild={guild:?} level={level} from={from}");
         self.joins += 1;
@@ -1075,21 +1083,52 @@ impl World {
         }
     }
 
+    /// Each player hears of the beasts near them: those that changed, all of
+    /// them every 5 s, one that comes near at once, and which went out of
+    /// sight (`out`), so the game hides them rather than show them stale.
     fn send_mobs(&mut self, now: f64) {
         let full = now - self.last_full >= FULL_MOBS_EVERY;
         if full {
             self.last_full = now;
         }
-        let mut list = Vec::new();
-        for m in self.mobs.iter_mut() {
-            let row = m.row();
-            if full || row != m.last {
-                list.push(row.clone());
-                m.last = row;
+        let rows: Vec<(u32, f64, f64, Value, bool)> = self
+            .mobs
+            .iter_mut()
+            .map(|m| {
+                let row = m.row();
+                let changed = row != m.last;
+                if changed {
+                    m.last = row.clone();
+                }
+                (m.id, m.x, m.y, row, changed)
+            })
+            .collect();
+        let ids: Vec<u32> = self.players.keys().copied().collect();
+        for id in ids {
+            let Some(p) = self.players.get_mut(&id).filter(|p| p.placed) else {
+                continue;
+            };
+            let mut list = Vec::new();
+            let mut out = Vec::new();
+            for (mob, x, y, row, changed) in &rows {
+                let d = (x - p.x).hypot(y - p.y);
+                let known = p.seen.contains(mob);
+                if d <= VIEW || (known && d <= VIEW_LEAVE) {
+                    if full || *changed || !known {
+                        list.push(row);
+                    }
+                    p.seen.insert(*mob);
+                } else if known {
+                    p.seen.remove(mob);
+                    out.push(*mob);
+                }
             }
-        }
-        if !list.is_empty() {
-            self.broadcast(&json!({"t": "mobs", "list": list}), 0);
+            let msg = match (list.is_empty(), out.is_empty()) {
+                (true, true) => continue,
+                (_, true) => json!({"t": "mobs", "list": list}),
+                _ => json!({"t": "mobs", "list": list, "out": out}),
+            };
+            self.send(id, &msg);
         }
     }
 
@@ -1548,5 +1587,33 @@ mod tests {
         assert!(got(&mut rx, "mobs").is_empty()); // the boar waits
         run(&mut w, 0.2, 5.2);
         assert_eq!(got(&mut rx, "mobs").len(), 1); // all of them every 5 s
+    }
+
+    #[test]
+    fn a_player_hears_only_of_beasts_near_them() {
+        let mut w = world();
+        let boar = w.mobs[0].id;
+        let (a, mut rx) = join(&mut w, 20, 500.0, 100.0);
+        w.tick(0.1);
+        // 400 m off: the welcome told of it, now it goes out of sight
+        let m = got(&mut rx, "mobs");
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0]["out"], json!([boar]));
+        assert_eq!(m[0]["list"], json!([]));
+        run(&mut w, 0.1, 5.2);
+        assert!(got(&mut rx, "mobs").is_empty(), "nothing of it, not even every 5 s");
+        // walking near: it is sent at once, though it has not moved
+        for (t, x) in [(30.0, 380.0), (45.0, 260.0), (46.0, 270.0)] {
+            w.on_move(t, a, [x, 100.0, 0.0, 0.0, 0.0], false, 0);
+        }
+        w.tick(47.0);
+        let m = got(&mut rx, "mobs");
+        assert_eq!(m.len(), 1);
+        assert_eq!(m[0]["list"][0][0], json!(boar));
+        assert!(m[0].get("out").is_none());
+        // a step back past 170 m but within 185 m: still heard of, no flicker
+        w.on_move(48.0, a, [280.0, 100.0, 0.0, 0.0, 0.0], false, 0);
+        run(&mut w, 47.0, 53.0);
+        assert!(got(&mut rx, "mobs").iter().all(|m| m.get("out").is_none()));
     }
 }

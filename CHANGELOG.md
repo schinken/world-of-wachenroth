@@ -14,6 +14,9 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 - Kein Browsermenü mehr bei Rechtsklick, auch nicht beim Laden. Der Held
   läuft nicht mehr von allein weiter, wenn doch einmal eines aufging.
 - Flüsse sehen nach langem Spielen nicht mehr verschmiert aus.
+- Der Server schickt jedem Spieler nur noch die Tiere in seiner Nähe statt
+  aller auf der Karte: von 26 KB/s auf 0 bis 5 KB/s, je nach Gegend. Das
+  schont das mobile Datenvolumen.
 
 ### Ausrüstung, die man sieht
 - Was du anlegst, trägt dein Ork jetzt sichtbar: Kappe oder Feuerwehrhelm,

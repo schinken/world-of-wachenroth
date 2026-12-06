@@ -1375,7 +1375,7 @@ function targetNearest() {
   let score = Infinity;
   for (const m of mobs) {
     const d = Math.hypot(m.x - me.x, m.y - me.y);
-    if (m.dead || d > 40 || m === me.target) {
+    if (m.dead || m.out || d > 40 || m === me.target) {
       continue;
     }
     const ahead = Math.cos(Math.atan2(m.x - me.x, m.y - me.y) - view.yaw);
@@ -2423,7 +2423,7 @@ function interactNearest() {
     return;
   }
   const parked = vehicles.VEHICLES.filter(v => v.m.seat && !v.route && !v.rider && distTo(v) < 5);
-  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...mobs.filter(m => m.dead && m.loot), ...parked]
+  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...mobs.filter(m => m.dead && m.loot && !m.out), ...parked]
     .map(o => [o, distTo(o)])
     .sort((a, b) => a[1] - b[1])[0];
   if (!near || near[1] > 7) {
@@ -2913,7 +2913,7 @@ function followBeasts(dt) {
  * @param {number} dt
  */
 function drawBeast(m, d, dt) {
-  if (!seen(m.model, m.x, m.y, d)) {
+  if (m.out || !seen(m.model, m.x, m.y, d)) {
     return;
   }
   m.model.root.visible = !m.dead || m.deadFor < 10 || !!m.loot;
@@ -3017,7 +3017,7 @@ function drawHud(now) {
   }
   for (const m of mobs) {
     const d = distTo(m);
-    hud.place(m.plate, !m.dead && d < 45 ? screenAt(m.x, m.y, m.model.height * (m.elite ? 1.8 : 1)) : null, {
+    hud.place(m.plate, !m.dead && !m.out && d < 45 ? screenAt(m.x, m.y, m.model.height * (m.elite ? 1.8 : 1)) : null, {
       hp: m.hp / m.maxHp,
       selected: t === m,
       tapped: !!m.tag && m.tag !== net.id(),
@@ -3321,6 +3321,17 @@ function onNet(msg) {
           moved(m, x, y, face, speed, hp, state, tag);
         }
       }
+      // out of the server's sight: hidden till it tells of them again
+      for (const id of msg.out || []) {
+        const m = mobById(id);
+        if (m) {
+          m.out = true;
+          m.model.root.visible = false;
+          if (me.target === m) {
+            select(null);
+          }
+        }
+      }
       return;
     case 'spawn':
       netMob(msg.mob);
@@ -3446,6 +3457,7 @@ function netMob(o) {
  * @param {number} tag
  */
 function moved(m, x, y, face, speed, hp, state, tag) {
+  m.out = false;
   net.track(m, x, y, face, speed);
   const dead = state === 'dead';
   if (dead !== m.dead) {
