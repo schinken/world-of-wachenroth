@@ -432,6 +432,8 @@ export function blocked(x, y, r) {
 
 // The ground in front of every door, kept clear of trees, fences and props.
 const DOORS = new Map();
+// read-only, for tools/clear-test.js
+export {DOORS, TRUNKS};
 
 /**
  * Keeps a circle in front of a door clear.

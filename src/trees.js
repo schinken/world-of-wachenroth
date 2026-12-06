@@ -181,7 +181,13 @@ function plant(beds, kind, x, y, w, h, r, tint) {
   }
   const g = 0.88 + r() * 0.22;
   const [tr, tg, tb] = tint || [g, g * (0.94 + r() * 0.12), g * (0.9 + r() * 0.1)];
-  beds.get(kind).push([x, y, groundAt(x, y), w, h, r() * TAU, tr, tg, tb]);
+  const turn = r() * TAU;
+  // not on a way or before a door; the numbers are drawn either way, so the
+  // plants after it stay where they were
+  if (onRoad(x, y) || nearDoor(x, y, Math.min(w * 0.4, 1.5))) {
+    return false;
+  }
+  beds.get(kind).push([x, y, groundAt(x, y), w, h, turn, tr, tg, tb]);
   return true;
 }
 
@@ -286,8 +292,7 @@ function tree(beds, kind, x, y, h, r) {
   h *= kind === 'fir' || kind === 'fir2' ? 1.3 : 1;
   const w = h * girth(kind) * (0.88 + r() * 0.24);
   const tint = kind === 'steppe2' ? [1.2, 0.98, 0.62] : kind === 'dead' ? [0.9, 0.9, 0.95] : undefined;
-  plant(beds, kind, x, y, w, h, r, tint);
-  if (kind !== 'bramble') {
+  if (plant(beds, kind, x, y, w, h, r, tint) && kind !== 'bramble') {
     fileTrunk(x, y, kind === 'palm' ? 0.4 : w * 0.06 + 0.1);
   }
   return true;
@@ -362,6 +367,46 @@ function houseAt(x, y, r) {
     }
   }
   return false;
+}
+
+// The ways (not waterways or rails) by buckets: ax, ay, bx, by, half width.
+// Filed in build(), after the landmarks have added their car parks.
+const WAYS = new Map();
+
+/** Files the ways for onRoad(). */
+function fileWays() {
+  for (const road of MAP.roads) {
+    if (WATERWAYS.includes(road.t) || road.t === 'rail') {
+      continue;
+    }
+    const hw = road.w / 2;
+    for (let i = 0; i + 3 < road.p.length; i += 2) {
+      const s = [road.p[i], road.p[i + 1], road.p[i + 2], road.p[i + 3], hw];
+      const [x0, y0, x1, y1] = bounds(s.slice(0, 4));
+      for (let j = Math.floor((y0 - hw) / BUCKET); j <= Math.floor((y1 + hw) / BUCKET); j++) {
+        for (let k = Math.floor((x0 - hw) / BUCKET); k <= Math.floor((x1 + hw) / BUCKET); k++) {
+          const key = cellKey(k, j);
+          WAYS.has(key) || WAYS.set(key, []);
+          WAYS.get(key).push(s);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Whether a point lies on a way, within its half width.
+ * @param {number} x
+ * @param {number} y
+ * @return {boolean}
+ */
+function onRoad(x, y) {
+  return (WAYS.get(cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET))) || []).some(([ax, ay, bx, by, hw]) => {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t) < hw;
+  });
 }
 
 /**
@@ -443,7 +488,11 @@ function fences(beds) {
         return; // a gap in the palisade where it would block a door
       }
       const g = 0.85 + r() * 0.3;
-      logs.push([cx, cy, groundAt(cx, cy), 1, 0.9 + r() * 0.25, -Math.atan2(dy, dx) + (r() < 0.5 ? 0 : Math.PI), g, g * 0.96, g * 0.92]);
+      const log = [cx, cy, groundAt(cx, cy), 1, 0.9 + r() * 0.25, -Math.atan2(dy, dx) + (r() < 0.5 ? 0 : Math.PI), g, g * 0.96, g * 0.92];
+      // a gap where it crosses a way, after the draws as above
+      if (!onRoad(cx, cy)) {
+        logs.push(log);
+      }
     });
   }
   for (const h of MAP.hedges) {
@@ -956,6 +1005,7 @@ function cover(group) {
 export function build(scene) {
   const t0 = performance.now();
   grid = paintGrid();
+  fileWays();
   const beds = new Map();
   trees(beds);
   fences(beds);
@@ -1012,4 +1062,6 @@ export function build(scene) {
   window.plants = group;
   // for tools: fill the rings round another point
   group.userData.around = around;
+  // read-only, for tools/clear-test.js
+  group.userData.beds = beds;
 }
