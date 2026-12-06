@@ -38,6 +38,7 @@ export const ITEMS = {
   rehfell: {name: 'Rehfell', icon: '🟫', quality: 'common', price: 30},
   altehauer: {name: 'Hauer des Alten Keilers', icon: '🐗', quality: 'uncommon', price: 450},
   seidla: {name: 'Leeres Seidla', icon: '🍺', quality: 'poor', price: 3},
+  dietrich: {name: 'Rostiger Dietrich', icon: '🗝️', quality: 'poor', price: 12},
 
   // weapons
   axt: {name: 'Rostige Axt', icon: '🪓', quality: 'common', price: 5, kind: 'gear', slot: 'weapon', lvl: 1, power: 1},
@@ -68,6 +69,7 @@ export const ITEMS = {
 
   // things a quest gives to carry
   gelbesack: {name: 'Rolle Gelbe Säcke', icon: '🟨', quality: 'common', price: 0, kind: 'quest'},
+  diebesgut: {name: 'Claudias Diebesgut', icon: '📦', quality: 'common', price: 0, kind: 'quest'},
 
   // spell scrolls: read one to learn its spell (spells.js)
   rolle_heil: {name: 'Schriftrolle: Heilende Woge', icon: '📜', quality: 'uncommon', price: 15, kind: 'scroll', spell: 'heal', lvl: 3},
@@ -104,6 +106,7 @@ const DROPS = {
   wolf: {coins: [3, 8], items: [['pelz', 0.4], ['zahn', 0.45], ['wolfsweste', 0.04], ['stiefel', 0.03], ['beil', 0.02]]},
   maggot: {coins: [1, 3], items: [['schleim', 0.6], ['kappe', 0.02]]},
   buck: {coins: [2, 7], items: [['geweih', 0.35], ['rehfell', 0.25], ['lederhose', 0.04], ['trachtenhose', 0.015], ['feuerhelm', 0.005]]},
+  dieb: {coins: [4, 10], items: [['dietrich', 0.4], ['seidla', 0.2], ['kappe', 0.04]]},
   keiler: {coins: [25, 40], items: [['altehauer', 1], ['schwarte', 1], ['keule', 0.8], ['keilerzahn', 0.35], ['trachtenhose', 0.2]]},
 };
 

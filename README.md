@@ -39,7 +39,7 @@ Das Spiel spricht Deutsch, und ab und zu Fränkisch.
 
 - ⚔️ **Kämpfen wie früher in WoW:** Gegner anklicken, Rechtsklick, und dein
   Ork schlägt von selbst zu. Wut für den Wuchtschlag, Mana für Zauber.
-- 📜 **28 Quests** bei 17 Leuten im Dorf, von Flos Begrüßung bis zum Alten
+- 📜 **29 Quests** bei 17 Leuten im Dorf, von Flos Begrüßung bis zum Alten
   Keiler hinter der Mühle.
 - 💰 **Beute und Geld:** Gold, Silber und Kupfer (100 Kupfer sind 1 Silber,
   100 Silber 1 Gold). Besiegte Gegner glitzern, solange sie Beute tragen.
@@ -86,6 +86,7 @@ Passwort selbst.
 | Der Pizzaiolo, La Vite | Kalter Ofen · Salami nach Art des Hauses · Pizza-Express, von dort weiter zur Feuerwehr, zur Kläranlage und zu Flo |
 | Michi, Hühnerwart | Hühnerjagd |
 | Oma Gerda, Ringstraße | Unkraut im Vorgarten · Die geliehene Heckenschere |
+| Claudia, Edeka | Einbruch im Edeka (zwei Nachtdiebe am alten Bahnhof) · Lakupiippu |
 | Brigitte, Bürgerbüro der Gemeinde | Gelbe Säcke für Wachenroth (fünf Leute im Dorf beliefern) |
 | Herbert, An der Leite | Gartenzwerge in Not · Laub für den Kompost · Grillfest An der Leite (mit Metzger Braun) |
 

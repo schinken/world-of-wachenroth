@@ -304,6 +304,9 @@ const DENS = [
   {kind: 'keiler', x: 2040, y: 1070, r: 4, n: 1},
   // the kindergarten's garden
   {kind: 'maggot', x: 1433, y: 778, r: 8, n: 10},
+  // the two thieves who broke into Claudia's shop, hiding at the old station
+  // only while the quest is under way (on the server: while anyone has it)
+  {kind: 'dieb', x: 1660.7, y: 1090.9, r: 10, n: 2, levels: [5, 6], quest: 'diebe'},
   // bucks in the crops, to grind on: the farther out, the stronger
   {kind: 'buck', x: 1450, y: 400, r: 70, n: 8, levels: [4, 6]},
   {kind: 'buck', x: 1500, y: 1660, r: 80, n: 8, levels: [7, 9]},
@@ -341,6 +344,8 @@ function beastName(kind) {
       return 'Leitwolf';
     case 'fuerst':
       return 'Der Graue Fürst';
+    case 'dieb':
+      return 'Nachtdieb';
     default:
       return 'Wildschwein';
   }
@@ -360,16 +365,16 @@ function beastStats(kind, level) {
   // what stands right in front of them and stay close to home
   const soft = maggot ? 0.6 : 1;
   // health and bite against a boar's (server/src/world.rs stats() alike)
-  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [14, 2.2] : [soft, soft];
+  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [14, 2.2] : kind === 'dieb' ? [1.3, 1.1] : [soft, soft];
   return {
     name: beastName(kind),
     maxHp: Math.round((40 + 22 * level) * hp),
     hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * bite)),
-    aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' ? 16 : wolfish ? 13 : maggot ? 3 : 9,
+    aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' ? 16 : wolfish ? 13 : maggot ? 3 : kind === 'dieb' ? 10 : 9,
     run: wolfish ? (elite ? 7.6 : 7.2) : maggot ? 3.5 : 6.4,
-    roam: maggot ? 3 : kind === 'fuerst' ? 4 : 14,
+    roam: maggot ? 3 : kind === 'fuerst' ? 4 : kind === 'dieb' ? 6 : 14,
     // maggots take their time: the garden is not to be emptied in a moment
-    respawn: kind === 'fuerst' ? 300 : kind === 'alpha' ? 90 : elite || maggot ? 60 : 25,
+    respawn: kind === 'fuerst' ? 300 : kind === 'dieb' ? 120 : kind === 'alpha' ? 90 : elite || maggot ? 60 : 25,
     size: kind === 'fuerst' ? 2.2 : elite ? 1.6 : 0.8,
     elite,
     boss: kind === 'fuerst',
@@ -400,7 +405,7 @@ function inDen(den) {
  */
 function spawn(m) {
   const [x, y] = inDen(m.den);
-  const levels = m.den.levels || (m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : m.kind === 'alpha' ? [12, 13] : m.kind === 'fuerst' ? [15, 15] : [6, 6]);
+  const levels = m.den.levels || (m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : m.kind === 'alpha' ? [12, 13] : m.kind === 'fuerst' ? [15, 15] : m.kind === 'dieb' ? [5, 6] : [6, 6]);
   m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
@@ -429,6 +434,17 @@ function makeBuck() {
   return model;
 }
 
+// The thieves: black clothes and caps.
+const THIEF = {shirt: '#2a2a30', vest: '#16161a', pants: '#1a1a22', hat: '#141414', beard: '#3a2a1a', hair: '#2a1a10'};
+
+// The quests that have beasts of their own (a den's `quest`).
+const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
+
+/** Tells the server which of those quests are under way. */
+function phase() {
+  net.send({t: 'phase', quests: PHASED.filter(id => id in log.active)});
+}
+
 /**
  * A wolf of the pack in the north: a head bigger, the Fürst much bigger.
  * @param {string} kind
@@ -448,7 +464,7 @@ function makePackWolf(kind) {
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
+  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'dieb' ? makeVillager(THIEF) : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
@@ -1334,7 +1350,7 @@ const TURN = Math.PI;
 const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
 // The pack in the north sounds like the wolves they are.
-const voiceOf = kind => (kind === 'alpha' || kind === 'fuerst' ? 'wolf' : kind);
+const voiceOf = kind => (kind === 'alpha' || kind === 'fuerst' ? 'wolf' : kind === 'dieb' ? 'buck' : kind);
 
 /**
  * Starts the fight with the target: the hero runs up to it by himself and
@@ -1676,6 +1692,10 @@ function die(m) {
   }
   gainXp(gain);
   const l = L.roll(m.kind, m.level);
+  // a thief carries Claudia's goods while the quest wants them
+  if (m.kind === 'dieb' && wanted('diebesgut')) {
+    l.items.push('diebesgut');
+  }
   m.loot = l.copper || l.items.length ? {name: m.name, ...l} : null;
   if (m.loot) {
     tip('loot');
@@ -1887,6 +1907,10 @@ function takeLoot(m, i) {
     }
     net.send({t: 'loot', copper: 0, items: [l.items[i]]});
     hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
+    // a quest's thing taken from a body counts for it
+    for (const q of Q.credit(log, l.items[i])) {
+      progressed(q);
+    }
     sfx.play('gathered');
     tip(L.kindOf(l.items[i]) === 'gear' ? 'gear' : 'bag');
     l.items.splice(i, 1);
@@ -2188,6 +2212,7 @@ function tip(id) {
  */
 function take(npc, q) {
   Q.accept(log, q.id);
+  phase();
   sfx.play('quest-take');
   hud.log(`Quest angenommen: ${q.title}`, 'quest');
   // a delivery: one of the things for each who waits for it
@@ -2210,8 +2235,14 @@ function handIn(npc, q) {
   if (!Q.finish(log, q.id)) {
     return;
   }
+  phase();
   sfx.play('quest-done');
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
+  // the quest's things go back to who asked for them
+  if (q.goal.kind === 'collect' && L.ITEMS[q.goal.what]?.kind === 'quest') {
+    L.take(bag, q.goal.what, Math.min(q.goal.n, L.count(bag, q.goal.what)));
+    hud.bag(bag, copper, true, useSlot);
+  }
   gainXp(q.xp);
   if (q.sword) {
     give('schwert');
@@ -2735,6 +2766,21 @@ function collect(it) {
 function moveBeasts(dt) {
   for (const m of mobs) {
     m.speed = 0;
+    // a quest's beasts are away while the quest is not under way
+    if (m.den?.quest && !(m.den.quest in log.active)) {
+      if (!m.asleep) {
+        Object.assign(m, {asleep: true, dead: true, state: 'dead', deadFor: 99, loot: null});
+        m.model.root.visible = false;
+        if (me.target === m) {
+          select(null);
+        }
+      }
+      continue;
+    }
+    if (m.asleep) {
+      m.asleep = false;
+      spawn(m);
+    }
     const d = distTo(m);
     if (m.dead) {
       m.deadFor += dt;
@@ -2900,7 +2946,7 @@ function drawHud(now) {
       maxHp: t.poi || t.player ? 100 : t.maxHp,
       hostile: !t.poi && !t.player,
       elite: t.elite,
-      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
+      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'dieb' ? '🦹' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
@@ -3285,6 +3331,8 @@ function welcome(msg) {
   }
   me.cast = null;
   status(`Verbunden: ${net.count()} Spieler`);
+  // the quests under way that call beasts: the server brings them
+  setTimeout(phase);
   if (!running) {
     // the server keeps the hero (null: a new one); an older server keeps none
     if ('hero' in msg) {

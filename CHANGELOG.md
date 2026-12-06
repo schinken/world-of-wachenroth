@@ -22,6 +22,14 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
   - Laub für den Kompost rechen.
   - Fürs Grillfest die Bratwürste beim Metzger Braun holen.
 
+- **Einbruch im Edeka:** Bei Claudia ist nachts eingebrochen worden.
+  - Zwei Nachtdiebe verstecken sich am alten Bahnhof. Erlege sie und hol das
+    Diebesgut zurück.
+  - Die Diebe sind nur da, solange jemand die Quest hat. Wer mitkämpft, bekommt
+    sein eigenes Diebesgut.
+  - Erledigte Diebe kommen nach zwei Minuten wieder, mit mehr Spielern auf der
+    Quest schneller, wie in WoW.
+
 ### Aufgeräumt
 - **Nichts flackert mehr** bei Murk und Edeka Claudia: Flächen lagen genau
   übereinander. In den Häusern sind es weit weniger geworden.

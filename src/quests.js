@@ -633,6 +633,24 @@ export const QUESTS = [
       randy: 'Gelbe Säcke? Echt jetzt? Die Pizzakartons stapeln sich bis zur Decke. Ich hab seit Tagen nichts weggeworfen.',
     },
   },
+  {
+    id: 'diebe',
+    title: 'Einbruch im Edeka',
+    giver: 'claudia',
+    ender: 'claudia',
+    needs: ['welcome'],
+    goal: {kind: 'collect', what: 'diebesgut', n: 2, label: 'Diebesgut zurückgeholt'},
+    task: 'Erlege die zwei Nachtdiebe beim alten Bahnhof und hol Claudias Diebesgut zurück.',
+    text:
+      'Heut Nacht ist bei mir eingebrochen worden! Zwei Kerle, schwarz angezogen, mit Mützen. ' +
+      'Kisten voll Bier, Schnaps und die ganzen Zigaretten haben sie mitgenommen. ' +
+      'Die Polizei aus Höchstadt kommt frühestens nächste Woch. Die Spuren führen runter zum alten Bahnhof. ' +
+      'Find die zwei, gib ihnen eine Lektion und bring mir meine Ware zurück!',
+    done:
+      'Meine Ware! Und kaum was kaputt. Nimm dir was aus dem Regal, geht aufs Haus. ' +
+      'Und wenn die zwei nochmal kommen, weiß ich, wen ich anruf.',
+    xp: 500,
+  },
 ];
 
 export const quest = id => QUESTS.find(q => q.id === id);

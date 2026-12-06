@@ -13,7 +13,7 @@ const root = path.resolve(import.meta.dirname, '..');
 const PAGE = `
   const r = v => Math.round(v * 10) / 10;
   const dens = wow.DENS.map(d => ({
-    kind: d.kind, x: d.x, y: d.y, r: d.r, n: d.n, levels: d.levels,
+    kind: d.kind, x: d.x, y: d.y, r: d.r, n: d.n, levels: d.levels, quest: d.quest,
     spots: Array.from({length: 4 * d.n}, () => wow.inDen(d).map(r)),
   }));
   // a herb may grow again anywhere in its patch: eight spots to choose from

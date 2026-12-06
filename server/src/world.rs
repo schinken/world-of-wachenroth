@@ -14,6 +14,8 @@ const LEASH: f64 = 55.0;
 const HIT_RANGE: f64 = 8.0;
 /// A spell reaches this far (30 m in the game, and some for the lag).
 const SPELL_RANGE: f64 = 36.0;
+/// The soonest a quest's beast comes back, however many players have the quest.
+const QUEST_RESPAWN_MIN: f64 = 30.0;
 /// How far a friendly spell reaches another player (40 m in the game, a little leeway).
 const CAST_RANGE: f64 = 45.0;
 const HIT_EVERY: f64 = 0.7;
@@ -44,6 +46,9 @@ pub struct Den {
     pub n: usize,
     /// Lowest and highest level, when not the usual ones of the kind.
     pub levels: Option<[u32; 2]>,
+    /// A quest's id: the den's beasts are there only while a player online has it.
+    #[serde(default)]
+    pub quest: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -70,7 +75,7 @@ pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     if let Some(den) = spawns
         .dens
         .iter()
-        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck" | "alpha" | "fuerst"))
+        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck" | "alpha" | "fuerst" | "dieb"))
     {
         return Err(format!("{path}: unknown beast kind {:?}", den.kind));
     }
@@ -127,6 +132,11 @@ pub enum ClientMsg {
         copper: i64,
         #[serde(default)]
         items: i64,
+    },
+    /// The quests under way that have beasts of their own.
+    Phase {
+        #[serde(default)]
+        quests: Vec<String>,
     },
     /// A friendly spell on another player: the server carries it to them.
     Cast {
@@ -206,6 +216,7 @@ fn stats(kind: &str, level: u32) -> Stats {
     // the pack in the north is for many players at once (src/main.js beastStats alike)
     let (tough, e) = match kind {
         "keiler" => (3.5, 1.3),
+        "dieb" => (1.3, 1.1),
         "alpha" => (4.0, 1.5),
         "fuerst" => (14.0, 2.2),
         "maggot" => (0.6, 0.6),
@@ -222,6 +233,7 @@ fn stats(kind: &str, level: u32) -> Stats {
             "keiler" | "alpha" => 16.0,
             "fuerst" => 20.0,
             "maggot" => 3.0,
+            "dieb" => 10.0,
             _ => 9.0,
         },
         run: match kind {
@@ -233,10 +245,12 @@ fn stats(kind: &str, level: u32) -> Stats {
         roam: match kind {
             "maggot" => 3.0,
             "fuerst" => 4.0,
+            "dieb" => 6.0,
             _ => 14.0,
         },
         respawn: match kind {
             "fuerst" => 300.0,
+            "dieb" => 120.0,
             "alpha" => 90.0,
             "maggot" => 60.0,
             _ if elite => 60.0,
@@ -273,6 +287,8 @@ pub struct Mob {
     pub target: u32,
     /// Everybody who hit it since it came back: all share the kill.
     hitters: Vec<u32>,
+    /// A quest's beast while no player online has the quest: away, not back by itself.
+    dormant: bool,
     last: Value,
 }
 
@@ -341,6 +357,8 @@ pub struct Player {
     chats: VecDeque<f64>,
     hit_at: f64,
     cast_at: f64,
+    /// The quests under way that call beasts of their own (Den::quest).
+    phases: Vec<String>,
 }
 
 impl Player {
@@ -418,6 +436,7 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
         (_, "maggot") => (2, 3),
         (_, "alpha") => (12, 13),
         (_, "fuerst") => (15, 15),
+        (_, "dieb") => (5, 6),
         _ => (6, 6),
     };
     m.level = rng.range(lo, hi);
@@ -476,9 +495,14 @@ impl World {
                     tag: 0,
                     target: 0,
                     hitters: Vec::new(),
+                    dormant: false,
                     last: Value::Null,
                 };
                 spawn(&mut m, den, &mut rng);
+                // a quest's beasts wait until somebody has the quest
+                if den.quest.is_some() {
+                    (m.dormant, m.state) = (true, State::Dead);
+                }
                 mobs.push(m);
             }
         }
@@ -619,6 +643,7 @@ impl World {
             chats: VecDeque::new(),
             hit_at: f64::NEG_INFINITY,
             cast_at: f64::NEG_INFINITY,
+            phases: Vec::new(),
         };
         info!("join id={id} name={name:?} guild={guild:?} level={level} from={from}");
         self.joins += 1;
@@ -675,6 +700,11 @@ impl World {
             ClientMsg::Hello { .. } => debug!("drop id={id} reason=\"second hello\""),
             // kept on disk by the connection, not the world
             ClientMsg::Cast { target, spell } => self.on_cast(now, id, target, &spell),
+            ClientMsg::Phase { quests } => {
+                if let Some(p) = self.players.get_mut(&id) {
+                    p.phases = quests.into_iter().filter(|q| !q.is_empty() && q.len() <= 32).take(20).collect();
+                }
+            }
             ClientMsg::Save { .. } | ClientMsg::Loot { .. } | ClientMsg::Sold { .. } | ClientMsg::Bought { .. } | ClientMsg::Other => {}
         }
     }
@@ -855,6 +885,7 @@ impl World {
     pub fn tick(&mut self, now: f64) {
         let dt = (now - self.last_tick).clamp(0.0, 1.0);
         self.last_tick = now;
+        self.wake_quest_beasts();
         self.move_beasts(dt);
         let rng = &mut self.rng;
         let back: Vec<Value> = self
@@ -888,16 +919,50 @@ impl World {
         }
     }
 
+    /// A quest's beasts come while a player online has the quest, and go when
+    /// nobody has it any more (handed in, or the last one left).
+    fn wake_quest_beasts(&mut self) {
+        let mut events = Vec::new();
+        for m in self.mobs.iter_mut() {
+            let Some(q) = &self.dens[m.den].quest else {
+                continue;
+            };
+            let wanted = self.players.values().any(|p| p.phases.iter().any(|x| x == q));
+            if wanted && m.dormant {
+                m.dormant = false;
+                spawn(m, &self.dens[m.den], &mut self.rng);
+                events.push(json!({"t": "spawn", "mob": m.object()}));
+            } else if !wanted && !m.dormant {
+                m.dormant = true;
+                (m.state, m.dead_for, m.target, m.speed, m.tag) = (State::Dead, 0.0, 0, 0.0, 0);
+                events.push(json!({"t": "kill", "mob": m.id, "by": 0}));
+            }
+        }
+        for e in events {
+            self.broadcast(&e, 0);
+        }
+    }
+
     /// The beasts: graze, notice a player, chase, bite, give up and go home.
     fn move_beasts(&mut self, dt: f64) {
         let mut events = Vec::new();
+        // how many online have each quest: its beasts come back the sooner
+        let mut on_quest: BTreeMap<&str, usize> = BTreeMap::new();
+        for q in self.players.values().flat_map(|p| p.phases.iter()) {
+            *on_quest.entry(q.as_str()).or_default() += 1;
+        }
         for m in self.mobs.iter_mut() {
             m.speed = 0.0;
             let s = stats(&m.kind, m.level);
             match m.state {
                 State::Dead => {
                     m.dead_for += dt;
-                    if m.dead_for > s.respawn {
+                    // a quest's beasts come back sooner the more players have it, at most every 30 s
+                    let respawn = match &self.dens[m.den].quest {
+                        Some(q) => (s.respawn / on_quest.get(q.as_str()).copied().unwrap_or(1).max(1) as f64).max(QUEST_RESPAWN_MIN),
+                        None => s.respawn,
+                    };
+                    if m.dead_for > respawn && !m.dormant {
                         spawn(m, &self.dens[m.den], &mut self.rng);
                         events.push(json!({"t": "spawn", "mob": m.object()}));
                     }
@@ -1025,6 +1090,7 @@ mod tests {
                 spots: vec![[100.0, 100.0]],
                 n: 1,
                 levels: None,
+                quest: None,
             }],
             items: vec![
                 ItemSpot {
@@ -1097,8 +1163,52 @@ mod tests {
     }
 
     #[test]
+    fn a_quests_beasts_are_there_only_while_somebody_has_it() {
+        let thieves = Den { kind: "dieb".into(), x: 50.0, y: 50.0, spots: vec![[50.0, 50.0]], n: 2, levels: None, quest: Some("diebe".into()) };
+        let mut w = World::new(Spawns { dens: vec![thieves], items: vec![] }, 50, "hi".into(), 42);
+        assert!(w.mobs.iter().all(|m| m.dormant && m.state == State::Dead), "nobody has the quest yet");
+        let (a, mut rx) = join(&mut w, 5, 0.0, 0.0);
+        w.tick(1.0);
+        assert!(w.mobs.iter().all(|m| m.dormant), "a player without the quest calls nobody");
+        w.handle(1.1, a, ClientMsg::Phase { quests: vec!["diebe".into()] });
+        w.tick(1.2);
+        assert!(w.mobs.iter().all(|m| !m.dormant && m.state == State::Idle), "the quest calls them");
+        assert_eq!(got(&mut rx, "spawn").len(), 2);
+        // killed while somebody has the quest: back after 120 s for one player, 60 s for two
+        let (b, _rb) = join(&mut w, 5, 0.0, 0.0);
+        w.handle(1.25, b, ClientMsg::Phase { quests: vec!["diebe".into()] });
+        for m in w.mobs.iter_mut() {
+            (m.state, m.dead_for) = (State::Dead, 0.0);
+        }
+        for k in 1..=55 {
+            w.tick(1.25 + k as f64);
+        }
+        assert!(w.mobs.iter().all(|m| m.state == State::Dead), "not yet after 55 s");
+        for k in 56..=65 {
+            w.tick(1.25 + k as f64);
+        }
+        assert!(w.mobs.iter().all(|m| m.state != State::Dead), "back after a minute with two on the quest");
+        w.leave(70.0, b);
+        // they do not come back by themselves while away
+        w.handle(1.3, a, ClientMsg::Phase { quests: vec![] });
+        w.tick(1.4);
+        assert!(w.mobs.iter().all(|m| m.dormant && m.state == State::Dead));
+        assert_eq!(got(&mut rx, "kill").len(), 2);
+        for k in 0..20 {
+            w.tick(2.0 + k as f64);
+        }
+        assert!(w.mobs.iter().all(|m| m.state == State::Dead), "no respawn while nobody has the quest");
+        // the last one with the quest leaving sends them away too
+        w.handle(30.0, a, ClientMsg::Phase { quests: vec!["diebe".into()] });
+        w.tick(30.1);
+        w.leave(30.2, a);
+        w.tick(30.3);
+        assert!(w.mobs.iter().all(|m| m.dormant));
+    }
+
+    #[test]
     fn a_den_can_set_the_levels() {
-        let den = |levels| Den { kind: "buck".into(), x: 0.0, y: 0.0, spots: vec![], n: 20, levels };
+        let den = |levels| Den { kind: "buck".into(), x: 0.0, y: 0.0, spots: vec![], n: 20, levels, quest: None };
         let spawns = Spawns { dens: vec![den(Some([7, 9])), den(None)], items: vec![] };
         let w = World::new(spawns, 50, "hi".into(), 42);
         assert!(w.mobs[..20].iter().all(|m| (7..=9).contains(&m.level)));
