@@ -41,8 +41,8 @@ const browser = await chromium.launch({
 });
 const tab = await browser.newPage({viewport: {width: size[0], height: size[1]}, deviceScaleFactor: scale});
 tab.on('pageerror', e => console.log('PAGE ERROR:', e.message));
+await tab.addInitScript(() => localStorage.setItem('wow-fps', '0'));
 await tab.goto(`http://127.0.0.1:${server.address().port}/index.html${process.env.Q || ''}`);
-await tab.evaluate(() => localStorage.clear());
 await tab.waitForFunction(() => window.wow, null, {timeout: 60000});
 await tab.fill('#name', 'Gromsch');
 await tab.click('#play');

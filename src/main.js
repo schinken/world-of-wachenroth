@@ -29,16 +29,20 @@ import * as world from './world.js';
 
 const {POI, W, H, clamp} = world;
 const TAU = Math.PI * 2;
+// Allow for small variations in the browser's frame timestamps.
+const FRAME_SLACK = 1;
+const FRAME_PAUSE = 250;
 
 // ------------------------------------------------------------------ scene
 
 const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
-// Pixels per CSS pixel: as sharp as the screen allows up to 1.5, less while
-// the frames come too slowly (see sharpness()).
-let ratio = Math.min(devicePixelRatio, 1.5);
+let renderScale = hud.renderScale();
+let ratio = renderScale || Math.min(devicePixelRatio, 1.5);
 renderer.setPixelRatio(ratio);
 renderer.shadowMap.enabled = true;
+renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.domElement.addEventListener('webglcontextrestored', () => (renderer.shadowMap.needsUpdate = true));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 document.getElementById('game').append(renderer.domElement);
@@ -91,9 +95,13 @@ function light() {
   const l = daylight.at(Number.isNaN(asked) ? daylight.hourAt(Date.now()) : clamp(asked, 0, 24));
   const blend = (colour, key) => colour.set(l.from[key]).lerp(TINT.set(l.to[key]), l.mix);
   const mix = key => l.from[key] + (l.to[key] - l.from[key]) * l.mix;
-  world.SUN.set(l.dir[0], l.dir[1], l.dir[2]);
+  const [x, y, z] = l.dir;
+  if (world.SUN.x !== x || world.SUN.y !== y || world.SUN.z !== z) {
+    renderer.shadowMap.needsUpdate = true;
+  }
+  world.SUN.set(x, y, z);
   // never quite level, or the shadows would run to the end of the world
-  SUN.set(l.dir[0], Math.max(l.dir[1], 0.2), l.dir[2]).normalize();
+  SUN.set(x, Math.max(y, 0.2), z).normalize();
   SUN_X.crossVectors(UP, SUN).normalize();
   SUN_Y.crossVectors(SUN, SUN_X).normalize();
   SUN.multiplyScalar(220);
@@ -986,6 +994,11 @@ function placeCamera() {
 }
 
 const shadeAt = new THREE.Vector3();
+const lastShadowTarget = new THREE.Vector3();
+const lastShadowEye = new THREE.Vector3();
+const SHADOW_PERIOD = 1000 / 30;
+const SHADOW_JUMP_SQUARED = 4 ** 2;
+let nextShadow = 0;
 
 /**
  * Centres the sun's shadows ahead of the hero, moved only in whole texels of
@@ -1001,6 +1014,29 @@ function aimShadows(head) {
   shadeAt.addScaledVector(SUN_Y, Math.round(y / texel) * texel - y);
   sun.target.position.copy(shadeAt);
   sun.position.copy(shadeAt).add(SUN);
+}
+
+/**
+ * Reuses the shadow map between updates, unless the view jumps.
+ * @param {number} now
+ */
+function refreshShadows(now) {
+  const shadow = renderer.shadowMap;
+  if (!shadow.enabled || shadow.autoUpdate) {
+    return;
+  }
+  const due = now + FRAME_SLACK >= nextShadow;
+  if (
+    !due && !shadow.needsUpdate &&
+    lastShadowTarget.distanceToSquared(shadeAt) < SHADOW_JUMP_SQUARED &&
+    lastShadowEye.distanceToSquared(camera.position) < SHADOW_JUMP_SQUARED
+  ) {
+    return;
+  }
+  nextShadow = due ? advanceDeadline(now, nextShadow, SHADOW_PERIOD) : now + SHADOW_PERIOD;
+  lastShadowTarget.copy(shadeAt);
+  lastShadowEye.copy(camera.position);
+  shadow.needsUpdate = true;
 }
 
 /**
@@ -3042,47 +3078,74 @@ function drawHud(now) {
   );
 }
 
-let last = performance.now();
+let last;
+let lastCap;
+let nextFrame = 0;
 let saved = 0;
-const spans = [];
+let sampleTime = 0;
+let sampledFrames = 0;
 
 /**
- * Renders fewer pixels while the frames come too slowly: most of a frame is
- * shading pixels, so this is what helps a slow GPU most.
- * ponytail: only ever steps down, so a long stall (another app busy) costs
- * sharpness for the session; step back up after a long fast stretch if that
- * matters.
- * @param {number} ms Since the last frame.
+ * Advances a due deadline, keeping its cadence even if some frames were skipped.
+ * @param {number} now
+ * @param {number} deadline
+ * @param {number} period
+ * @return {number}
  */
-function sharpness(ms) {
-  spans.push(ms);
-  if (spans.length < 90) {
+function advanceDeadline(now, deadline, period) {
+  return deadline + (1 + Math.floor((now + FRAME_SLACK - deadline) / period)) * period;
+}
+
+/**
+ * Applies the chosen resolution or reduces the automatic scale when the
+ * game misses its frame budget over a sustained period.
+ * @param {number} ms Since the last frame.
+ * @param {number} cap Frames per second, or 0 for no limit.
+ */
+function sharpness(ms, cap) {
+  const choice = hud.renderScale();
+  if (choice !== renderScale) {
+    renderScale = choice;
+    sampleTime = sampledFrames = 0;
+    ratio = choice || Math.min(devicePixelRatio, 1.5);
+    renderer.setPixelRatio(ratio);
     return;
   }
-  spans.sort((a, b) => a - b);
-  // slow against the frames a second asked for (60 when there is no limit)
-  const slow = spans[45] > 1300 / (hud.fpsCap() || 60);
-  spans.length = 0;
-  if (!slow || ratio <= 1) {
+  if (!running || choice || ratio <= 0.75 || ms > FRAME_PAUSE) {
     return;
   }
-  ratio = Math.max(1, ratio - 0.25);
-  renderer.setPixelRatio(ratio);
-  resize();
+  sampleTime += ms;
+  if (++sampledFrames < 90) {
+    return;
+  }
+  if (sampleTime / sampledFrames > 1300 / (cap || 60)) {
+    ratio = Math.max(0.75, ratio - 0.25);
+    renderer.setPixelRatio(ratio);
+  }
+  sampleTime = sampledFrames = 0;
 }
 /**
  * One frame.
  * @param {number} now
  */
 function frame(now) {
-  // at most as many frames as the settings allow: skip the screen's others
   const cap = hud.fpsCap();
-  if (cap && now - last < (1000 / cap) * 0.85) {
+  const ms = now - (last ?? now);
+  // Start a new cadence when the cap changes or the browser resumes.
+  if (cap !== lastCap || ms > FRAME_PAUSE) {
+    nextFrame = now;
+    lastCap = cap;
+    sampleTime = sampledFrames = 0;
+  }
+  if (cap && now + FRAME_SLACK < nextFrame) {
     requestAnimationFrame(frame);
     return;
   }
-  const dt = Math.min(0.05, (now - last) / 1000);
-  sharpness(now - last);
+  if (cap) {
+    nextFrame = advanceDeadline(now, nextFrame, 1000 / cap);
+  }
+  const dt = Math.min(0.05, ms / 1000);
+  sharpness(ms, cap);
   last = now;
   shimmer(now / 1000);
   if (running) {
@@ -3156,6 +3219,10 @@ function frame(now) {
       saved = 0;
       save();
     }
+  } else {
+    // The fly-over turns at the same speed at every frame rate.
+    view.yaw += dt * 0.09;
+    placeCamera();
   }
   // also behind the title: without it every level of detail is drawn at once
   houses.update(me.x, me.y);
@@ -3164,6 +3231,7 @@ function frame(now) {
   murk.update(me.x, me.y);
   world.update(dt);
   freezeHidden();
+  refreshShadows(now);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
@@ -3604,6 +3672,10 @@ function start(fresh, kept = null) {
     me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
   }
   view.yaw = me.face;
+  if (!running) {
+    view.dist = 11;
+    view.pitch = 0.35;
+  }
   me.heading = me.face;
   fitPools();
   me.hp = me.maxHp;
@@ -3689,16 +3761,7 @@ me.x = POI.church[0];
 me.y = POI.church[1];
 view.dist = 160;
 view.pitch = 0.45;
-(function titleCam() {
-  if (running) {
-    view.dist = 11;
-    view.pitch = 0.35;
-    return;
-  }
-  view.yaw += 0.0015;
-  placeCamera();
-  requestAnimationFrame(titleCam);
-})();
+placeCamera();
 requestAnimationFrame(frame);
 
 // for testing from the console

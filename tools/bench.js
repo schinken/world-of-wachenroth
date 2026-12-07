@@ -1,7 +1,7 @@
 // Measures frame cost in the running game. Use it from tools/shot.js:
 //   --js "return (await import('/tools/bench.js')).bench('street')"
 // It puts the hero at a view, waits, then reports the median rAF frame,
-// the median time of a bare render (with gl.finish), the same without
+// the median time of a bare render with a fresh shadow map, the same without
 // shadows, and what the renderer drew.
 
 const VIEWS = {
@@ -23,7 +23,7 @@ function median(a) {
  * Times n bare renders: the JavaScript side, and the GPU side with a timer
  * query.
  * @param {number} n
- * @return {!Promise<!Array<number>>} median cpu and gpu ms
+ * @return {!Promise<!Array<?number>>} median cpu and gpu ms if supported
  */
 async function renders(n) {
   const {renderer, scene, camera} = window.wow;
@@ -32,11 +32,17 @@ async function renders(n) {
   const cpu = [];
   const gpu = [];
   for (let i = 0; i < n; i++) {
-    const q = gl.createQuery();
-    gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+    const q = ext && gl.createQuery();
+    if (q) {
+      gl.beginQuery(ext.TIME_ELAPSED_EXT, q);
+    }
+    renderer.shadowMap.needsUpdate = renderer.shadowMap.enabled;
     const t0 = performance.now();
     renderer.render(scene, camera);
     cpu.push(performance.now() - t0);
+    if (!q) {
+      continue;
+    }
     gl.endQuery(ext.TIME_ELAPSED_EXT);
     while (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) {
       await new Promise(r => setTimeout(r, 1));
@@ -46,7 +52,7 @@ async function renders(n) {
     }
     gl.deleteQuery(q);
   }
-  return [median(cpu), median(gpu)];
+  return [median(cpu), gpu.length ? median(gpu) : null];
 }
 
 /**
@@ -97,6 +103,8 @@ export async function bench(name) {
     frames.push(now - last);
     last = now;
   }
+  renderer.shadowMap.needsUpdate = true;
+  renderer.render(window.wow.scene, window.wow.camera);
   const info = renderer.info.render;
   const out = {view: name, frame: median(frames), calls: info.calls, tris: info.triangles};
   [out.cpu, out.gpu] = await renders(40);
@@ -133,8 +141,11 @@ export async function compare(names, use, rounds = 12) {
     for (const n of names) {
       use(n);
       await renders(2);
-      times[n].push((await renders(5))[1]);
+      const [, gpu] = await renders(5);
+      if (gpu !== null) {
+        times[n].push(gpu);
+      }
     }
   }
-  return Object.fromEntries(names.map(n => [n, median(times[n])]));
+  return Object.fromEntries(names.map(n => [n, times[n].length ? median(times[n]) : null]));
 }

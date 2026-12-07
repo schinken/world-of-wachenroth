@@ -12,6 +12,7 @@ export async function propCount() {
   // the per-part groups, and the banners and braziers main.js adds
   const mine = scene.children.filter(o => o.userData.part === 'props' || o.userData.prop);
   const frame = () => {
+    renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     return {...renderer.info.render};
   };
@@ -20,6 +21,7 @@ export async function propCount() {
   mine.forEach(o => (o.visible = false));
   const none = frame();
   mine.forEach(o => (o.visible = true));
+  renderer.shadowMap.needsUpdate = true;
   let built = 0;
   let meshes = 0;
   for (const o of mine) {

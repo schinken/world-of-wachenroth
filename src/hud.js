@@ -994,11 +994,6 @@ export function keyLabels() {
 }
 keyLabels();
 
-/**
- * Fills the settings: every key with a button to change it, what is fixed,
- * and where the rest is kept.
- * @param {!Element} el
- */
 // Frames a second at most: 30 spares a laptop's battery and fan, 0 is as
 // many as the screen shows. Remembered in this browser.
 const FPS_KEY = 'wow-fps';
@@ -1012,6 +1007,24 @@ try {
 /** @return {number} The most frames a second, 0 for no limit. */
 export const fpsCap = () => fps;
 
+const SCALE_KEY = 'wow-render-scale';
+const SCALES = [[0, 'Automatisch'], [0.75, '75 %'], [1, '100 %'], [1.5, '150 %']];
+let scale = 0;
+try {
+  const saved = Number(localStorage.getItem(SCALE_KEY));
+  if (SCALES.some(([value]) => value === saved)) {
+    scale = saved;
+  }
+} catch {
+  // no storage: use automatic scaling
+}
+/** @return {number} Render pixels per CSS pixel, 0 for automatic scaling. */
+export const renderScale = () => scale;
+
+/**
+ * Fills the settings with graphics options and key bindings.
+ * @param {!Element} el
+ */
 function drawSettings(el) {
   el.innerHTML = '';
   add(el, 'h2', 'Einstellungen');
@@ -1024,6 +1037,21 @@ function drawSettings(el) {
       fps = n;
       try {
         localStorage.setItem(FPS_KEY, String(n));
+      } catch {
+        // private window: for this visit only
+      }
+      drawSettings(el);
+    };
+  }
+  const scaleRow = add(el, 'div', '3D-Auflösung', 'key');
+  const scaleChoices = add(scaleRow, 'span');
+  for (const [value, text] of SCALES) {
+    const button = add(scaleChoices, 'button', text, value === scale ? 'on' : '');
+    button.setAttribute('aria-pressed', String(value === scale));
+    button.onclick = () => {
+      scale = value;
+      try {
+        localStorage.setItem(SCALE_KEY, String(value));
       } catch {
         // private window: for this visit only
       }

@@ -9,9 +9,11 @@ export function landCount() {
   const {scene, renderer, camera} = window.wow;
   const hidden = scene.children.filter(o => o.visible && o.userData.part !== 'world' && !o.isLight);
   hidden.forEach(o => (o.visible = false));
+  renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   const {triangles, calls} = renderer.info.render;
   hidden.forEach(o => (o.visible = true));
+  renderer.shadowMap.needsUpdate = true;
   let built = 0;
   scene.traverse(o => {
     if (o.isMesh && o.visible && scene.children.some(t => t.userData.part === 'world' && (t === o || t.getObjectById(o.id)))) {

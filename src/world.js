@@ -1032,22 +1032,36 @@ function layer(g, draw) {
  * @return {!Uint8Array}
  */
 function soften(px, r) {
-  const n = 2 * r + 1;
-  const tmp = new Float32Array(px.length);
-  const pass = (len, lines, at, read, write) => {
-    for (let l = 0; l < lines; l++) {
-      let sum = 0;
-      for (let k = -r; k <= r; k++) {
-        sum += read(at(l, clamp(k, 0, len - 1)));
-      }
-      for (let k = 0; k < len; k++) {
-        write(at(l, k), sum / n);
-        sum += read(at(l, Math.min(len - 1, k + r + 1))) - read(at(l, Math.max(0, k - r)));
-      }
+  const size = 2 * r + 1;
+  const horizontal = new Float32Array(px.length);
+  for (let y = 0; y < SH; y++) {
+    const row = y * SW;
+    let sum = 0;
+    for (let x = -r; x <= r; x++) {
+      sum += px[row + clamp(x, 0, SW - 1)];
     }
-  };
-  pass(SW, SH, (y, x) => y * SW + x, i => px[i], (i, v) => (tmp[i] = v));
-  pass(SH, SW, (x, y) => y * SW + x, i => tmp[i], (i, v) => (px[i] = v));
+    for (let x = 0; x < SW; x++) {
+      horizontal[row + x] = sum / size;
+      sum += px[row + Math.min(SW - 1, x + r + 1)] - px[row + Math.max(0, x - r)];
+    }
+  }
+  // Keep the sum for each column so the vertical pass can read whole rows.
+  const sums = new Float64Array(SW);
+  for (let y = -r; y <= r; y++) {
+    const row = clamp(y, 0, SH - 1) * SW;
+    for (let x = 0; x < SW; x++) {
+      sums[x] += horizontal[row + x];
+    }
+  }
+  for (let y = 0; y < SH; y++) {
+    const row = y * SW;
+    const add = Math.min(SH - 1, y + r + 1) * SW;
+    const remove = Math.max(0, y - r) * SW;
+    for (let x = 0; x < SW; x++) {
+      px[row + x] = sums[x] / size;
+      sums[x] += horizontal[add + x] - horizontal[remove + x];
+    }
+  }
   return px;
 }
 
