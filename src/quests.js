@@ -439,6 +439,7 @@ export const QUESTS = [
     text:
       'Notfall! Einer hat das Gatter offen gelassen, und jetzt sind meine Hühner ausgebüxt. ' +
       'Die rennen in der ganzen Straße rum, und der Fuchs wartet nur drauf. Fang mir sechs ein! ' +
+      'Die hauen ab, wenn du kommst, aber nach ein paar Metern geht ihnen die Puste aus: Dann pack zu! ' +
       'Und wenn meine Mama dich fragt: Du bist kein Hühnerdieb. Die hält jeden für einen.',
     done: 'Alle wieder im Stall! Die Berta hat sogar gleich ein Ei gelegt, vor Schreck. Da, nimm’s mit.',
     xp: 300,

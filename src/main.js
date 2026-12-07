@@ -651,6 +651,7 @@ function logs() {
 function hen() {
   const m = makeCritter('hen');
   m.root.scale.multiplyScalar(1.3);
+  m.root.userData.rig = m;
   return m.root;
 }
 
@@ -913,6 +914,74 @@ function moveCritters(dt) {
   }
 }
 
+// How near the hero may come before a hen darts off, how far it strays from
+// its spot (the server allows for it: HEN_RANGE), and how long it then has
+// to catch its breath.
+const HEN_SHY = 5;
+const HEN_LEASH = 12;
+const HEN_PUFF = 3;
+
+/**
+ * Michi's hens peck about, dart off when the hero comes close and then have
+ * to catch their breath: that is the moment to grab one.
+ * ponytail: each game moves its own hens, so two players see them in
+ * different spots; the server would have to move them to change that.
+ * @param {number} dt
+ */
+function moveHens(dt) {
+  for (const h of items) {
+    if (h.what !== 'henne') {
+      continue;
+    }
+    if (h.away || !wanted(h.what)) {
+      // caught or not looked for: back on its spot
+      Object.assign(h, {x: h.hx, y: h.hy, tx: h.hx, ty: h.hy, flee: 0, puff: 0});
+      continue;
+    }
+    const [x, y] = [h.x, h.y];
+    const d = distTo(h);
+    h.speed = 0;
+    if (h.flee > 0) {
+      walk(h, h.tx, h.ty, 9, dt);
+      if ((h.flee -= dt) <= 0) {
+        h.puff = HEN_PUFF;
+      }
+    } else if (h.puff > 0) {
+      h.puff -= dt;
+    } else if (d < HEN_SHY && !me.dead) {
+      // away from the hero; where its leash ends, across its patch instead
+      const turn = Math.random() - 0.5;
+      let a = Math.atan2(x - me.x, y - me.y) + turn;
+      [h.tx, h.ty] = [x + Math.sin(a) * 10, y + Math.cos(a) * 10];
+      if (Math.hypot(h.tx - h.hx, h.ty - h.hy) > HEN_LEASH) {
+        a = Math.atan2(h.hx - me.x, h.hy - me.y) + turn;
+        [h.tx, h.ty] = [h.hx + Math.sin(a) * HEN_LEASH, h.hy + Math.cos(a) * HEN_LEASH];
+      }
+      h.flee = 1.2;
+    } else if ((h.wait -= dt) <= 0) {
+      if (Math.hypot(h.tx - x, h.ty - y) < 0.3) {
+        const a = Math.random() * TAU;
+        [h.tx, h.ty] = [h.hx + Math.sin(a) * 4, h.hy + Math.cos(a) * 4];
+        h.wait = 2 + Math.random() * 4;
+      } else {
+        walk(h, h.tx, h.ty, 1.2, dt);
+      }
+    }
+    if (world.blocked(h.x, h.y, 0.5)) {
+      // against a wall: cornered
+      Object.assign(h, {x, y, tx: x, ty: y});
+    }
+    if (me.cast?.item === h && d > HEN_SHY) {
+      me.cast = null;
+      hud.warn('Entwischt!', true);
+    }
+    h.model.position.set(h.x, groundAt(h.x, h.y), h.y);
+    h.model.rotation.y = h.face;
+    // slow enough to stay on the ground
+    animate(h.model.userData.rig, dt, Math.min(h.speed, 2));
+  }
+}
+
 /**
  * Something to gather, in the scene with its name plate.
  * @param {string} what
@@ -923,6 +992,9 @@ function moveCritters(dt) {
 function makeItem(what, x, y) {
   const model = itemModel(what);
   const item = {what, x, y, model, away: 0, name: itemName(what)};
+  if (what === 'henne') {
+    Object.assign(item, {hx: x, hy: y, tx: x, ty: y, face: Math.random() * TAU, speed: 0, wait: 0, flee: 0, puff: 0});
+  }
   model.position.set(x, groundAt(x, y), y);
   model.rotation.y = Math.random() * TAU;
   model.userData.owner = item;
@@ -3158,6 +3230,7 @@ function frame(now) {
     }
     net.update(dt, me, camera);
     moveCritters(dt);
+    moveHens(dt);
     guildChat(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
