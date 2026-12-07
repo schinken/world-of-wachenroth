@@ -189,5 +189,17 @@
   {"id":164,"what":"lichterkette","x":1695.4,"y":1158},
   {"id":165,"what":"lautsprecher","x":1209.3,"y":880.2},
   {"id":166,"what":"lautsprecher","x":1210,"y":879},
-  {"id":167,"what":"lautsprecher","x":1215.6,"y":883.2}
+  {"id":167,"what":"lautsprecher","x":1215.6,"y":883.2},
+  {"id":168,"what":"christbaum","x":1230.5,"y":894},
+  {"id":169,"what":"christbaum","x":1252,"y":908},
+  {"id":170,"what":"christbaum","x":1270,"y":890},
+  {"id":171,"what":"christbaum","x":1282,"y":922},
+  {"id":172,"what":"christbaum","x":1292,"y":902},
+  {"id":173,"what":"christbaum","x":1290,"y":878},
+  {"id":174,"what":"christbaum","x":1254,"y":874},
+  {"id":175,"what":"christbaum","x":1238,"y":858},
+  {"id":176,"what":"christbaum","x":1260,"y":930},
+  {"id":177,"what":"christbaum","x":1305.5,"y":926},
+  {"id":178,"what":"christbaum","x":1314,"y":898},
+  {"id":179,"what":"christbaum","x":1212,"y":906}
 ]}
