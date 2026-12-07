@@ -21,6 +21,16 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
   alle 15 Sekunden die Verbindung. Der Server meldet sich jetzt alle
   5 Sekunden, auch wenn es nichts zu erzählen gibt.
 
+### Tiere, die sich wehren
+- **Hühnerjagd:** Michis Hühner rennen jetzt weg, wenn du ihnen näher als
+  5 m kommst. Nach dem Sprint sind sie 3 Sekunden außer Puste: Dann
+  zupacken. Wer nach einem rennenden Huhn greift, dem entwischt es.
+- **Das Schwert der tausend Wahrheiten:** Zwei Wölfe bewachen den Stein und
+  greifen an, egal wie hoch deine Stufe ist. Ein Biss unterbricht das
+  Herausziehen: erst die Wölfe, dann das Schwert.
+- Auch die Diebe am alten Bahnhof greifen jetzt jeden an, der die Quest hat
+  oder vorbeikommt, nicht mehr nur niedrige Stufen.
+
 ### Ausrüstung, die man sieht
 - Was du anlegst, trägt dein Ork jetzt sichtbar: Kappe oder Feuerwehrhelm,
   Lederwams, Wolfsfellweste oder Kettenhemd, Lederhose mit Hosenträgern oder
