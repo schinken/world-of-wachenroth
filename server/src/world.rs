@@ -1019,10 +1019,12 @@ impl World {
                             m.walk(tx, ty, 1.6, dt);
                         }
                     }
+                    // a quest's beasts go for a player however high
+                    let any = self.dens[m.den].quest.is_some();
                     let nearest = self
                         .players
                         .values()
-                        .filter(|p| p.placed && !p.dead && p.level <= m.level + 4)
+                        .filter(|p| p.placed && !p.dead && (any || p.level <= m.level + 4))
                         .map(|p| (dist(p.x, p.y, m.x, m.y), p.id))
                         .filter(|&(d, _)| d < s.aggro)
                         .min_by(|a, b| a.0.total_cmp(&b.0));
@@ -1333,6 +1335,16 @@ mod tests {
         let (_id, _rx) = join(&mut w, 6, 102.0, 100.0);
         run(&mut w, 0.0, 1.0);
         assert_eq!(w.mobs[0].state, State::Idle);
+    }
+
+    #[test]
+    fn a_quests_beasts_go_for_players_too_high() {
+        let thieves = Den { kind: "dieb".into(), x: 50.0, y: 50.0, spots: vec![[50.0, 50.0]], n: 2, levels: None, quest: Some("diebe".into()) };
+        let mut w = World::new(Spawns { dens: vec![thieves], items: vec![] }, 50, "hi".into(), 42);
+        let (a, _rx) = join(&mut w, 20, 52.0, 50.0);
+        w.handle(0.1, a, ClientMsg::Phase { quests: vec!["diebe".into()] });
+        run(&mut w, 0.2, 1.0);
+        assert!(w.mobs.iter().all(|m| m.state == State::Fight && m.target == a));
     }
 
     #[test]
