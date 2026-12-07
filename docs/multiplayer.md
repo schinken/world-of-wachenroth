@@ -153,7 +153,10 @@ Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in
   3 m, run speed wolf 7.2, maggot 3.5 else 6.4 m/s, respawn keiler 60 else
   25 s, size keiler 1.6 else 0.8. A buck is like a boar. Levels: boar 1–3,
   wolf 3–5, keiler 6, maggot 2–3, or what the den says (`levels`, as the
-  dens to grind in, up to 16–19), rolled anew on every spawn.
+  dens to grind in, up to 16–19), rolled anew on every spawn. The
+  `wolpertinger` (level 10) is an elite for two: health × 6, bite × 1.6,
+  aggro 16 m, 7.6 m/s, back after 300 s. `bursche` and `geist` are like
+  boars and there only while somebody online has their quest.
 - `idle`: wait 2–7 s, walk at 1.6 m/s to a random point within 14 m of home
   (a maggot: 3 m, so it stays in the kindergarten's garden).
   A living player within aggro range whose level ≤ beast level + 4 starts a
@@ -193,11 +196,13 @@ debug level):
   1–20. At most `MAX_PLAYERS` (default 50) players.
 - `move`: at most 20 per second; a jump of more than 15 m from the last
   position is ignored (but a respawn at the cemetery is allowed when the
-  player was dead).
+  player was dead, and a jump to within 25 m of the inn from anywhere: the
+  hero's stone, `HOME` in `world.rs`).
 - `chat`: 1–200 chars, at most 1 line per second, 5 per 10 s.
 - `hit`: the mob must be alive, within 8 m of the player (36 m for a `spell`), at most 1 hit per
   0.7 s, `dmg` ≤ `5 · (12 + 4·level) + 12` (a critical heavy blow with the sword).
-- `gather`: the item must be there and within 8 m; it is away for 30 s.
+- `gather`: the item must be there and within 8 m (a `henne` 20 m, the
+  `sau` 43 m: each game moves its own runners); it is away for 30 s.
 
 ## Logging
 

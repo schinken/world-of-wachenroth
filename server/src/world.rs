@@ -14,6 +14,12 @@ const LEASH: f64 = 55.0;
 const HIT_RANGE: f64 = 8.0;
 /// Michi's hens run from the hero, in each game by itself: up to 12 m from their spot.
 const HEN_RANGE: f64 = 20.0;
+/// The butcher's sow runs farther: up to 35 m from hers.
+const SOW_RANGE: f64 = 43.0;
+/// The inn, where the hero's stone brings them home: a jump to within
+/// HOME_R of it is fine from anywhere (POI.inn in the game's map).
+const HOME: (f64, f64) = (1550.0, 1016.0);
+const HOME_R: f64 = 25.0;
 /// A spell reaches this far (30 m in the game, and some for the lag).
 const SPELL_RANGE: f64 = 36.0;
 /// The soonest a quest's beast comes back, however many players have the quest.
@@ -81,7 +87,7 @@ pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     if let Some(den) = spawns
         .dens
         .iter()
-        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck" | "alpha" | "fuerst" | "dieb" | "waschbaer"))
+        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck" | "alpha" | "fuerst" | "dieb" | "waschbaer" | "bursche" | "geist" | "wolpertinger"))
     {
         return Err(format!("{path}: unknown beast kind {:?}", den.kind));
     }
@@ -221,7 +227,7 @@ struct Stats {
 }
 
 fn stats(kind: &str, level: u32) -> Stats {
-    let elite = matches!(kind, "keiler" | "alpha" | "fuerst");
+    let elite = matches!(kind, "keiler" | "alpha" | "fuerst" | "wolpertinger");
     let l = level as f64;
     // health and bite against a boar's: the old one is tough, a maggot soft,
     // the pack in the north is for many players at once (src/main.js beastStats alike)
@@ -230,6 +236,7 @@ fn stats(kind: &str, level: u32) -> Stats {
         "dieb" => (1.3, 1.1),
         "alpha" => (4.0, 1.5),
         "fuerst" => (14.0, 2.2),
+        "wolpertinger" => (6.0, 1.6),
         "maggot" => (0.6, 0.6),
         _ => (1.0, 1.0),
     };
@@ -241,7 +248,7 @@ fn stats(kind: &str, level: u32) -> Stats {
         ),
         aggro: match kind {
             "wolf" => 13.0,
-            "keiler" | "alpha" => 16.0,
+            "keiler" | "alpha" | "wolpertinger" => 16.0,
             "fuerst" => 20.0,
             "maggot" => 3.0,
             "dieb" => 10.0,
@@ -249,18 +256,18 @@ fn stats(kind: &str, level: u32) -> Stats {
         },
         run: match kind {
             "wolf" => 7.2,
-            "alpha" | "fuerst" => 7.6,
+            "alpha" | "fuerst" | "wolpertinger" => 7.6,
             "maggot" => 3.5,
             _ => 6.4,
         },
         roam: match kind {
             "maggot" => 3.0,
-            "fuerst" => 4.0,
+            "fuerst" | "wolpertinger" => 4.0,
             "dieb" => 6.0,
             _ => 14.0,
         },
         respawn: match kind {
-            "fuerst" => 300.0,
+            "fuerst" | "wolpertinger" => 300.0,
             "dieb" => 120.0,
             "alpha" => 90.0,
             "maggot" => 60.0,
@@ -748,7 +755,7 @@ impl World {
         let [x, y, z, face, speed] = v;
         // 15 m per move, plus some slack after a pause so a stalled client is not stuck forever.
         let allowed = MAX_JUMP + 10.0 * (now - p.moved_at);
-        if p.placed && !p.dead && dist(x, y, p.x, p.y) > allowed {
+        if p.placed && !p.dead && dist(x, y, p.x, p.y) > allowed && dist(x, y, HOME.0, HOME.1) > HOME_R {
             debug!("drop move id={id} reason=\"jump\"");
             return;
         }
@@ -910,7 +917,11 @@ impl World {
             debug!("drop gather id={id} item={item} reason=\"no such item\"");
             return;
         };
-        let range = if it.what == "henne" { HEN_RANGE } else { HIT_RANGE };
+        let range = match it.what.as_str() {
+            "henne" => HEN_RANGE,
+            "sau" => SOW_RANGE,
+            _ => HIT_RANGE,
+        };
         if it.back_at.is_some() || !p.placed || dist(it.x, it.y, p.x, p.y) > range {
             debug!("drop gather id={id} item={item} reason=\"away or too far\"");
             return;
@@ -1234,6 +1245,8 @@ mod tests {
         assert_eq!(stats("boar", 2).max_hp, 84);
         assert_eq!(stats("wolf", 4).bite, (10, 16));
         // softer and slower than a boar of its level, short-sighted, a homebody
+        let w = stats("wolpertinger", 10);
+        assert_eq!((w.max_hp, w.bite, w.aggro, w.size, w.respawn), (1560, (35, 54), 16.0, 1.6, 300.0));
         let m = stats("maggot", 3);
         assert_eq!((m.max_hp, m.bite), (64, (5, 8)));
         assert_eq!((m.aggro, m.run, m.roam), (3.0, 3.5, 3.0));
@@ -1600,6 +1613,17 @@ mod tests {
         w.on_move(0.2, a, [0.0, 0.0, 0.0, 0.0, 0.0], true, 0);
         w.on_move(0.3, a, [500.0, 0.0, 0.0, 0.0, 0.0], false, 0);
         assert_eq!(w.players[&a].x, 500.0);
+    }
+
+    #[test]
+    fn the_stone_brings_a_hero_home_to_the_inn_from_anywhere() {
+        let mut w = world();
+        let (a, _rx) = join(&mut w, 1, 0.0, 0.0);
+        w.on_move(0.1, a, [HOME.0 + 3.0, HOME.1 - 2.0, 0.0, 0.0, 0.0], false, 0);
+        assert_eq!(w.players[&a].x, HOME.0 + 3.0);
+        // and nowhere else
+        w.on_move(0.2, a, [HOME.0 + 300.0, HOME.1, 0.0, 0.0, 0.0], false, 0);
+        assert_eq!(w.players[&a].x, HOME.0 + 3.0);
     }
 
     #[test]
