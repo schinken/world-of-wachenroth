@@ -351,6 +351,8 @@ const DENS = [
   // deep in the Steigerwald up north: a pack too strong to face alone
   {kind: 'alpha', x: 1207, y: 70, r: 22, n: 4, levels: [12, 13]},
   {kind: 'fuerst', x: 1207, y: 62, r: 3, n: 1, levels: [15, 15]},
+  // the wolves that guard the sword in the stone, while somebody is after it
+  {kind: 'wolf', x: 1600, y: 150, r: 9, n: 2, quest: 'schwert'},
 ];
 
 /**
@@ -2965,7 +2967,8 @@ function moveBeasts(dt) {
           walk(m, m.tx, m.ty, 1.6, dt);
         }
       }
-      if (!me.dead && d < m.aggro && me.level <= m.level + 4) {
+      // a quest's beasts go for the hero however high he is
+      if (!me.dead && d < m.aggro && (me.level <= m.level + 4 || m.den.quest)) {
         m.state = 'fight';
         sfx.play(`${voiceOf(m.kind)}-aggro`, m.x, m.y);
         hud.log(`${m.name} greift dich an!`, 'combat');
