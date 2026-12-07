@@ -47,6 +47,10 @@ export const SKILLS = [
   {id: 'attack', name: 'Angriff', icon: '⚔️', text: 'Zum Ziel laufen und von selbst zuschlagen.'},
   {id: 'heavy', name: 'Wuchtschlag', icon: '🪓', text: 'Ein harter Schlag für 20 Wut.'},
   {id: 'bandage', name: 'Verband', icon: '🩹', text: 'Heilt 40 % in sechs Sekunden.'},
+  // every hero has it: `cast` seconds of standing still, then home at the inn
+  {id: 'heim', name: 'Stammtischstein', icon: '🍻', cast: 10, cd: 900,
+    text: 'Bringt dich heim an den Stammtisch im Grünen Baum. Zehn Sekunden stillstehen, alle 15 Minuten.',
+    lore: 'Ein Kiesel aus dem Biergarten. Er findet immer heim.'},
 ];
 
 // The action bar: twelve slots on 1 to 0, - and =, as in the old game. A
@@ -79,15 +83,30 @@ export function placeSpell(bar, id) {
  */
 export function defaultBar(known) {
   const bar = Array(BAR_SIZE).fill(null);
-  SKILLS.forEach((s, i) => (bar[i] = ['skill', s.id]));
+  ['attack', 'heavy', 'bandage'].forEach((id, i) => (bar[i] = ['skill', id]));
   bar[8] = ['item', 'heiltrank'];
   bar[9] = ['item', 'manatrank'];
   known.forEach(id => placeSpell(bar, id));
+  return placeStone(bar);
+}
+
+/**
+ * Puts the stone that brings the hero home at the end of the bar, in its
+ * last free slot, unless it is on it already.
+ * @param {!Array<?Array<string>>} bar
+ * @return {!Array<?Array<string>>} The same bar.
+ */
+export function placeStone(bar) {
+  const free = bar.lastIndexOf(null);
+  if (free >= 0 && !bar.some(s => s && s[1] === 'heim')) {
+    bar[free] = ['skill', 'heim'];
+  }
   return bar;
 }
 
 /**
- * A bar from a save, with what is unknown left out; none saved: the default.
+ * A bar from a save, with what is unknown left out and the stone on it;
+ * none saved: the default.
  * @param {*} saved
  * @param {!Array<string>} known Spells known.
  * @param {function(string): boolean} isItem
@@ -100,5 +119,5 @@ export function barFrom(saved, known, isItem) {
   const ok = s =>
     Array.isArray(s) &&
     ((s[0] === 'skill' && SKILLS.some(k => k.id === s[1])) || (s[0] === 'spell' && known.includes(s[1])) || (s[0] === 'item' && isItem(s[1])));
-  return Array.from({length: BAR_SIZE}, (_, i) => (ok(saved[i]) ? [saved[i][0], saved[i][1]] : null));
+  return placeStone(Array.from({length: BAR_SIZE}, (_, i) => (ok(saved[i]) ? [saved[i][0], saved[i][1]] : null)));
 }

@@ -28,63 +28,69 @@ export const STATS = [
 // (weapons hit `power` times as hard as the plain axe), a 'potion' heals or
 // gives mana, a 'scroll' teaches a spell, a 'herb' is for brewing, a 'bag'
 // is never carried: bought, it is sewn on and gives `slots` more room.
+// `lore` is a line about it, for its tooltip.
 export const ITEMS = {
-  hauer: {name: 'Abgebrochener Hauer', icon: '🦷', quality: 'poor', price: 9},
-  schwarte: {name: 'Zähe Schwarte', icon: '🥓', quality: 'poor', price: 6},
-  keule: {name: 'Wildschweinkeule', icon: '🍖', quality: 'common', price: 22},
-  pelz: {name: 'Zerzauster Wolfspelz', icon: '🧶', quality: 'poor', price: 28},
-  zahn: {name: 'Wolfszahn', icon: '🦷', quality: 'poor', price: 16},
-  schleim: {name: 'Klebriger Madenschleim', icon: '🫧', quality: 'poor', price: 4},
-  geweih: {name: 'Kleines Rehgeweih', icon: '🦌', quality: 'poor', price: 35},
-  rehfell: {name: 'Rehfell', icon: '🟫', quality: 'common', price: 30},
-  altehauer: {name: 'Hauer des Alten Keilers', icon: '🐗', quality: 'uncommon', price: 450},
-  seidla: {name: 'Leeres Seidla', icon: '🍺', quality: 'poor', price: 3},
-  dietrich: {name: 'Rostiger Dietrich', icon: '🗝️', quality: 'poor', price: 12},
-  waschbaerfell: {name: 'Struppiges Waschbärfell', icon: '🦝', quality: 'poor', price: 18},
-  socke: {name: 'Einzelne Socke', icon: '🧦', quality: 'poor', price: 2},
+  hauer: {name: 'Abgebrochener Hauer', icon: '🦷', quality: 'poor', price: 9, lore: 'Der Rest steckt noch irgendwo in einer Eiche.'},
+  schwarte: {name: 'Zähe Schwarte', icon: '🥓', quality: 'poor', price: 6, lore: 'Daran kaut man länger als an der Steuererklärung.'},
+  keule: {name: 'Wildschweinkeule', icon: '🍖', quality: 'common', price: 22, lore: 'Sonntagsbraten für die ganze Verwandtschaft.'},
+  pelz: {name: 'Zerzauster Wolfspelz', icon: '🧶', quality: 'poor', price: 28, lore: 'Riecht nach nassem Hund. Ist ja auch fast einer.'},
+  zahn: {name: 'Wolfszahn', icon: '🦷', quality: 'poor', price: 16, lore: 'Der Wolf vermisst ihn nicht mehr.'},
+  schleim: {name: 'Klebriger Madenschleim', icon: '🫧', quality: 'poor', price: 4, lore: 'Zieht Fäden. Lange Fäden.'},
+  geweih: {name: 'Kleines Rehgeweih', icon: '🦌', quality: 'poor', price: 35, lore: 'Für die Wand über dem Sofa reicht es.'},
+  rehfell: {name: 'Rehfell', icon: '🟫', quality: 'common', price: 30, lore: 'Weich, warm und ein bisschen traurig.'},
+  altehauer: {name: 'Hauer des Alten Keilers', icon: '🐗', quality: 'uncommon', price: 450, lore: 'So lang wie ein Unterarm. Der Förster wird Augen machen.'},
+  seidla: {name: 'Leeres Seidla', icon: '🍺', quality: 'poor', price: 3, lore: 'Ein halber Liter passt rein. Passte.'},
+  dietrich: {name: 'Rostiger Dietrich', icon: '🗝️', quality: 'poor', price: 12, lore: 'Öffnet alles, außer dem Edeka nach acht.'},
+  waschbaerfell: {name: 'Struppiges Waschbärfell', icon: '🦝', quality: 'poor', price: 18, lore: 'Es hat bis zuletzt etwas festgehalten.'},
+  socke: {name: 'Einzelne Socke', icon: '🧦', quality: 'poor', price: 2, lore: 'Die andere hat der Trockner.'},
+  kerwaband: {name: 'Höchstadter Kerwaband', icon: '🎗️', quality: 'poor', price: 14, lore: 'In Höchstadt trägt man das mit Stolz. Hier nicht.'},
+  // the proof the forester asked for: a trophy, worth a gold piece
+  wolpertingergeweih: {name: 'Geweih des Wolpertingers', icon: '🦌', quality: 'rare', price: 10000, lore: 'Der Beweis. Sechzig Jahre zu spät für den Großvater vom Förster.'},
 
   // weapons
-  axt: {name: 'Rostige Axt', icon: '🪓', quality: 'common', price: 5, kind: 'gear', slot: 'weapon', lvl: 1, power: 1},
-  knueppel: {name: 'Eichenknüppel', icon: '🏏', quality: 'common', price: 30, kind: 'gear', slot: 'weapon', lvl: 2, power: 1.1, str: 1},
-  beil: {name: 'Holzfällerbeil', icon: '🪓', quality: 'uncommon', price: 90, kind: 'gear', slot: 'weapon', lvl: 3, power: 1.2, str: 2},
-  hackl: {name: 'Metzgers Hackbeil', icon: '🔪', quality: 'uncommon', price: 160, kind: 'gear', slot: 'weapon', lvl: 5, power: 1.25, str: 2, sta: 1},
-  mistgabel: {name: 'Mistgabel vom Bauernhof', icon: '🔱', quality: 'uncommon', price: 140, kind: 'gear', slot: 'weapon', lvl: 4, power: 1.2, sta: 2},
-  stab: {name: 'Försterstab', icon: '🦯', quality: 'uncommon', price: 150, kind: 'gear', slot: 'weapon', lvl: 4, power: 1, int: 4},
-  keilerzahn: {name: 'Keilerzahn-Axt', icon: '🪓', quality: 'rare', price: 600, kind: 'gear', slot: 'weapon', lvl: 6, power: 1.4, str: 3, sta: 2},
-  schwert: {name: 'Schwert der tausend Wahrheiten', icon: '🗡️', quality: 'epic', price: 2500, kind: 'gear', slot: 'weapon', lvl: 1, power: 1.5, str: 5, sta: 5, int: 5},
+  axt: {name: 'Rostige Axt', icon: '🪓', quality: 'common', price: 5, kind: 'gear', slot: 'weapon', lvl: 1, power: 1, lore: 'Mehr Rost als Axt, aber sie gehört dir.'},
+  knueppel: {name: 'Eichenknüppel', icon: '🏏', quality: 'common', price: 30, kind: 'gear', slot: 'weapon', lvl: 2, power: 1.1, str: 1, lore: 'Fränkische Eiche. Argumentiert zuverlässig.'},
+  beil: {name: 'Holzfällerbeil', icon: '🪓', quality: 'uncommon', price: 90, kind: 'gear', slot: 'weapon', lvl: 3, power: 1.2, str: 2, lore: 'Hat schon ganz andere Stämme gesehen.'},
+  hackl: {name: 'Metzgers Hackbeil', icon: '🔪', quality: 'uncommon', price: 160, kind: 'gear', slot: 'weapon', lvl: 5, power: 1.25, str: 2, sta: 1, lore: 'Der Metzger Braun vermisst es. Sag nichts.'},
+  mistgabel: {name: 'Mistgabel vom Bauernhof', icon: '🔱', quality: 'uncommon', price: 140, kind: 'gear', slot: 'weapon', lvl: 4, power: 1.2, sta: 2, lore: 'Drei Zinken, und alle haben schon viel erlebt.'},
+  stab: {name: 'Försterstab', icon: '🦯', quality: 'uncommon', price: 150, kind: 'gear', slot: 'weapon', lvl: 4, power: 1, int: 4, lore: 'Zeigt, wo der Wald aufhört und der Ärger anfängt.'},
+  keilerzahn: {name: 'Keilerzahn-Axt', icon: '🪓', quality: 'rare', price: 600, kind: 'gear', slot: 'weapon', lvl: 6, power: 1.4, str: 3, sta: 2, lore: 'Der Alte Keiler beißt weiter, nur jetzt für dich.'},
+  schwert: {name: 'Schwert der tausend Wahrheiten', icon: '🗡️', quality: 'epic', price: 2500, kind: 'gear', slot: 'weapon', lvl: 1, power: 1.5, str: 5, sta: 5, int: 5, lore: 'Tausend Wahrheiten, und jede tut weh.'},
 
   // armour
-  kappe: {name: 'Lederkappe', icon: '🧢', quality: 'common', price: 20, kind: 'gear', slot: 'head', lvl: 1, armor: 5},
-  feuerhelm: {name: 'Alter Feuerwehrhelm', icon: '⛑️', quality: 'rare', price: 400, kind: 'gear', slot: 'head', lvl: 6, armor: 20, sta: 2},
-  wams: {name: 'Lederwams', icon: '🦺', quality: 'common', price: 40, kind: 'gear', slot: 'chest', lvl: 1, armor: 12},
-  wolfsweste: {name: 'Wolfsfellweste', icon: '🧥', quality: 'uncommon', price: 180, kind: 'gear', slot: 'chest', lvl: 4, armor: 20, sta: 2},
-  kettenhemd: {name: 'Kettenhemd', icon: '👕', quality: 'rare', price: 700, kind: 'gear', slot: 'chest', lvl: 8, armor: 40, str: 2},
-  lederhose: {name: 'Lederhose', icon: '🩳', quality: 'common', price: 35, kind: 'gear', slot: 'legs', lvl: 1, armor: 10},
-  trachtenhose: {name: 'Trachtenhose', icon: '👖', quality: 'uncommon', price: 160, kind: 'gear', slot: 'legs', lvl: 5, armor: 16, str: 1, sta: 1},
-  haferl: {name: 'Haferlschuhe', icon: '👞', quality: 'common', price: 25, kind: 'gear', slot: 'feet', lvl: 1, armor: 6},
-  stiefel: {name: 'Wanderstiefel', icon: '🥾', quality: 'uncommon', price: 120, kind: 'gear', slot: 'feet', lvl: 4, armor: 10, sta: 1},
+  kappe: {name: 'Lederkappe', icon: '🧢', quality: 'common', price: 20, kind: 'gear', slot: 'head', lvl: 1, armor: 5, lore: 'Hält den Kopf warm und die Ohren an.'},
+  feuerhelm: {name: 'Alter Feuerwehrhelm', icon: '⛑️', quality: 'rare', price: 400, kind: 'gear', slot: 'head', lvl: 6, armor: 20, sta: 2, lore: 'Baujahr 1958. Riecht noch nach Frühschoppen.'},
+  wams: {name: 'Lederwams', icon: '🦺', quality: 'common', price: 40, kind: 'gear', slot: 'chest', lvl: 1, armor: 12, lore: 'Speckig, aber es hält was aus.'},
+  wolfsweste: {name: 'Wolfsfellweste', icon: '🧥', quality: 'uncommon', price: 180, kind: 'gear', slot: 'chest', lvl: 4, armor: 20, sta: 2, lore: 'Im Winter warm, im Sommer ein Fehler.'},
+  kettenhemd: {name: 'Kettenhemd', icon: '👕', quality: 'rare', price: 700, kind: 'gear', slot: 'chest', lvl: 8, armor: 40, str: 2, lore: 'Tausend Ringe, jeder von Hand gebogen. Angeblich.'},
+  lederhose: {name: 'Lederhose', icon: '🩳', quality: 'common', price: 35, kind: 'gear', slot: 'legs', lvl: 1, armor: 10, lore: 'Wird nie gewaschen. Das gehört so.'},
+  trachtenhose: {name: 'Trachtenhose', icon: '👖', quality: 'uncommon', price: 160, kind: 'gear', slot: 'legs', lvl: 5, armor: 16, str: 1, sta: 1, lore: 'Für die Kerwa und für Beerdigungen.'},
+  haferl: {name: 'Haferlschuhe', icon: '👞', quality: 'common', price: 25, kind: 'gear', slot: 'feet', lvl: 1, armor: 6, lore: 'Eingelaufen von drei Generationen.'},
+  stiefel: {name: 'Wanderstiefel', icon: '🥾', quality: 'uncommon', price: 120, kind: 'gear', slot: 'feet', lvl: 4, armor: 10, sta: 1, lore: 'Kennen den Steigerwald besser als du.'},
 
   // herbs and potions
-  kraut: {name: 'Johanniskraut', icon: '🌼', quality: 'common', price: 3, kind: 'herb'},
-  pilz: {name: 'Steinpilz', icon: '🍄', quality: 'common', price: 4, kind: 'herb'},
-  heiltrank: {name: 'Heiltrank', icon: '🍷', quality: 'common', price: 15, kind: 'potion', heal: 0.4},
-  manatrank: {name: 'Manatrank', icon: '🧪', quality: 'common', price: 15, kind: 'potion', mana: 0.4},
+  kraut: {name: 'Johanniskraut', icon: '🌼', quality: 'common', price: 3, kind: 'herb', lore: 'Blüht um Johanni. Die Wirtin weiß, was man draus macht.'},
+  pilz: {name: 'Steinpilz', icon: '🍄', quality: 'common', price: 4, kind: 'herb', lore: 'Fest, braun und kein Knollenblätterpilz. Wahrscheinlich.'},
+  heiltrank: {name: 'Heiltrank', icon: '🍷', quality: 'common', price: 15, kind: 'potion', heal: 0.4, lore: 'Schmeckt nach Kräutern und ein bisschen nach Obstler.'},
+  manatrank: {name: 'Manatrank', icon: '🧪', quality: 'common', price: 15, kind: 'potion', mana: 0.4, lore: 'Pilzsud. Nase zuhalten hilft.'},
 
   // more room: sewn onto the bag by the seamstress who sells it
-  beutel: {name: 'Leinenbeutel', icon: '👝', quality: 'common', price: 125, kind: 'bag', slots: 4},
+  beutel: {name: 'Leinenbeutel', icon: '👝', quality: 'common', price: 125, kind: 'bag', slots: 4, lore: 'Von Waltraud genäht. Hält länger als du.'},
 
   // things a quest gives to carry
-  gelbesack: {name: 'Rolle Gelbe Säcke', icon: '🟨', quality: 'common', price: 0, kind: 'quest'},
-  diebesgut: {name: 'Claudias Diebesgut', icon: '📦', quality: 'common', price: 0, kind: 'quest'},
-  leinen: {name: 'Ballen Leinen', icon: '🧵', quality: 'common', price: 0, kind: 'quest'},
+  gelbesack: {name: 'Rolle Gelbe Säcke', icon: '🟨', quality: 'common', price: 0, kind: 'quest', lore: 'Abholung ist am Donnerstag. Nicht am Mittwoch!'},
+  diebesgut: {name: 'Claudias Diebesgut', icon: '📦', quality: 'common', price: 0, kind: 'quest', lore: 'Bier, Schnaps, Zigaretten. Das Nötigste eben.'},
+  leinen: {name: 'Ballen Leinen', icon: '🧵', quality: 'common', price: 0, kind: 'quest', lore: 'Riecht nach Bach und ein bisschen nach Waschbär.'},
+  // filled at the brook, for the Johannifeuer: the hero carries `max` at once
+  wasser: {name: 'Eimer Wasser', icon: '🪣', quality: 'common', price: 0, kind: 'quest', max: 2, lore: 'Aus dem Bach am Sportplatz. Nicht trinken.'},
 
   // spell scrolls: read one to learn its spell (spells.js)
-  rolle_heil: {name: 'Schriftrolle: Heilende Woge', icon: '📜', quality: 'uncommon', price: 15, kind: 'scroll', spell: 'heal', lvl: 3},
-  rolle_regen: {name: 'Schriftrolle: Lebensquell', icon: '📜', quality: 'uncommon', price: 25, kind: 'scroll', spell: 'regen', lvl: 4},
-  rolle_kraft: {name: 'Schriftrolle: Bärenkraft', icon: '📜', quality: 'uncommon', price: 50, kind: 'scroll', spell: 'might', lvl: 6},
-  rolle_flamme: {name: 'Schriftrolle: Flammenschock', icon: '📜', quality: 'uncommon', price: 40, kind: 'scroll', spell: 'flame', lvl: 5},
-  rolle_stein: {name: 'Schriftrolle: Steinhaut', icon: '📜', quality: 'rare', price: 75, kind: 'scroll', spell: 'stone', lvl: 7},
-  rolle_kette: {name: 'Schriftrolle: Kettenblitz', icon: '📜', quality: 'rare', price: 200, kind: 'scroll', spell: 'chain', lvl: 10},
+  rolle_heil: {name: 'Schriftrolle: Heilende Woge', icon: '📜', quality: 'uncommon', price: 15, kind: 'scroll', spell: 'heal', lvl: 3, lore: 'Zul’moks Handschrift. Lesbar ist anders.'},
+  rolle_regen: {name: 'Schriftrolle: Lebensquell', icon: '📜', quality: 'uncommon', price: 25, kind: 'scroll', spell: 'regen', lvl: 4, lore: 'Am Rand klebt etwas. Besser nicht fragen.'},
+  rolle_kraft: {name: 'Schriftrolle: Bärenkraft', icon: '📜', quality: 'uncommon', price: 50, kind: 'scroll', spell: 'might', lvl: 6, lore: 'Riecht nach Bär. Woher auch immer.'},
+  rolle_flamme: {name: 'Schriftrolle: Flammenschock', icon: '📜', quality: 'uncommon', price: 40, kind: 'scroll', spell: 'flame', lvl: 5, lore: 'Die Ecken sind angekokelt.'},
+  rolle_stein: {name: 'Schriftrolle: Steinhaut', icon: '📜', quality: 'rare', price: 75, kind: 'scroll', spell: 'stone', lvl: 7, lore: 'Schwerer, als Pergament sein sollte.'},
+  rolle_kette: {name: 'Schriftrolle: Kettenblitz', icon: '📜', quality: 'rare', price: 200, kind: 'scroll', spell: 'chain', lvl: 10, lore: 'Knistert, wenn man sie aufrollt.'},
 };
 
 // What a trader sells, by the villager's id.
@@ -117,6 +123,8 @@ const DROPS = {
   waschbaer: {coins: [2, 7], items: [['waschbaerfell', 0.4], ['socke', 0.35], ['haferl', 0.03], ['kappe', 0.03]]},
   dieb: {coins: [4, 10], items: [['dietrich', 0.4], ['seidla', 0.2], ['kappe', 0.04]]},
   keiler: {coins: [25, 40], items: [['altehauer', 1], ['schwarte', 1], ['keule', 0.8], ['keilerzahn', 0.35], ['trachtenhose', 0.2]]},
+  bursche: {coins: [3, 8], items: [['seidla', 0.5], ['kerwaband', 0.35], ['lederhose', 0.04], ['haferl', 0.04]]},
+  wolpertinger: {coins: [20, 35], items: [['wolpertingergeweih', 1], ['rehfell', 1], ['kettenhemd', 0.25], ['feuerhelm', 0.25]]},
 };
 
 // Anything at all, now and then: a lost beer mug.

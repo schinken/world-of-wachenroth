@@ -2727,10 +2727,13 @@ const RABBIT = {
 };
 
 /**
- * Builds a wild rabbit.
+ * Builds a wild rabbit, or the Wolpertinger: a rabbit with a buck's antlers,
+ * a crow's wings and fangs.
+ * @param {number} detail
+ * @param {boolean=} monster
  * @return {!Object}
  */
-function buildRabbit(detail) {
+function buildRabbit(detail, monster = false) {
   const k = kit(512, detail);
   quadBones(k, RABBIT);
   bodyAlongZ(
@@ -2767,6 +2770,15 @@ function buildRabbit(detail) {
   }
   loft(k, [{at: [0, 0.14, -0.13], r: 0.03}, {at: [0, 0.15, -0.16], r: 0.025}], {seg: 8, tile: CT.white, bone: 'tail', dome: 0.8});
   quadLegs(k, RABBIT, CT.rabbitLeg, [0.015, 0.012, 0.016, 0.022, 0.03], 0.025);
+  for (const s of monster ? [-1, 1] : []) {
+    // antlers in front of the ears, each with a tine
+    horn(k, [s * 0.015, 0.23, 0.15], [s * 0.5, 1, 0.2], 0.13, 0.008, {tile: CT.antler, bone: 'head', bend: [0, -0.2]});
+    horn(k, [s * 0.035, 0.28, 0.16], [s * 0.3, 0.5, 1], 0.05, 0.005, {tile: CT.antler, bone: 'head'});
+    horn(k, [s * 0.015, 0.165, 0.195], [0, -1, 0.15], 0.03, 0.004, {tile: CT.white, bone: 'head'});
+    // wings, half spread
+    const wing = [[0.02, 0.03], [0.14, 0.05], [0.24, 0], [0.2, -0.06], [0.1, -0.09], [0.02, -0.05]].map(([x, z]) => [x * s, z]);
+    slab(k, wing, 0.008, {tile: CT.crowWing, bone: 'body', matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeRotationZ(s * 0.5)).setPosition(s * 0.05, 0.19, 0)});
+  }
   return finish(k);
 }
 
@@ -3116,7 +3128,8 @@ function buildCrow(detail, hen = false) {
 }
 
 /**
- * A critter: 'rabbit', 'crow', 'frog', 'deer', 'sheep', 'hen' or 'raccoon'. Rabbits
+ * A critter: 'rabbit', 'crow', 'frog', 'deer', 'sheep', 'hen', 'raccoon' or
+ * 'wolpertinger' (a hare with antlers, fangs and wings). Rabbits
  * and frogs hop, deer and sheep graze, and a crow that goes faster than
  * 2.5 m/s takes off and flies about 3 m up (lower than that it hops on the
  * ground).
@@ -3127,6 +3140,8 @@ export function makeCritter(kind) {
   switch (kind) {
     case 'rabbit':
       return Object.assign(rig('rabbit', once('rabbit', buildRabbit, crittersPaint, DETAIL.critter), 0.6, 0.4), {stride: 0.5, halfWidth: 0.07});
+    case 'wolpertinger':
+      return Object.assign(rig('rabbit', once('wolpertinger', d => buildRabbit(d, true), crittersPaint, DETAIL.human), 0.6, 0.4), {stride: 0.5, halfWidth: 0.07});
     case 'frog':
       return Object.assign(rig('frog', once('frog', buildFrog, crittersPaint, DETAIL.critter), 0.4, 0.2), {stride: 0.3, halfWidth: 0.04});
     case 'deer':

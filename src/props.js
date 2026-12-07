@@ -3726,6 +3726,19 @@ export function brazier(x, y) {
 }
 
 /**
+ * A fire by itself, to put anywhere: two flames that flicker.
+ * @param {number} w
+ * @param {number} h
+ * @return {!THREE.Mesh}
+ */
+export function fire(w, h) {
+  const f = fireBag();
+  flame(f, 0, 0, 0, w, h);
+  flame(f, w * 0.3, 0, w * 0.2, w * 0.6, h * 0.7);
+  return fireMesh(f);
+}
+
+/**
  * A tall war banner on a T-shaped pole. It joins the batched props, so the
  * group it returns is empty.
  * @param {number} x
@@ -3831,10 +3844,24 @@ function update(camera) {
     if (state === 2) {
       BATCH.setVisibleAt(l.id, false);
     } else {
-      BATCH.setVisibleAt(l.id, true);
+      BATCH.setVisibleAt(l.id, !l.hidden);
       BATCH.setGeometryIdAt(l.id, state ? l.low : l.full);
     }
     l.state = state;
+  }
+}
+
+/**
+ * Shows or hides every prop of a kind: the maypole, gone while it is stolen.
+ * @param {string} name
+ * @param {boolean} on
+ */
+export function show(name, on) {
+  for (const l of LODS) {
+    if (l.name === name) {
+      l.hidden = !on;
+      BATCH.setVisibleAt(l.id, on && l.state !== 2);
+    }
   }
 }
 

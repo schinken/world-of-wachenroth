@@ -7,6 +7,34 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
 
+### Fünf neue Quests
+- **Der Baam ist weg** (Flo, nach den Wildschweinen): Die Höchstadter
+  Burschen haben den Maibaum geklaut. Drei Quests am Stück: bei der Wirtin
+  nachfragen, sechs Burschen auf der Wiese östlich vom Getränkemarkt
+  verdreschen, den Baum aufladen und heimbringen. Bis dahin steht am
+  Dorfplatz nur der leere Sockel. Wer die Kette schafft, bei dem steht der
+  Maibaum wieder.
+- **Die Sau ist los** (Metzger Braun): Rosi rennt bei der Metzgerei herum
+  und wird nie müde. Fangen lässt sie sich nur, wo sie nicht weiterkommt:
+  an einer Wand, einem Zaun oder einem Baum.
+- **Johannifeuer** (Kommandant): Am Sportplatz brennt es an zehn Stellen,
+  acht davon löschst du. Wasser gibt es im Bach an der Straße: zwei Eimer
+  auf einmal, ein Eimer pro Brandnest.
+- **Der Wolpertinger** (Förster, nach dem Alten Keiler): Ein Hase mit
+  Geweih, Flügeln und Reißzähnen, Stufe 10 Elite, auf einer Lichtung tief
+  im Wald. Gedacht für zwei Spieler. Sein Geweih ist ein Gold wert.
+- **Zul’moks Gebräu** (Zul’mok im Hordenlager): Ein Schluck, und die Wiese
+  überm Fluss wird violett. Fünf ruhelose Geister wollen erlöst werden.
+
+### Der Stammtischstein und Infokästen
+- **Stammtischstein:** Jeder Held hat ihn auf dem letzten Feld der
+  Aktionsleiste (Taste =). Zehn Sekunden stillstehen, dann stehst du im
+  Grünen Baum bei der Wirtin. Alle 15 Minuten.
+- **Infokästen:** Zeig mit der Maus auf einen Gegenstand oder eine
+  Fähigkeit: im Rucksack, an der Ausrüstung, beim Händler, in der Beute, im
+  Zauberbuch und auf der Aktionsleiste. Der Kasten zeigt Name, Werte,
+  Stufe, Verkaufspreis und einen Satz dazu.
+
 ### Schont den Laptop
 - In den Einstellungen (Esc) lässt sich die Bildrate begrenzen: 30, 60 oder
   unbegrenzt. Voreingestellt sind 60. Mit 30 bleiben Akku und Lüfter

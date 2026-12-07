@@ -156,6 +156,99 @@ function droppable(el, where) {
   };
 }
 
+// ------------------------------------------------------------ tooltips
+
+// Whatever the mouse is over tells about itself in a box by the pointer, as
+// in the old game: an element's `tells` fills the box (`tip` is taken: the
+// page's #tip is window.tip).
+const tipBox = $('tooltip');
+let tipOf = null;
+
+/**
+ * Shows the box of what the mouse moved onto beside the pointer; a click or
+ * a drag puts it away, so it never tells of what is no longer there.
+ * @param {!Event} e
+ */
+function hover(e) {
+  const el = (e.type === 'mousemove' && !dragging && e.composedPath().find(n => n.tells)) || null;
+  if (el !== tipOf) {
+    tipOf = el;
+    tipBox.hidden = !el;
+    tipBox.innerHTML = '';
+    el?.tells(tipBox);
+  }
+  if (!el) {
+    return;
+  }
+  // above the pointer, or below it where there is no room; never off the page
+  const {width, height} = tipBox.getBoundingClientRect();
+  const top = e.clientY - height - 14;
+  tipBox.style.left = `${Math.max(4, Math.min(e.clientX + 14, innerWidth - width - 4))}px`;
+  tipBox.style.top = `${top < 4 ? Math.min(e.clientY + 22, innerHeight - height - 4) : top}px`;
+}
+for (const type of ['mousemove', 'mousedown', 'dragstart', 'keydown']) {
+  addEventListener(type, hover, true);
+}
+
+/**
+ * What an item tells: its name in the colour of its quality, where it is
+ * worn, its stats, what it needs and does, a line about it, what a trader
+ * pays for it, and what a click does here.
+ * @param {!Element} box
+ * @param {string} id
+ * @param {string=} hint
+ */
+function itemLines(box, id, hint = '') {
+  const it = ITEMS[id];
+  for (const [text, cls] of describe(id)) {
+    add(box, 'p', text, cls);
+  }
+  if (it.price && it.kind !== 'bag') {
+    money(add(box, 'p', 'Verkaufspreis:', 'sell'), it.price);
+  }
+  if (hint) {
+    add(box, 'p', hint, 'hint');
+  }
+}
+
+/**
+ * Lets an element tell of an item when the mouse is over it.
+ * @param {!Element} el
+ * @param {string} id
+ * @param {string=} hint
+ */
+function itemTip(el, id, hint = '') {
+  el.tells = box => itemLines(box, id, hint);
+}
+
+/** @return {string} Seconds as a cooldown is told: "8 s", "15 min". */
+const rest = secs => (secs >= 60 ? `${secs / 60} min` : `${secs} s`);
+
+/**
+ * What a spell or one of the hero's own moves tells: its cost and cast
+ * time, how far it reaches, how long it rests, what it does.
+ * @param {!Element} box
+ * @param {!Object} sp name, text, and what it has of mana, cast, range, cd, lore
+ * @param {string=} hint
+ */
+function spellTip(box, sp, hint = '') {
+  add(box, 'p', sp.name, 'name common');
+  if (sp.mana) {
+    add(box, 'p', `${sp.mana} Mana`);
+  }
+  const lines = [sp.cast ? `${sp.cast} s Zauberzeit` : sp.mana ? 'Sofort' : '', sp.range ? `${sp.range} m Reichweite` : '', sp.cd ? `${rest(sp.cd)} Abklingzeit` : ''];
+  for (const line of lines.filter(Boolean)) {
+    add(box, 'p', line);
+  }
+  add(box, 'p', sp.text, 'use');
+  if (sp.lore) {
+    add(box, 'p', `„${sp.lore}“`, 'lore');
+  }
+  if (hint) {
+    add(box, 'p', hint, 'hint');
+  }
+}
+
 // ---------------------------------------------------------- action bar
 
 /**
@@ -167,7 +260,7 @@ export function actions(slots) {
   [...$('bar').children].forEach((el, i) => {
     const s = slots[i];
     setText(el.querySelector('.icon'), s ? s.icon : '');
-    el.title = s ? `${s.name}\n${s.text}` : 'Leer: zieh einen Zauber aus dem Zauberbuch (P) oder etwas aus dem Rucksack (B) hierher.';
+    el.shown = s;
     setText(el.querySelector('b'), s && s.count !== undefined ? `${s.count}` : '');
     const cd = s && s.left > 0 ? `${Math.round((360 * s.left) / s.total)}deg` : '0deg';
     if (el.style.getPropertyValue('--cd') !== cd) {
@@ -182,10 +275,20 @@ export function actions(slots) {
   });
 }
 
-// every slot can be picked up, dropped on and clicked
+// every slot can be picked up, dropped on and clicked, and tells what is in it
 [...$('bar').children].forEach((el, i) => {
   draggable(el, {from: 'bar', slot: i});
   droppable(el, {to: 'bar', slot: i});
+  el.tells = box => {
+    const s = el.shown;
+    if (!s) {
+      add(box, 'p', 'Leer: zieh einen Zauber aus dem Zauberbuch (P) oder etwas aus dem Rucksack (B) hierher.', 'hint');
+    } else if (s.item) {
+      itemLines(box, s.item);
+    } else {
+      spellTip(box, s);
+    }
+  };
 });
 
 /**
@@ -705,7 +808,7 @@ function money(to, copper) {
 function slot(to, s) {
   const el = add(to, 'div', s ? ITEMS[s[0]].icon : '', s ? `slot ${ITEMS[s[0]].quality}` : 'slot');
   if (s) {
-    el.title = `${ITEMS[s[0]].name}${s[1] > 1 ? ` (${s[1]})` : ''}`;
+    itemTip(el, s[0]);
     if (s[1] > 1) {
       add(el, 'small', `${s[1]}`);
     }
@@ -733,7 +836,7 @@ export function bag(bag, copper, redraw = false, use = null) {
     const box = slot(grid, s);
     droppable(box, {to: 'bag', slot: i});
     if (s) {
-      box.title = `${describe(s[0])}${s[1] > 1 ? ` (${s[1]})` : ''}\nKlick: benutzen · ziehen: auf die Leiste, an den Körper, anders sortieren · aus dem Rucksack heraus: wegwerfen`;
+      itemTip(box, s[0], 'Klick: benutzen · ziehen: auf die Leiste, an den Körper, anders sortieren · aus dem Rucksack heraus: wegwerfen');
       draggable(box, {from: 'bag', slot: i, id: s[0]});
       if (use) {
         box.onclick = () => use(i);
@@ -744,40 +847,38 @@ export function bag(bag, copper, redraw = false, use = null) {
 }
 
 /**
- * An item as its tooltip tells it: name, where worn, stats, level, use.
+ * An item as its tooltip tells it: name, where worn, stats, level, use and
+ * a line about it, each with the class that colours it.
  * @param {string} id
- * @return {string}
+ * @return {!Array<!Array<string>>} [text, class]
  */
 function describe(id) {
   const it = ITEMS[id];
-  const lines = [it.name];
+  const lines = [[it.name, `name ${it.quality}`]];
+  if (it.kind === 'quest') {
+    lines.push(['Questgegenstand', '']);
+  }
   if (it.slot) {
-    lines.push(SLOTS.find(([k]) => k === it.slot)[1] + (it.power ? ` · ${Math.round(it.power * 100)} % Wucht` : ''));
+    lines.push([SLOTS.find(([k]) => k === it.slot)[1] + (it.power ? ` · ${Math.round(it.power * 100)} % Wucht` : ''), '']);
     for (const [k, name] of STATS) {
       if (it[k]) {
-        lines.push(`+${it[k]} ${name}`);
+        lines.push([k === 'armor' ? `${it[k]} ${name}` : `+${it[k]} ${name}`, '']);
       }
     }
   }
   if (it.lvl) {
-    lines.push(`Benötigt Stufe ${it.lvl}`);
+    lines.push([`Benötigt Stufe ${it.lvl}`, '']);
   }
-  if (it.heal) {
-    lines.push(`Benutzen: heilt ${it.heal * 100} %`);
-  }
-  if (it.mana) {
-    lines.push(`Benutzen: ${it.mana * 100} % Mana`);
-  }
-  if (it.kind === 'scroll') {
-    lines.push('Benutzen: lehrt einen Zauber');
-  }
-  if (it.kind === 'herb') {
-    lines.push('Zum Brauen im Grünen Baum');
-  }
-  if (it.kind === 'bag') {
-    lines.push(`${it.slots} Plätze mehr im Rucksack`);
-  }
-  return lines.join('\n');
+  const use = [
+    it.heal && `Benutzen: Stellt ${it.heal * 100} % deiner Gesundheit wieder her.`,
+    it.mana && `Benutzen: Stellt ${it.mana * 100} % deines Manas wieder her.`,
+    it.kind === 'scroll' && 'Benutzen: Lehrt dich diesen Zauber.',
+    it.kind === 'herb' && 'Die Wirtin im Grünen Baum braut daraus Tränke.',
+    it.kind === 'bag' && `Waltraud näht ihn an: ${it.slots} Plätze mehr im Rucksack.`,
+  ];
+  lines.push(...use.filter(Boolean).map(text => [text, 'use']));
+  lines.push([`„${it.lore}“`, 'lore']);
+  return lines;
 }
 
 /**
@@ -802,7 +903,7 @@ export function character(c, off, redraw = false) {
     add(row, 'small', label);
     droppable(row, {to: 'gear', where: k});
     if (id) {
-      row.title = `${describe(id)}\nKlick oder in den Rucksack ziehen: ablegen`;
+      itemTip(row, id, 'Klick oder in den Rucksack ziehen: ablegen');
       row.onclick = () => off(k);
       draggable(row, {from: 'gear', where: k, id});
     }
@@ -835,7 +936,7 @@ export function spellbook(list, cast) {
     add(txt, 'small', `${cost} ${sp.text}${sp.known ? '' : ` Lernen: ${sp.from.name}, ab Stufe ${sp.from.lvl}.`}`);
     if (sp.known) {
       row.onclick = () => cast(sp.kind, sp.id);
-      row.title = 'Klick: zaubern · auf die Aktionsleiste ziehen';
+      row.tells = box => spellTip(box, sp, 'Klick: benutzen · auf die Aktionsleiste ziehen');
       draggable(row, {from: 'book', kind: sp.kind, id: sp.id});
     }
   }
@@ -870,6 +971,7 @@ export function loot(l, take, takeAll) {
     const row = add(el, 'button', '', `loot ${ITEMS[id].quality}`);
     add(row, 'span', ITEMS[id].icon, 'icon');
     add(row, 'span', ITEMS[id].name);
+    itemTip(row, id, 'Klick: nehmen');
     row.onclick = () => take(i);
   });
   const all = add(el, 'button', 'Alles nehmen', 'all');
@@ -905,7 +1007,7 @@ export function vendor(v, sellSlot, sellJunk, buy) {
       add(row, 'span', it.icon, 'icon');
       add(row, 'span', it.name);
       money(row, buyPrice(id));
-      row.title = `${describe(id)}\nKlick: kaufen`;
+      itemTip(row, id, 'Klick: kaufen');
       row.onclick = () => buy(id);
     }
     add(el, 'h3', 'Verkaufen');
@@ -920,7 +1022,7 @@ export function vendor(v, sellSlot, sellJunk, buy) {
     add(row, 'span', ITEMS[s[0]].icon, 'icon');
     add(row, 'span', `${ITEMS[s[0]].name}${s[1] > 1 ? ` ×${s[1]}` : ''}`);
     money(row, ITEMS[s[0]].price * s[1]);
-    row.title = `${describe(s[0])}\nKlick: verkaufen`;
+    itemTip(row, s[0], 'Klick: verkaufen');
     row.onclick = () => sellSlot(i);
   }
   if (goods.some(([s]) => ITEMS[s[0]].quality === 'poor')) {
@@ -956,6 +1058,7 @@ export function brew(b, make) {
     add(txt, 'b', ITEMS[r.make].name);
     add(txt, 'small', ` aus ${r.have.map(([id, n, has]) => `${n}× ${ITEMS[id].name} (${has})`).join(', ')}`);
     money(row, r.fee);
+    itemTip(row, r.make, 'Klick: brauen');
     row.onclick = () => make(i);
   });
   add(el, 'p', 'Kräuter und Pilze wachsen auf den Wiesen und im Wald rund ums Dorf.');

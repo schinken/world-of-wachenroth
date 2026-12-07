@@ -56,6 +56,14 @@ for (const [id, what, n] of [
   ['diebe', 'diebesgut', 2],
   ['leinen', 'leinen', 6],
   ['waid', 'waid', 8],
+  // the maypole: asking the innkeeper counts nothing
+  ['baam', '', 0],
+  ['burschen', 'bursche', 6],
+  ['maibaum', 'maibaum', 1],
+  ['sau', 'sau', 1],
+  ['johannifeuer', 'brand', 8],
+  ['wolpertinger', 'wolpertinger', 1],
+  ['gebraeu', 'geist', 5],
 ]) {
   accept(log, id);
   for (let i = 0; i < n; i++) {
@@ -216,3 +224,15 @@ assert.deepEqual(heard, [['music', 0.175], ['ambient', 0.25], ['sfx', 0.3]]);
 volume.set('sfx', 1);
 assert.deepEqual(heard.at(-1), ['sfx', 0.5]);
 console.log('volume ok');
+
+// the stone that brings the hero home: at the end of every bar, new or saved
+const SP = await import('../src/spells.js');
+assert.deepEqual(SP.defaultBar(['bolt']).at(-1), ['skill', 'heim']);
+const savedBar = Array(SP.BAR_SIZE).fill(null);
+savedBar[0] = ['skill', 'attack'];
+savedBar[11] = ['item', 'heiltrank'];
+assert.deepEqual(SP.barFrom(savedBar, ['bolt'], () => true)[10], ['skill', 'heim'], 'a saved bar gets it in its last free slot');
+const stoned = SP.barFrom([['skill', 'heim']], ['bolt'], () => true);
+assert.equal(stoned.filter(s => s && s[1] === 'heim').length, 1, 'and only once');
+assert.ok(!SP.barFrom(Array(SP.BAR_SIZE).fill(['skill', 'attack']), ['bolt'], () => true).some(s => s[1] === 'heim'), 'a full bar is left alone');
+console.log('stone ok');

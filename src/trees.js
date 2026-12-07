@@ -162,11 +162,12 @@ function wetAt(x, y) {
 
 // ------------------------------------------------------------ placing plants
 
+// Clearings: stumps, fallen trunks and grass, but no trees, bushes or ferns.
 // Where the beech was felled for La Vite's oven (ITEM_DENS in main.js: the
-// logs lie within 20 m of it): stumps, fallen trunks and grass, but no trees,
-// bushes or ferns to hide the logs.
-const FELLED = [783, 760, 23];
-const felled = (x, y) => Math.hypot(x - FELLED[0], y - FELLED[1]) < FELLED[2];
+// logs lie within 20 m of it), so nothing hides the logs; and where the
+// Wolpertinger lives (DENS in main.js), so it can be seen and fought.
+const FELLED = [[783, 760, 23], [2240, 400, 32]];
+const felled = (x, y) => FELLED.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r);
 
 /**
  * Plants one plant. Each plant in a bed is x, y, ground, width, height,

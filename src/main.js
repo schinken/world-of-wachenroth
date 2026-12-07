@@ -22,7 +22,7 @@ import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
 import * as net from './net.js';
-import {banner, brazier, build as buildProps, standAt as groundAt} from './props.js';
+import {SPOTS, banner, brazier, build as buildProps, fire, show as showProp, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
@@ -353,6 +353,13 @@ const DENS = [
   {kind: 'fuerst', x: 1207, y: 62, r: 3, n: 1, levels: [15, 15]},
   // the wolves that guard the sword in the stone, while somebody is after it
   {kind: 'wolf', x: 1600, y: 150, r: 9, n: 2, quest: 'schwert'},
+  // the lads from Höchstadt who stole the maypole, stranded by the road east
+  {kind: 'bursche', x: 2170, y: 1200, r: 14, n: 6, levels: [4, 5], quest: 'burschen'},
+  // restless ghosts on the meadow across the river from the Horde camp, for
+  // whoever drank Zul'mok's brew
+  {kind: 'geist', x: 1095, y: 1170, r: 16, n: 5, levels: [4, 5], quest: 'gebraeu'},
+  // the Wolpertinger in its clearing (trees.js) deep in the eastern wood: for two
+  {kind: 'wolpertinger', x: 2240, y: 400, r: 3, n: 1, levels: [10, 10]},
 ];
 
 /**
@@ -378,6 +385,12 @@ function beastName(kind) {
       return 'Nachtdieb';
     case 'waschbaer':
       return 'Diebischer Waschbär';
+    case 'bursche':
+      return 'Höchstadter Bursche';
+    case 'geist':
+      return 'Ruheloser Geist';
+    case 'wolpertinger':
+      return 'Der Wolpertinger';
     default:
       return 'Wildschwein';
   }
@@ -390,23 +403,24 @@ function beastName(kind) {
  * @return {!Object}
  */
 function beastStats(kind, level) {
-  const elite = kind === 'keiler' || kind === 'alpha' || kind === 'fuerst';
+  const wolpertinger = kind === 'wolpertinger';
+  const elite = kind === 'keiler' || kind === 'alpha' || kind === 'fuerst' || wolpertinger;
   const maggot = kind === 'maggot';
   const wolfish = kind === 'wolf' || kind === 'alpha' || kind === 'fuerst';
   // a maggot is soft and slow; ten share a small garden, so they see only
   // what stands right in front of them and stay close to home
   const soft = maggot ? 0.6 : 1;
   // health and bite against a boar's (server/src/world.rs stats() alike)
-  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [14, 2.2] : kind === 'dieb' ? [1.3, 1.1] : [soft, soft];
+  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [14, 2.2] : wolpertinger ? [6, 1.6] : kind === 'dieb' ? [1.3, 1.1] : [soft, soft];
   return {
     name: beastName(kind),
     maxHp: Math.round((40 + 22 * level) * hp),
     hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * bite)),
-    aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' ? 16 : wolfish ? 13 : maggot ? 3 : kind === 'dieb' ? 10 : 9,
-    run: wolfish ? (elite ? 7.6 : 7.2) : maggot ? 3.5 : 6.4,
-    roam: maggot ? 3 : kind === 'fuerst' ? 4 : kind === 'dieb' ? 6 : 14,
+    aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' || wolpertinger ? 16 : wolfish ? 13 : maggot ? 3 : kind === 'dieb' ? 10 : 9,
+    run: wolpertinger ? 7.6 : wolfish ? (elite ? 7.6 : 7.2) : maggot ? 3.5 : 6.4,
+    roam: maggot ? 3 : kind === 'fuerst' || wolpertinger ? 4 : kind === 'dieb' ? 6 : 14,
     // maggots take their time: the garden is not to be emptied in a moment
-    respawn: kind === 'fuerst' ? 300 : kind === 'dieb' ? 120 : kind === 'alpha' ? 90 : elite || maggot ? 60 : 25,
+    respawn: kind === 'fuerst' || wolpertinger ? 300 : kind === 'dieb' ? 120 : kind === 'alpha' ? 90 : elite || maggot ? 60 : 25,
     size: kind === 'fuerst' ? 2.2 : elite ? 1.6 : 0.8,
     elite,
     boss: kind === 'fuerst',
@@ -479,7 +493,36 @@ function makeRaccoon() {
 
 // The thieves: black clothes and caps.
 const THIEF = {shirt: '#2a2a30', vest: '#16161a', pants: '#1a1a22', hat: '#141414', beard: '#3a2a1a', hair: '#2a1a10'};
+// The lads from Höchstadt, dressed for their Kerwa; and the ghosts, pale.
+const LAD = {shirt: '#f2f2ee', vest: '#2a5a8a', pants: '#5a4020', hat: '#2a3a2a', hair: '#8a6a3a'};
+const GHOST = {shirt: '#d8e8f0', vest: '#a8c0d0', pants: '#b0c4d0', hat: '#c0d0dc', beard: '#e8f0f4', hair: '#e8f0f4', skin: '#d0e4f0'};
 
+/**
+ * A ghost: a villager of old, pale and half there.
+ * @return {!Object}
+ */
+function makeGhost() {
+  const model = makeVillager(GHOST);
+  // the villagers of a look share their paint: the ghosts get their own
+  makeGhost.paint ||= Object.assign(model.mesh.material.clone(), {transparent: true, opacity: 0.55, emissiveIntensity: 0.7});
+  model.mesh.material = makeGhost.paint;
+  model.mesh.castShadow = false;
+  return model;
+}
+
+/**
+ * The Wolpertinger: a hare as big as a calf, with antlers, wings and fangs.
+ * @return {!Object}
+ */
+function makeWolpertinger() {
+  const model = makeCritter('wolpertinger');
+  model.root.scale.setScalar(6);
+  // its plate goes 1.8 times as high, as for every elite
+  model.height = 1.5;
+  return model;
+}
+
+const SPIRITS = DENS.find(d => d.kind === 'geist');
 // The quests that have beasts of their own (a den's `quest`).
 const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
 
@@ -507,7 +550,7 @@ function makePackWolf(kind) {
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'dieb' ? makeVillager(THIEF) : kind === 'waschbaer' ? makeRaccoon() : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
+  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'dieb' ? makeVillager(THIEF) : kind === 'bursche' ? makeVillager(LAD) : kind === 'geist' ? makeGhost() : kind === 'wolpertinger' ? makeWolpertinger() : kind === 'waschbaer' ? makeRaccoon() : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
@@ -558,6 +601,17 @@ const ITEM_DENS = [
   {what: 'henne', x: 1422, y: 598, r: 30, n: 8},
   // the Kerwa's barrels, buried round the fairground
   {what: 'fass', x: 1297, y: 958, r: 90, n: 3},
+  // the stolen maypole, where the lads from Höchstadt got stuck with it
+  {what: 'maibaum', x: 2170, y: 1200, r: 0, n: 1},
+  // the butcher's sow, run off behind his shop
+  {what: 'sau', x: 1326, y: 772, r: 0, n: 1},
+  // the Johannifeuer out of hand on the sports ground, and where to fill
+  // buckets on the bank of the brook beside it
+  {what: 'brand', x: 540, y: 500, r: 16, n: 10},
+  {what: 'wasser', x: 507, y: 526.7, r: 0, n: 1},
+  {what: 'wasser', x: 524.3, y: 531.3, r: 0, n: 1},
+  {what: 'wasser', x: 540, y: 539, r: 0, n: 1},
+  {what: 'wasser', x: 555.4, y: 547.3, r: 0, n: 1},
 ];
 
 /**
@@ -655,6 +709,75 @@ function hen() {
   m.root.scale.multiplyScalar(1.3);
   m.root.userData.rig = m;
   return m.root;
+}
+
+/**
+ * The butcher's sow: a boar in pink.
+ * @return {!THREE.Object3D}
+ */
+function sow() {
+  const m = makeBoar(false);
+  // the boars share their paint: brown times this is pink
+  sow.paint ||= Object.assign(m.mesh.material.clone(), {color: new THREE.Color(2, 1.9, 3.4)});
+  m.mesh.material = sow.paint;
+  m.root.userData.rig = m;
+  return m.root;
+}
+
+/**
+ * The maypole as the thieves left it: lying in the grass on two blocks,
+ * its wreath and its crown of birch still on.
+ * @return {!THREE.Group}
+ */
+function fallenPole() {
+  const g = new THREE.Group();
+  const part = (geo, color, x, y) => {
+    const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({color, flatShading: true}));
+    m.position.set(x, y, 0);
+    m.castShadow = true;
+    g.add(m);
+    return m;
+  };
+  part(new THREE.CylinderGeometry(0.1, 0.24, 18, 8), '#e0cfa8', 0, 0.75).rotation.z = -Math.PI / 2;
+  for (const x of [-6, 5]) {
+    part(new THREE.BoxGeometry(0.5, 0.55, 1.6), '#6a4a2a', x, 0.27);
+  }
+  part(new THREE.TorusGeometry(1, 0.14, 5, 10), '#3a7a2a', 4.5, 0.9).rotation.y = Math.PI / 2;
+  part(new THREE.IcosahedronGeometry(1, 0), '#6aa84a', 9.6, 0.9).scale.set(1.6, 0.9, 0.9);
+  return g;
+}
+
+/**
+ * A patch of grass on fire.
+ * @return {!THREE.Group}
+ */
+function blaze() {
+  const g = new THREE.Group();
+  const ash = new THREE.Mesh(new THREE.CircleGeometry(1.1, 8), new THREE.MeshLambertMaterial({color: '#1a1410'}));
+  ash.rotation.x = -Math.PI / 2;
+  ash.position.y = 0.04;
+  g.add(ash, fire(1.8, 2.4));
+  return g;
+}
+
+/**
+ * A wooden bucket, to fill at the brook.
+ * @return {!THREE.Group}
+ */
+function bucket() {
+  const g = new THREE.Group();
+  // twice life size, to be found among the reeds
+  g.scale.setScalar(2);
+  const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 8), new THREE.MeshLambertMaterial({color: '#8a5a32', flatShading: true}));
+  tub.position.y = 0.25;
+  tub.castShadow = true;
+  const water = new THREE.Mesh(new THREE.CircleGeometry(0.26, 8), new THREE.MeshLambertMaterial({color: '#4a8ad0', emissive: '#10304a'}));
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.46;
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.02, 4, 8, Math.PI), new THREE.MeshLambertMaterial({color: '#3a3a40'}));
+  handle.position.y = 0.5;
+  g.add(tub, water, handle);
+  return g;
 }
 
 /**
@@ -761,6 +884,14 @@ function itemModel(what) {
       return leaves();
     case 'pilz':
       return mushroom();
+    case 'maibaum':
+      return fallenPole();
+    case 'sau':
+      return sow();
+    case 'brand':
+      return blaze();
+    case 'wasser':
+      return bucket();
     default:
       return sheaf();
   }
@@ -796,6 +927,14 @@ function itemName(what) {
       return 'Gartenzwerg';
     case 'laub':
       return 'Laubhaufen';
+    case 'maibaum':
+      return 'Wachenrother Maibaum';
+    case 'sau':
+      return 'Rosi, die Sau';
+    case 'brand':
+      return 'Brandnest';
+    case 'wasser':
+      return 'Bach: Eimer füllen';
     default:
       return 'Weizengarbe';
   }
@@ -916,23 +1055,30 @@ function moveCritters(dt) {
   }
 }
 
-// How near the hero may come before a hen darts off, how far it strays from
-// its spot (the server allows for it: HEN_RANGE), and how long it then has
-// to catch its breath.
-const HEN_SHY = 5;
-const HEN_LEASH = 12;
-const HEN_PUFF = 3;
+// Who runs from the hero: how near he may come before it darts off (`shy`),
+// how far it strays from its spot (`leash`; the server allows for it:
+// HEN_RANGE, SOW_RANGE), how long it then has to catch its breath (`puff`),
+// how fast it runs, how fast its legs go at most (a hen faster than 2.5
+// would fly), and how far it turns to get away along a wall (`slip`: more
+// than 1.2 and a hero who only runs after the sow hardly ever gets her).
+const RUNNERS = {
+  henne: {shy: 5, leash: 12, puff: 3, speed: 9, gait: 2},
+  // the sow never tires: she stands only where she cannot get on
+  sau: {shy: 6, leash: 35, puff: 0, speed: 10.5, gait: 10.5, slip: 1.2},
+};
 
 /**
  * Michi's hens peck about, dart off when the hero comes close and then have
- * to catch their breath: that is the moment to grab one.
- * ponytail: each game moves its own hens, so two players see them in
+ * to catch their breath: that is the moment to grab one. The butcher's sow
+ * runs on and on, and is caught only up against a wall, a fence or a tree.
+ * ponytail: each game moves its own runners, so two players see them in
  * different spots; the server would have to move them to change that.
  * @param {number} dt
  */
-function moveHens(dt) {
+function moveRunners(dt) {
   for (const h of items) {
-    if (h.what !== 'henne') {
+    const r = RUNNERS[h.what];
+    if (!r) {
       continue;
     }
     if (h.away || !wanted(h.what)) {
@@ -944,20 +1090,20 @@ function moveHens(dt) {
     const d = distTo(h);
     h.speed = 0;
     if (h.flee > 0) {
-      walk(h, h.tx, h.ty, 9, dt);
+      walk(h, h.tx, h.ty, r.speed, dt);
       if ((h.flee -= dt) <= 0) {
-        h.puff = HEN_PUFF;
+        h.puff = r.puff;
       }
     } else if (h.puff > 0) {
       h.puff -= dt;
-    } else if (d < HEN_SHY && !me.dead) {
+    } else if (d < r.shy && !me.dead) {
       // away from the hero; where its leash ends, across its patch instead
       const turn = Math.random() - 0.5;
       let a = Math.atan2(x - me.x, y - me.y) + turn;
       [h.tx, h.ty] = [x + Math.sin(a) * 10, y + Math.cos(a) * 10];
-      if (Math.hypot(h.tx - h.hx, h.ty - h.hy) > HEN_LEASH) {
+      if (Math.hypot(h.tx - h.hx, h.ty - h.hy) > r.leash) {
         a = Math.atan2(h.hx - me.x, h.hy - me.y) + turn;
-        [h.tx, h.ty] = [h.hx + Math.sin(a) * HEN_LEASH, h.hy + Math.cos(a) * HEN_LEASH];
+        [h.tx, h.ty] = [h.hx + Math.sin(a) * r.leash, h.hy + Math.cos(a) * r.leash];
       }
       h.flee = 1.2;
     } else if ((h.wait -= dt) <= 0) {
@@ -970,17 +1116,23 @@ function moveHens(dt) {
       }
     }
     if (world.blocked(h.x, h.y, 0.5)) {
-      // against a wall: cornered
+      // against a wall: cornered, unless it can slip away along it
       Object.assign(h, {x, y, tx: x, ty: y});
+      const side = Math.random() < 0.5 ? r.slip : -r.slip;
+      for (const a of r.slip ? [h.face + side, h.face - side] : []) {
+        if (!world.blocked(x + Math.sin(a) * 1.5, y + Math.cos(a) * 1.5, 0.5) && Math.hypot(x + Math.sin(a) * 8 - h.hx, y + Math.cos(a) * 8 - h.hy) < r.leash) {
+          [h.tx, h.ty] = [x + Math.sin(a) * 8, y + Math.cos(a) * 8];
+          break;
+        }
+      }
     }
-    if (me.cast?.item === h && d > HEN_SHY) {
+    if (me.cast?.item === h && d > r.shy) {
       me.cast = null;
       hud.warn('Entwischt!', true);
     }
     h.model.position.set(h.x, groundAt(h.x, h.y), h.y);
     h.model.rotation.y = h.face;
-    // slow enough to stay on the ground
-    animate(h.model.userData.rig, dt, Math.min(h.speed, 2));
+    animate(h.model.userData.rig, dt, Math.min(h.speed, r.gait));
   }
 }
 
@@ -994,7 +1146,7 @@ function moveHens(dt) {
 function makeItem(what, x, y) {
   const model = itemModel(what);
   const item = {what, x, y, model, away: 0, name: itemName(what)};
-  if (what === 'henne') {
+  if (RUNNERS[what]) {
     Object.assign(item, {hx: x, hy: y, tx: x, ty: y, face: Math.random() * TAU, speed: 0, wait: 0, flee: 0, puff: 0});
   }
   model.position.set(x, groundAt(x, y), y);
@@ -1027,8 +1179,15 @@ for (const den of ITEM_DENS) {
 const ownItems = [...items];
 // How near a herb shows on the minimap.
 const HERB_SEEN = 90;
+// what a quest under way wants found, and what its finds take (goal.with)
 const wanted = what =>
-  L.ITEMS[what]?.kind === 'herb' || Object.keys(log.active).some(id => Q.quest(id).goal.what === what && !Q.isReady(log, Q.quest(id)));
+  L.ITEMS[what]?.kind === 'herb' ||
+  Object.keys(log.active).some(id => {
+    const q = Q.quest(id);
+    return (q.goal.what === what || q.goal.with === what) && !Q.isReady(log, q);
+  });
+/** @return {string|undefined} What a find takes to deal with: water for a fire. */
+const takes = what => Object.keys(log.active).map(id => Q.quest(id).goal).find(g => g.what === what)?.with;
 
 // ----------------------------------------------------------------- camera
 
@@ -1260,9 +1419,46 @@ function useSkill(id) {
     case 'heavy':
       heavyBlow();
       break;
+    case 'heim':
+      homeStone();
+      break;
     default:
       bandage();
   }
+}
+
+/**
+ * The stone every hero has: after standing still for its cast, home at the
+ * inn. A step or a bite breaks it off, like gathering.
+ * ponytail: the cooldown is forgotten when the page loads anew; keep when
+ * it is over in the save if that gets used to cheat.
+ */
+function homeStone() {
+  if (me.dead || me.cast?.home) {
+    return;
+  }
+  if (me.cds.heim > 0) {
+    hud.warn(`Noch nicht bereit: ${Math.ceil(me.cds.heim / 60)} min`, true);
+    return;
+  }
+  dismount();
+  me.auto = false;
+  const stone = SP.SKILLS.find(k => k.id === 'heim');
+  me.cast = {home: stone, t: 0, total: stone.cast, label: stone.name};
+}
+
+/**
+ * The stone's cast is through: the hero stands at the inn.
+ * @param {!Object} stone The skill.
+ */
+function goHome(stone) {
+  const inn = npcs.find(n => n.id === 'wirtin');
+  // within the server's HOME_R of the inn, or it takes the jump for a cheat
+  [me.x, me.y] = world.freeSpot(inn.x + 3, inn.y + 3, 0.7);
+  me.cds.heim = stone.cd;
+  select(null);
+  sfx.play('quest-take');
+  hud.log('Du bist daheim im Grünen Baum.', 'system');
 }
 
 /**
@@ -1556,7 +1752,8 @@ const TURN = Math.PI;
 const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
 // The pack in the north sounds like the wolves they are.
-const voiceOf = kind => (kind === 'alpha' || kind === 'fuerst' ? 'wolf' : kind === 'dieb' || kind === 'waschbaer' ? 'buck' : kind);
+const voiceOf = kind =>
+  ['alpha', 'fuerst', 'wolpertinger'].includes(kind) ? 'wolf' : ['dieb', 'waschbaer', 'bursche', 'geist'].includes(kind) ? 'buck' : kind;
 
 /**
  * Starts the fight with the target: the hero runs up to it by himself and
@@ -2462,6 +2659,10 @@ function handIn(npc, q) {
     L.take(bag, q.goal.what, Math.min(q.goal.n, L.count(bag, q.goal.what)));
     hud.bag(bag, copper, true, useSlot);
   }
+  if (q.goal.with) {
+    L.take(bag, q.goal.with, L.count(bag, q.goal.with));
+    hud.bag(bag, copper, true, useSlot);
+  }
   gainXp(q.xp);
   if (q.sword) {
     give('schwert');
@@ -2483,10 +2684,23 @@ function handIn(npc, q) {
   }
 }
 
-/** Redraws the quest tracker. */
+// The maypole on the square is gone, stolen, until the hero has brought it
+// home: till then only its foot is left.
+const [poleX, poleY] = SPOTS.maypole[0];
+const poleFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.6, 0.7, 8), new THREE.MeshLambertMaterial({color: '#b8a888', flatShading: true}));
+poleFoot.position.set(poleX, groundAt(poleX, poleY) + 0.35, poleY);
+poleFoot.name = 'poleFoot';
+poleFoot.castShadow = true;
+poleFoot.visible = false;
+scene.add(poleFoot);
+
+/** Redraws the quest tracker, and the square with or without its maypole. */
 function refresh() {
   hud.tracker(underWay());
   questLog(true);
+  const home = log.done.includes('maibaum');
+  showProp('maypole', home);
+  poleFoot.visible = !home;
 }
 
 /**
@@ -2533,6 +2747,15 @@ function gather(item) {
     hud.warn('Zu weit entfernt', true);
     return;
   }
+  const tool = takes(item.what);
+  if (tool && !L.count(bag, tool)) {
+    hud.warn(`Dazu brauchst du: ${L.ITEMS[tool].name}`, true);
+    return;
+  }
+  if (L.count(bag, item.what) >= L.ITEMS[item.what]?.max) {
+    hud.warn('Mehr kannst du nicht tragen', true);
+    return;
+  }
   dismount();
   me.cast = {item, t: 0, total: castTime(item.what), label: castLabel(item.what)};
 }
@@ -2548,6 +2771,7 @@ function castTime(what) {
       return 2.5;
     case 'sword':
     case 'fass':
+    case 'maibaum':
       return 3;
     default:
       return 1.5;
@@ -2575,9 +2799,16 @@ function castLabel(what) {
     case 'sword':
       return 'Herausziehen';
     case 'henne':
+    case 'sau':
       return 'Einfangen';
     case 'fass':
       return 'Ausgraben';
+    case 'maibaum':
+      return 'Aufladen';
+    case 'brand':
+      return 'Löschen';
+    case 'wasser':
+      return 'Eimer füllen';
     default:
       return 'Sammeln';
   }
@@ -2941,9 +3172,11 @@ function fightHero(dt) {
   if (me.cast) {
     me.cast.t += dt;
     if (me.cast.t >= me.cast.total) {
-      const {item: it, spell: sp, at} = me.cast;
+      const {item: it, spell: sp, at, home} = me.cast;
       me.cast = null;
-      if (sp) {
+      if (home) {
+        goHome(home);
+      } else if (sp) {
         release(sp, at);
       } else if (wanted(it.what) && !it.away && it.id) {
         // the server's: credit when it says yes
@@ -2967,10 +3200,20 @@ function fightHero(dt) {
  */
 function collect(it) {
   sfx.play('gathered');
-  if (L.ITEMS[it.what]?.kind === 'herb') {
+  const thing = L.ITEMS[it.what];
+  if (thing?.kind === 'herb') {
     give(it.what);
     net.send({t: 'loot', copper: 0, items: [it.what]});
     tip('herb');
+  }
+  // buckets: as many as he can carry
+  for (let n = thing?.max - L.count(bag, it.what); n > 0; n--) {
+    give(it.what);
+  }
+  const tool = takes(it.what);
+  if (tool) {
+    L.take(bag, tool);
+    hud.bag(bag, copper, true, useSlot);
   }
   for (const q of Q.credit(log, it.what)) {
     progressed(q);
@@ -3129,6 +3372,8 @@ function slotState([kind, id], t, hasTarget, away) {
         return {...sk, left: 0, total: 1, ok: hasTarget, active: me.auto, far};
       case 'heavy':
         return {...sk, left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far};
+      case 'heim':
+        return {...sk, left: me.cds.heim || 0, total: sk.cd, ok: !me.dead, active: !!me.cast?.home};
       default:
         return {...sk, left: me.bandageCd, total: 40, ok: me.hp < me.maxHp};
     }
@@ -3147,7 +3392,7 @@ function slotState([kind, id], t, hasTarget, away) {
   }
   const it = L.ITEMS[id];
   const n = L.count(bag, id);
-  return {icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: 60, ok: n > 0, count: n};
+  return {item: id, icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: 60, ok: n > 0, count: n};
 }
 
 /**
@@ -3166,7 +3411,7 @@ function drawHud(now) {
       maxHp: t.poi || t.player ? 100 : t.maxHp,
       hostile: !t.poi && !t.player,
       elite: t.elite,
-      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'dieb' ? '🦹' : t.kind === 'waschbaer' ? '🦝' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
+      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'dieb' ? '🦹' : t.kind === 'bursche' ? '🍺' : t.kind === 'geist' ? '👻' : t.kind === 'wolpertinger' ? '🐇' : t.kind === 'waschbaer' ? '🦝' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
@@ -3195,7 +3440,8 @@ function drawHud(now) {
     const show = !it.away && wanted(it.what);
     it.model.visible = show;
     hud.place(it.plate, show && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
-    it.model.rotation.y += 0.01;
+    // a little turn catches the eye; not for 18 m of maypole
+    it.model.rotation.y += it.what === 'maibaum' ? 0 : 0.01;
     it.model.position.y = groundAt(it.x, it.y) + (it.what === 'carp' ? 0.1 + Math.sin(now / 300) * 0.1 : 0);
   }
   hud.minimap(
@@ -3290,7 +3536,9 @@ function frame(now) {
     }
     net.update(dt, me, camera);
     moveCritters(dt);
-    moveHens(dt);
+    moveRunners(dt);
+    // Zul'mok's brew shows the ghosts: where they are, the world turns violet
+    document.body.classList.toggle('spirit', 'gebraeu' in log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
     guildChat(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
@@ -3912,4 +4160,4 @@ window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, ge
   return spells;
 }, get bar() {
   return bar;
-}, start, Q, gainXp, net, DENS, ITEM_DENS, inDen};
+}, start, Q, gainXp, net, DENS, ITEM_DENS, inDen, moveRunners};
