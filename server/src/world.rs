@@ -12,6 +12,8 @@ pub const QUEUE: usize = 256;
 
 const LEASH: f64 = 55.0;
 const HIT_RANGE: f64 = 8.0;
+/// Michi's hens run from the hero, in each game by itself: up to 12 m from their spot.
+const HEN_RANGE: f64 = 20.0;
 /// A spell reaches this far (30 m in the game, and some for the lag).
 const SPELL_RANGE: f64 = 36.0;
 /// The soonest a quest's beast comes back, however many players have the quest.
@@ -908,7 +910,8 @@ impl World {
             debug!("drop gather id={id} item={item} reason=\"no such item\"");
             return;
         };
-        if it.back_at.is_some() || !p.placed || dist(it.x, it.y, p.x, p.y) > HIT_RANGE {
+        let range = if it.what == "henne" { HEN_RANGE } else { HIT_RANGE };
+        if it.back_at.is_some() || !p.placed || dist(it.x, it.y, p.x, p.y) > range {
             debug!("drop gather id={id} item={item} reason=\"away or too far\"");
             return;
         }
@@ -1173,6 +1176,13 @@ mod tests {
                     x: 2.0,
                     y: 0.0,
                     spots: vec![[3.0, 0.0], [4.0, 0.0]],
+                },
+                ItemSpot {
+                    id: 9,
+                    what: "henne".into(),
+                    x: 0.0,
+                    y: 0.0,
+                    spots: vec![],
                 },
             ],
         };
@@ -1514,6 +1524,8 @@ mod tests {
         let (b, _rb) = join(&mut w, 1, 9.0, 0.0);
         w.on_gather(1.0, b, 7); // too far
         assert!(w.items[0].back_at.is_none());
+        w.on_gather(1.0, b, 9); // a hen may have run that far
+        assert!(w.items[2].back_at.is_some());
         w.on_gather(1.0, a, 7);
         assert!(w.items[0].back_at.is_some());
         assert_eq!(got(&mut rx, "gathered").len(), 1);
