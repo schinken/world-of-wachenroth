@@ -1124,7 +1124,8 @@ impl World {
                 }
             }
             let msg = match (list.is_empty(), out.is_empty()) {
-                (true, true) => continue,
+                // every 5 s even with nothing to tell: the game hangs up on a line silent for 15 s
+                (true, true) if !full => continue,
                 (_, true) => json!({"t": "mobs", "list": list}),
                 _ => json!({"t": "mobs", "list": list, "out": out}),
             };
@@ -1601,7 +1602,8 @@ mod tests {
         assert_eq!(m[0]["out"], json!([boar]));
         assert_eq!(m[0]["list"], json!([]));
         run(&mut w, 0.1, 5.2);
-        assert!(got(&mut rx, "mobs").is_empty(), "nothing of it, not even every 5 s");
+        // nothing of it, not even every 5 s: only a sign of life, or the game hangs up
+        assert_eq!(got(&mut rx, "mobs"), [json!({"t": "mobs", "list": []})]);
         // walking near: it is sent at once, though it has not moved
         for (t, x) in [(30.0, 380.0), (45.0, 260.0), (46.0, 270.0)] {
             w.on_move(t, a, [x, 100.0, 0.0, 0.0, 0.0], false, 0);

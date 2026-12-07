@@ -17,6 +17,9 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 - Der Server schickt jedem Spieler nur noch die Tiere in seiner Nähe statt
   aller auf der Karte: von 26 KB/s auf 0 bis 5 KB/s, je nach Gegend. Das
   schont das mobile Datenvolumen.
+- Behoben: Wer allein online war und kein Tier in der Nähe hatte, verlor
+  alle 15 Sekunden die Verbindung. Der Server meldet sich jetzt alle
+  5 Sekunden, auch wenn es nichts zu erzählen gibt.
 
 ### Ausrüstung, die man sieht
 - Was du anlegst, trägt dein Ork jetzt sichtbar: Kappe oder Feuerwehrhelm,
