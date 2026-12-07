@@ -170,6 +170,7 @@ export const NPCS = [
     title: 'Schneiderin im Murk',
     // on the forecourt, beside the main door of the Bekleidungshaus
     at: [1890.5, 818],
+    vendor: true,
     look: {shirt: '#f0e8d8', dress: '#7a2a3a', apron: true, hair: '#b8b0a8'},
     chat: 'Ein Saum, ein Knopf, ein Hosenbein zu lang? Bring’s rein, des mach ich dir bis morgen.',
   },

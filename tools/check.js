@@ -119,6 +119,15 @@ assert.equal(pack[0], null);
 assert.equal(L.sell(pack, 0), 0, 'an empty slot fetches nothing');
 assert.deepEqual(L.bagFrom([['zahn', 3], ['gibtsnet', 1], ['pelz', -2], 'x', ['pelz', 99]]).slice(0, 5), [['zahn', 3], null, null, null, ['pelz', L.STACK]]);
 assert.equal(L.bagFrom(null).length, L.BAG_SLOTS);
+// a bag bought makes it longer, and it stays that long
+const grown = L.newBag();
+assert.ok(L.grow(grown, 'beutel'));
+assert.equal(grown.length, L.BAG_SLOTS + 4);
+grown[17] = ['zahn', 2];
+assert.deepEqual(L.bagFrom(JSON.parse(JSON.stringify(grown))), grown, 'a longer bag is kept as it was');
+while (L.grow(grown, 'beutel'));
+assert.equal(grown.length, L.BAG_MAX, 'no more than every bag bought');
+assert.equal(L.bagFrom(Array(99).fill(null)).length, L.BAG_MAX);
 console.log('loot ok');
 
 // the music: every note in D dorian, the flute in its range, drums only outside

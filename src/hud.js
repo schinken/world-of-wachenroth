@@ -727,11 +727,13 @@ export function bag(bag, copper, redraw = false, use = null) {
   el.innerHTML = '';
   add(el, 'h2', 'Rucksack');
   const grid = add(el, 'div', '', 'slots');
+  // four rows: bags bought make it wider, not taller
+  grid.style.gridTemplateColumns = `repeat(${bag.length / 4}, 52px)`;
   bag.forEach((s, i) => {
     const box = slot(grid, s);
     droppable(box, {to: 'bag', slot: i});
     if (s) {
-      box.title = `${describe(s[0])}${s[1] > 1 ? ` (${s[1]})` : ''}\nKlick: benutzen · ziehen: auf die Leiste, an den Körper, anders sortieren`;
+      box.title = `${describe(s[0])}${s[1] > 1 ? ` (${s[1]})` : ''}\nKlick: benutzen · ziehen: auf die Leiste, an den Körper, anders sortieren · aus dem Rucksack heraus: wegwerfen`;
       draggable(box, {from: 'bag', slot: i, id: s[0]});
       if (use) {
         box.onclick = () => use(i);
@@ -771,6 +773,9 @@ function describe(id) {
   }
   if (it.kind === 'herb') {
     lines.push('Zum Brauen im Grünen Baum');
+  }
+  if (it.kind === 'bag') {
+    lines.push(`${it.slots} Plätze mehr im Rucksack`);
   }
   return lines.join('\n');
 }

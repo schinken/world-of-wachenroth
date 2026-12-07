@@ -31,6 +31,15 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 - Auch die Diebe am alten Bahnhof greifen jetzt jeden an, der die Quest hat
   oder vorbeikommt, nicht mehr nur niedrige Stufen.
 
+### Mehr Platz im Rucksack
+- **Wegwerfen:** Zieh etwas mit der Maus aus dem Rucksack heraus und lass es
+  über der Welt los. Nach einer Nachfrage ist es weg. Was eine Quest
+  braucht, lässt sich nicht wegwerfen.
+- **Taschen kaufen:** Waltraud, die Schneiderin vor dem Murk, näht dir für
+  5 Silber einen Leinenbeutel an den Rucksack: 4 Plätze mehr, bis zu
+  viermal, also von 16 auf 32 Plätze.
+- Ist der Rucksack voll, sagt dir ein Tipp beides einmal.
+
 ### Ausrüstung, die man sieht
 - Was du anlegst, trägt dein Ork jetzt sichtbar: Kappe oder Feuerwehrhelm,
   Lederwams, Wolfsfellweste oder Kettenhemd, Lederhose mit Hosenträgern oder

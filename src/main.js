@@ -1289,6 +1289,9 @@ function putDown(what, where) {
     if (what.from === 'bar') {
       bar[what.slot] = null;
     }
+    if (what.from === 'bag') {
+      discard(what.slot);
+    }
   } else if (where.to === 'bar') {
     toBar(what, where.slot);
   } else if (where.to === 'bag') {
@@ -1303,6 +1306,51 @@ function putDown(what, where) {
   hud.bag(bag, copper, true, useSlot);
   character(true);
   save();
+}
+
+/**
+ * Out of the bag and onto the ground: thrown away for good, after asking.
+ * @param {number} i Bag slot.
+ */
+function discard(i) {
+  const s = bag[i];
+  if (!s) {
+    return;
+  }
+  if (L.kindOf(s[0]) === 'quest') {
+    hud.warn('Das brauchst du noch', true);
+    return;
+  }
+  const name = `[${L.ITEMS[s[0]].name}]${s[1] > 1 ? ` ×${s[1]}` : ''}`;
+  hud.dialog({
+    title: 'Wegwerfen?',
+    text: `${name} ist dann für immer weg.`,
+    // keeping comes first: a key meant for the game presses the first button
+    buttons: [
+      {label: 'Behalten'},
+      {
+        label: 'Wegwerfen',
+        act: () => {
+          hud.dialog(null);
+          // wherever the stack lies by now, if it is still there
+          const at = bag.indexOf(s);
+          if (at < 0) {
+            return;
+          }
+          bag[at] = null;
+          hud.log(`Weggeworfen: ${name}.`, 'system');
+          hud.bag(bag, copper, true, useSlot);
+          save();
+        },
+      },
+    ],
+  });
+}
+
+/** Says the bag is full, and the first time what to do about it. */
+function bagFull() {
+  hud.warn('Dein Rucksack ist voll', true);
+  tip('full');
 }
 
 /**
@@ -1347,7 +1395,7 @@ function toBag(what, i) {
       hud.warn(why, true);
     }
   } else if (!L.unequip(bag, gear, what.where)) {
-    hud.warn('Dein Rucksack ist voll', true);
+    bagFull();
   }
   fitPools();
 }
@@ -2064,7 +2112,7 @@ function takeLoot(m, i) {
     l.copper = 0;
   } else {
     if (!L.stow(bag, l.items[i])) {
-      hud.warn('Dein Rucksack ist voll', true);
+      bagFull();
       return;
     }
     net.send({t: 'loot', copper: 0, items: [l.items[i]]});
@@ -2126,8 +2174,14 @@ function trade(npc) {
       hud.warn('Nicht genug Geld', true);
       return;
     }
-    if (!L.stow(bag, id)) {
-      hud.warn('Dein Rucksack ist voll', true);
+    if (L.kindOf(id) === 'bag') {
+      if (!L.grow(bag, id)) {
+        hud.warn('Mehr Taschen kannst du nicht tragen', true);
+        return;
+      }
+      hud.log(`Dein Rucksack hat jetzt ${bag.length} Plätze.`, 'xp');
+    } else if (!L.stow(bag, id)) {
+      bagFull();
       return;
     }
     copper -= price;
@@ -2199,7 +2253,7 @@ function brewing(npc) {
  */
 function give(id) {
   if (!L.stow(bag, id)) {
-    hud.warn('Dein Rucksack ist voll', true);
+    bagFull();
     hud.log(`Kein Platz für [${L.ITEMS[id].name}]. Mach Platz im Rucksack!`, 'system');
     return false;
   }
@@ -2301,7 +2355,7 @@ function character(redraw = false) {
     },
     where => {
       if (!L.unequip(bag, gear, where)) {
-        hud.warn('Dein Rucksack ist voll', true);
+        bagFull();
         return;
       }
       fitPools();
@@ -2340,6 +2394,9 @@ const TIPS = {
   mana: 'Zauber kosten Mana, den blauen Balken. Es kommt von selbst zurück, schneller, wenn du nicht kämpfst.',
   spells: 'Zul’mok, der Schamane im Hordenlager südwestlich vom Dorf, verkauft Schriftrollen mit neuen Zaubern. P öffnet dein Zauberbuch.',
   scroll: 'Klick die Schriftrolle im Rucksack an, um den Zauber zu lernen. Heilen und Stärken geht auch auf andere Spieler: klick sie erst an.',
+  full:
+    'Rucksack voll? Zieh etwas mit der Maus aus dem Rucksack heraus, um es wegzuwerfen. ' +
+    'Waltraud vom Murk näht dir für 5 Silber einen Leinenbeutel an: 4 Plätze mehr.',
   group:
     'Im Norden, tief im Steigerwald, hausen Leitwölfe und der Graue Fürst. Allein schaffst du die kaum: geht zu mehreren. ' +
     'Wer mitkämpft, bekommt Erfahrung und Beute.',
@@ -2469,7 +2526,7 @@ function gather(item) {
     return;
   }
   if (L.ITEMS[item.what] && !bag.includes(null) && !bag.some(s => s && s[0] === item.what && s[1] < L.STACK)) {
-    hud.warn('Dein Rucksack ist voll', true);
+    bagFull();
     return;
   }
   if (distTo(item) > (item.what === 'carp' ? 7 : 4)) {

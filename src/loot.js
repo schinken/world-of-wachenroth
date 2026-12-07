@@ -26,7 +26,8 @@ export const STATS = [
 // trader pays for one, in copper; a trader sells for four times that.
 // `kind` is 'junk' unless said: 'gear' is worn in `slot` from level `lvl`
 // (weapons hit `power` times as hard as the plain axe), a 'potion' heals or
-// gives mana, a 'scroll' teaches a spell, a 'herb' is for brewing.
+// gives mana, a 'scroll' teaches a spell, a 'herb' is for brewing, a 'bag'
+// is never carried: bought, it is sewn on and gives `slots` more room.
 export const ITEMS = {
   hauer: {name: 'Abgebrochener Hauer', icon: '🦷', quality: 'poor', price: 9},
   schwarte: {name: 'Zähe Schwarte', icon: '🥓', quality: 'poor', price: 6},
@@ -69,6 +70,9 @@ export const ITEMS = {
   heiltrank: {name: 'Heiltrank', icon: '🍷', quality: 'common', price: 15, kind: 'potion', heal: 0.4},
   manatrank: {name: 'Manatrank', icon: '🧪', quality: 'common', price: 15, kind: 'potion', mana: 0.4},
 
+  // more room: sewn onto the bag by the seamstress who sells it
+  beutel: {name: 'Leinenbeutel', icon: '👝', quality: 'common', price: 125, kind: 'bag', slots: 4},
+
   // things a quest gives to carry
   gelbesack: {name: 'Rolle Gelbe Säcke', icon: '🟨', quality: 'common', price: 0, kind: 'quest'},
   diebesgut: {name: 'Claudias Diebesgut', icon: '📦', quality: 'common', price: 0, kind: 'quest'},
@@ -88,6 +92,7 @@ export const SHOPS = {
   groenert: ['knueppel', 'mistgabel', 'hackl', 'stab', 'kappe', 'wams', 'lederhose', 'haferl', 'stiefel', 'kettenhemd'],
   claudia: ['heiltrank', 'manatrank'],
   zulmok: ['rolle_heil', 'rolle_regen', 'rolle_flamme', 'rolle_kraft', 'rolle_stein', 'rolle_kette'],
+  waltraud: ['beutel'],
 };
 
 // What the inn brews: the potion, its herbs, and what the brewing costs.
@@ -96,7 +101,7 @@ export const RECIPES = [
   {make: 'manatrank', needs: [['pilz', 2]], fee: 5},
 ];
 
-/** @return {string} What an item is: 'junk', 'gear', 'potion', 'scroll' or 'herb'. */
+/** @return {string} What an item is: 'junk', 'gear', 'potion', 'scroll', 'herb', 'bag' or 'quest'. */
 export const kindOf = id => ITEMS[id].kind || 'junk';
 
 /** @return {number} What a trader asks for an item. */
@@ -118,6 +123,8 @@ const DROPS = {
 const STRAY = [['seidla', 0.05]];
 
 export const BAG_SLOTS = 16;
+// With every bag bought (server/src/db.rs BAG_MAX).
+export const BAG_MAX = 32;
 export const STACK = 20;
 
 /**
@@ -208,16 +215,32 @@ export function sell(bag, slot) {
  * @return {!Array<?Array>}
  */
 export function bagFrom(saved) {
-  const bag = newBag();
   if (!Array.isArray(saved)) {
-    return bag;
+    return newBag();
   }
-  saved.slice(0, BAG_SLOTS).forEach((s, i) => {
+  // as long as it was: bags bought made it longer
+  const bag = Array(Math.min(BAG_MAX, Math.max(BAG_SLOTS, saved.length))).fill(null);
+  saved.slice(0, bag.length).forEach((s, i) => {
     if (Array.isArray(s) && s[0] in ITEMS && Number.isInteger(s[1]) && s[1] > 0) {
       bag[i] = [s[0], Math.min(s[1], kindOf(s[0]) === 'gear' ? 1 : STACK)];
     }
   });
   return bag;
+}
+
+/**
+ * Sews a bought bag on: more slots, up to BAG_MAX.
+ * @param {!Array<?Array>} bag
+ * @param {string} id
+ * @return {boolean} Whether the hero can carry one more.
+ */
+export function grow(bag, id) {
+  const more = ITEMS[id].slots;
+  if (bag.length + more > BAG_MAX) {
+    return false;
+  }
+  bag.push(...Array(more).fill(null));
+  return true;
 }
 
 /**
