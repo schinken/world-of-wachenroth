@@ -621,6 +621,11 @@ const ITEM_DENS = [
   // Toxicity put out for it
   {what: 'lichterkette', x: 1700, y: 1152, r: 8, n: 6},
   {what: 'lautsprecher', x: 1212, y: 880, r: 6, n: 3},
+  // last year's Christmas trees, put out at the doors round the Schwallclub:
+  // free spots against a house wall (found with world.blocked)
+  ...[[1232, 894], [1252, 908], [1270, 890], [1282, 922], [1292, 902], [1290, 878], [1254, 874], [1238, 858], [1260, 930], [1304, 926], [1314, 898], [1212, 906]].map(
+    ([x, y]) => ({what: 'christbaum', x, y, r: 0, n: 1}),
+  ),
 ];
 
 /**
@@ -831,6 +836,30 @@ function festThings() {
 }
 
 /**
+ * A Christmas tree put out at the door, an envelope tied to it.
+ * @return {!THREE.Group}
+ */
+function oldTree() {
+  const g = new THREE.Group();
+  const green = new THREE.MeshLambertMaterial({color: '#2a5a2a', flatShading: true});
+  for (const [y, r, h] of [[0.6, 0.6, 0.8], [1.05, 0.45, 0.7], [1.45, 0.28, 0.6]]) {
+    const tier = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), green);
+    tier.position.y = y;
+    tier.castShadow = true;
+    g.add(tier);
+  }
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 6), new THREE.MeshLambertMaterial({color: '#6a4a2a'}));
+  trunk.position.y = 0.15;
+  const note = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.02), new THREE.MeshLambertMaterial({color: '#f4f0e0', emissive: '#403c30'}));
+  note.position.set(0, 0.85, 0.5);
+  note.rotation.x = -0.3;
+  g.add(trunk, note);
+  // leaning on the wall a little
+  g.rotation.z = 0.12;
+  return g;
+}
+
+/**
  * A string of coloured lights, coiled up in the grass.
  * @return {!THREE.Group}
  */
@@ -989,6 +1018,8 @@ function itemModel(what) {
       return fairyLights();
     case 'lautsprecher':
       return speaker();
+    case 'christbaum':
+      return oldTree();
     default:
       return sheaf();
   }
@@ -1040,6 +1071,8 @@ function itemName(what) {
       return 'Lichterkette';
     case 'lautsprecher':
       return 'Lautsprecher vom Toxicity';
+    case 'christbaum':
+      return 'Christbaum mit Kuvert';
     default:
       return 'Weizengarbe';
   }
@@ -2933,6 +2966,8 @@ function castLabel(what) {
       return 'Aufladen';
     case 'lichterkette':
       return 'Aufrollen';
+    case 'christbaum':
+      return 'Aufladen';
     default:
       return 'Sammeln';
   }

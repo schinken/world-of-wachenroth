@@ -7,6 +7,14 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
 
+### O Tannenbaum
+- **O Tannenbaum** (Pasi, für Mitglieder vom Schwallclub): Nach Dreikönig
+  stehen die alten Christbäume vor den Haustüren rund um den Schwallclub,
+  an jedem ein Kuvert mit einer Spende. Sammel acht ein, dann bring die
+  160 Euro zu Kunni in die Kita Villa Kunterbunt. Der Bulldog vom
+  Schwallclub steht schon vor der Tür.
+- **QUESTS.md:** Alle Quests auf einer Seite, nach dem, der sie vergibt.
+
 ### Fünf neue Quests
 - **Der Baam ist weg** (Flo, nach den Wildschweinen): Die Höchstadter
   Burschen haben den Maibaum geklaut. Drei Quests am Stück: bei der Wirtin

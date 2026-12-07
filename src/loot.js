@@ -86,6 +86,9 @@ export const ITEMS = {
   buggyteil: {name: 'Buggyteil', icon: '🔩', quality: 'common', price: 0, kind: 'quest', lore: 'Zahnrad, Feder oder Ventil. Oder ein Löffel. Bernhard nimmt alles.'},
   // from the Schwallclub's store to the Kellerfest
   festzeug: {name: 'Festzeug', icon: '🍻', quality: 'common', price: 0, kind: 'quest', lore: 'Bierbank, Fässla, Lampion oder Zapfhahn. Schwer ist alles.'},
+  // the Christmas trees the Schwallclub collects after Epiphany, and the money tied to them
+  christbaum: {name: 'Christbaum mit Kuvert', icon: '🎄', quality: 'common', price: 0, kind: 'quest', lore: 'Nadelt. Am Kuvert steht: Für die Kita. Nicht für Pasi.'},
+  spenden: {name: 'Spenden für die Kita', icon: '✉️', quality: 'common', price: 0, kind: 'quest', lore: 'Acht Kuverts, 160 Euro. Pasi hat zweimal nachgezählt.'},
   // for the Kinderfasching in the Ebrachtalhalle
   lichterkette: {name: 'Lichterkette', icon: '💡', quality: 'common', price: 0, kind: 'quest', lore: 'Zwanzig Lämpchen, achtzehn gehen. Wie jedes Jahr.'},
   lautsprecher: {name: 'Lautsprecher vom Toxicity', icon: '🔊', quality: 'common', price: 0, kind: 'quest', lore: 'Auf dem Regler klebt ein Zettel: NICHT UNTER 11.'},

@@ -39,7 +39,8 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 
 ## Checks
 
-10. Add the quest to the play-through in tools/check.js. Rules 1–3 for a new kind of quest get a
+10. Add the quest to QUESTS.md (tools/check.js fails without it) and to the play-through in
+    tools/check.js. Rules 1–3 for a new kind of quest get a
     line in tools/quests-test.js. Update the counts in tools/mp-check.js. Look at the spot in a
     screenshot (`node tools/shot.js --page "index.html?hour=13"`).
 
@@ -53,8 +54,6 @@ Ranked, from research on Wachenroth, the Schwallclub and Grand Theft Wachenroth 
   Kommandant at the Martinsfeuer by the mill. From GTW `martin`.
 - **Weihnachtsmarkt an der Mühle** (new Nikolaus): deliver presents to Kunni, Michi and Gerda;
   boar meat for the sausage stand.
-- **O Tannenbaum** (Pasi): collect Christmas trees with donation envelopes round the club, take
-  the money to Kunni. From GTW `christbaum`.
 - **Heizöl** (new tanker driver): deliver oil cans to Gerda, Herbert and the Wirtin. From GTW.
 - **Der Winter kommt** (Förster): beat wood thieves, collect the logs. New beast kind. From GTW.
 - **Koppel of Rock** (new organiser on the Koppel): passes for three bands at the Linsner, the

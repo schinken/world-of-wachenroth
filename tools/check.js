@@ -1,5 +1,6 @@
 // Plays the whole quest chain without graphics. Run: node tools/check.js
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as L from '../src/loot.js';
 import {NPCS, QUESTS, accept, cleanLog, credit, deliver, done, finish, mark, newLog, offers} from '../src/quests.js';
 
@@ -100,6 +101,8 @@ for (const [id, what, n, to] of [
   ['fasching', 'lichterkette', 4, 'elferrat'],
   ['boxen', 'lautsprecher', 2, 'elferrat'],
   ['clown', '', 0, 'clown'],
+  ['tannenbaum', 'christbaum', 8, 'pasi'],
+  ['spenden', '', 0, 'kunni'],
 ]) {
   accept(log, id);
   for (let i = 0; i < n; i++) {
@@ -110,6 +113,11 @@ for (const [id, what, n, to] of [
   assert.ok(finish(log, id), id);
 }
 assert.equal(QUESTS.find(q => q.id === 'nos').copper, 500, 'Bernhard pays for the N.O.S.');
+// QUESTS.md lists every quest
+const listed = fs.readFileSync(new URL('../QUESTS.md', import.meta.url), 'utf8');
+for (const q of QUESTS) {
+  assert.ok(listed.includes(`| ${q.title} |`), `QUESTS.md lacks ${q.title}`);
+}
 assert.deepEqual(cleanLog({active: {gone: 1, unkraut: 2}, done: ['welcome', 'gone']}), {active: {unkraut: 2}, done: ['welcome']}, 'quests no more drop out of a save');
 // Pasi's K1: three shops, then back to him
 for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi'], ['heckenschere', 'herbert'], ['grillfest', 'metzger'], ['grillfest2', 'herbert']]) {

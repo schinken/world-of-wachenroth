@@ -1001,6 +1001,38 @@ export const QUESTS = [
       'Ich muss bloß noch die Nase finden. Und die Schuh. Und vielleicht a Weißwurscht für unterwegs.',
     xp: 250,
   },
+  {
+    id: 'tannenbaum',
+    title: 'O Tannenbaum',
+    giver: 'pasi',
+    ender: 'pasi',
+    needs: ['schwallclub'],
+    goal: {kind: 'collect', what: 'christbaum', n: 8, label: 'Christbäume eingesammelt'},
+    task: 'Sammle 8 Christbäume ein, die die Leute rund um den Schwallclub an der Hauptstraße vor die Haustür gestellt haben.',
+    text:
+      'Nach Dreikönig sammelt der Schwallclub wie jedes Jahr die Christbäume ein. Die Leute stellen sie vor die Haustür, ' +
+      'und an jedem hängt ein Kuvert mit einer Spende für den Kindergarten. Heuer fehlt uns ein Fahrer, der Bulldog steht scho vorm Club. ' +
+      'Sammel mir acht Bäume ein, rund um den Club. Und die Kuverts bleiben dran, Perkele!',
+    done:
+      'Acht Bäume, acht Kuverts. Die Bäume fahr i nachher zur Sammelstelle am Containerplatz. ' +
+      'Und die Spenden … 160 Euro! Des muss gleich zur Kunni in die Kita.',
+    xp: 400,
+  },
+  {
+    id: 'spenden',
+    title: 'Für die Villa Kunterbunt',
+    giver: 'pasi',
+    ender: 'kunni',
+    needs: ['tannenbaum'],
+    goal: {kind: 'deliver', what: 'spenden', to: ['kunni'], n: 1, label: 'Spenden abgegeben'},
+    task: 'Bring die 160 Euro Spenden zu Erzieherin Kunni in die Kita Villa Kunterbunt.',
+    text:
+      'Hier, die Kuverts. 160 Euro für die Kita. Bring’s der Kunni in die Villa Kunterbunt, bevor die zumacht. ' +
+      'Und nix abzweigen für a Seidla, i hab nachgezählt!',
+    thanks: {kunni: 'Für uns? Hundertsechzig Euro! Davon kaufen mer an neuen Sandkasten. Oder Pflaster. Wahrscheinlich Pflaster.'},
+    done: 'Sag dem Schwallclub danke von allen Kindern. Die malen euch was. Es wird ein grüner Ork mit Christbaum.',
+    xp: 250,
+  },
 ];
 
 export const quest = id => QUESTS.find(q => q.id === id);

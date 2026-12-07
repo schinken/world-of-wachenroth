@@ -1113,6 +1113,8 @@ function populate() {
   // the Bulldog the lads from Höchstadt stole the maypole with, broken down
   // on the meadow where they are stuck (their den in main.js)
   parkTrain('tractor:1', 'empty', 2182, 1210, 0.3);
+  // the Schwallclub's Bulldog, for the Christmas trees after Epiphany
+  parkTrain('tractor:0', 'empty', POI.club[0] + 4, POI.club[1] + 12, 0);
   // Bernhard's garage, the filling station and the car wash
   for (const [poi, k, n] of [['garage', 6, 3], ['fuel', 2, 2], ['carwash', 4, 1]]) {
     for (let i = 0; i < n; i++) {
