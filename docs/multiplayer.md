@@ -92,7 +92,8 @@ The sword of Randy's quest stays per player and is not on the server.
 The server keeps every hero in SQLite (`DB`, in Docker `/data/wow.sqlite` on
 the volume `heroes`). A hero is
 `{level, xp, x, y, copper, log: {active: {quest: progress}, done: [quest]}, bag: [[item, count] or null]}`;
-the server holds anything odd in it to its bounds or leaves it out. The game
+the bag is as long as the game sends it (16 slots, up to 32 with bags
+bought). The server holds anything odd in it to its bounds or leaves it out. The game
 decides what happens (quests, loot, money); the server only keeps it.
 
 Accounts are names, the same in any case (`Gromsch` is `gromsch`):

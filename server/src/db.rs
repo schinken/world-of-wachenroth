@@ -79,6 +79,8 @@ const MIGRATIONS: &[&str] = &[
     // 3: the action bar, twelve slots of [kind, id] or null, as JSON: a bar
     // with every slot empty is not the same as none kept
     "ALTER TABLE heroes ADD COLUMN bar TEXT;",
+    // 4: bags bought at Murk make the bag longer
+    "ALTER TABLE heroes ADD COLUMN bag_slots INTEGER NOT NULL DEFAULT 16;",
 ];
 
 /// Slots of the action bar (src/spells.js BAR_SIZE).
@@ -87,7 +89,9 @@ const BAR_SIZE: usize = 12;
 /// Where gear is worn (src/loot.js SLOTS).
 const SLOTS: &[&str] = &["weapon", "head", "chest", "legs", "feet"];
 
-pub const BAG_SLOTS: usize = 16;
+const BAG_SLOTS: usize = 16;
+/// With every bag bought (src/loot.js BAG_MAX).
+const BAG_MAX: usize = 32;
 const STACK: i64 = 20;
 const MAX_QUESTS: usize = 200;
 const MAX_ID: usize = 32;
@@ -238,7 +242,7 @@ impl Db {
             .execute(
                 "INSERT INTO loot (account, sold_copper, sold_items) VALUES (?1, ?2, ?3)
                  ON CONFLICT(account) DO UPDATE SET sold_copper = sold_copper + ?2, sold_items = sold_items + ?3",
-                params![account, copper.clamp(0, MAX_GAIN), items.clamp(0, BAG_SLOTS as i64 * STACK)],
+                params![account, copper.clamp(0, MAX_GAIN), items.clamp(0, BAG_MAX as i64 * STACK)],
             )
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -454,7 +458,10 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
     }
     tx.execute("DELETE FROM bag WHERE account = ?1", [account]).map_err(e)?;
     if let Some(bag) = save.get("bag").and_then(Value::as_array) {
-        for (slot, s) in bag.iter().enumerate().take(BAG_SLOTS) {
+        // as long as the game's: 16 slots, more with bags bought
+        let slots = bag.len().clamp(BAG_SLOTS, BAG_MAX);
+        tx.execute("UPDATE heroes SET bag_slots = ?1 WHERE account = ?2", params![slots as i64, account]).map_err(e)?;
+        for (slot, s) in bag.iter().enumerate().take(slots) {
             let (Some(item), Some(count)) = (s.get(0).and_then(Value::as_str), s.get(1).and_then(Value::as_i64)) else {
                 continue;
             };
@@ -472,13 +479,13 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
 
 /// A hero as the game reads it, or null if the account has none yet.
 fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
-    type Row = (i64, i64, Option<f64>, Option<f64>, i64, Option<String>, Option<String>);
+    type Row = (i64, i64, Option<f64>, Option<f64>, i64, Option<String>, Option<String>, i64);
     let row: Option<Row> = conn
-        .query_row("SELECT level, xp, x, y, copper, tips, bar FROM heroes WHERE account = ?1", [account], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?))
+        .query_row("SELECT level, xp, x, y, copper, tips, bar, bag_slots FROM heroes WHERE account = ?1", [account], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
         })
         .optional()?;
-    let Some((level, xp, x, y, copper, tips, bar)) = row else {
+    let Some((level, xp, x, y, copper, tips, bar, slots)) = row else {
         return Ok(Value::Null);
     };
     let mut active = Map::new();
@@ -492,7 +499,7 @@ fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
             active.insert(quest, json!(progress));
         }
     }
-    let mut bag = vec![Value::Null; BAG_SLOTS];
+    let mut bag = vec![Value::Null; (slots as usize).clamp(BAG_SLOTS, BAG_MAX)];
     let mut b = conn.prepare("SELECT slot, item, count FROM bag WHERE account = ?1")?;
     for row in b.query_map([account], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))? {
         let (slot, item, count) = row?;
@@ -557,6 +564,22 @@ mod tests {
         assert_eq!(again, id, "names are the same in any case");
         assert_eq!(name, "Gromsch", "and keep how they were first written");
         assert_eq!(hero["level"], 4);
+    }
+
+    #[test]
+    fn a_bag_is_as_long_as_the_bags_bought_make_it() {
+        let d = db();
+        let (id, _, _) = d.login("Thrall", "", None).unwrap();
+        let bag = |d: &Db| d.login("Thrall", "", None).unwrap().2["bag"].as_array().unwrap().clone();
+        d.save(id, &json!({"level": 5, "bag": [["zahn", 1]]})).unwrap();
+        assert_eq!(bag(&d).len(), BAG_SLOTS);
+        let mut long = vec![Value::Null; 20];
+        long[17] = json!(["zahn", 2]);
+        d.save(id, &json!({"level": 5, "bag": long})).unwrap();
+        assert_eq!(bag(&d).len(), 20);
+        assert_eq!(bag(&d)[17], json!(["zahn", 2]));
+        d.save(id, &json!({"level": 5, "bag": vec![Value::Null; 99]})).unwrap();
+        assert_eq!(bag(&d).len(), BAG_MAX, "no longer than with every bag bought");
     }
 
     #[test]
