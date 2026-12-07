@@ -89,6 +89,27 @@ for (const who of bags.goal.to) {
 assert.equal(done(log, bags), bags.goal.to.length);
 assert.deepEqual(offers(log, 'brigitte').ready.map(q => q.id), ['gelbesaecke']);
 assert.ok(finish(log, 'gelbesaecke'));
+// Bernhard: the fire brigade's motor there and back, parts and N.O.S. between;
+// and the Kellerfest's things, handed in to Josef
+for (const [id, what, n, to] of [
+  ['spritze', '', 0, 'bernhard'],
+  ['buggyteile', 'buggyteil', 8, 'bernhard'],
+  ['nos', 'nos', 1, 'bernhard'],
+  ['laeuft', '', 0, 'kommandant'],
+  ['kellerfest', 'festzeug', 6, 'josef'],
+  ['fasching', 'lichterkette', 4, 'elferrat'],
+  ['boxen', 'lautsprecher', 2, 'elferrat'],
+  ['clown', '', 0, 'clown'],
+]) {
+  accept(log, id);
+  for (let i = 0; i < n; i++) {
+    credit(log, what);
+  }
+  deliver(log, to);
+  assert.deepEqual(offers(log, to).ready.map(q => q.id), [id], id);
+  assert.ok(finish(log, id), id);
+}
+assert.equal(QUESTS.find(q => q.id === 'nos').copper, 500, 'Bernhard pays for the N.O.S.');
 assert.deepEqual(cleanLog({active: {gone: 1, unkraut: 2}, done: ['welcome', 'gone']}), {active: {unkraut: 2}, done: ['welcome']}, 'quests no more drop out of a save');
 // Pasi's K1: three shops, then back to him
 for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi'], ['heckenschere', 'herbert'], ['grillfest', 'metzger'], ['grillfest2', 'herbert']]) {

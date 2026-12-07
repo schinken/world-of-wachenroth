@@ -1,0 +1,68 @@
+# Quests: what every quest must do
+
+Rules we agreed on while building quests. Check a new quest against all of them.
+
+## Where to go and what is there
+
+1. **Who a quest sends you to is there.** Beasts or people of a quest stand at their spot while
+   you, or anyone online, has the quest (a den with `quest` in `DENS`, main.js; the server wakes
+   them from the players' `phase` messages).
+2. **The spot tells its story.** Put things from the quest's text where it happens, so the place
+   is recognisable from afar: the lads from Höchstadt camp by the broken-down tractor and the
+   stolen maypole. Such props may stand there all the time.
+3. **Seen is not taken.** A quest's things may be visible without the quest, but they can be
+   picked up, looted or bought only while a quest under way wants them (`wanted()` in main.js):
+   the maypole, the thieves' loot, the linen, N.O.S. at the Grönert's. A quest's things cannot be
+   sold or thrown away, and hand-in takes them out of the bag.
+4. **The task says where, in words players know.** Name real places and landmarks, with
+   direction: "auf der Wiese östlich vom ehemaligen Getränke Braun in Kleinwachenroth". What a
+   quest wants shows on the minimap.
+
+## Places and people
+
+5. **Real places come from coordinates.** GPS to map metres:
+   `x = (lon − 10.695) · 71926`, `y = (49.759 − lat) · 111206` (bbox in
+   grand-theft-wachenroth's tools/osm2map.py). Check the spot is free on the map (red is blocked)
+   before putting someone there.
+6. **Quest givers are placed with `at`**, never by house number. A villager who becomes a quest
+   giver leaves `CAST` in src/ambient-cast.js, or they show twice.
+7. **Real names for real places**, the way locals say them (der ehemalige Getränke Braun,
+   Ebrachtalhalle, Gasthof Linsner). Our own names for things borrowed from other games
+   (Stammtischstein, not Ruhestein).
+
+## Online
+
+8. **New things to gather or beasts go to the server too:** append them to server/spawns.json by
+   hand, one per line, ids after the last one (tools/export-spawns.js rolls everything anew). A
+   new beast kind also goes into `load_spawns` and `stats()` in server/src/world.rs.
+9. **Server first:** push and redeploy the server commit before the game commit goes live.
+
+## Checks
+
+10. Add the quest to the play-through in tools/check.js. Rules 1–3 for a new kind of quest get a
+    line in tools/quests-test.js. Update the counts in tools/mp-check.js. Look at the spot in a
+    screenshot (`node tools/shot.js --page "index.html?hour=13"`).
+
+## Ideas not built yet
+
+Ranked, from research on Wachenroth, the Schwallclub and Grand Theft Wachenroth (December 2026).
+
+- **Die roten Krebse** (Brigitte): kill invasive Signalkrebse in the Reiche Ebrach, collect their
+  claws. The village arms show two red crabs. New beast kind.
+- **Laterne, Laterne** (Kunni): collect lanterns blown along the Hauptstraße, then to the
+  Kommandant at the Martinsfeuer by the mill. From GTW `martin`.
+- **Weihnachtsmarkt an der Mühle** (new Nikolaus): deliver presents to Kunni, Michi and Gerda;
+  boar meat for the sausage stand.
+- **O Tannenbaum** (Pasi): collect Christmas trees with donation envelopes round the club, take
+  the money to Kunni. From GTW `christbaum`.
+- **Heizöl** (new tanker driver): deliver oil cans to Gerda, Herbert and the Wirtin. From GTW.
+- **Der Winter kommt** (Förster): beat wood thieves, collect the logs. New beast kind. From GTW.
+- **Koppel of Rock** (new organiser on the Koppel): passes for three bands at the Linsner, the
+  inn and the mill. From GTW.
+- **Zimmerlautstärke** (Brigitte): borrow Bernhard's Zerstampfer, quiet the rockers at the
+  Toxicity. New beast kind. From GTW.
+- **Wachos Horn** (Flo): will-o'-the-wisps at the cemetery drop the watchman's horn from the
+  village arms. New beast kind.
+- **Lucky XMAS** (Flo): fetch a fir from the Christmas tree farm, guarded by dogs. From GTW.
+- **Dünger** (Grönert): fertiliser sacks fallen off a trailer on the way to the orchard. From GTW.
+- **Noten für die Blaskapelle** (new conductor at the Ebrachtalhalle): sheet music blown about.

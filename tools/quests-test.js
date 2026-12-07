@@ -39,6 +39,45 @@ const handIn = async npc => {
   [...document.querySelectorAll('#dialog button')].find(b => b.textContent.includes('Quest abschließen')).click();
 };
 
+// the stolen maypole lies with the lads to be found by, but stays without its quest
+const pole = items.find(i => i.what === 'maibaum');
+await run(0.2);
+if (!pole.model.visible) {
+  throw new Error('the maypole is not to be seen before its quest');
+}
+next(pole);
+key('KeyF');
+if (me.cast) {
+  throw new Error('the maypole is loaded up without its quest');
+}
+
+// N.O.S. at the Grönert's: on the shelf only for Bernhard's quest, and he pays
+const shelf = () => [...document.querySelectorAll('#vendor button')].some(b => b.textContent.includes('N.O.S.'));
+const shop = async () => {
+  next(who('groenert'));
+  await run(0.2);
+  key('KeyF');
+  [...document.querySelectorAll('#dialog button')].find(b => b.textContent.includes('Handeln')).click();
+};
+await shop();
+if (shelf()) {
+  throw new Error('N.O.S. is for sale without the quest');
+}
+key('Escape');
+log.done.push('spritze', 'buggyteile');
+log.active.nos = 0;
+wow.copper = 1000;
+await shop();
+[...document.querySelectorAll('#vendor button')].find(b => b.textContent.includes('N.O.S.')).click();
+if (log.active.nos !== 1 || wow.copper !== 840 || shelf()) {
+  throw new Error(`after buying N.O.S.: ${log.active.nos} counted, ${wow.copper} copper, still on the shelf: ${shelf()}`);
+}
+key('Escape');
+await handIn('bernhard');
+if (wow.copper !== 1340 || count('nos')) {
+  throw new Error(`Bernhard paid: ${wow.copper - 840} copper, the bottle still in the bag: ${count('nos')}`);
+}
+
 // fire and water
 log.active.johannifeuer = 0;
 const fire = items.find(i => i.what === 'brand');
@@ -141,7 +180,7 @@ if (far(me, inn) < 100) {
   throw new Error('home before the ten seconds are over');
 }
 await run(1.5);
-if (far(me, inn) > 25 || !(me.cds.heim > 800)) {
+if (far(me, inn) > 25 || !(me.cds.heim > 170)) {
   throw new Error(`after the stone: ${far(me, inn).toFixed(0)} m from the inn, ${me.cds.heim} s to wait`);
 }
 key('Equal');

@@ -10,7 +10,7 @@ const over = el => {
 };
 
 const stone = over(document.getElementById('bar').children[11]);
-for (const part of ['name common|Stammtischstein', '10 s Zauberzeit', '15 min Abklingzeit', 'lore|„']) {
+for (const part of ['name common|Stammtischstein', '10 s Zauberzeit', '3 min Abklingzeit', 'lore|„']) {
   if (!stone.includes(part)) {
     throw new Error(`the stone's box lacks "${part}":\n${stone}`);
   }

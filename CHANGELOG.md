@@ -26,10 +26,28 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 - **Zul’moks Gebräu** (Zul’mok im Hordenlager): Ein Schluck, und die Wiese
   überm Fluss wird violett. Fünf ruhelose Geister wollen erlöst werden.
 
+### Bernhard und das Kellerfest
+- **Bernhard von den Mechanic Monkeys** steht jetzt vor seiner Werkstatt in
+  Kleinwachenroth. Vier Quests: den Pumpenmotor der Feuerwehr zu ihm
+  tragen, 8 Buggyteile auf dem Acker östlich vom Ort sammeln, beim Grönert
+  eine Flasche N.O.S. kaufen (Bernhard zahlt 5 Silber dafür) und den
+  gerichteten Motor zurück zum Kommandanten bringen.
+- **Kellerfest** (Pasi, für Mitglieder vom Schwallclub): Hol 6 Teile
+  Festzeug am Lager hinter der Brücke und bring sie Josef auf den Festplatz
+  an der Albacher Straße.
+- **Kinderfasching** (Pasi, für Mitglieder vom Schwallclub): Lichterketten
+  vom Lager zur Ebrachtalhalle bringen, zwei Lautsprecher vom Toxicity
+  holen und Clown Pepe beim Gasthof Linsner an den Fasching erinnern.
+- Die Höchstadter Burschen sind leichter zu finden: Ihr kaputter Bulldog
+  und der geklaute Maibaum liegen bei ihnen auf der Wiese, auch auf der
+  Minikarte. Aufladen lässt sich der Baum erst mit der Quest.
+- Der Getränkemarkt heißt jetzt, wie er ist: der ehemalige Getränke Braun
+  in Kleinwachenroth.
+
 ### Der Stammtischstein und Infokästen
 - **Stammtischstein:** Jeder Held hat ihn auf dem letzten Feld der
   Aktionsleiste (Taste =). Zehn Sekunden stillstehen, dann stehst du im
-  Grünen Baum bei der Wirtin. Alle 15 Minuten.
+  Grünen Baum bei der Wirtin. Alle 3 Minuten.
 - **Infokästen:** Zeig mit der Maus auf einen Gegenstand oder eine
   Fähigkeit: im Rucksack, an der Ausrüstung, beim Händler, in der Beute, im
   Zauberbuch und auf der Aktionsleiste. Der Kasten zeigt Name, Werte,

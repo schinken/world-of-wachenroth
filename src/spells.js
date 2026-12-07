@@ -48,8 +48,8 @@ export const SKILLS = [
   {id: 'heavy', name: 'Wuchtschlag', icon: '🪓', text: 'Ein harter Schlag für 20 Wut.'},
   {id: 'bandage', name: 'Verband', icon: '🩹', text: 'Heilt 40 % in sechs Sekunden.'},
   // every hero has it: `cast` seconds of standing still, then home at the inn
-  {id: 'heim', name: 'Stammtischstein', icon: '🍻', cast: 10, cd: 900,
-    text: 'Bringt dich heim an den Stammtisch im Grünen Baum. Zehn Sekunden stillstehen, alle 15 Minuten.',
+  {id: 'heim', name: 'Stammtischstein', icon: '🍻', cast: 10, cd: 180,
+    text: 'Bringt dich heim an den Stammtisch im Grünen Baum. Zehn Sekunden stillstehen, alle 3 Minuten.',
     lore: 'Ein Kiesel aus dem Biergarten. Er findet immer heim.'},
 ];
 

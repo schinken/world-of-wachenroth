@@ -203,7 +203,7 @@ function itemLines(box, id, hint = '') {
   for (const [text, cls] of describe(id)) {
     add(box, 'p', text, cls);
   }
-  if (it.price && it.kind !== 'bag') {
+  if (it.price && it.kind !== 'bag' && it.kind !== 'quest') {
     money(add(box, 'p', 'Verkaufspreis:', 'sell'), it.price);
   }
   if (hint) {
@@ -545,6 +545,10 @@ export function dialog(d) {
     h3.textContent = 'Belohnung';
     const g = document.createElement('p');
     g.textContent = `${d.xp} Erfahrung`;
+    if (d.copper) {
+      g.append(' und ');
+      money(g, d.copper);
+    }
     el.append(h3, g);
   }
   const row = document.createElement('div');

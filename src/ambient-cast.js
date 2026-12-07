@@ -7,8 +7,6 @@
 export const LOOKS = {
   pasi: {shirt: '#eef2f8', vest: '#2a5aa8', pants: '#3a3a48', long: true, hair: '#e8d090', beard: '#d8b878'},
   mara: {shirt: '#f4efe0', dress: '#8a1f2a', apron: true, hair: '#3a2418'},
-  bernhard: {shirt: '#5a6a7a', pants: '#4a5a6a', long: true, hair: '#2a2018', beard: '#2a2018'},
-  josef: {shirt: '#f0ece0', vest: '#1a1a1a', pants: '#1a1a1a', long: true, hat: '#1a1a1a', hair: '#6a4a2a', beard: '#6a4a2a'},
   doris: {shirt: '#f4efe0', dress: '#5a3a7a', apron: true, hair: '#b8b0a8', fat: true},
   gumbrecht: {shirt: '#e86a1a', pants: '#3a3a3a', long: true, helmet: '#f4f4f0', hair: '#5a4a3a'},
   man1: {shirt: '#f0ece0', vest: '#3a5a2a', pants: '#5a3a20', hat: '#3a4a2a', hair: '#5a3a20'},
@@ -58,14 +56,10 @@ const CENTRE = ['church', 'townhall', 'market', 'market', 'adler', 'inn', 'maras
 //   or on the shore; camp: chop, train, or stand by the fire at the Horde
 //   camp.
 export const CAST = [
-  // the Schwallclub, the hero's guild (Pasi and Michi give quests, as do
-  // Claudia and the Grönert: they are in quests.js)
+  // the Schwallclub, the hero's guild (Pasi, Michi, Bernhard and Josef give
+  // quests, as do Claudia and the Grönert: they are in quests.js)
   {name: 'Mara', title: 'Schwallclub', look: 'mara', group: 'club', job: 'stroll', home: 'maras', homeAct: '', places: ['club', 'market', 'bakery', 'butcher'],
     says: ['Heut gibt\'s Schäufele in der Marktschänke!', 'Kommt\'s rein, die Marktschänke hat offen!', 'Wer hat sei Seidla net zahlt?']},
-  {name: 'Bernhard', title: 'Schwallclub', look: 'bernhard', group: 'club', job: 'stroll', home: 'club', homeHold: 'mug', homeAct: 'mug', places: ['garage', 'drinks', 'maras', 'firestation'],
-    says: ['Mechanic Monkeys: mir richten alles. Sogar Wagenräder.', 'Wer hat scho\' wieder sein Karren in Graben g\'fahren?', 'Des quietscht? Des muss so.']},
-  {name: 'Josef', title: 'Schwallclub', look: 'josef', group: 'club', job: 'stroll', home: 'schreinerei', homeHold: 'hammer', homeAct: 'hammer', places: ['club', 'club', 'adler', 'linsner'],
-    says: ['Wer misst, misst Mist. I mess zweimal.', 'Des Holz is guat, des wird a schöner Tisch.', 'Eiche hält ewig.']},
   {name: 'Stammgast', title: 'Schwallclub', look: 'man3', group: 'club', job: 'seat', seat: 'club', hold: 'mug'},
   {name: 'Stammgast', title: 'Schwallclub', look: 'man2', group: 'club', job: 'seat', seat: 'club', hold: 'mug'},
 

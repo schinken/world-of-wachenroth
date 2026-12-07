@@ -612,6 +612,15 @@ const ITEM_DENS = [
   {what: 'wasser', x: 524.3, y: 531.3, r: 0, n: 1},
   {what: 'wasser', x: 540, y: 539, r: 0, n: 1},
   {what: 'wasser', x: 555.4, y: 547.3, r: 0, n: 1},
+  // what is left of the steam buggy that blew up on the field east of
+  // Kleinwachenroth, for Bernhard
+  {what: 'buggyteil', x: 1900, y: 1470, r: 35, n: 10},
+  // the Kellerfest's things, by the Schwallclub's store across the brook
+  {what: 'festzeug', x: 1703, y: 1166, r: 10, n: 8},
+  // the Kinderfasching's lights, in the same store, and the speakers the
+  // Toxicity put out for it
+  {what: 'lichterkette', x: 1700, y: 1152, r: 8, n: 6},
+  {what: 'lautsprecher', x: 1212, y: 880, r: 6, n: 3},
 ];
 
 /**
@@ -781,6 +790,86 @@ function bucket() {
 }
 
 /**
+ * A part of the steam buggy: a cog wheel lying in the grass, a spring on it.
+ * @return {!THREE.Group}
+ */
+function buggyPart() {
+  const g = new THREE.Group();
+  const iron = new THREE.MeshLambertMaterial({color: '#6a6a70', flatShading: true});
+  const cog = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 10), iron);
+  cog.position.y = 0.06;
+  for (let i = 0; i < 10; i++) {
+    const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 0.14), iron);
+    tooth.position.set(Math.sin((i * TAU) / 10) * 0.5, 0, Math.cos((i * TAU) / 10) * 0.5);
+    cog.add(tooth);
+  }
+  const spring = new THREE.Mesh(new THREE.TorusKnotGeometry(0.14, 0.03, 32, 4, 1, 6), new THREE.MeshLambertMaterial({color: '#b08a3a'}));
+  spring.position.set(0.15, 0.25, 0);
+  g.add(cog, spring);
+  g.traverse(o => (o.castShadow = true));
+  return g;
+}
+
+/**
+ * Things for the Kellerfest: a beer bench folded up, with a keg on it.
+ * @return {!THREE.Group}
+ */
+function festThings() {
+  const g = new THREE.Group();
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.12, 0.5), new THREE.MeshLambertMaterial({color: '#b8864a', flatShading: true}));
+  bench.position.y = 0.3;
+  for (const x of [-0.9, 0.9]) {
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.45), new THREE.MeshLambertMaterial({color: '#3a3a40'}));
+    leg.position.set(x, -0.15, 0);
+    bench.add(leg);
+  }
+  const k = keg();
+  k.position.set(0.4, 0.36, 0);
+  g.add(bench, k);
+  g.traverse(o => (o.castShadow = true));
+  return g;
+}
+
+/**
+ * A string of coloured lights, coiled up in the grass.
+ * @return {!THREE.Group}
+ */
+function fairyLights() {
+  const g = new THREE.Group();
+  const coil = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.03, 4, 16), new THREE.MeshLambertMaterial({color: '#2a5a2a'}));
+  coil.rotation.x = -Math.PI / 2;
+  coil.position.y = 0.05;
+  g.add(coil);
+  ['#ff4a3a', '#ffd23a', '#3ad0ff', '#7aff4a'].forEach((c, i) => {
+    for (let k = 0; k < 3; k++) {
+      const a = ((i * 3 + k) * TAU) / 12;
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.8}));
+      bulb.position.set(Math.sin(a) * 0.35, 0.1, Math.cos(a) * 0.35);
+      g.add(bulb);
+    }
+  });
+  return g;
+}
+
+/**
+ * A speaker box as tall as a child, its cone to the front.
+ * @return {!THREE.Group}
+ */
+function speaker() {
+  const g = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.5), new THREE.MeshLambertMaterial({color: '#1a1a1e', flatShading: true}));
+  box.position.y = 0.55;
+  box.castShadow = true;
+  for (const [y, r] of [[0.75, 0.2], [0.3, 0.12]]) {
+    const cone = new THREE.Mesh(new THREE.CircleGeometry(r, 12), new THREE.MeshLambertMaterial({color: '#5a5a62'}));
+    cone.position.set(0, y - 0.55, 0.26);
+    box.add(cone);
+  }
+  g.add(box);
+  return g;
+}
+
+/**
  * A tuft of a flowering herb: green stalks with yellow blossoms.
  * @param {string} bloom
  * @param {number} h
@@ -892,6 +981,14 @@ function itemModel(what) {
       return blaze();
     case 'wasser':
       return bucket();
+    case 'buggyteil':
+      return buggyPart();
+    case 'festzeug':
+      return festThings();
+    case 'lichterkette':
+      return fairyLights();
+    case 'lautsprecher':
+      return speaker();
     default:
       return sheaf();
   }
@@ -935,6 +1032,14 @@ function itemName(what) {
       return 'Brandnest';
     case 'wasser':
       return 'Bach: Eimer füllen';
+    case 'buggyteil':
+      return 'Buggyteil';
+    case 'festzeug':
+      return 'Festzeug';
+    case 'lichterkette':
+      return 'Lichterkette';
+    case 'lautsprecher':
+      return 'Lautsprecher vom Toxicity';
     default:
       return 'Weizengarbe';
   }
@@ -2249,6 +2354,7 @@ function talk(npc) {
       title: q.title,
       text: q.done,
       xp: q.xp,
+      copper: q.copper,
       buttons: [{label: 'Quest abschließen', act: () => handIn(npc, q)}],
     });
   } else if (o.take.length) {
@@ -2258,6 +2364,7 @@ function talk(npc) {
       text: q.text,
       goal: q.task,
       xp: q.xp,
+      copper: q.copper,
       buttons: [{label: 'Annehmen', act: () => take(npc, q)}, {label: 'Ablehnen'}],
     });
   } else if (o.busy.length) {
@@ -2354,14 +2461,14 @@ function trade(npc) {
     }
     return paid;
   };
-  const stock = L.SHOPS[npc.id] || [];
+  const stock = () => (L.SHOPS[npc.id] || []).filter(id => L.kindOf(id) !== 'quest' || wanted(id));
   // the bag opens with the trader, and a click in it sells
   selling = i => sellSlot(i);
   if (document.getElementById('bag').hidden) {
     hud.bag(bag, copper, false, useSlot);
   }
   const redraw = () => {
-    hud.vendor({name: npc.name, bag, copper, stock, level: me.level}, sellSlot, sellJunk, buy);
+    hud.vendor({name: npc.name, bag, copper, stock: stock(), level: me.level}, sellSlot, sellJunk, buy);
     hud.bag(bag, copper, true, useSlot);
     save();
   };
@@ -2385,6 +2492,9 @@ function trade(npc) {
     net.send({t: 'bought', copper: price, items: 1});
     sfx.play('clink');
     hud.log(`Gekauft: [${L.ITEMS[id].name}] für ${L.moneyText(price)}.`, 'xp');
+    for (const q of Q.credit(log, id)) {
+      progressed(q);
+    }
     tip(L.kindOf(id) === 'scroll' ? 'scroll' : L.kindOf(id) === 'gear' ? 'gear' : 'bag');
     redraw();
   };
@@ -2664,6 +2774,13 @@ function handIn(npc, q) {
     hud.bag(bag, copper, true, useSlot);
   }
   gainXp(q.xp);
+  if (q.copper) {
+    copper += q.copper;
+    net.send({t: 'loot', copper: q.copper, items: []});
+    hud.log(`Du erhältst ${L.moneyText(q.copper)}.`, 'xp');
+    sfx.play('clink');
+    hud.bag(bag, copper, true, useSlot);
+  }
   if (q.sword) {
     give('schwert');
     hud.banner('Schwert der tausend Wahrheiten', 'Klick es im Rucksack an, um es anzulegen!');
@@ -2809,6 +2926,13 @@ function castLabel(what) {
       return 'Löschen';
     case 'wasser':
       return 'Eimer füllen';
+    case 'buggyteil':
+      return 'Aufheben';
+    case 'festzeug':
+    case 'lautsprecher':
+      return 'Aufladen';
+    case 'lichterkette':
+      return 'Aufrollen';
     default:
       return 'Sammeln';
   }
@@ -3437,7 +3561,9 @@ function drawHud(now) {
     });
   }
   for (const it of items) {
-    const show = !it.away && wanted(it.what);
+    // the stolen maypole lies with the lads till it is home, to be found by;
+    // picked up only with its quest (gather asks wanted())
+    const show = !it.away && (wanted(it.what) || (it.what === 'maibaum' && !log.done.includes('maibaum')));
     it.model.visible = show;
     hud.place(it.plate, show && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
     // a little turn catches the eye; not for 18 m of maypole

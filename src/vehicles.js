@@ -1110,6 +1110,9 @@ function populate() {
   parkTrain('tractor:1', 'hay', POI.farmyard[0], POI.farmyard[1], 0);
   parkTrain('tractor:2', 'hay', POI.muehle[0] + 6, POI.muehle[1] + 6, 0);
   park('trailer:empty', POI.farmyard[0] + 12, POI.farmyard[1] + 8, 1);
+  // the Bulldog the lads from Höchstadt stole the maypole with, broken down
+  // on the meadow where they are stuck (their den in main.js)
+  parkTrain('tractor:1', 'empty', 2182, 1210, 0.3);
   // Bernhard's garage, the filling station and the car wash
   for (const [poi, k, n] of [['garage', 6, 3], ['fuel', 2, 2], ['carwash', 4, 1]]) {
     for (let i = 0; i < n; i++) {

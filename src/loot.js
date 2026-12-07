@@ -82,6 +82,17 @@ export const ITEMS = {
   diebesgut: {name: 'Claudias Diebesgut', icon: '📦', quality: 'common', price: 0, kind: 'quest', lore: 'Bier, Schnaps, Zigaretten. Das Nötigste eben.'},
   leinen: {name: 'Ballen Leinen', icon: '🧵', quality: 'common', price: 0, kind: 'quest', lore: 'Riecht nach Bach und ein bisschen nach Waschbär.'},
   // filled at the brook, for the Johannifeuer: the hero carries `max` at once
+  // the steam buggy that blew up on the field east of Kleinwachenroth
+  buggyteil: {name: 'Buggyteil', icon: '🔩', quality: 'common', price: 0, kind: 'quest', lore: 'Zahnrad, Feder oder Ventil. Oder ein Löffel. Bernhard nimmt alles.'},
+  // from the Schwallclub's store to the Kellerfest
+  festzeug: {name: 'Festzeug', icon: '🍻', quality: 'common', price: 0, kind: 'quest', lore: 'Bierbank, Fässla, Lampion oder Zapfhahn. Schwer ist alles.'},
+  // for the Kinderfasching in the Ebrachtalhalle
+  lichterkette: {name: 'Lichterkette', icon: '💡', quality: 'common', price: 0, kind: 'quest', lore: 'Zwanzig Lämpchen, achtzehn gehen. Wie jedes Jahr.'},
+  lautsprecher: {name: 'Lautsprecher vom Toxicity', icon: '🔊', quality: 'common', price: 0, kind: 'quest', lore: 'Auf dem Regler klebt ein Zettel: NICHT UNTER 11.'},
+  // carried between the fire brigade and Bernhard's workshop, there and back
+  motor: {name: 'Pumpenmotor der Feuerwehr', icon: '⚙️', quality: 'common', price: 0, kind: 'quest', lore: 'Baujahr 1958. Wiegt einen Zentner und riecht nach Altöl.'},
+  // bought at the Grönert's while Bernhard wants one: the only thing of a quest with a price
+  nos: {name: 'Flasche N.O.S.', icon: '🧯', quality: 'uncommon', price: 40, kind: 'quest', lore: 'Nitro-Odem-Sud. Vor Gebrauch nicht schütteln. Nach Gebrauch gut festhalten.'},
   wasser: {name: 'Eimer Wasser', icon: '🪣', quality: 'common', price: 0, kind: 'quest', max: 2, lore: 'Aus dem Bach am Sportplatz. Nicht trinken.'},
 
   // spell scrolls: read one to learn its spell (spells.js)
@@ -93,9 +104,10 @@ export const ITEMS = {
   rolle_kette: {name: 'Schriftrolle: Kettenblitz', icon: '📜', quality: 'rare', price: 200, kind: 'scroll', spell: 'chain', lvl: 10, lore: 'Knistert, wenn man sie aufrollt.'},
 };
 
-// What a trader sells, by the villager's id.
+// What a trader sells, by the villager's id. A quest's thing is on the
+// shelf only while the quest wants it.
 export const SHOPS = {
-  groenert: ['knueppel', 'mistgabel', 'hackl', 'stab', 'kappe', 'wams', 'lederhose', 'haferl', 'stiefel', 'kettenhemd'],
+  groenert: ['knueppel', 'mistgabel', 'hackl', 'stab', 'kappe', 'wams', 'lederhose', 'haferl', 'stiefel', 'kettenhemd', 'nos'],
   claudia: ['heiltrank', 'manatrank'],
   zulmok: ['rolle_heil', 'rolle_regen', 'rolle_flamme', 'rolle_kraft', 'rolle_stein', 'rolle_kette'],
   waltraud: ['beutel'],
