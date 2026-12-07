@@ -86,6 +86,10 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
   fertig ist.
 - **Rechtsklick** öffnet nirgends mehr das Menü des Browsers, nur noch in
   Textfeldern.
+- **Buchenscheite findet man jetzt:** Im Wald westlich vom Edeka gibt es
+  eine Lichtung mit Baumstümpfen. Dort liegen die Scheite im Gras statt
+  unter Farnen und zwischen Stämmen.
+- **Der Pizzaiolo von La Vite heißt Alvaro.**
 
 ---
 

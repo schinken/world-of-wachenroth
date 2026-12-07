@@ -162,6 +162,12 @@ function wetAt(x, y) {
 
 // ------------------------------------------------------------ placing plants
 
+// Where the beech was felled for La Vite's oven (ITEM_DENS in main.js: the
+// logs lie within 20 m of it): stumps, fallen trunks and grass, but no trees,
+// bushes or ferns to hide the logs.
+const FELLED = [783, 760, 23];
+const felled = (x, y) => Math.hypot(x - FELLED[0], y - FELLED[1]) < FELLED[2];
+
 /**
  * Plants one plant. Each plant in a bed is x, y, ground, width, height,
  * turn, red, green, blue.
@@ -184,7 +190,7 @@ function plant(beds, kind, x, y, w, h, r, tint) {
   const turn = r() * TAU;
   // not on a way or before a door; the numbers are drawn either way, so the
   // plants after it stay where they were
-  if (onRoad(x, y) || nearDoor(x, y, Math.min(w * 0.4, 1.5))) {
+  if (onRoad(x, y) || nearDoor(x, y, Math.min(w * 0.4, 1.5)) || (kind !== 'stump' && kind !== 'log' && felled(x, y))) {
     return false;
   }
   beds.get(kind).push([x, y, groundAt(x, y), w, h, turn, tr, tg, tb]);
@@ -924,7 +930,7 @@ function coverAt(x, y, p) {
     if (p < 0.22) return ['reed', 1 + p * 1.5];
     return p < 0.42 ? ['jungle', 1.2 + p * 2] : null;
   }
-  switch (landAt(x, y)) {
+  switch (felled(x, y) ? 'meadow' : landAt(x, y)) {
     case 'forest':
       if (p < 0.3) return ['fern', 1.2 + p * 6];
       if (p < 0.4) return ['grass', 0.6 + p];

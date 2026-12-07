@@ -76,7 +76,7 @@ export const NPCS = [
   },
   {
     id: 'pizzaiolo',
-    name: 'Der Pizzaiolo',
+    name: 'Alvaro',
     title: 'Pizzeria La Vite',
     poi: 'lavite',
     look: {shirt: '#ffffff', hat: 'toque', apron: true, pants: '#2a2a2a', beard: '#1a1410', hair: '#1a1410'},
