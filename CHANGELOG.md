@@ -7,6 +7,10 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
 
+### Eins nach dem anderen
+- Wer dir eine Aufgabe gegeben hat, gibt dir die nächste erst, wenn du die
+  erste erledigt hast. Kein Stapel offener Aufgaben bei Pasi mehr.
+
 ### Der Graue Fürst
 - **Der Graue Fürst** ist jetzt ein Gegner für eine ganze Gruppe: über
   11000 Leben, harte Bisse, und er zaubert. Holt er Luft zum Heulen,

@@ -17,6 +17,8 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 4. **The task says where, in words players know.** Name real places and landmarks, with
    direction: "auf der Wiese östlich vom ehemaligen Getränke Braun in Kleinwachenroth". What a
    quest wants shows on the minimap.
+4a. **One quest at a time from each giver.** A giver offers the next quest only once theirs is
+   finished (`canTake()` in src/quests.js), like in WoW.
 
 ## Places and people
 

@@ -1050,7 +1050,9 @@ export const newLog = () => ({active: {}, done: []});
  * @return {boolean}
  */
 export function canTake(log, q) {
-  return !(q.id in log.active) && !log.done.includes(q.id) && q.needs.every(id => log.done.includes(id));
+  // one at a time from each giver: finish theirs before they give the next
+  const busy = Object.keys(log.active).some(id => quest(id)?.giver === q.giver);
+  return !busy && !log.done.includes(q.id) && q.needs.every(id => log.done.includes(id));
 }
 
 /**

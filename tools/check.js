@@ -15,6 +15,12 @@ assert.equal(mark(log, 'metzger'), 'ready', 'a talk quest is ready at once');
 assert.ok(finish(log, 'welcome'));
 assert.deepEqual(offers(log, 'metzger').take.map(q => q.id), ['boars']);
 
+// one quest at a time from each giver: Pasi has several open, gives only one
+const club = {active: {}, done: ['welcome', 'schwallclub']};
+assert.ok(offers(club, 'pasi').take.length > 1);
+accept(club, offers(club, 'pasi').take[0].id);
+assert.deepEqual(offers(club, 'pasi').take, [], 'Pasi waits until his quest is done');
+
 accept(log, 'boars');
 for (let i = 0; i < 9; i++) {
   credit(log, 'boar');
