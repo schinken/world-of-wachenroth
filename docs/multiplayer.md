@@ -70,7 +70,8 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `chat` | `id`, `name`, `text` | anybody chatted (also echoed to the sender) |
 | `mobs` | `list`: arrays `[id, x, y, face, speed, hp, state, tag]`; `out` (optional): ids that went out of sight | 10 times a second, only mobs within 170 m of the player: those that changed since the last tick, all of them every 5 s (an empty `list` with none near: a sign of life, the game hangs up after 15 s of silence), and one that comes near at once. A mob farther than 185 m goes `out` once and is hidden until it is sent again |
 | `mobhit` | `mob`, `by` (player id), `dmg`, `crit`, `hp` | a hit was applied |
-| `bite` | `mob`, `target` (player id), `dmg` | a beast bit somebody; only the target loses health, everybody plays the animation |
+| `bite` | `mob`, `target` (player id), `dmg`, `spell` (optional: `heulen`, `frost`) | a beast bit somebody, or hit them with a spell; only the target loses health, everybody plays the animation |
+| `mobcast` | `mob`, `spell`, `time` (s) | the Graue Fürst starts to howl: a ring round him, `heulen` hits after `time` |
 | `kill` | `mob`, `by` (player id of the tag owner) | a beast died; only `by` gets experience and quest credit |
 | `spawn` | `mob` (mob object) | a beast came back |
 | `item` | `id`, `away` (bool) | a gathering spot was taken (`away: true`) or came back |
@@ -157,6 +158,10 @@ Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in
   `wolpertinger` (level 10) is an elite for two: health × 6, bite × 1.6,
   aggro 16 m, 7.6 m/s, back after 300 s. `bursche` and `geist` are like
   boars and there only while somebody online has their quest.
+  The Graue Fürst (`fuerst`, level 15) is a boss for a group: health × 30,
+  bite × 2.6 (11100 hp, 83–127). Every 12 s he howls (`mobcast`, stands
+  still 2.5 s), then `heulen` hits every player within 12 m for bite × 1.8;
+  every 8 s his `frost` hits a random player 8–35 m away for a full bite.
 - `idle`: wait 2–7 s, walk at 1.6 m/s to a random point within 14 m of home
   (a maggot: 3 m, so it stays in the kindergarten's garden).
   A living player within aggro range whose level ≤ beast level + 4 starts a

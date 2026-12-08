@@ -35,6 +35,17 @@ const VIEW: f64 = 170.0;
 const VIEW_LEAVE: f64 = 185.0;
 const SUMMARY_EVERY: f64 = 60.0;
 const MAX_JUMP: f64 = 15.0;
+/// The Graue Fürst's spells (src/main.js FURY alike): every HOWL_EVERY s he
+/// stands and howls for HOWL_CAST s, then hits everyone within HOWL_R for
+/// HOWL_HIT times his hardest bite; every FROST_EVERY s his frost bites one
+/// player FROST_NEAR to FROST_FAR m off for his hardest bite.
+const HOWL_EVERY: f64 = 12.0;
+const HOWL_CAST: f64 = 2.5;
+const HOWL_R: f64 = 12.0;
+const HOWL_HIT: f64 = 1.8;
+const FROST_EVERY: f64 = 8.0;
+const FROST_NEAR: f64 = 8.0;
+const FROST_FAR: f64 = 35.0;
 
 /// Raise it, and BUILD in src/main.js with it, when a deploy of the server
 /// needs the new game: a game made for an older build loads itself anew.
@@ -235,7 +246,8 @@ fn stats(kind: &str, level: u32) -> Stats {
         "keiler" => (3.5, 1.3),
         "dieb" => (1.3, 1.1),
         "alpha" => (4.0, 1.5),
-        "fuerst" => (14.0, 2.2),
+        // for a group: nobody stands this alone
+        "fuerst" => (30.0, 2.6),
         "wolpertinger" => (6.0, 1.6),
         "maggot" => (0.6, 0.6),
         _ => (1.0, 1.0),
@@ -308,6 +320,11 @@ pub struct Mob {
     /// A quest's beast while no player online has the quest: away, not back by itself.
     dormant: bool,
     last: Value,
+    /// The Fürst's spells: seconds to the next howl and frost bite, and
+    /// what is left of a howl under way (0: none).
+    howl: f64,
+    frost: f64,
+    casting: f64,
 }
 
 impl Mob {
@@ -468,6 +485,7 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
     m.wait = rng.next() * 4.0;
     m.state = State::Idle;
     (m.tag, m.target, m.dead_for, m.swing, m.speed) = (0, 0, 0.0, 1.0, 0.0);
+    (m.howl, m.frost, m.casting) = (HOWL_EVERY / 2.0, FROST_EVERY / 2.0, 0.0);
     m.hitters.clear();
 }
 
@@ -519,6 +537,9 @@ impl World {
                     hitters: Vec::new(),
                     dormant: false,
                     last: Value::Null,
+                    howl: 0.0,
+                    frost: 0.0,
+                    casting: 0.0,
                 };
                 spawn(&mut m, den, &mut rng);
                 // a quest's beasts wait until somebody has the quest
@@ -1054,6 +1075,34 @@ impl World {
                         m.go_home();
                         continue;
                     }
+                    if m.kind == "fuerst" {
+                        let near = |q: &Player, lo: f64, hi: f64| q.placed && !q.dead && (lo..=hi).contains(&dist(q.x, q.y, m.x, m.y));
+                        if m.casting > 0.0 {
+                            // he stands and howls: whoever is still near when it ends is hit
+                            (m.speed, m.casting) = (0.0, m.casting - dt);
+                            if m.casting <= 0.0 {
+                                let dmg = (s.bite.1 as f64 * HOWL_HIT).round() as u32;
+                                for q in self.players.values().filter(|q| near(q, 0.0, HOWL_R)) {
+                                    events.push(json!({"t": "bite", "mob": m.id, "target": q.id, "dmg": dmg, "spell": "heulen"}));
+                                }
+                            }
+                            continue;
+                        }
+                        (m.howl, m.frost) = (m.howl - dt, m.frost - dt);
+                        if m.howl <= 0.0 {
+                            (m.howl, m.casting, m.speed) = (HOWL_EVERY, HOWL_CAST, 0.0);
+                            events.push(json!({"t": "mobcast", "mob": m.id, "spell": "heulen", "time": HOWL_CAST}));
+                            continue;
+                        }
+                        if m.frost <= 0.0 {
+                            m.frost = FROST_EVERY;
+                            let far: Vec<u32> = self.players.values().filter(|q| near(q, FROST_NEAR, FROST_FAR)).map(|q| q.id).collect();
+                            if !far.is_empty() {
+                                let id = far[((self.rng.next() * far.len() as f64) as usize).min(far.len() - 1)];
+                                events.push(json!({"t": "bite", "mob": m.id, "target": id, "dmg": s.bite.1, "spell": "frost"}));
+                            }
+                        }
+                    }
                     if dist(m.x, m.y, p.x, p.y) > 2.4 + s.size - 0.4 {
                         m.walk(p.x, p.y, s.run, dt);
                         m.swing = m.swing.max(0.6);
@@ -1252,6 +1301,35 @@ mod tests {
         assert_eq!((m.aggro, m.run, m.roam), (3.0, 3.5, 3.0));
         let m = stats("maggot", 2);
         assert_eq!((m.max_hp, m.bite), (50, (4, 6)));
+        let f = stats("fuerst", 15);
+        assert_eq!((f.max_hp, f.bite), (11100, (83, 127)));
+    }
+
+    #[test]
+    fn the_fuerst_howls_at_whoever_stays_near_and_freezes_who_stands_back() {
+        let den = Den { kind: "fuerst".into(), x: 100.0, y: 100.0, spots: vec![[100.0, 100.0]], n: 1, levels: None, quest: None };
+        let mut w = World::new(Spawns { dens: vec![den], items: vec![] }, 50, "hi".into(), 42);
+        let (near, mut rx) = join(&mut w, 15, 102.0, 100.0);
+        let (far, _rf) = join(&mut w, 15, 120.0, 100.0);
+        // 6 s in he starts to howl: a cast for all to see
+        run(&mut w, 0.0, 6.3);
+        let all: Vec<Value> = std::iter::from_fn(|| rx.try_recv().ok()).map(|m| serde_json::from_str(&m).unwrap()).collect();
+        let casts: Vec<&Value> = all.iter().filter(|v| v["t"] == "mobcast").collect();
+        assert_eq!(casts.len(), 1);
+        assert_eq!(casts[0]["spell"], "heulen");
+        // meanwhile his frost has found the one standing back
+        let frost: Vec<&Value> = all.iter().filter(|v| v["t"] == "bite" && v["spell"] == "frost").collect();
+        assert_eq!(frost.len(), 1);
+        assert_eq!(frost[0]["target"], far);
+        assert_eq!(frost[0]["dmg"], 127);
+        // he does not move while he howls; then only who is within 12 m is hit
+        let at = (w.mobs[0].x, w.mobs[0].y);
+        run(&mut w, 6.3, 9.0);
+        assert_eq!((w.mobs[0].x, w.mobs[0].y), at);
+        let howls: Vec<Value> = got(&mut rx, "bite").into_iter().filter(|b| b["spell"] == "heulen").collect();
+        assert_eq!(howls.len(), 1);
+        assert_eq!(howls[0]["target"], near);
+        assert_eq!(howls[0]["dmg"], 229);
     }
 
     #[test]
