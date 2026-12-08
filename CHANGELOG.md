@@ -23,8 +23,8 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ### O Tannenbaum
 - **O Tannenbaum** (Pasi, für Mitglieder vom Schwallclub): Nach Dreikönig
-  stehen die alten Christbäume vor den Haustüren rund um den Schwallclub,
-  an jedem ein Kuvert mit einer Spende. Sammel acht ein, dann bring die
+  stehen die alten Christbäume überall in Wachenroth vor den Häusern am
+  Straßenrand, an jedem ein Kuvert mit einer Spende. Sammel acht ein, dann bring die
   160 Euro zu Kunni in die Kita Villa Kunterbunt. Der Bulldog vom
   Schwallclub steht schon vor der Tür.
 - **QUESTS.md:** Alle Quests auf einer Seite, nach dem, der sie vergibt.

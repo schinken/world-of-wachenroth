@@ -49,7 +49,7 @@ Alle 48 Quests, nach dem, der sie vergibt. Belohnung in Erfahrung (EP).
 | Pasis K1 | Hol bei Claudia im Edeka "etwas Alkohol" für Pasis K1. | Claudia | Aufnahme in den Schwallclub | 200 EP |
 | Kellerfest | Hol 6 Teile Festzeug am Lager des Schwallclubs, über der Reichen Ebrach südöstlich vom alten Bahnhof, und bring sie Josef auf den Festplatz an der Albacher Straße, nördlich der Metzgerei. | Josef | Aufnahme in den Schwallclub | 400 EP |
 | Kinderfasching | Hol 4 Lichterketten am Lager des Schwallclubs, über der Reichen Ebrach südöstlich vom alten Bahnhof, und bring sie dem Elferratspräsidenten an die Ebrachtalhalle, neben der Schule. | Der Elferratspräsident | Aufnahme in den Schwallclub | 300 EP |
-| O Tannenbaum | Sammle 8 Christbäume ein, die die Leute rund um den Schwallclub an der Hauptstraße vor die Haustür gestellt haben. | Pasi | Aufnahme in den Schwallclub | 400 EP |
+| O Tannenbaum | Sammle 8 Christbäume ein, die die Leute überall in Wachenroth vor ihrem Haus an den Straßenrand gestellt haben. | Pasi | Aufnahme in den Schwallclub | 400 EP |
 | Für die Villa Kunterbunt | Bring die 160 Euro Spenden zu Erzieherin Kunni in die Kita Villa Kunterbunt. | Erzieherin Kunni | O Tannenbaum | 250 EP |
 
 ## Randy Marsh (Hat seit Tagen nicht geschlafen)

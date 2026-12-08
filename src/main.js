@@ -621,9 +621,9 @@ const ITEM_DENS = [
   // Toxicity put out for it
   {what: 'lichterkette', x: 1700, y: 1152, r: 8, n: 6},
   {what: 'lautsprecher', x: 1212, y: 880, r: 6, n: 3},
-  // last year's Christmas trees, put out at the doors round the Schwallclub:
-  // free spots against a house wall (found with world.blocked)
-  ...[[1232, 894], [1252, 908], [1270, 890], [1282, 922], [1292, 902], [1290, 878], [1254, 874], [1238, 858], [1260, 930], [1304, 926], [1314, 898], [1212, 906]].map(
+  // last year's Christmas trees, put out all over Wachenroth at the street
+  // side in front of a house (picked with world.indoors and trees.onRoad)
+  ...[[1387, 1022.5], [1182, 821], [1353.8, 631.3], [1507, 896], [1713, 734], [1475.5, 630], [1487, 720], [1579.5, 837], [1328.8, 787.7], [1611.5, 654], [1588.5, 1003.5], [1386, 914.5]].map(
     ([x, y]) => ({what: 'christbaum', x, y, r: 0, n: 1}),
   ),
 ];

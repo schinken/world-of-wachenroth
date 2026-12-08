@@ -1008,11 +1008,11 @@ export const QUESTS = [
     ender: 'pasi',
     needs: ['schwallclub'],
     goal: {kind: 'collect', what: 'christbaum', n: 8, label: 'Christbäume eingesammelt'},
-    task: 'Sammle 8 Christbäume ein, die die Leute rund um den Schwallclub an der Hauptstraße vor die Haustür gestellt haben.',
+    task: 'Sammle 8 Christbäume ein, die die Leute überall in Wachenroth vor ihrem Haus an den Straßenrand gestellt haben.',
     text:
-      'Nach Dreikönig sammelt der Schwallclub wie jedes Jahr die Christbäume ein. Die Leute stellen sie vor die Haustür, ' +
+      'Nach Dreikönig sammelt der Schwallclub wie jedes Jahr die Christbäume ein. Die Leute stellen sie vors Haus an die Straße, ' +
       'und an jedem hängt ein Kuvert mit einer Spende für den Kindergarten. Heuer fehlt uns ein Fahrer, der Bulldog steht scho vorm Club. ' +
-      'Sammel mir acht Bäume ein, rund um den Club. Und die Kuverts bleiben dran, Perkele!',
+      'Sammel mir acht Bäume ein, die stehen überall im Dorf am Straßenrand. Und die Kuverts bleiben dran, Perkele!',
     done:
       'Acht Bäume, acht Kuverts. Die Bäume fahr i nachher zur Sammelstelle am Containerplatz. ' +
       'Und die Spenden … 160 Euro! Des muss gleich zur Kunni in die Kita.',
