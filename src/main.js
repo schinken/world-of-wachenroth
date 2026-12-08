@@ -411,7 +411,7 @@ function beastStats(kind, level) {
   // what stands right in front of them and stay close to home
   const soft = maggot ? 0.6 : 1;
   // health and bite against a boar's (server/src/world.rs stats() alike)
-  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [14, 2.2] : wolpertinger ? [6, 1.6] : kind === 'dieb' ? [1.3, 1.1] : [soft, soft];
+  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [30, 2.6] : wolpertinger ? [6, 1.6] : kind === 'dieb' ? [1.3, 1.1] : [soft, soft];
   return {
     name: beastName(kind),
     maxHp: Math.round((40 + 22 * level) * hp),
@@ -455,7 +455,7 @@ function spawn(m) {
   m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
-  Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1, loot: null});
+  Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1, loot: null, howl: undefined, frost: undefined, casting: 0});
   m.model.fallen = 0;
   m.model.root.visible = true;
   label(m);
@@ -2219,6 +2219,92 @@ function hurt(m, dmg, special = false, spell = false) {
 // Each thief has Claudia's goods; most raccoons a bale of Murk's linen.
 const QUEST_DROPS = {dieb: ['diebesgut', 1], waschbaer: ['leinen', 0.6]};
 
+// The Graue Fürst's spells (server/src/world.rs HOWL_* and FROST_* alike):
+// every 12 s he stands and howls for 2.5 s, then hits everyone within 12 m
+// for 1.8 times his hardest bite; every 8 s his frost bites one who stands
+// 8 to 35 m off for his hardest bite. A group spreads out and runs in.
+const FURY = {howlEvery: 12, howlCast: 2.5, howlR: 12, howlHit: 1.8, frostEvery: 8, frostNear: 8, frostFar: 35};
+const SPELL_NAMES = {heulen: 'Heulen des Grauen Fürsten', frost: 'Frostbiss des Grauen Fürsten'};
+
+// The ring on the ground while he howls: out of it, or be hit.
+const howlRing = new THREE.Mesh(
+  new THREE.RingGeometry(FURY.howlR - 0.6, FURY.howlR, 48),
+  // drawn over leaves and bushes: the Fürst lives deep in the wood
+  new THREE.MeshBasicMaterial({color: '#7ab8ff', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide}),
+);
+howlRing.renderOrder = 10;
+howlRing.rotation.x = -Math.PI / 2;
+howlRing.visible = false;
+howlRing.name = 'howlRing';
+scene.add(howlRing);
+
+/**
+ * The Fürst starts to howl: a ring round him and a warning.
+ * @param {!Object} m
+ * @param {number} secs
+ */
+function howl(m, secs) {
+  // assign, not replace: freezeHidden keeps its own flag in userData
+  Object.assign(howlRing.userData, {m, until: performance.now() + secs * 1000});
+  sfx.play('wolf-aggro', m.x, m.y);
+  if (distTo(m) < 60) {
+    hud.warn(`${m.name} holt Luft zum Heulen: raus aus dem Kreis!`, true);
+  }
+}
+
+/** Keeps the howl's ring under the Fürst while it lasts. */
+function drawHowl() {
+  const {m, until} = howlRing.userData;
+  howlRing.visible = !!m && !m.dead && performance.now() < until;
+  if (howlRing.visible) {
+    howlRing.position.set(m.x, groundAt(m.x, m.y) + 0.15, m.y);
+  }
+}
+
+/**
+ * A spell of the Fürst hits the hero.
+ * @param {!Object} m
+ * @param {number} dmg
+ * @param {string} spell
+ */
+function spellHit(m, dmg, spell) {
+  hud.log(`${SPELL_NAMES[spell]} trifft dich.`, 'combat');
+  sfx.play('crit');
+  hitMe(m, dmg);
+}
+
+/**
+ * The Fürst's spells while he fights the hero offline.
+ * @param {!Object} m
+ * @param {number} dt
+ * @param {number} d How far the hero is.
+ * @return {boolean} Whether he is howling (and does nothing else).
+ */
+function fury(m, dt, d) {
+  if (m.casting > 0) {
+    m.casting -= dt;
+    m.speed = 0;
+    if (m.casting <= 0 && d <= FURY.howlR && !me.dead) {
+      spellHit(m, Math.round(m.hit[1] * FURY.howlHit), 'heulen');
+    }
+    return true;
+  }
+  m.howl = (m.howl ?? FURY.howlEvery / 2) - dt;
+  m.frost = (m.frost ?? FURY.frostEvery / 2) - dt;
+  if (m.howl <= 0) {
+    [m.howl, m.casting] = [FURY.howlEvery, FURY.howlCast];
+    howl(m, FURY.howlCast);
+    return true;
+  }
+  if (m.frost <= 0) {
+    m.frost = FURY.frostEvery;
+    if (d >= FURY.frostNear && d <= FURY.frostFar && !me.dead) {
+      spellHit(m, m.hit[1], 'frost');
+    }
+  }
+  return false;
+}
+
 /**
  * A beast falls: experience, quest credit, and back to its den later.
  * @param {!Object} m
@@ -3436,6 +3522,8 @@ function moveBeasts(dt) {
       me.calm = Math.min(me.calm, 0);
       if (me.dead || Math.hypot(m.x - m.hx, m.y - m.hy) > 55) {
         m.state = 'home';
+      } else if (m.boss && fury(m, dt, d)) {
+        // howling
       } else if (d > reach(m) - 0.4) {
         walk(m, me.x, me.y, m.run, dt);
         m.swing = Math.max(m.swing, 0.6);
@@ -3448,7 +3536,7 @@ function moveBeasts(dt) {
         }
       }
     } else if (m.state === 'home') {
-      m.hp = m.maxHp;
+      [m.hp, m.casting, m.howl, m.frost] = [m.maxHp, 0, undefined, undefined];
       walk(m, m.hx, m.hy, 11, dt);
       if (Math.hypot(m.x - m.hx, m.y - m.hy) < 1) {
         m.state = 'idle';
@@ -3699,6 +3787,7 @@ function frame(now) {
     moveCritters(dt);
     moveRunners(dt);
     // Zul'mok's brew shows the ghosts: where they are, the world turns violet
+    drawHowl();
     document.body.classList.toggle('spirit', 'gebraeu' in log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
     guildChat(dt);
     for (const it of items) {
@@ -3946,6 +4035,13 @@ function onNet(msg) {
     case 'spawn':
       netMob(msg.mob);
       return;
+    case 'mobcast': {
+      const m = mobById(msg.mob);
+      if (m) {
+        howl(m, msg.time);
+      }
+      return;
+    }
     case 'mobhit':
       mobHit(msg);
       return;
@@ -4125,7 +4221,7 @@ function bite(msg) {
     return;
   }
   if (msg.target === net.id() && !me.dead) {
-    hitMe(m, msg.dmg);
+    msg.spell ? spellHit(m, msg.dmg, msg.spell) : hitMe(m, msg.dmg);
   } else {
     strike(m.model);
     sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);

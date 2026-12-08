@@ -113,6 +113,11 @@ for (const [id, what, n, to] of [
   assert.ok(finish(log, id), id);
 }
 assert.equal(QUESTS.find(q => q.id === 'nos').copper, 500, 'Bernhard pays for the N.O.S.');
+// the Graue Fürst always leaves one piece of his epic armour
+for (let i = 0; i < 50; i++) {
+  const epics = L.roll('fuerst', 15).items.filter(id => L.ITEMS[id].quality === 'epic');
+  assert.equal(epics.length, 1, 'one epic piece from the Fürst');
+}
 // QUESTS.md lists every quest
 const listed = fs.readFileSync(new URL('../QUESTS.md', import.meta.url), 'utf8');
 for (const q of QUESTS) {

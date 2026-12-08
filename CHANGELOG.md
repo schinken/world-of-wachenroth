@@ -7,6 +7,16 @@ Spielen: **[www.world-of-wachenroth.de](https://www.world-of-wachenroth.de/)**
 
 ## 8. Dezember 2026: Neue Nachbarn im Norden, und aufgeräumt
 
+### Der Graue Fürst
+- **Der Graue Fürst** ist jetzt ein Gegner für eine ganze Gruppe: über
+  11000 Leben, harte Bisse, und er zaubert. Holt er Luft zum Heulen,
+  erscheint ein blauer Kreis um ihn: wer nach 2,5 Sekunden noch drin steht,
+  wird schwer getroffen. Wer weiter weg steht, den erwischt sein
+  **Frostbiss**.
+- Er lässt immer ein Stück **epische Rüstung** fallen, für jeden, der
+  mitgekämpft hat: Haube, Pelz, Hose oder Pfoten des Grauen Fürsten. Mit
+  viel Glück haben auch seine Leitwölfe die Pfoten dabei.
+
 ### O Tannenbaum
 - **O Tannenbaum** (Pasi, für Mitglieder vom Schwallclub): Nach Dreikönig
   stehen die alten Christbäume vor den Haustüren rund um den Schwallclub,

@@ -65,6 +65,11 @@ export const ITEMS = {
   kettenhemd: {name: 'Kettenhemd', icon: '👕', quality: 'rare', price: 700, kind: 'gear', slot: 'chest', lvl: 8, armor: 40, str: 2, lore: 'Tausend Ringe, jeder von Hand gebogen. Angeblich.'},
   lederhose: {name: 'Lederhose', icon: '🩳', quality: 'common', price: 35, kind: 'gear', slot: 'legs', lvl: 1, armor: 10, lore: 'Wird nie gewaschen. Das gehört so.'},
   trachtenhose: {name: 'Trachtenhose', icon: '👖', quality: 'uncommon', price: 160, kind: 'gear', slot: 'legs', lvl: 5, armor: 16, str: 1, sta: 1, lore: 'Für die Kerwa und für Beerdigungen.'},
+  // the Graue Fürst's: one piece drops each time he falls
+  fuerstenhaube: {name: 'Wolfshaube des Grauen Fürsten', icon: '🐺', quality: 'epic', price: 1800, kind: 'gear', slot: 'head', lvl: 15, armor: 32, str: 3, sta: 5, lore: 'Sein Kopf, dein Kopf. Er schaut noch immer grimmig.'},
+  fuerstenpelz: {name: 'Pelz des Grauen Fürsten', icon: '🧥', quality: 'epic', price: 2600, kind: 'gear', slot: 'chest', lvl: 15, armor: 64, str: 5, sta: 6, lore: 'Grau wie der Winter im Steigerwald. Und genauso warm.'},
+  fuerstenhose: {name: 'Wolfsleder des Grauen Fürsten', icon: '👖', quality: 'epic', price: 2200, kind: 'gear', slot: 'legs', lvl: 15, armor: 44, str: 4, sta: 5, lore: 'Gegerbt von Zul’mok. Nicht fragen, womit.'},
+  fuerstenpfoten: {name: 'Pfoten des Grauen Fürsten', icon: '🐾', quality: 'epic', price: 1600, kind: 'gear', slot: 'feet', lvl: 15, armor: 26, str: 2, sta: 4, int: 2, lore: 'Lautlos wie er. Bis zum ersten Kronkorken.'},
   haferl: {name: 'Haferlschuhe', icon: '👞', quality: 'common', price: 25, kind: 'gear', slot: 'feet', lvl: 1, armor: 6, lore: 'Eingelaufen von drei Generationen.'},
   stiefel: {name: 'Wanderstiefel', icon: '🥾', quality: 'uncommon', price: 120, kind: 'gear', slot: 'feet', lvl: 4, armor: 10, sta: 1, lore: 'Kennen den Steigerwald besser als du.'},
 
@@ -128,8 +133,8 @@ export const kindOf = id => ITEMS[id].kind || 'junk';
 /** @return {number} What a trader asks for an item. */
 export const buyPrice = id => ITEMS[id].price * 4;
 
-// What each kind of beast may carry: copper per level (from, to), and items
-// with their chance.
+// What each kind of beast may carry: copper per level (from, to), items with
+// their chance, and `one` of a list for sure.
 const DROPS = {
   boar: {coins: [2, 6], items: [['hauer', 0.45], ['schwarte', 0.35], ['keule', 0.2], ['beil', 0.02], ['kappe', 0.03], ['haferl', 0.03]]},
   wolf: {coins: [3, 8], items: [['pelz', 0.4], ['zahn', 0.45], ['wolfsweste', 0.04], ['stiefel', 0.03], ['beil', 0.02]]},
@@ -139,6 +144,9 @@ const DROPS = {
   dieb: {coins: [4, 10], items: [['dietrich', 0.4], ['seidla', 0.2], ['kappe', 0.04]]},
   keiler: {coins: [25, 40], items: [['altehauer', 1], ['schwarte', 1], ['keule', 0.8], ['keilerzahn', 0.35], ['trachtenhose', 0.2]]},
   bursche: {coins: [3, 8], items: [['seidla', 0.5], ['kerwaband', 0.35], ['lederhose', 0.04], ['haferl', 0.04]]},
+  alpha: {coins: [8, 14], items: [['pelz', 0.6], ['zahn', 0.6], ['wolfsweste', 0.1], ['kettenhemd', 0.05], ['fuerstenpfoten', 0.02]]},
+  // and one piece of his armour, always (`one`)
+  fuerst: {coins: [60, 90], items: [['pelz', 1], ['zahn', 1], ['kettenhemd', 0.3]], one: ['fuerstenhaube', 'fuerstenpelz', 'fuerstenhose', 'fuerstenpfoten']},
   wolpertinger: {coins: [20, 35], items: [['wolpertingergeweih', 1], ['rehfell', 1], ['kettenhemd', 0.25], ['feuerhelm', 0.25]]},
 };
 
@@ -165,6 +173,9 @@ export function roll(kind, level, rand = Math.random) {
   const [lo, hi] = d.coins;
   const copper = Math.round(level * (lo + rand() * (hi - lo)));
   const items = [...d.items, ...STRAY].filter(([, chance]) => rand() < chance).map(([id]) => id);
+  if (d.one) {
+    items.push(d.one[Math.floor(rand() * d.one.length)]);
+  }
   return {copper, items};
 }
 
