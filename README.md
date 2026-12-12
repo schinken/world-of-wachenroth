@@ -118,6 +118,9 @@ Die Leiste merkt sich der Server.
 
 ## Für Entwickler
 
+Vor jedem Commit mit `npm run format` Prettier anwenden und anschließend
+mit `npm run format:check` prüfen, ob die Formatierung stimmt.
+
 ```sh
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
