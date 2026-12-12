@@ -6,29 +6,12 @@
 //   from server/docker-compose.yml; the dropout step stops its container)
 import assert from 'node:assert/strict';
 import {execSync, spawn} from 'node:child_process';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
 import {chromium} from 'playwright-core';
 import {DENS, ITEM_DENS} from '../src/data/spawns.js';
+import {root, startBrowserServer} from './browser-server.js';
 
-const root = path.resolve(import.meta.dirname, '..');
 const WS = 7791;
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json'};
-const web = http
-  .createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    fs.readFile(path.join(root, p), (err, data) => {
-      if (err) {
-        res.writeHead(404).end();
-        return;
-      }
-      res.writeHead(200, {'content-type': TYPES[path.extname(p)] || 'application/octet-stream'});
-      res.end(data);
-    });
-  })
-  .listen(0);
+const web = await startBrowserServer();
 const REAL = process.env.MP_SERVER;
 const url = `http://127.0.0.1:${web.address().port}/index.html?server=${REAL || `ws://localhost:${WS}/ws`}`;
 const startFake = (env = {}) => spawn('node', ['tools/fake-server.js', String(WS)], {cwd: root, stdio: 'ignore', env: {...process.env, ...env}});

@@ -9,12 +9,9 @@
 // screenshot is taken 1.5 s later.
 // Page errors are printed.
 import {chromium} from 'playwright-core';
-import fs from 'node:fs';
-import http from 'node:http';
 import path from 'node:path';
+import {startBrowserServer} from './browser-server.js';
 
-const root = path.resolve(import.meta.dirname, '..');
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.json': 'application/json', '.svg': 'image/svg+xml'};
 const args = process.argv.slice(2);
 let page = 'index.html';
 let title = false;
@@ -31,25 +28,7 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
-const server = http
-  .createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    const file = path.join(root, p);
-    if (!file.startsWith(root)) {
-      res.writeHead(403).end();
-      return;
-    }
-    fs.readFile(file, (err, data) => {
-      if (err) {
-        res.writeHead(404).end();
-        return;
-      }
-      res.writeHead(200, {'content-type': TYPES[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store'});
-      res.end(data);
-    });
-  })
-  .listen(0);
+const server = await startBrowserServer();
 const port = server.address().port;
 
 const browser = await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
