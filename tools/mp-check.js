@@ -131,7 +131,8 @@ const boar = await a.evaluate(() => {
   const m = wow.mobs[0];
   return {id: m.id, x: m.x, y: m.y};
 });
-await jump(a, boar.x + 2, boar.y, {level: 6});
+// Even a level-one boar still gives experience to a level-five hero.
+await jump(a, boar.x + 2, boar.y, {level: 5});
 await jump(b, boar.x - 2, boar.y);
 await wait(800);
 
@@ -139,7 +140,7 @@ await wait(800);
 const seen = await b.evaluate(() => [...wow.net.players.values()].map(p => [p.name, Math.round(p.x)]));
 assert.deepEqual(seen, [['Arni', Math.round(boar.x + 2)]], 'Berta sees Arni');
 assert.ok(await a.evaluate(() => [...wow.net.players.values()].some(p => p.name === 'Berta')), 'Arni sees Berta');
-assert.ok(await a.evaluate(() => wow.mobs.every(m => m.id)) , 'online beasts are the server\'s');
+assert.ok(await a.evaluate(() => wow.mobs.every(m => m.id && m.level > 0 && m.maxHp > 0)), 'online beasts have ids, levels and health');
 console.log('ok: both see each other');
 
 // Berta is a blue dot on Arni's minimap, 40 m west of his arrow
@@ -262,10 +263,10 @@ await a.waitForFunction(id => wow.mobs.find(m => m.id === id).dead, boar.id, {ti
   throw e;
 });
 await wait(300);
-assert.equal(await a.evaluate(() => wow.me.xp), xp[0], 'no experience for a beast tagged by another');
+assert.ok((await a.evaluate(() => wow.me.xp)) > xp[0], 'the second fighter also gets experience');
 assert.ok((await b.evaluate(() => wow.me.xp)) > xp[1], 'the tagger gets the experience');
 assert.ok(await b.evaluate(id => wow.mobs.find(m => m.id === id).dead, boar.id), 'Berta sees it dead');
-console.log('ok: a kill gives experience to the tagger only');
+console.log('ok: both fighters get experience');
 
 // gathering
 const sheaf = await a.evaluate(() => {

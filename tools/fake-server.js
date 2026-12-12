@@ -14,6 +14,7 @@ const spawns = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../
 const build = Number(process.env.BUILD) || 0;
 
 let next = 1;
+const hitters = new Map(); // mob id -> players who hit it this fight
 const players = new Map(); // id -> {ws, ...player object}
 // three beasts per den on its first spots
 const mobs = spawns.dens.flatMap(d =>
@@ -98,7 +99,11 @@ function hit(p, msg) {
   if (!m || m.state === 'dead') {
     return;
   }
-  m.tag = m.tag || p.id;
+  if (!m.tag) {
+    m.tag = p.id;
+    hitters.set(m.id, new Set());
+  }
+  hitters.get(m.id).add(p.id);
   m.state = 'fight';
   m.hp = Math.max(0, m.hp - msg.dmg);
   all({t: 'mobhit', mob: m.id, by: p.id, dmg: msg.dmg, crit: msg.crit, hp: m.hp});
@@ -107,7 +112,9 @@ function hit(p, msg) {
     return;
   }
   m.state = 'dead';
-  all({t: 'kill', mob: m.id, by: m.tag});
+  const others = [...hitters.get(m.id)].filter(id => id !== m.tag && players.has(id));
+  hitters.delete(m.id);
+  all({t: 'kill', mob: m.id, by: m.tag, with: others});
   setTimeout(() => {
     Object.assign(m, {hp: m.maxHp, state: 'idle', tag: 0});
     all({t: 'spawn', mob: m});
