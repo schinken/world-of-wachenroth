@@ -10,6 +10,7 @@ import * as binds from './binds.js';
 import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
+import {createPlayer} from './game/player.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -125,58 +126,13 @@ resize();
 // ------------------------------------------------------------------- hero
 
 const SAVE = 'world-of-wachenroth';
-const me = {
-  name: '',
-  x: 0,
-  y: 0,
-  lift: 0, // height above the ground while jumping
-  climb: 0,
-  face: 0,
-  heading: 0, // where W runs: the hero's own way, apart from the camera
-  autorun: false,
-  walk: false,
-  level: 1,
-  xp: 0,
-  hp: 105,
-  maxHp: 105,
-  rage: 0,
-  mana: 52,
-  maxMana: 52,
-  buffs: {}, // seconds left of each buff on the hero, by spell id
-  potionCd: 0,
-  cds: {}, // spell cooldowns by id
-  target: null,
-  auto: false,
-  swing: 0,
-  gcd: 0,
-  strikeCd: 0,
-  bandageCd: 0,
-  chase: false, // running to the target by himself
-  stuck: 0, // seconds of running without getting closer
-  heal: 0, // health still to come from a bandage
-  calm: 99, // seconds since the last blow
-  cast: null,
-  dead: false,
-  speed: 0,
-  mount: null, // the machine he rides
-  model: makeOrc(),
-};
-let log = Q.newLog();
-// what the hero carries, and their money in copper
-let bag = L.newBag();
-let copper = 0;
-// what the hero wears, by slot, and the spells they know
-let gear = {weapon: 'axt'};
-let spells = ['bolt'];
-// the action bar: twelve slots of [kind, id] (spells.js)
-let bar = SP.defaultBar(spells);
-// the tips: off for good, and those already shown
-let tips = {off: false, seen: []};
+const me = createPlayer();
+me.model = makeOrc();
 scene.add(me.model.root);
 
 /** @return {!Object} What gear and buffs give together. */
 function stats() {
-  const s = L.gearStats(gear);
+  const s = L.gearStats(me.gear);
   for (const id of Object.keys(me.buffs)) {
     const sp = SP.spell(id);
     s.str += sp.str || 0;
@@ -194,13 +150,13 @@ const weapon = () => {
 const spellPower = () => [6 + 3 * me.level, 10 + 4 * me.level].map(v => Math.round(v * (1 + 0.04 * stats().int)));
 /** Tells the server what the hero wears. */
 function look() {
-  net.send({t: 'look', gear: L.SLOTS.map(([slot]) => gear[slot]).filter(Boolean)});
+  net.send({t: 'look', gear: L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean)});
 }
 
 let worn = '';
 /** Shows on the hero what they wear, here and to the others. */
 function wear() {
-  const ids = L.SLOTS.map(([slot]) => gear[slot]).filter(Boolean);
+  const ids = L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean);
   if (ids.join() === worn) {
     return;
   }
@@ -309,7 +265,7 @@ const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
 
 /** Tells the server which of those quests are under way. */
 function phase() {
-  net.send({t: 'phase', quests: PHASED.filter(id => id in log.active)});
+  net.send({t: 'phase', quests: PHASED.filter(id => id in me.log.active)});
 }
 
 /**
@@ -546,12 +502,12 @@ const HERB_SEEN = 90;
 // what a quest under way wants found, and what its finds take (goal.with)
 const wanted = what =>
   L.ITEMS[what]?.kind === 'herb' ||
-  Object.keys(log.active).some(id => {
+  Object.keys(me.log.active).some(id => {
     const q = Q.quest(id);
-    return (q.goal.what === what || q.goal.with === what) && !Q.isReady(log, q);
+    return (q.goal.what === what || q.goal.with === what) && !Q.isReady(me.log, q);
   });
 /** @return {string|undefined} What a find takes to deal with: water for a fire. */
-const takes = what => Object.keys(log.active).map(id => Q.quest(id).goal).find(g => g.what === what)?.with;
+const takes = what => Object.keys(me.log.active).map(id => Q.quest(id).goal).find(g => g.what === what)?.with;
 
 // ----------------------------------------------------------------- camera
 
@@ -622,7 +578,7 @@ addEventListener('keydown', e => {
       questLog();
       break;
     case 'bag':
-      hud.bag(bag, copper, false, useSlot);
+      hud.bag(me.bag, me.copper, false, useSlot);
       break;
     case 'who':
       hud.who(net.online() ? [me, ...net.players.values()].map(p => ({name: p.name, level: p.level, guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild})) : null);
@@ -663,7 +619,7 @@ hud.onDropped((what, where) => running && putDown(what, where));
  * @param {number} i
  */
 function useBar(i) {
-  const s = bar[i];
+  const s = me.bar[i];
   if (!s) {
     return;
   }
@@ -739,7 +695,7 @@ function goHome(stone) {
  * @param {string} id
  */
 function useItem(id) {
-  const i = bag.findIndex(s => s && s[0] === id);
+  const i = me.bag.findIndex(s => s && s[0] === id);
   if (i < 0) {
     hud.warn(`Kein ${L.ITEMS[id].name} im Rucksack`, true);
     return;
@@ -756,7 +712,7 @@ function useItem(id) {
 function putDown(what, where) {
   if (!where) {
     if (what.from === 'bar') {
-      bar[what.slot] = null;
+      me.bar[what.slot] = null;
     }
     if (what.from === 'bag') {
       discard(what.slot);
@@ -772,7 +728,7 @@ function putDown(what, where) {
     }
     useSlot(what.slot);
   }
-  hud.bag(bag, copper, true, useSlot);
+  hud.bag(me.bag, me.copper, true, useSlot);
   character(true);
   save();
 }
@@ -782,7 +738,7 @@ function putDown(what, where) {
  * @param {number} i Bag slot.
  */
 function discard(i) {
-  const s = bag[i];
+  const s = me.bag[i];
   if (!s) {
     return;
   }
@@ -802,13 +758,13 @@ function discard(i) {
         act: () => {
           hud.dialog(null);
           // wherever the stack lies by now, if it is still there
-          const at = bag.indexOf(s);
+          const at = me.bag.indexOf(s);
           if (at < 0) {
             return;
           }
-          bag[at] = null;
+          me.bag[at] = null;
           hud.log(`Weggeworfen: ${name}.`, 'system');
-          hud.bag(bag, copper, true, useSlot);
+          hud.bag(me.bag, me.copper, true, useSlot);
           save();
         },
       },
@@ -831,13 +787,13 @@ function bagFull() {
 function toBar(what, i) {
   switch (what.from) {
     case 'bar':
-      [bar[i], bar[what.slot]] = [bar[what.slot], bar[i]];
+      [me.bar[i], me.bar[what.slot]] = [me.bar[what.slot], me.bar[i]];
       break;
     case 'book':
-      bar[i] = [what.kind, what.id];
+      me.bar[i] = [what.kind, what.id];
       break;
     default:
-      bar[i] = ['item', what.id];
+      me.bar[i] = ['item', what.id];
   }
 }
 
@@ -849,21 +805,21 @@ function toBar(what, i) {
  */
 function toBag(what, i) {
   if (what.from === 'bag') {
-    [bag[i], bag[what.slot]] = [bag[what.slot], bag[i]];
+    [me.bag[i], me.bag[what.slot]] = [me.bag[what.slot], me.bag[i]];
     return;
   }
   if (what.from !== 'gear') {
     return;
   }
-  if (!bag[i]) {
-    bag[i] = [gear[what.where], 1];
-    delete gear[what.where];
-  } else if (L.ITEMS[bag[i][0]].slot === what.where) {
-    const why = L.equip(bag, gear, i, me.level);
+  if (!me.bag[i]) {
+    me.bag[i] = [me.gear[what.where], 1];
+    delete me.gear[what.where];
+  } else if (L.ITEMS[me.bag[i][0]].slot === what.where) {
+    const why = L.equip(me.bag, me.gear, i, me.level);
     if (why) {
       hud.warn(why, true);
     }
-  } else if (!L.unequip(bag, gear, what.where)) {
+  } else if (!L.unequip(me.bag, me.gear, what.where)) {
     bagFull();
   }
   fitPools();
@@ -1081,7 +1037,7 @@ function heavyBlow() {
  */
 function castSpell(id) {
   const sp = SP.spell(id);
-  if (!spells.includes(id)) {
+  if (!me.spells.includes(id)) {
     hud.warn('Diesen Zauber kennst du noch nicht', true);
     return;
   }
@@ -1236,7 +1192,7 @@ function drink(id) {
     hud.warn('Noch nicht bereit', true);
     return;
   }
-  if (!L.take(bag, id)) {
+  if (!L.take(me.bag, id)) {
     hud.warn(`Du hast keinen ${L.ITEMS[id].name}`, true);
     return;
   }
@@ -1250,7 +1206,7 @@ function drink(id) {
   }
   sfx.play('gathered');
   hud.log(`Du trinkst einen ${it.name}.`, 'combat');
-  hud.bag(bag, copper, true, useSlot);
+  hud.bag(me.bag, me.copper, true, useSlot);
   save();
 }
 
@@ -1382,7 +1338,7 @@ function die(m) {
   me.auto = false;
   const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.boss ? 8 : m.elite ? 3 : 1));
   hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
-  for (const q of Q.credit(log, m.kind)) {
+  for (const q of Q.credit(me.log, m.kind)) {
     progressed(q);
   }
   gainXp(gain);
@@ -1403,7 +1359,7 @@ function die(m) {
  * @param {!Object} q
  */
 function progressed(q) {
-  const n = Q.done(log, q);
+  const n = Q.done(me.log, q);
   hud.warn(`${q.goal.label}: ${n}/${q.goal.n}`);
   if (n >= q.goal.n) {
     hud.log(`${q.title} abgeschlossen. Zurück zu ${Q.NPCS.find(p => p.id === q.ender).name}!`, 'quest');
@@ -1517,18 +1473,18 @@ function talk(npc) {
   dismount();
   talking = npc;
   // somebody waiting for a delivery gets it first
-  const handed = Q.deliver(log, npc.id);
+  const handed = Q.deliver(me.log, npc.id);
   if (handed.length) {
     const q = handed[0];
-    L.take(bag, q.goal.what);
+    L.take(me.bag, q.goal.what);
     sfx.play('gathered');
     progressed(q);
-    hud.bag(bag, copper, true, useSlot);
+    hud.bag(me.bag, me.copper, true, useSlot);
     save();
     hud.dialog({title: q.title, text: (q.thanks && q.thanks[npc.id]) || 'Danke!', buttons: [{label: 'Gern geschehen', act: () => talk(npc)}]});
     return;
   }
-  const o = Q.offers(log, npc.id);
+  const o = Q.offers(me.log, npc.id);
   // a trader also offers to deal, whatever else they say
   const extra = [...(npc.vendor ? [{label: 'Handeln', act: () => trade(npc)}] : []), ...(npc.brewer ? [{label: 'Tränke brauen', act: () => brewing(npc)}] : [])];
   const dialog = d => hud.dialog({...d, buttons: [...d.buttons, ...extra]});
@@ -1593,20 +1549,20 @@ function takeLoot(m, i) {
     if (!l.copper) {
       return;
     }
-    copper += l.copper;
+    me.copper += l.copper;
     net.send({t: 'loot', copper: l.copper, items: []});
     hud.log(`Du erhältst ${L.moneyText(l.copper)}.`, 'xp');
     sfx.play('clink');
     l.copper = 0;
   } else {
-    if (!L.stow(bag, l.items[i])) {
+    if (!L.stow(me.bag, l.items[i])) {
       bagFull();
       return;
     }
     net.send({t: 'loot', copper: 0, items: [l.items[i]]});
     hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
     // a quest's thing taken from a body counts for it
-    for (const q of Q.credit(log, l.items[i])) {
+    for (const q of Q.credit(me.log, l.items[i])) {
       progressed(q);
     }
     sfx.play('gathered');
@@ -1620,7 +1576,7 @@ function takeLoot(m, i) {
   } else if (looting === m) {
     plunder(m);
   }
-  hud.bag(bag, copper, true, useSlot);
+  hud.bag(me.bag, me.copper, true, useSlot);
   save();
 }
 
@@ -1632,14 +1588,14 @@ function trade(npc) {
   hud.dialog(null);
   trading = npc;
   const sold = slot => {
-    const s = bag[slot];
+    const s = me.bag[slot];
     // a quest's things stay
     if (!s || L.kindOf(s[0]) === 'quest') {
       return 0;
     }
-    const paid = L.sell(bag, slot);
+    const paid = L.sell(me.bag, slot);
     if (paid) {
-      copper += paid;
+      me.copper += paid;
       net.send({t: 'sold', copper: paid, items: s[1]});
       hud.log(`Verkauft: [${L.ITEMS[s[0]].name}]${s[1] > 1 ? ` ×${s[1]}` : ''} für ${L.moneyText(paid)}.`, 'xp');
     }
@@ -1649,34 +1605,34 @@ function trade(npc) {
   // the bag opens with the trader, and a click in it sells
   selling = i => sellSlot(i);
   if (document.getElementById('bag').hidden) {
-    hud.bag(bag, copper, false, useSlot);
+    hud.bag(me.bag, me.copper, false, useSlot);
   }
   const redraw = () => {
-    hud.vendor({name: npc.name, bag, copper, stock: stock(), level: me.level}, sellSlot, sellJunk, buy);
-    hud.bag(bag, copper, true, useSlot);
+    hud.vendor({name: npc.name, bag: me.bag, copper: me.copper, stock: stock(), level: me.level}, sellSlot, sellJunk, buy);
+    hud.bag(me.bag, me.copper, true, useSlot);
     save();
   };
   const buy = id => {
     const price = L.buyPrice(id);
-    if (copper < price) {
+    if (me.copper < price) {
       hud.warn('Nicht genug Geld', true);
       return;
     }
     if (L.kindOf(id) === 'bag') {
-      if (!L.grow(bag, id)) {
+      if (!L.grow(me.bag, id)) {
         hud.warn('Mehr Taschen kannst du nicht tragen', true);
         return;
       }
-      hud.log(`Dein Rucksack hat jetzt ${bag.length} Plätze.`, 'xp');
-    } else if (!L.stow(bag, id)) {
+      hud.log(`Dein Rucksack hat jetzt ${me.bag.length} Plätze.`, 'xp');
+    } else if (!L.stow(me.bag, id)) {
       bagFull();
       return;
     }
-    copper -= price;
+    me.copper -= price;
     net.send({t: 'bought', copper: price, items: 1});
     sfx.play('clink');
     hud.log(`Gekauft: [${L.ITEMS[id].name}] für ${L.moneyText(price)}.`, 'xp');
-    for (const q of Q.credit(log, id)) {
+    for (const q of Q.credit(me.log, id)) {
       progressed(q);
     }
     tip(L.kindOf(id) === 'scroll' ? 'scroll' : L.kindOf(id) === 'gear' ? 'gear' : 'bag');
@@ -1690,7 +1646,7 @@ function trade(npc) {
   };
   const sellJunk = () => {
     let paid = 0;
-    bag.forEach((s, i) => {
+    me.bag.forEach((s, i) => {
       if (s && L.ITEMS[s[0]].quality === 'poor') {
         paid += sold(i);
       }
@@ -1715,22 +1671,22 @@ function brewing(npc) {
   trading = npc;
   selling = null;
   const redraw = () =>
-    hud.brew({name: npc.name, copper, recipes: L.RECIPES.map(r => ({...r, have: r.needs.map(([id, n]) => [id, n, L.count(bag, id)])}))}, make);
+    hud.brew({name: npc.name, copper: me.copper, recipes: L.RECIPES.map(r => ({...r, have: r.needs.map(([id, n]) => [id, n, L.count(me.bag, id)])}))}, make);
   const make = i => {
     const r = L.RECIPES[i];
-    if (copper < r.fee) {
+    if (me.copper < r.fee) {
       hud.warn('Nicht genug Geld', true);
       return;
     }
-    if (!L.brew(bag, r)) {
-      hud.warn(r.needs.every(([id, n]) => L.count(bag, id) >= n) ? 'Dein Rucksack ist voll' : 'Dir fehlen Kräuter', true);
+    if (!L.brew(me.bag, r)) {
+      hud.warn(r.needs.every(([id, n]) => L.count(me.bag, id) >= n) ? 'Dein Rucksack ist voll' : 'Dir fehlen Kräuter', true);
       return;
     }
-    copper -= r.fee;
+    me.copper -= r.fee;
     net.send({t: 'bought', copper: r.fee, items: 0});
     sfx.play('gathered');
     hud.log(`${npc.name} braut dir einen [${L.ITEMS[r.make].name}].`, 'xp');
-    hud.bag(bag, copper, true, useSlot);
+    hud.bag(me.bag, me.copper, true, useSlot);
     redraw();
     save();
   };
@@ -1743,13 +1699,13 @@ function brewing(npc) {
  * @return {boolean}
  */
 function give(id) {
-  if (!L.stow(bag, id)) {
+  if (!L.stow(me.bag, id)) {
     bagFull();
     hud.log(`Kein Platz für [${L.ITEMS[id].name}]. Mach Platz im Rucksack!`, 'system');
     return false;
   }
   hud.log(`Du erhältst [${L.ITEMS[id].name}].`, 'xp');
-  hud.bag(bag, copper, true, useSlot);
+  hud.bag(me.bag, me.copper, true, useSlot);
   return true;
 }
 
@@ -1759,7 +1715,7 @@ function give(id) {
  * @param {number} i
  */
 function useSlot(i) {
-  const s = bag[i];
+  const s = me.bag[i];
   if (!s || me.dead) {
     return;
   }
@@ -1769,7 +1725,7 @@ function useSlot(i) {
   }
   switch (L.kindOf(s[0])) {
     case 'gear': {
-      const why = L.equip(bag, gear, i, me.level);
+      const why = L.equip(me.bag, me.gear, i, me.level);
       if (why) {
         hud.warn(why, true);
         return;
@@ -1791,7 +1747,7 @@ function useSlot(i) {
       hud.warn(L.kindOf(s[0]) === 'quest' ? 'Das gehört zu einer Quest' : 'Das kauft dir ein Händler ab', true);
       return;
   }
-  hud.bag(bag, copper, true, useSlot);
+  hud.bag(me.bag, me.copper, true, useSlot);
   character(true);
   save();
 }
@@ -1802,9 +1758,9 @@ function useSlot(i) {
  * @return {boolean} Whether it was learnt.
  */
 function learn(i) {
-  const it = L.ITEMS[bag[i][0]];
+  const it = L.ITEMS[me.bag[i][0]];
   const sp = SP.spell(it.spell);
-  if (spells.includes(sp.id)) {
+  if (me.spells.includes(sp.id)) {
     hud.warn('Diesen Zauber kennst du schon', true);
     return false;
   }
@@ -1812,11 +1768,11 @@ function learn(i) {
     hud.warn(`Erst ab Stufe ${it.lvl}`, true);
     return false;
   }
-  L.take(bag, bag[i][0]);
-  spells = SP.spellsFrom([...spells, sp.id]);
-  SP.placeSpell(bar, sp.id);
+  L.take(me.bag, me.bag[i][0]);
+  me.spells = SP.spellsFrom([...me.spells, sp.id]);
+  SP.placeSpell(me.bar, sp.id);
   sfx.play('quest-done');
-  const at = bar.findIndex(b => b && b[0] === 'spell' && b[1] === sp.id);
+  const at = me.bar.findIndex(b => b && b[0] === 'spell' && b[1] === sp.id);
   hud.banner(sp.name, at < 0 ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.' : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${at + 1}`))}`);
   hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
   return true;
@@ -1834,7 +1790,7 @@ function character(redraw = false) {
     {
       name: me.name,
       level: me.level,
-      gear,
+      gear: me.gear,
       rows: [
         ['Schaden', `${dmg[0]}–${dmg[1]}`],
         ['Zauberschaden', `${magic[0]}–${magic[1]}`],
@@ -1845,12 +1801,12 @@ function character(redraw = false) {
       ],
     },
     where => {
-      if (!L.unequip(bag, gear, where)) {
+      if (!L.unequip(me.bag, me.gear, where)) {
         bagFull();
         return;
       }
       fitPools();
-      hud.bag(bag, copper, true, useSlot);
+      hud.bag(me.bag, me.copper, true, useSlot);
       character(true);
       save();
     },
@@ -1861,13 +1817,13 @@ function character(redraw = false) {
 /** The spellbook: every spell, known or where to learn it. */
 function spellbook() {
   const key = (kind, id) => {
-    const at = bar.findIndex(b => b && b[0] === kind && b[1] === id);
+    const at = me.bar.findIndex(b => b && b[0] === kind && b[1] === id);
     return at < 0 ? '' : binds.label(binds.code(`slot${at + 1}`));
   };
   hud.spellbook(
     [
       ...SP.SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: key('skill', sk.id)})),
-      ...SP.SPELLS.map(sp => ({...sp, kind: 'spell', known: spells.includes(sp.id), key: key('spell', sp.id), from: Object.values(L.ITEMS).find(it => it.spell === sp.id)})),
+      ...SP.SPELLS.map(sp => ({...sp, kind: 'spell', known: me.spells.includes(sp.id), key: key('spell', sp.id), from: Object.values(L.ITEMS).find(it => it.spell === sp.id)})),
     ],
     (kind, id) => (kind === 'skill' ? useSkill(id) : castSpell(id))
   );
@@ -1894,7 +1850,7 @@ const TIPS = {
 };
 
 hud.onTipsBack(() => {
-  tips = {off: false, seen: []};
+  me.tips = {off: false, seen: []};
   save();
 });
 
@@ -1903,12 +1859,12 @@ hud.onTipsBack(() => {
  * @param {string} id
  */
 function tip(id) {
-  if (tips.off || tips.seen.includes(id)) {
+  if (me.tips.off || me.tips.seen.includes(id)) {
     return;
   }
-  tips.seen.push(id);
+  me.tips.seen.push(id);
   hud.tip(TIPS[id], () => {
-    tips.off = true;
+    me.tips.off = true;
     hud.log('Keine Tipps mehr. In den Einstellungen (Esc) kannst du sie wieder einschalten.', 'system');
     save();
   });
@@ -1921,15 +1877,15 @@ function tip(id) {
  * @param {!Object} q
  */
 function take(npc, q) {
-  Q.accept(log, q.id);
+  Q.accept(me.log, q.id);
   phase();
   sfx.play('quest-take');
   hud.log(`Quest angenommen: ${q.title}`, 'quest');
   // a delivery: one of the things for each who waits for it
   if (q.goal.kind === 'deliver') {
-    q.goal.to.forEach(() => L.stow(bag, q.goal.what));
+    q.goal.to.forEach(() => L.stow(me.bag, q.goal.what));
     hud.log(`Du erhältst ${q.goal.to.length}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
-    hud.bag(bag, copper, true, useSlot);
+    hud.bag(me.bag, me.copper, true, useSlot);
   }
   refresh();
   hud.dialog(null);
@@ -1942,7 +1898,7 @@ function take(npc, q) {
  * @param {!Object} q
  */
 function handIn(npc, q) {
-  if (!Q.finish(log, q.id)) {
+  if (!Q.finish(me.log, q.id)) {
     return;
   }
   phase();
@@ -1950,20 +1906,20 @@ function handIn(npc, q) {
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
   // the quest's things go back to who asked for them
   if (q.goal.kind === 'collect' && L.ITEMS[q.goal.what]?.kind === 'quest') {
-    L.take(bag, q.goal.what, Math.min(q.goal.n, L.count(bag, q.goal.what)));
-    hud.bag(bag, copper, true, useSlot);
+    L.take(me.bag, q.goal.what, Math.min(q.goal.n, L.count(me.bag, q.goal.what)));
+    hud.bag(me.bag, me.copper, true, useSlot);
   }
   if (q.goal.with) {
-    L.take(bag, q.goal.with, L.count(bag, q.goal.with));
-    hud.bag(bag, copper, true, useSlot);
+    L.take(me.bag, q.goal.with, L.count(me.bag, q.goal.with));
+    hud.bag(me.bag, me.copper, true, useSlot);
   }
   gainXp(q.xp);
   if (q.copper) {
-    copper += q.copper;
+    me.copper += q.copper;
     net.send({t: 'loot', copper: q.copper, items: []});
     hud.log(`Du erhältst ${L.moneyText(q.copper)}.`, 'xp');
     sfx.play('clink');
-    hud.bag(bag, copper, true, useSlot);
+    hud.bag(me.bag, me.copper, true, useSlot);
   }
   if (q.sword) {
     give('schwert');
@@ -1975,12 +1931,12 @@ function handIn(npc, q) {
     guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
   }
   refresh();
-  if (Q.mark(log, npc.id) === 'take' || Q.mark(log, npc.id) === 'ready') {
+  if (Q.mark(me.log, npc.id) === 'take' || Q.mark(me.log, npc.id) === 'ready') {
     talk(npc);
   } else {
     hud.dialog(null);
   }
-  if (!Object.keys(log.active).length && log.done.length === Q.QUESTS.length) {
+  if (!Object.keys(me.log.active).length && me.log.done.length === Q.QUESTS.length) {
     hud.banner('Held von Wachenroth', 'Alle Quests erledigt. Danke fürs Spielen!');
   }
 }
@@ -1999,7 +1955,7 @@ scene.add(poleFoot);
 function refresh() {
   hud.tracker(underWay());
   questLog(true);
-  const home = log.done.includes('maibaum');
+  const home = me.log.done.includes('maibaum');
   showProp('maypole', home);
   poleFoot.visible = !home;
 }
@@ -2009,16 +1965,16 @@ function refresh() {
  * @return {!Array<!Object>}
  */
 function underWay() {
-  return Object.keys(log.active).map(id => {
+  return Object.keys(me.log.active).map(id => {
     const q = Q.quest(id);
-    const ready = Q.isReady(log, q);
+    const ready = Q.isReady(me.log, q);
     const end = Q.NPCS.find(n => n.id === q.ender).name;
     return {
       title: q.title,
       text: q.text,
       xp: q.xp,
       ready,
-      line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${Q.done(log, q)}/${q.goal.n}`,
+      line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${Q.done(me.log, q)}/${q.goal.n}`,
     };
   });
 }
@@ -2029,7 +1985,7 @@ function underWay() {
  * @param {boolean=} redraw
  */
 function questLog(redraw = false) {
-  hud.questLog(underWay(), log.done.map(id => Q.quest(id).title), redraw);
+  hud.questLog(underWay(), me.log.done.map(id => Q.quest(id).title), redraw);
 }
 
 /**
@@ -2040,7 +1996,7 @@ function gather(item) {
   if (!wanted(item.what) || item.away) {
     return;
   }
-  if (L.ITEMS[item.what] && !bag.includes(null) && !bag.some(s => s && s[0] === item.what && s[1] < L.STACK)) {
+  if (L.ITEMS[item.what] && !me.bag.includes(null) && !me.bag.some(s => s && s[0] === item.what && s[1] < L.STACK)) {
     bagFull();
     return;
   }
@@ -2050,11 +2006,11 @@ function gather(item) {
     return;
   }
   const tool = takes(item.what);
-  if (tool && !L.count(bag, tool)) {
+  if (tool && !L.count(me.bag, tool)) {
     hud.warn(`Dazu brauchst du: ${L.ITEMS[tool].name}`, true);
     return;
   }
-  if (L.count(bag, item.what) >= L.ITEMS[item.what]?.max) {
+  if (L.count(me.bag, item.what) >= L.ITEMS[item.what]?.max) {
     hud.warn('Mehr kannst du nicht tragen', true);
     return;
   }
@@ -2146,7 +2102,7 @@ const GUILD_TALK = [
 let guildClock = 30;
 
 /** @return {boolean} Whether the hero is in the Schwallclub. */
-const inGuild = () => log.done.includes('schwallclub');
+const inGuild = () => me.log.done.includes('schwallclub');
 
 /**
  * A line in guild chat, from a member (random if not given).
@@ -2181,7 +2137,10 @@ function guildChat(dt) {
 }
 
 /** @return {!Object} The hero as the browser and the server keep it. */
-const hero = () => ({name: me.name, level: me.level, xp: me.xp, x: me.x, y: me.y, log, bag, copper, gear, spells, tips, bar});
+function hero() {
+  const {name, level, xp, x, y, log, bag, copper, gear, spells, tips, bar} = me;
+  return {name, level, xp, x, y, log, bag, copper, gear, spells, tips, bar};
+}
 
 /** Keeps the hero in the browser, and on the server while online. */
 function save() {
@@ -2376,15 +2335,15 @@ function collect(it) {
     tip('herb');
   }
   // buckets: as many as he can carry
-  for (let n = thing?.max - L.count(bag, it.what); n > 0; n--) {
+  for (let n = thing?.max - L.count(me.bag, it.what); n > 0; n--) {
     give(it.what);
   }
   const tool = takes(it.what);
   if (tool) {
-    L.take(bag, tool);
-    hud.bag(bag, copper, true, useSlot);
+    L.take(me.bag, tool);
+    hud.bag(me.bag, me.copper, true, useSlot);
   }
-  for (const q of Q.credit(log, it.what)) {
+  for (const q of Q.credit(me.log, it.what)) {
     progressed(q);
   }
   save();
@@ -2398,7 +2357,7 @@ function moveBeasts(dt) {
   for (const m of mobs) {
     m.speed = 0;
     // a quest's beasts are away while the quest is not under way
-    if (m.den?.quest && !(m.den.quest in log.active)) {
+    if (m.den?.quest && !(m.den.quest in me.log.active)) {
       if (!m.asleep) {
         Object.assign(m, {asleep: true, dead: true, state: 'dead', deadFor: 99, loot: null});
         m.model.root.visible = false;
@@ -2562,7 +2521,7 @@ function slotState([kind, id], t, hasTarget, away) {
     };
   }
   const it = L.ITEMS[id];
-  const n = L.count(bag, id);
+  const n = L.count(me.bag, id);
   return {item: id, icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: 60, ok: n > 0, count: n};
 }
 
@@ -2588,14 +2547,14 @@ function drawHud(now) {
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
   const hasTarget = t && !t.poi && !t.dead;
   const away = hasTarget ? distTo(t) : 0;
-  hud.actions(bar.map(slot => slot && slotState(slot, t, hasTarget, away)));
-  hud.freeSlots(bag.filter(s => !s).length);
+  hud.actions(me.bar.map(slot => slot && slotState(slot, t, hasTarget, away)));
+  hud.freeSlots(me.bag.filter(s => !s).length);
   hud.buffs(Object.entries(me.buffs).map(([id, left]) => ({icon: SP.spell(id).icon, name: SP.spell(id).name, left})));
   hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
   for (const n of npcs) {
     const d = distTo(n);
     hud.place(n.plate, d < 70 ? screenAt(n.x, n.y, n.model.height) : null, {
-      mark: Q.mark(log, n.id),
+      mark: Q.mark(me.log, n.id),
       selected: t === n,
     });
   }
@@ -2610,7 +2569,7 @@ function drawHud(now) {
   for (const it of items) {
     // the stolen maypole lies with the lads till it is home, to be found by;
     // picked up only with its quest (gather asks wanted())
-    const show = !it.away && (wanted(it.what) || (it.what === 'maibaum' && !log.done.includes('maibaum')));
+    const show = !it.away && (wanted(it.what) || (it.what === 'maibaum' && !me.log.done.includes('maibaum')));
     it.model.visible = show;
     hud.place(it.plate, show && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
     // a little turn catches the eye; not for 18 m of maypole
@@ -2625,7 +2584,7 @@ function drawHud(now) {
       // quest things wherever they are; herbs only near enough, in their colour
       ...items
         .filter(it => it.model.visible && (L.ITEMS[it.what]?.kind !== 'herb' || distTo(it) < HERB_SEEN))
-        .map(it => ({x: it.x, y: it.y, mark: L.ITEMS[it.what]?.kind === 'herb' ? it.what : 'item'})), ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(log, n.id)})), ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'}))]
+        .map(it => ({x: it.x, y: it.y, mark: L.ITEMS[it.what]?.kind === 'herb' ? it.what : 'item'})), ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(me.log, n.id)})), ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'}))]
   );
 }
 
@@ -2700,7 +2659,7 @@ function frame(now) {
     moveCritters(dt);
     moveRunners(dt);
     // Zul'mok's brew shows the ghosts: where they are, the world turns violet
-    document.body.classList.toggle('spirit', 'gebraeu' in log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
+    document.body.classList.toggle('spirit', 'gebraeu' in me.log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
     guildChat(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
@@ -3181,30 +3140,22 @@ const named = go => () => {
  */
 function start(fresh, kept = null) {
   const s = kept || (!fresh && load());
-  me.name = heroName();
+  Object.assign(me, createPlayer(), {name: heroName()});
   if (s) {
     Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
     // quests that are no more drop out of an old save
-    log = Q.cleanLog(s.log);
-    bag = L.bagFrom(s.bag);
-    copper = Number.isInteger(s.copper) && s.copper > 0 ? s.copper : 0;
+    me.log = Q.cleanLog(s.log);
+    me.bag = L.bagFrom(s.bag);
+    me.copper = Number.isInteger(s.copper) && s.copper > 0 ? s.copper : 0;
     // a hero from before gear came wears the old axe
-    gear = s.gear ? L.gearFrom(s.gear) : {weapon: 'axt'};
-    spells = SP.spellsFrom(s.spells);
-    bar = SP.barFrom(s.bar, spells, id => id in L.ITEMS);
-    tips = {off: !!s.tips?.off, seen: Array.isArray(s.tips?.seen) ? s.tips.seen.filter(id => id in TIPS) : []};
+    me.gear = s.gear ? L.gearFrom(s.gear) : {weapon: 'axt'};
+    me.spells = SP.spellsFrom(s.spells);
+    me.bar = SP.barFrom(s.bar, me.spells, id => id in L.ITEMS);
+    me.tips = {off: !!s.tips?.off, seen: Array.isArray(s.tips?.seen) ? s.tips.seen.filter(id => id in TIPS) : []};
     // the sword was a quest's reward before it was a thing to carry
-    if (log.done.includes('schwert') && gear.weapon !== 'schwert' && !L.count(bag, 'schwert')) {
-      gear.weapon = 'schwert';
+    if (me.log.done.includes('schwert') && me.gear.weapon !== 'schwert' && !L.count(me.bag, 'schwert')) {
+      me.gear.weapon = 'schwert';
     }
-  } else {
-    log = Q.newLog();
-    bag = L.newBag();
-    copper = 0;
-    gear = {weapon: 'axt'};
-    spells = ['bolt'];
-    bar = SP.defaultBar(spells);
-    tips = {off: false, seen: []};
   }
   if (!s || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
     const flo = npcs.find(n => n.id === 'flo');
@@ -3306,17 +3257,17 @@ requestAnimationFrame(frame);
 
 // for testing from the console
 window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, get log() {
-  return log;
+  return me.log;
 }, get bag() {
-  return bag;
+  return me.bag;
 }, get copper() {
-  return copper;
+  return me.copper;
 }, set copper(v) {
-  copper = v;
+  me.copper = v;
 }, get gear() {
-  return gear;
+  return me.gear;
 }, get spells() {
-  return spells;
+  return me.spells;
 }, get bar() {
-  return bar;
+  return me.bar;
 }, start, Q, gainXp, net, DENS, ITEM_DENS, inDen, moveRunners};
