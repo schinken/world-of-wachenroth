@@ -7,7 +7,28 @@
 
 import * as THREE from 'three';
 import {ITEMS} from './loot.js';
-import {aim, blob, bone, canvas, edges, fill, finish, horn, kit, line, loft, mottle, rivet, rng, roundShade, skinned, slab, stitches, strokes, texture} from './actor-kit.js';
+import {
+  aim,
+  blob,
+  bone,
+  canvas,
+  edges,
+  fill,
+  finish,
+  horn,
+  kit,
+  line,
+  loft,
+  mottle,
+  rivet,
+  rng,
+  roundShade,
+  skinned,
+  slab,
+  stitches,
+  strokes,
+  texture,
+} from './actor-kit.js';
 
 // ------------------------------------------------------------ shared parts
 
@@ -69,10 +90,27 @@ function rig(kind, made, height, radius) {
   const {mesh, bones} = skinned(made, made.material, radius);
   root.add(mesh);
   return {
-    kind, root, mesh, b: bones, height, near: made.geo, far: made.far, lazy: 0, skipped: 0,
-    fallen: 0, fall: 0,
-    time: Math.random() * 10, phase: 0, move: 0, run: 0,
-    hit: 9, hitKind: 0, look: 0, lookTo: 0, lookIn: 2, graze: 0,
+    kind,
+    root,
+    mesh,
+    b: bones,
+    height,
+    near: made.geo,
+    far: made.far,
+    lazy: 0,
+    skipped: 0,
+    fallen: 0,
+    fall: 0,
+    time: Math.random() * 10,
+    phase: 0,
+    move: 0,
+    run: 0,
+    hit: 9,
+    hitKind: 0,
+    look: 0,
+    lookTo: 0,
+    lookIn: 2,
+    graze: 0,
   };
 }
 
@@ -90,7 +128,10 @@ function bipedBones(k, j) {
   bone(k, 'head', 'neck', j.head);
   bone(k, 'loinF', 'hips', [0, j.hips[1], j.hips[2] + j.loin]);
   bone(k, 'loinB', 'hips', [0, j.hips[1], j.hips[2] - j.loin]);
-  for (const [side, s] of [['L', 1], ['R', -1]]) {
+  for (const [side, s] of [
+    ['L', 1],
+    ['R', -1],
+  ]) {
     const m = p => [p[0] * s, p[1], p[2]];
     bone(k, 'shoulder' + side, 'chest', m(j.shoulder));
     bone(k, 'arm' + side, 'shoulder' + side, m(j.arm));
@@ -197,9 +238,34 @@ function paintWarCloth(g, C, rand) {
   for (let i = 0; i < 9; i++) {
     blob(g, C[0] + 14 + i * 28, C[1] + C[3] - 40, 10, 6, '#e8c060', 0.7);
   }
-  line(g, [[C[0] + 128, C[1] + 60], [C[0] + 128, C[1] + 170]], '#1a0a04', 14);
-  line(g, [[C[0] + 92, C[1] + 80], [C[0] + 128, C[1] + 120], [C[0] + 164, C[1] + 80]], '#1a0a04', 14);
-  line(g, [[C[0] + 100, C[1] + 150], [C[0] + 156, C[1] + 150]], '#1a0a04', 14);
+  line(
+    g,
+    [
+      [C[0] + 128, C[1] + 60],
+      [C[0] + 128, C[1] + 170],
+    ],
+    '#1a0a04',
+    14,
+  );
+  line(
+    g,
+    [
+      [C[0] + 92, C[1] + 80],
+      [C[0] + 128, C[1] + 120],
+      [C[0] + 164, C[1] + 80],
+    ],
+    '#1a0a04',
+    14,
+  );
+  line(
+    g,
+    [
+      [C[0] + 100, C[1] + 150],
+      [C[0] + 156, C[1] + 150],
+    ],
+    '#1a0a04',
+    14,
+  );
 }
 
 /**
@@ -226,38 +292,124 @@ function paintOrc(kind = 'hero') {
   for (const s of [-1, 1]) {
     // pecs: lit tops, a deep crease below
     blob(g, cx + s * 62, ty(1.68), 70, 46, '#b8e070', 0.55);
-    line(g, [[cx + s * 6, ty(1.56)], [cx + s * 50, ty(1.52)], [cx + s * 110, ty(1.6)], [cx + s * 128, ty(1.72)]], '#26400f', 9, 0.6);
+    line(
+      g,
+      [
+        [cx + s * 6, ty(1.56)],
+        [cx + s * 50, ty(1.52)],
+        [cx + s * 110, ty(1.6)],
+        [cx + s * 128, ty(1.72)],
+      ],
+      '#26400f',
+      9,
+      0.6,
+    );
     // ribs and flanks
     for (let i = 0; i < 3; i++) {
-      line(g, [[cx + s * 118, ty(1.46 - i * 0.07)], [cx + s * 150, ty(1.42 - i * 0.07)]], '#2c4a12', 5, 0.35);
+      line(
+        g,
+        [
+          [cx + s * 118, ty(1.46 - i * 0.07)],
+          [cx + s * 150, ty(1.42 - i * 0.07)],
+        ],
+        '#2c4a12',
+        5,
+        0.35,
+      );
     }
     // shoulder blades and the big back
     blob(g, T[0] + (s > 0 ? T[2] - 60 : 60), ty(1.7), 60, 70, '#a8d060', 0.4);
     blob(g, T[0] + (s > 0 ? T[2] - 90 : 90), ty(1.45), 50, 60, '#2c4a12', 0.3);
   }
-  line(g, [[cx, ty(1.92)], [cx, ty(1.56)]], '#2c4a12', 6, 0.4);
+  line(
+    g,
+    [
+      [cx, ty(1.92)],
+      [cx, ty(1.56)],
+    ],
+    '#2c4a12',
+    6,
+    0.4,
+  );
   // abs: three rows of two
   for (let i = 0; i < 3; i++) {
     for (const s of [-1, 1]) {
       blob(g, cx + s * 26, ty(1.44 - i * 0.12), 26, 22, '#a8d060', 0.5);
     }
-    line(g, [[cx - 50, ty(1.38 - i * 0.12)], [cx + 50, ty(1.38 - i * 0.12)]], '#2c4a12', 5, 0.45);
+    line(
+      g,
+      [
+        [cx - 50, ty(1.38 - i * 0.12)],
+        [cx + 50, ty(1.38 - i * 0.12)],
+      ],
+      '#2c4a12',
+      5,
+      0.45,
+    );
   }
-  line(g, [[cx, ty(1.52)], [cx, ty(1.1)]], '#2c4a12', 6, 0.5);
+  line(
+    g,
+    [
+      [cx, ty(1.52)],
+      [cx, ty(1.1)],
+    ],
+    '#2c4a12',
+    6,
+    0.5,
+  );
   blob(g, cx, ty(1.12), 9, 7, '#1a2a08', 0.8);
   // spine down the back
-  line(g, [[T[0] + 2, ty(1.9)], [T[0] + 2, ty(1.1)]], '#203810', 10, 0.5);
-  line(g, [[T[0] + T[2] - 2, ty(1.9)], [T[0] + T[2] - 2, ty(1.1)]], '#203810', 10, 0.5);
+  line(
+    g,
+    [
+      [T[0] + 2, ty(1.9)],
+      [T[0] + 2, ty(1.1)],
+    ],
+    '#203810',
+    10,
+    0.5,
+  );
+  line(
+    g,
+    [
+      [T[0] + T[2] - 2, ty(1.9)],
+      [T[0] + T[2] - 2, ty(1.1)],
+    ],
+    '#203810',
+    10,
+    0.5,
+  );
   // war paint: dark claw stripes over the left pec
   for (let i = 0; i < (warrior ? 3 : 0); i++) {
-    line(g, [[cx + 40 + i * 18, ty(1.84)], [cx + 56 + i * 20, ty(1.62)], [cx + 54 + i * 22, ty(1.5)]], '#4a1410', 8, 0.75);
+    line(
+      g,
+      [
+        [cx + 40 + i * 18, ty(1.84)],
+        [cx + 56 + i * 20, ty(1.62)],
+        [cx + 54 + i * 22, ty(1.5)],
+      ],
+      '#4a1410',
+      8,
+      0.75,
+    );
   }
   // a leather strap from the right shoulder over the chest
   if (warrior) {
-    const strap = [[cx - 150, ty(1.98)], [cx - 60, ty(1.7)], [cx + 70, ty(1.3)], [cx + 120, ty(1.0)]];
+    const strap = [
+      [cx - 150, ty(1.98)],
+      [cx - 60, ty(1.7)],
+      [cx + 70, ty(1.3)],
+      [cx + 120, ty(1.0)],
+    ];
     line(g, strap, '#2a160a', 46);
     line(g, strap, '#6a4222', 36);
-    line(g, strap.map(([x, y]) => [x - 3, y - 6]), '#8a5a30', 10, 0.7);
+    line(
+      g,
+      strap.map(([x, y]) => [x - 3, y - 6]),
+      '#8a5a30',
+      10,
+      0.7,
+    );
     for (let i = 0; i < 4; i++) {
       const t = 0.15 + i * 0.25;
       const a = strap[Math.floor(t * 3)];
@@ -265,7 +417,11 @@ function paintOrc(kind = 'hero') {
       const f = t * 3 - Math.floor(t * 3);
       rivet(g, a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, 7, '#b8b0a0');
     }
-    const back = [[T[0] + T[2] - 40, ty(1.98)], [T[0] + T[2] - 100, ty(1.4)], [T[0] + T[2] - 140, ty(1.0)]];
+    const back = [
+      [T[0] + T[2] - 40, ty(1.98)],
+      [T[0] + T[2] - 100, ty(1.4)],
+      [T[0] + T[2] - 140, ty(1.0)],
+    ];
     line(g, back, '#2a160a', 46);
     line(g, back, '#6a4222', 36);
   }
@@ -283,18 +439,48 @@ function paintOrc(kind = 'hero') {
     blob(g, hx + s * 26, hy(0.55), 22, 14, '#0e1806', 0.95);
     blob(g, hx + s * 26, hy(0.55), 7, 6, '#ffcf30', 1);
     blob(g, hx + s * 26, hy(0.55), 3, 3, '#fff8c0', 1);
-    line(g, [[hx + s * 6, hy(0.6)], [hx + s * 30, hy(0.64)], [hx + s * 50, hy(0.6)]], '#1a2a0a', 7, 0.9);
+    line(
+      g,
+      [
+        [hx + s * 6, hy(0.6)],
+        [hx + s * 30, hy(0.64)],
+        [hx + s * 50, hy(0.6)],
+      ],
+      '#1a2a0a',
+      7,
+      0.9,
+    );
     // cheekbones
     blob(g, hx + s * 44, hy(0.42), 26, 16, '#a8d060', 0.5);
     // war paint under the eyes
-    line(g, [[hx + s * 16, hy(0.47)], [hx + s * 40, hy(0.38)]], '#4a1410', 5, warrior ? 0.7 : 0);
+    line(
+      g,
+      [
+        [hx + s * 16, hy(0.47)],
+        [hx + s * 40, hy(0.38)],
+      ],
+      '#4a1410',
+      5,
+      warrior ? 0.7 : 0,
+    );
   }
   // nose and a wide snarl of a mouth
   blob(g, hx, hy(0.42), 18, 14, '#a8d060', 0.6);
   for (const s of [-1, 1]) {
     blob(g, hx + s * 8, hy(0.38), 5, 4, '#1a2a08', 0.9);
   }
-  line(g, [[hx - 50, hy(0.33)], [hx - 22, hy(0.29)], [hx + 22, hy(0.29)], [hx + 50, hy(0.33)]], '#140c04', 7, 0.95);
+  line(
+    g,
+    [
+      [hx - 50, hy(0.33)],
+      [hx - 22, hy(0.29)],
+      [hx + 22, hy(0.29)],
+      [hx + 50, hy(0.33)],
+    ],
+    '#140c04',
+    7,
+    0.95,
+  );
   // the jutting lower lip with a row of teeth on top
   blob(g, hx, hy(0.24), 44, 12, '#a8c860', 0.5);
   for (let i = -3; i <= 3; i++) {
@@ -311,15 +497,42 @@ function paintOrc(kind = 'hero') {
   const ax = A[0] + A[2] / 2;
   blob(g, ax, A[1] + A[3] * 0.22, 60, 70, '#b0dc68', 0.5);
   blob(g, ax - 30, A[1] + A[3] * 0.62, 40, 60, '#a8d060', 0.4);
-  line(g, [[ax - 40, A[1] + A[3] * 0.38], [ax + 40, A[1] + A[3] * 0.4]], '#26400f', 6, 0.4);
+  line(
+    g,
+    [
+      [ax - 40, A[1] + A[3] * 0.38],
+      [ax + 40, A[1] + A[3] * 0.4],
+    ],
+    '#26400f',
+    6,
+    0.4,
+  );
   for (let i = 0; i < (warrior ? 3 : 0); i++) {
-    line(g, [[A[0] + 30 + i * 16, A[1] + A[3] * 0.08], [A[0] + 40 + i * 20, A[1] + A[3] * 0.3]], '#4a1410', 7, 0.6);
+    line(
+      g,
+      [
+        [A[0] + 30 + i * 16, A[1] + A[3] * 0.08],
+        [A[0] + 40 + i * 20, A[1] + A[3] * 0.3],
+      ],
+      '#4a1410',
+      7,
+      0.6,
+    );
   }
 
   // hands, ears
   skinTile(OT.hand);
   for (let i = 0; i < 4; i++) {
-    line(g, [[OT.hand[0] + 40 + i * 16, OT.hand[1] + 30], [OT.hand[0] + 40 + i * 16, OT.hand[1] + 90]], '#26400f', 4, 0.5);
+    line(
+      g,
+      [
+        [OT.hand[0] + 40 + i * 16, OT.hand[1] + 30],
+        [OT.hand[0] + 40 + i * 16, OT.hand[1] + 90],
+      ],
+      '#26400f',
+      4,
+      0.5,
+    );
   }
   skinTile(OT.ear);
   blob(g, OT.ear[0] + 64, OT.ear[1] + 64, 40, 30, '#2c4a12', 0.5);
@@ -333,7 +546,17 @@ function paintOrc(kind = 'hero') {
   g.globalAlpha = 1;
   // creases at the knee, a side seam, a stitched patch
   for (let i = 0; i < 3; i++) {
-    line(g, [[L[0] + 30, L[1] + 118 + i * 9], [L[0] + 64, L[1] + 112 + i * 9], [L[0] + 98, L[1] + 118 + i * 9]], '#2a1808', 3, 0.5);
+    line(
+      g,
+      [
+        [L[0] + 30, L[1] + 118 + i * 9],
+        [L[0] + 64, L[1] + 112 + i * 9],
+        [L[0] + 98, L[1] + 118 + i * 9],
+      ],
+      '#2a1808',
+      3,
+      0.5,
+    );
   }
   stitches(g, L[0] + 2, L[1], L[0] + 2, L[1] + L[3] * 0.6, '#c8a878', 8);
   stitches(g, L[0] + 34, L[1], L[0] + 34, L[1] + L[3] * 0.6, '#c8a878', 8);
@@ -347,8 +570,26 @@ function paintOrc(kind = 'hero') {
   roundShade(g, L, '#1a0e04', 0.5);
   for (let i = 0; i < 6; i++) {
     const y = L[1] + L[3] * (0.62 + i * 0.06);
-    line(g, [[L[0], y + 6], [L[0] + L[2], y - 6]], '#c8b088', 9, 0.9);
-    line(g, [[L[0], y + 10], [L[0] + L[2], y - 2]], '#6a5a40', 2, 0.8);
+    line(
+      g,
+      [
+        [L[0], y + 6],
+        [L[0] + L[2], y - 6],
+      ],
+      '#c8b088',
+      9,
+      0.9,
+    );
+    line(
+      g,
+      [
+        [L[0], y + 10],
+        [L[0] + L[2], y - 2],
+      ],
+      '#6a5a40',
+      2,
+      0.8,
+    );
   }
   edges(g, L, 0.05, 0.05, 0.5);
 
@@ -375,7 +616,16 @@ function paintOrc(kind = 'hero') {
     rivet(g, M[0] + 12 + i * 25, M[1] + M[3] * 0.9, 7, '#d8c080');
   }
   for (let i = 0; i < 8; i++) {
-    line(g, [[M[0] + rand() * M[2], M[1] + rand() * M[3] * 0.7], [M[0] + rand() * M[2], M[1] + rand() * M[3] * 0.7]], '#1a1c20', 2, 0.4);
+    line(
+      g,
+      [
+        [M[0] + rand() * M[2], M[1] + rand() * M[3] * 0.7],
+        [M[0] + rand() * M[2], M[1] + rand() * M[3] * 0.7],
+      ],
+      '#1a1c20',
+      2,
+      0.4,
+    );
   }
 
   // bone
@@ -404,8 +654,24 @@ function paintOrc(kind = 'hero') {
   blob(g, BU[0] + 64, BU[1] + 58, 30, 30, '#fff4d0', 0.9);
   blob(g, BU[0] + 52, BU[1] + 56, 8, 8, '#1a1008', 1);
   blob(g, BU[0] + 76, BU[1] + 56, 8, 8, '#1a1008', 1);
-  line(g, [[BU[0] + 40, BU[1] + 90], [BU[0] + 30, BU[1] + 64]], '#fff4d0', 7);
-  line(g, [[BU[0] + 88, BU[1] + 90], [BU[0] + 98, BU[1] + 64]], '#fff4d0', 7);
+  line(
+    g,
+    [
+      [BU[0] + 40, BU[1] + 90],
+      [BU[0] + 30, BU[1] + 64],
+    ],
+    '#fff4d0',
+    7,
+  );
+  line(
+    g,
+    [
+      [BU[0] + 88, BU[1] + 90],
+      [BU[0] + 98, BU[1] + 64],
+    ],
+    '#fff4d0',
+    7,
+  );
   blob(g, BU[0] + 50, BU[1] + 36, 30, 14, '#ffffff', 0.5);
 
   // the war cloth: dark red, black hem, a painted sign; a peon's is sackcloth
@@ -427,7 +693,16 @@ function paintOrc(kind = 'hero') {
   fill(g, WD, ['#6a4a2a', '#4a3018']);
   strokes(g, WD, ['#2a1808', '#8a6a40'], 60, 50, 2, 0, 0.1, rand);
   for (let i = 0; i < 8; i++) {
-    line(g, [[WD[0], WD[1] + 150 + i * 10], [WD[0] + WD[2], WD[1] + 156 + i * 10]], '#c8a878', 5, 0.9);
+    line(
+      g,
+      [
+        [WD[0], WD[1] + 150 + i * 10],
+        [WD[0] + WD[2], WD[1] + 156 + i * 10],
+      ],
+      '#c8a878',
+      5,
+      0.9,
+    );
   }
   const BD = OT.blade;
   fill(g, BD, ['#6a7078', '#3a3e46', '#2a2c32']);
@@ -470,7 +745,16 @@ function paintShield(g, S, rand) {
   const cy = S[1] + S[3] / 2;
   fill(g, S, ['#7a4a28', '#5a3418']);
   for (let i = 0; i < 6; i++) {
-    line(g, [[S[0] + i * 43, S[1]], [S[0] + i * 43, S[1] + S[3]]], '#2a1808', 4, 0.7);
+    line(
+      g,
+      [
+        [S[0] + i * 43, S[1]],
+        [S[0] + i * 43, S[1] + S[3]],
+      ],
+      '#2a1808',
+      4,
+      0.7,
+    );
   }
   strokes(g, S, ['#8a5a30', '#3a2210'], 80, 40, 2, 0, 0.1, rand);
   g.fillStyle = '#8a1810';
@@ -484,8 +768,24 @@ function paintShield(g, S, rand) {
   blob(g, cx, cy - 4, 34, 34, '#f0e4c0', 0.95);
   blob(g, cx - 12, cy - 8, 8, 8, '#1a1008', 1);
   blob(g, cx + 12, cy - 8, 8, 8, '#1a1008', 1);
-  line(g, [[cx - 24, cy + 30], [cx - 34, cy - 4]], '#f0e4c0', 8);
-  line(g, [[cx + 24, cy + 30], [cx + 34, cy - 4]], '#f0e4c0', 8);
+  line(
+    g,
+    [
+      [cx - 24, cy + 30],
+      [cx - 34, cy - 4],
+    ],
+    '#f0e4c0',
+    8,
+  );
+  line(
+    g,
+    [
+      [cx + 24, cy + 30],
+      [cx + 34, cy - 4],
+    ],
+    '#f0e4c0',
+    8,
+  );
   g.strokeStyle = '#3a3e46';
   g.lineWidth = 22;
   g.beginPath();
@@ -515,7 +815,7 @@ function buildOrc(detail, kind = 'hero') {
   loft(
     k,
     torso.map(([y, z, rs, rf, rb, bone, to, w]) => ({at: [0, y, z], r: [rs, rf, rb], bone, to, w})),
-    {seg: 16, tile: OT.torso, sq: 2.3, cap: [true, true]}
+    {seg: 16, tile: OT.torso, sq: 2.3, cap: [true, true]},
   );
   // head: jutting jaw, low brow
   const head = [
@@ -531,15 +831,22 @@ function buildOrc(detail, kind = 'hero') {
   loft(
     k,
     head.map(([y, z, rs, rf, rb, sq]) => ({at: [0, y, z], r: [rs, rf, rb], sq})),
-    {seg: 14, tile: OT.head, bone: 'head', sq: 2.2, dome: 0.6}
+    {seg: 14, tile: OT.head, bone: 'head', sq: 2.2, dome: 0.6},
   );
   // broad flat nose
-  loft(k, [{at: [0, 2.1, 0.49], r: [0.05, 0.025]}, {at: [0, 2.04, 0.55], r: [0.07, 0.035]}], {
-    seg: 8,
-    tile: OT.ear,
-    bone: 'head',
-    front: [0, 1, 0],
-  });
+  loft(
+    k,
+    [
+      {at: [0, 2.1, 0.49], r: [0.05, 0.025]},
+      {at: [0, 2.04, 0.55], r: [0.07, 0.035]},
+    ],
+    {
+      seg: 8,
+      tile: OT.ear,
+      bone: 'head',
+      front: [0, 1, 0],
+    },
+  );
   // topknot
   loft(
     k,
@@ -550,7 +857,7 @@ function buildOrc(detail, kind = 'hero') {
       {at: [0, 2.36, 0.0], r: 0.06},
       {at: [0, 2.24, -0.08], r: 0.03},
     ],
-    {seg: 8, tile: OT.hair, bone: 'head'}
+    {seg: 8, tile: OT.hair, bone: 'head'},
   );
   for (const s of [-1, 1]) {
     const sd = s > 0 ? 'L' : 'R';
@@ -562,7 +869,7 @@ function buildOrc(detail, kind = 'hero') {
         {at: [s * 0.28, 2.12, 0.25], r: [0.018, 0.045]},
         {at: [s * 0.4, 2.17, 0.16], r: [0.005, 0.008]},
       ],
-      {seg: 6, tile: OT.ear, bone: 'head', front: [0, 1, 0], flip: s < 0}
+      {seg: 6, tile: OT.ear, bone: 'head', front: [0, 1, 0], flip: s < 0},
     );
     // tusks out of the underbite
     horn(k, [s * 0.11, 1.98, 0.54], [s * 0.3, 1, 0.1], 0.17, 0.034, {tile: OT.bone, bone: 'head', bend: [s * 0.3, -0.3]});
@@ -581,18 +888,19 @@ function buildOrc(detail, kind = 'hero') {
         {at: mix(el, sh, 0.65), r: [0.21, 0.23, 0.2], bone: 'arm' + sd},
         {at: mix(sh, side(J.shoulder, s), 0.2), r: 0.2, bone: 'arm' + sd, to: 'shoulder' + sd, w: 0.3},
       ],
-      {seg: 12, tile: OT.arm, flip: s < 0}
+      {seg: 12, tile: OT.arm, flip: s < 0},
     );
     // leather bracer
-    if (!peon) loft(
-      k,
-      [
-        {at: mix(wr, el, 0.02), r: 0.15},
-        {at: mix(wr, el, 0.2), r: 0.18},
-        {at: mix(wr, el, 0.5), r: 0.22},
-      ],
-      {seg: 12, tile: OT.bracer, bone: 'fore' + sd, cap: [false, false], flip: s < 0}
-    );
+    if (!peon)
+      loft(
+        k,
+        [
+          {at: mix(wr, el, 0.02), r: 0.15},
+          {at: mix(wr, el, 0.2), r: 0.18},
+          {at: mix(wr, el, 0.5), r: 0.22},
+        ],
+        {seg: 12, tile: OT.bracer, bone: 'fore' + sd, cap: [false, false], flip: s < 0},
+      );
     // a big fist
     const fist = side([J.wrist[0] + 0.01, J.wrist[1], J.wrist[2] + 0.02], s);
     loft(
@@ -602,32 +910,36 @@ function buildOrc(detail, kind = 'hero') {
         {at: [fist[0] + s * 0.01, fist[1] - 0.1, fist[2] + 0.02], r: [0.12, 0.15, 0.12]},
         {at: [fist[0] + s * 0.01, fist[1] - 0.2, fist[2] + 0.02], r: [0.11, 0.12, 0.1]},
       ],
-      {seg: 10, tile: OT.hand, bone: 'hand' + sd, sq: 3, dome: 0.5, flip: s < 0}
+      {seg: 10, tile: OT.hand, bone: 'hand' + sd, sq: 3, dome: 0.5, flip: s < 0},
     );
     horn(k, [fist[0] - s * 0.06, fist[1] - 0.04, fist[2] + 0.1], [-s * 0.3, -0.6, 1], 0.12, 0.045, {tile: OT.hand, bone: 'hand' + sd});
     // giant pauldron with spikes (a grunt's is smaller)
     const pc = side([0.64, 1.86, -0.02], s);
     const pd = [s * 0.6, 1, 0];
     const pr = kind === 'grunt' ? 0.3 : 0.36;
-    if (!peon) loft(
-      k,
-      [
-        {at: [0, -0.1, 0], r: pr * 0.85},
-        {at: [0, -0.04, 0], r: pr * 1.08},
-        {at: [0, 0.03, 0], r: pr * 1.0},
-        {at: [0, 0.14, 0], r: pr * 0.9},
-        {at: [0, 0.23, 0], r: pr * 0.68},
-        {at: [0, 0.28, 0], r: pr * 0.35},
-      ],
-      {seg: 14, tile: OT.metal, bone: 'shoulder' + sd, dome: 0.3, matrix: aim(pc, pd, 0), flip: s < 0}
-    );
-    for (const [a, h, l] of kind === 'hero' ? [
-      [0, 0.24, 0.42],
-      [0.9, 0.16, 0.3],
-      [-0.9, 0.16, 0.3],
-    ] : peon ? [] : [[0, 0.2, 0.3]]) {
-      const base = new THREE.Vector3(Math.sin(a) * 0.18, h, Math.cos(a) * 0.18)
-        .applyMatrix4(aim(pc, pd, 0));
+    if (!peon)
+      loft(
+        k,
+        [
+          {at: [0, -0.1, 0], r: pr * 0.85},
+          {at: [0, -0.04, 0], r: pr * 1.08},
+          {at: [0, 0.03, 0], r: pr * 1.0},
+          {at: [0, 0.14, 0], r: pr * 0.9},
+          {at: [0, 0.23, 0], r: pr * 0.68},
+          {at: [0, 0.28, 0], r: pr * 0.35},
+        ],
+        {seg: 14, tile: OT.metal, bone: 'shoulder' + sd, dome: 0.3, matrix: aim(pc, pd, 0), flip: s < 0},
+      );
+    for (const [a, h, l] of kind === 'hero'
+      ? [
+          [0, 0.24, 0.42],
+          [0.9, 0.16, 0.3],
+          [-0.9, 0.16, 0.3],
+        ]
+      : peon
+        ? []
+        : [[0, 0.2, 0.3]]) {
+      const base = new THREE.Vector3(Math.sin(a) * 0.18, h, Math.cos(a) * 0.18).applyMatrix4(aim(pc, pd, 0));
       horn(k, base.toArray(), [s * 0.7, 1, Math.sin(a) * 0.4 - 0.15], l, 0.065, {tile: OT.bone, bone: 'shoulder' + sd, seg: 7});
     }
     // short bowed legs in leather, from ankle up to hip
@@ -644,7 +956,7 @@ function buildOrc(detail, kind = 'hero') {
         {at: hp, r: 0.22, bone: 'thigh' + sd, to: 'hips', w: 0.2},
         {at: [hp[0] * 0.7, hp[1] + 0.08, 0], r: 0.22, bone: 'hips'},
       ],
-      {seg: 12, tile: OT.leg, flip: s < 0, cap: [false, false]}
+      {seg: 12, tile: OT.leg, flip: s < 0, cap: [false, false]},
     );
     // boot with a fur cuff
     const ft = side([J.ankle[0], 0, J.ankle[2]], s);
@@ -656,28 +968,29 @@ function buildOrc(detail, kind = 'hero') {
         {at: [ft[0], 0.09, 0.12], r: [0.14, 0.08, 0.09]},
         {at: [ft[0], 0.07, 0.26], r: [0.12, 0.06, 0.07]},
       ],
-      {seg: 10, tile: OT.boot, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.6, dome: 0.6}
+      {seg: 10, tile: OT.boot, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.6, dome: 0.6},
     );
-    if (!peon) loft(
-      k,
-      [
-        {at: [ft[0], 0.08, -0.02], r: 0.13},
-        {at: [ft[0], 0.26, 0], r: 0.14},
-        {at: [ft[0], 0.36, 0.01], r: 0.19},
-        {at: [ft[0], 0.42, 0.02], r: 0.15},
-      ],
-      {
-        seg: 14,
-        tile: OT.fur,
-        bone: 'shin' + sd,
-        cap: [false, false],
-        shape: (p, u, v, i, j) => {
-          if (i >= 2 && j % 2) {
-            p.y -= 0.04;
-          }
+    if (!peon)
+      loft(
+        k,
+        [
+          {at: [ft[0], 0.08, -0.02], r: 0.13},
+          {at: [ft[0], 0.26, 0], r: 0.14},
+          {at: [ft[0], 0.36, 0.01], r: 0.19},
+          {at: [ft[0], 0.42, 0.02], r: 0.15},
+        ],
+        {
+          seg: 14,
+          tile: OT.fur,
+          bone: 'shin' + sd,
+          cap: [false, false],
+          shape: (p, u, v, i, j) => {
+            if (i >= 2 && j % 2) {
+              p.y -= 0.04;
+            }
+          },
         },
-      }
-    );
+      );
   }
   // belt and buckle
   loft(
@@ -686,16 +999,32 @@ function buildOrc(detail, kind = 'hero') {
       {at: [0, 0.92, 0.01], r: [0.37, 0.29, 0.28]},
       {at: [0, 1.08, 0.02], r: [0.38, 0.3, 0.29]},
     ],
-    {seg: 16, tile: OT.belt, bone: 'hips', cap: [false, false], sq: 2.3}
+    {seg: 16, tile: OT.belt, bone: 'hips', cap: [false, false], sq: 2.3},
   );
-  if (!peon) slab(
-    k,
-    [[-0.11, -0.09], [0.11, -0.09], [0.13, 0.09], [-0.13, 0.09]],
-    0.05,
-    {tile: OT.buckle, bone: 'hips', matrix: aim([0, 1.0, 0.31], [0, 1, 0]), bulge: 0.015}
-  );
+  if (!peon)
+    slab(
+      k,
+      [
+        [-0.11, -0.09],
+        [0.11, -0.09],
+        [0.13, 0.09],
+        [-0.13, 0.09],
+      ],
+      0.05,
+      {tile: OT.buckle, bone: 'hips', matrix: aim([0, 1.0, 0.31], [0, 1, 0]), bulge: 0.015},
+    );
   // war cloth front and back
-  const cloth = [[-0.2, 0], [0.2, 0], [0.17, -0.42], [0.2, -0.56], [0.06, -0.5], [0, -0.58], [-0.06, -0.5], [-0.2, -0.56], [-0.17, -0.42]];
+  const cloth = [
+    [-0.2, 0],
+    [0.2, 0],
+    [0.17, -0.42],
+    [0.2, -0.56],
+    [0.06, -0.5],
+    [0, -0.58],
+    [-0.06, -0.5],
+    [-0.2, -0.56],
+    [-0.17, -0.42],
+  ];
   slab(k, cloth, 0.025, {tile: OT.cloth, bone: 'loinF', matrix: aim([0, 0.97, 0.31], [0, 1, 0.12])});
   slab(k, cloth, 0.025, {tile: OT.cloth, bone: 'loinB', matrix: aim([0, 0.97, -0.3], [0, 1, -0.12])});
   if (kind === 'grunt') {
@@ -722,12 +1051,19 @@ function gruntArms(k, J) {
       {at: [0, 0.2, 0], r: 0.035},
       {at: [0, 1.5, 0], r: 0.03},
     ],
-    {seg: 6, tile: OT.wood, bone: 'handR', matrix: haft}
+    {seg: 6, tile: OT.wood, bone: 'handR', matrix: haft},
   );
   const tip = new THREE.Vector3(0, 1.5, 0).applyMatrix4(haft).toArray();
   horn(k, tip, dir, 0.42, 0.07, {tile: OT.blade, bone: 'handR', seg: 4});
   // a tuft of red cloth under the blade
-  loft(k, [{at: [0, 1.38, 0], r: 0.06}, {at: [0, 1.5, 0], r: 0.05}], {seg: 6, tile: OT.cloth, bone: 'handR', matrix: haft});
+  loft(
+    k,
+    [
+      {at: [0, 1.38, 0], r: 0.06},
+      {at: [0, 1.5, 0], r: 0.05},
+    ],
+    {seg: 6, tile: OT.cloth, bone: 'handR', matrix: haft},
+  );
   const n = new THREE.Vector3(0.6, 0, 0.8);
   const x = new THREE.Vector3(0, 1, 0).cross(n);
   const m = new THREE.Matrix4().makeBasis(x, new THREE.Vector3(0, 1, 0), n).setPosition(0.98, 1.1, 0.24);
@@ -745,7 +1081,12 @@ function gruntArms(k, J) {
  * @return {!Object}
  */
 export function makeOrc() {
-  const m = rig('orc', once('orc', buildOrc, () => paintMat(paintOrc()), DETAIL.orc), 2.6, 2.4);
+  const m = rig(
+    'orc',
+    once('orc', buildOrc, () => paintMat(paintOrc()), DETAIL.orc),
+    2.6,
+    2.4,
+  );
   dress(m, ['axt']);
   return m;
 }
@@ -755,7 +1096,17 @@ export function makeOrc() {
  * @return {!Object}
  */
 export function makePeon() {
-  const m = rig('peon', once('peon', d => buildOrc(d, 'peon'), () => paintMat(paintOrc('peon')), DETAIL.peon), 2.3, 2.2);
+  const m = rig(
+    'peon',
+    once(
+      'peon',
+      d => buildOrc(d, 'peon'),
+      () => paintMat(paintOrc('peon')),
+      DETAIL.peon,
+    ),
+    2.3,
+    2.2,
+  );
   m.root.scale.setScalar(0.86);
   m.stride = 1.3;
   return m;
@@ -766,7 +1117,17 @@ export function makePeon() {
  * @return {!Object}
  */
 export function makeGrunt() {
-  const m = rig('grunt', once('grunt', d => buildOrc(d, 'grunt'), () => paintMat(paintOrc('grunt')), DETAIL.grunt), 2.6, 2.6);
+  const m = rig(
+    'grunt',
+    once(
+      'grunt',
+      d => buildOrc(d, 'grunt'),
+      () => paintMat(paintOrc('grunt')),
+      DETAIL.grunt,
+    ),
+    2.6,
+    2.6,
+  );
   m.act = 'guard';
   return m;
 }
@@ -810,8 +1171,28 @@ function paintGear() {
   mottle(g, H, ['#2a1808', '#7a5232'], 40, 10, 0.3, rand);
   // the green and white embroidery of a Lederhose
   for (let y = 16; y < 128; y += 36) {
-    line(g, [[H[0] + 20, H[1] + y], [H[0] + 64, H[1] + y + 14], [H[0] + 108, H[1] + y]], '#5a9a4a', 3, 0.9);
-    line(g, [[H[0] + 30, H[1] + y + 6], [H[0] + 64, H[1] + y + 18], [H[0] + 98, H[1] + y + 6]], '#f0ead8', 2, 0.8);
+    line(
+      g,
+      [
+        [H[0] + 20, H[1] + y],
+        [H[0] + 64, H[1] + y + 14],
+        [H[0] + 108, H[1] + y],
+      ],
+      '#5a9a4a',
+      3,
+      0.9,
+    );
+    line(
+      g,
+      [
+        [H[0] + 30, H[1] + y + 6],
+        [H[0] + 64, H[1] + y + 18],
+        [H[0] + 98, H[1] + y + 6],
+      ],
+      '#f0ead8',
+      2,
+      0.8,
+    );
   }
   fill(g, GT.fur, ['#a8a298', '#7a746a', '#5a544c']);
   strokes(g, GT.fur, ['#3a3630', '#d8d2c8', '#6a645c'], 420, 14, 2, Math.PI / 2, 0.4, rand);
@@ -893,7 +1274,15 @@ const ACROSS = new THREE.Vector3(1, 0, 0).transformDirection(FLAT()).toArray();
  * @param {!Array<number>=} tile
  */
 function shaft(k, a, b, r, tile = GT.wood) {
-  loft(k, [{at: [0, a, 0], r: r * 1.15}, {at: [0, a + 0.1, 0], r}, {at: [0, b, 0], r: r * 0.92}], {seg: 7, tile, bone: 'handR', matrix: HAND, dome: 0.3});
+  loft(
+    k,
+    [
+      {at: [0, a, 0], r: r * 1.15},
+      {at: [0, a + 0.1, 0], r},
+      {at: [0, b, 0], r: r * 0.92},
+    ],
+    {seg: 7, tile, bone: 'handR', matrix: HAND, dome: 0.3},
+  );
 }
 
 /**
@@ -910,7 +1299,7 @@ function shell(k, from, to, grow, tile, o = {}) {
   loft(
     k,
     rings.map(([y, z, rs, rf, rb, bone, to2, w]) => ({at: [0, y, z], r: [rs * grow, rf * grow, rb * grow], bone, to: to2, w})),
-    {seg: 16, tile, sq: 2.3, cap: [false, false], ...o}
+    {seg: 16, tile, sq: 2.3, cap: [false, false], ...o},
   );
 }
 
@@ -924,7 +1313,10 @@ function shell(k, from, to, grow, tile, o = {}) {
  */
 function trousers(k, from, grow, tile) {
   const J = ORC;
-  for (const [sd, s] of [['L', 1], ['R', -1]]) {
+  for (const [sd, s] of [
+    ['L', 1],
+    ['R', -1],
+  ]) {
     const hp = side(J.hip, s);
     const kn = side(J.knee, s);
     const an = side(J.ankle, s);
@@ -939,10 +1331,16 @@ function trousers(k, from, grow, tile) {
     loft(
       k,
       [
-        ...rings.map(([t, r, b, to, w]) => ({at: at(t), r: typeof r === 'number' ? r * grow : r.map(v => v * grow), bone: b + (b === 'hips' ? '' : sd), to: to && to + (to === 'hips' ? '' : sd), w})),
+        ...rings.map(([t, r, b, to, w]) => ({
+          at: at(t),
+          r: typeof r === 'number' ? r * grow : r.map(v => v * grow),
+          bone: b + (b === 'hips' ? '' : sd),
+          to: to && to + (to === 'hips' ? '' : sd),
+          w,
+        })),
         {at: [hp[0] * 0.7, hp[1] + 0.1, 0], r: 0.23 * grow, bone: 'hips'},
       ],
-      {seg: 12, tile, flip: s < 0, cap: [false, false]}
+      {seg: 12, tile, flip: s < 0, cap: [false, false]},
     );
   }
 }
@@ -954,7 +1352,10 @@ function trousers(k, from, grow, tile) {
  * @param {boolean} tall
  */
 function shoes(k, tile, tall) {
-  for (const [sd, s] of [['L', 1], ['R', -1]]) {
+  for (const [sd, s] of [
+    ['L', 1],
+    ['R', -1],
+  ]) {
     const x = side([ORC.ankle[0], 0, 0], s)[0];
     loft(
       k,
@@ -964,7 +1365,7 @@ function shoes(k, tile, tall) {
         {at: [x, 0.095, 0.12], r: [0.155, 0.09, 0.1]},
         {at: [x, 0.075, 0.28], r: [0.13, 0.065, 0.075]},
       ],
-      {seg: 10, tile, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.6, dome: 0.6}
+      {seg: 10, tile, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.6, dome: 0.6},
     );
     if (tall) {
       loft(
@@ -975,9 +1376,16 @@ function shoes(k, tile, tall) {
           {at: [x, 0.44, 0.01], r: 0.215},
           {at: [x, 0.5, 0.02], r: 0.235},
         ],
-        {seg: 14, tile, bone: 'shin' + sd, cap: [false, false]}
+        {seg: 14, tile, bone: 'shin' + sd, cap: [false, false]},
       );
-      loft(k, [{at: [x, 0.43, 0.01], r: 0.235}, {at: [x, 0.5, 0.02], r: 0.25}], {seg: 14, tile: GT.leather, bone: 'shin' + sd, cap: [false, false]});
+      loft(
+        k,
+        [
+          {at: [x, 0.43, 0.01], r: 0.235},
+          {at: [x, 0.5, 0.02], r: 0.25},
+        ],
+        {seg: 14, tile: GT.leather, bone: 'shin' + sd, cap: [false, false]},
+      );
     }
   }
 }
@@ -997,7 +1405,7 @@ function cap(k, grow, tile) {
       {at: [0, 2.23, 0.29], r: [0.145 * grow, 0.1 * grow, 0.155 * grow]},
       {at: [0, 2.28, 0.27], r: [0.085 * grow, 0.06 * grow, 0.095 * grow]},
     ],
-    {seg: 14, tile, bone: 'head', sq: 2.4, cap: [false, true], dome: 0.6}
+    {seg: 14, tile, bone: 'head', sq: 2.4, cap: [false, true], dome: 0.6},
   );
 }
 
@@ -1008,21 +1416,67 @@ const GEAR = {
     shaft(k, -0.4, 1.25, 0.032);
     horn(k, along(1.25), AHEAD, 0.22, 0.04, {tile: GT.steel, bone: 'handR'});
     horn(k, along(-0.4), [0, -0.35, -1], 0.1, 0.045, {tile: GT.steel, bone: 'handR'});
-    const blade = [[0.03, 0.13], [0.16, 0.18], [0.34, 0.36], [0.42, 0.24], [0.47, 0.08], [0.48, -0.06], [0.44, -0.24], [0.36, -0.4], [0.16, -0.2], [0.03, -0.12]];
+    const blade = [
+      [0.03, 0.13],
+      [0.16, 0.18],
+      [0.34, 0.36],
+      [0.42, 0.24],
+      [0.47, 0.08],
+      [0.48, -0.06],
+      [0.44, -0.24],
+      [0.36, -0.4],
+      [0.16, -0.2],
+      [0.03, -0.12],
+    ];
     for (const s of [-1, 1]) {
-      slab(k, blade.map(([x, y]) => [x * s, y]), 0.035, {tile: GT.blade, bone: 'handR', bulge: 0.02, matrix: FLAT(1.06)});
+      slab(
+        k,
+        blade.map(([x, y]) => [x * s, y]),
+        0.035,
+        {tile: GT.blade, bone: 'handR', bulge: 0.02, matrix: FLAT(1.06)},
+      );
     }
   },
   beil(k) {
     // one bearded blade and an iron poll
     shaft(k, -0.3, 1.0, 0.03);
-    slab(k, [[0.03, 0.1], [0.18, 0.15], [0.32, 0.2], [0.36, 0.02], [0.34, -0.2], [0.24, -0.12], [0.03, -0.08]], 0.035, {tile: GT.blade, bone: 'handR', bulge: 0.015, matrix: FLAT(0.88)});
-    slab(k, [[-0.03, 0.09], [-0.13, 0.06], [-0.13, -0.06], [-0.03, -0.09]], 0.07, {tile: GT.iron, bone: 'handR', matrix: FLAT(0.88)});
+    slab(
+      k,
+      [
+        [0.03, 0.1],
+        [0.18, 0.15],
+        [0.32, 0.2],
+        [0.36, 0.02],
+        [0.34, -0.2],
+        [0.24, -0.12],
+        [0.03, -0.08],
+      ],
+      0.035,
+      {tile: GT.blade, bone: 'handR', bulge: 0.015, matrix: FLAT(0.88)},
+    );
+    slab(
+      k,
+      [
+        [-0.03, 0.09],
+        [-0.13, 0.06],
+        [-0.13, -0.06],
+        [-0.03, -0.09],
+      ],
+      0.07,
+      {tile: GT.iron, bone: 'handR', matrix: FLAT(0.88)},
+    );
   },
   keilerzahn(k) {
     // two of the old boar's tusks lashed to the haft
     shaft(k, -0.4, 1.2, 0.035);
-    loft(k, [{at: [0, 0.95, 0], r: 0.05}, {at: [0, 1.12, 0], r: 0.05}], {seg: 7, tile: GT.leather, bone: 'handR', matrix: HAND, cap: [false, false]});
+    loft(
+      k,
+      [
+        {at: [0, 0.95, 0], r: 0.05},
+        {at: [0, 1.12, 0], r: 0.05},
+      ],
+      {seg: 7, tile: GT.leather, bone: 'handR', matrix: HAND, cap: [false, false]},
+    );
     for (const s of [-1, 1]) {
       const dir = ACROSS.map((v, i) => v * s + AHEAD[i] * 0.25 + (i === 1 ? -0.1 : 0));
       horn(k, along(1.03), dir, 0.55, 0.075, {tile: GT.bone, bone: 'handR', seg: 8, bend: [0, 0.4]});
@@ -1039,7 +1493,7 @@ const GEAR = {
         {at: [0, 0.8, 0], r: 0.095},
         {at: [0, 1.0, 0], r: 0.085},
       ],
-      {seg: 8, tile: GT.wood, bone: 'handR', matrix: HAND, dome: 0.4}
+      {seg: 8, tile: GT.wood, bone: 'handR', matrix: HAND, dome: 0.4},
     );
     for (let i = 0; i < 8; i++) {
       const a = i * 2.4;
@@ -1052,13 +1506,30 @@ const GEAR = {
   hackl(k) {
     // the butcher's cleaver: a short handle, a broad square blade
     shaft(k, -0.25, 0.45, 0.032);
-    slab(k, [[-0.04, 0.4], [0.26, 0.4], [0.28, 0.78], [-0.04, 0.8]], 0.03, {tile: GT.blade, bone: 'handR', bulge: 0.008, matrix: FLAT()});
+    slab(
+      k,
+      [
+        [-0.04, 0.4],
+        [0.26, 0.4],
+        [0.28, 0.78],
+        [-0.04, 0.8],
+      ],
+      0.03,
+      {tile: GT.blade, bone: 'handR', bulge: 0.008, matrix: FLAT()},
+    );
   },
   mistgabel(k) {
     // a long haft, a crossbar and three tines
     shaft(k, -0.6, 1.4, 0.03);
     const bar = FLAT(1.4);
-    loft(k, [{at: [-0.13, 0, 0], r: 0.025}, {at: [0.13, 0, 0], r: 0.025}], {seg: 6, tile: GT.iron, bone: 'handR', matrix: bar, front: [0, 0, 1]});
+    loft(
+      k,
+      [
+        {at: [-0.13, 0, 0], r: 0.025},
+        {at: [0.13, 0, 0], r: 0.025},
+      ],
+      {seg: 6, tile: GT.iron, bone: 'handR', matrix: bar, front: [0, 0, 1]},
+    );
     for (const x of [-0.12, 0, 0.12]) {
       horn(k, new THREE.Vector3(x, 0, 0).applyMatrix4(bar).toArray(), AHEAD, 0.4, 0.02, {tile: GT.iron, bone: 'handR', seg: 5});
     }
@@ -1066,29 +1537,135 @@ const GEAR = {
   stab(k) {
     // the forester's staff: a gnarled knob holding a purple stone
     shaft(k, -0.9, 1.0, 0.035);
-    loft(k, [{at: [0, 0.98, 0], r: 0.045}, {at: [0, 1.08, 0], r: 0.075}, {at: [0, 1.16, 0], r: 0.05}], {seg: 7, tile: GT.wood, bone: 'handR', matrix: HAND, cap: [false, false]});
-    loft(k, [{at: [0, 1.1, 0], r: 0.02}, {at: [0, 1.18, 0], r: 0.065}, {at: [0, 1.28, 0], r: 0.01}], {seg: 6, tile: GT.gem, bone: 'handR', matrix: HAND});
+    loft(
+      k,
+      [
+        {at: [0, 0.98, 0], r: 0.045},
+        {at: [0, 1.08, 0], r: 0.075},
+        {at: [0, 1.16, 0], r: 0.05},
+      ],
+      {seg: 7, tile: GT.wood, bone: 'handR', matrix: HAND, cap: [false, false]},
+    );
+    loft(
+      k,
+      [
+        {at: [0, 1.1, 0], r: 0.02},
+        {at: [0, 1.18, 0], r: 0.065},
+        {at: [0, 1.28, 0], r: 0.01},
+      ],
+      {seg: 6, tile: GT.gem, bone: 'handR', matrix: HAND},
+    );
   },
   schwert(k) {
     // the Schwert der tausend Wahrheiten: gold hilt, a long bright blade
     shaft(k, -0.25, 0.1, 0.035, GT.leather);
-    loft(k, [{at: [0, -0.36, 0], r: 0.03}, {at: [0, -0.31, 0], r: 0.065}, {at: [0, -0.25, 0], r: 0.03}], {seg: 8, tile: GT.gold, bone: 'handR', matrix: HAND});
-    slab(k, [[-0.3, 0.09], [0.3, 0.09], [0.34, 0.13], [0.3, 0.16], [-0.3, 0.16], [-0.34, 0.13]], 0.07, {tile: GT.gold, bone: 'handR', bulge: 0.02, matrix: FLAT()});
-    slab(k, [[-0.07, 0.15], [0.07, 0.15], [0.065, 1.35], [0, 1.58], [-0.065, 1.35]], 0.035, {tile: GT.blade, bone: 'handR', bulge: 0.015, matrix: FLAT()});
-    loft(k, [{at: [0, 0.1, 0], r: 0.01}, {at: [0, 0.125, 0], r: 0.05}, {at: [0, 0.15, 0], r: 0.01}], {seg: 6, tile: GT.gem, bone: 'handR', matrix: FLAT(), front: [0, 0, 1]});
+    loft(
+      k,
+      [
+        {at: [0, -0.36, 0], r: 0.03},
+        {at: [0, -0.31, 0], r: 0.065},
+        {at: [0, -0.25, 0], r: 0.03},
+      ],
+      {seg: 8, tile: GT.gold, bone: 'handR', matrix: HAND},
+    );
+    slab(
+      k,
+      [
+        [-0.3, 0.09],
+        [0.3, 0.09],
+        [0.34, 0.13],
+        [0.3, 0.16],
+        [-0.3, 0.16],
+        [-0.34, 0.13],
+      ],
+      0.07,
+      {tile: GT.gold, bone: 'handR', bulge: 0.02, matrix: FLAT()},
+    );
+    slab(
+      k,
+      [
+        [-0.07, 0.15],
+        [0.07, 0.15],
+        [0.065, 1.35],
+        [0, 1.58],
+        [-0.065, 1.35],
+      ],
+      0.035,
+      {tile: GT.blade, bone: 'handR', bulge: 0.015, matrix: FLAT()},
+    );
+    loft(
+      k,
+      [
+        {at: [0, 0.1, 0], r: 0.01},
+        {at: [0, 0.125, 0], r: 0.05},
+        {at: [0, 0.15, 0], r: 0.01},
+      ],
+      {seg: 6, tile: GT.gem, bone: 'handR', matrix: FLAT(), front: [0, 0, 1]},
+    );
   },
   kappe(k) {
     // a leather cap with a short peak
     cap(k, 1.04, GT.leather);
-    slab(k, [[-0.15, 0], [0.15, 0], [0.11, 0.13], [-0.11, 0.13]], 0.02, {tile: GT.leather, bone: 'head', matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.25).setPosition(0, 2.1, 0.5)});
+    slab(
+      k,
+      [
+        [-0.15, 0],
+        [0.15, 0],
+        [0.11, 0.13],
+        [-0.11, 0.13],
+      ],
+      0.02,
+      {tile: GT.leather, bone: 'head', matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2 - 0.25).setPosition(0, 2.1, 0.5)},
+    );
   },
   feuerhelm(k) {
     // an old fire helmet: black shell, brass comb and badge, a neck guard
     cap(k, 1.14, GT.black);
-    loft(k, [{at: [0, 2.06, 0.34], r: 0.235}, {at: [0, 2.1, 0.34], r: 0.232}], {seg: 14, tile: GT.brass, bone: 'head', sq: 2.4, cap: [false, false]});
-    slab(k, [[-0.2, 0], [0.2, 0], [0.24, 0.2], [-0.24, 0.2]], 0.02, {tile: GT.black, bone: 'head', matrix: new THREE.Matrix4().makeRotationX(-2.0).setPosition(0, 2.1, 0.16)});
-    slab(k, [[-0.22, 0], [0.22, 0], [0.19, 0.05], [0.1, 0.1], [0, 0.11], [-0.1, 0.1], [-0.19, 0.05]], 0.035, {tile: GT.brass, bone: 'head', matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 2.24, 0.3)});
-    slab(k, [[-0.05, 0.05], [0.05, 0.05], [0.05, -0.02], [0, -0.06], [-0.05, -0.02]], 0.02, {tile: GT.brass, bone: 'head', bulge: 0.01, matrix: new THREE.Matrix4().setPosition(0, 2.15, 0.505)});
+    loft(
+      k,
+      [
+        {at: [0, 2.06, 0.34], r: 0.235},
+        {at: [0, 2.1, 0.34], r: 0.232},
+      ],
+      {seg: 14, tile: GT.brass, bone: 'head', sq: 2.4, cap: [false, false]},
+    );
+    slab(
+      k,
+      [
+        [-0.2, 0],
+        [0.2, 0],
+        [0.24, 0.2],
+        [-0.24, 0.2],
+      ],
+      0.02,
+      {tile: GT.black, bone: 'head', matrix: new THREE.Matrix4().makeRotationX(-2.0).setPosition(0, 2.1, 0.16)},
+    );
+    slab(
+      k,
+      [
+        [-0.22, 0],
+        [0.22, 0],
+        [0.19, 0.05],
+        [0.1, 0.1],
+        [0, 0.11],
+        [-0.1, 0.1],
+        [-0.19, 0.05],
+      ],
+      0.035,
+      {tile: GT.brass, bone: 'head', matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 2.24, 0.3)},
+    );
+    slab(
+      k,
+      [
+        [-0.05, 0.05],
+        [0.05, 0.05],
+        [0.05, -0.02],
+        [0, -0.06],
+        [-0.05, -0.02],
+      ],
+      0.02,
+      {tile: GT.brass, bone: 'head', bulge: 0.01, matrix: new THREE.Matrix4().setPosition(0, 2.15, 0.505)},
+    );
   },
   wams(k) {
     shell(k, 1.0, 1.8, 1.05, GT.leather);
@@ -1110,7 +1687,10 @@ const GEAR = {
     // with braces over the chest and the embroidered bar between them
     trousers(k, 0.6, 1.08, GT.hide);
     const surface = (y, front) => {
-      const i = Math.max(1, TORSO.findIndex(r => r[0] >= y));
+      const i = Math.max(
+        1,
+        TORSO.findIndex(r => r[0] >= y),
+      );
       const [a, b] = [TORSO[i - 1], TORSO[i]];
       const t = (y - a[0]) / (b[0] - a[0]);
       const z = a[1] + (b[1] - a[1]) * t;
@@ -1125,19 +1705,36 @@ const GEAR = {
             const [z, bone] = surface(y, front);
             return {at: [s * 0.17, y, z], r: [0.035, 0.012], bone};
           }),
-          {seg: 6, tile: GT.hide, front: [0, 0, 1], cap: [false, false]}
+          {seg: 6, tile: GT.hide, front: [0, 0, 1], cap: [false, false]},
         );
       }
     }
     const [z] = surface(1.5, true);
-    slab(k, [[-0.2, -0.05], [0.2, -0.05], [0.2, 0.05], [-0.2, 0.05]], 0.02, {tile: GT.hide, bone: 'chest', bulge: 0.01, matrix: new THREE.Matrix4().setPosition(0, 1.5, z + 0.01)});
+    slab(
+      k,
+      [
+        [-0.2, -0.05],
+        [0.2, -0.05],
+        [0.2, 0.05],
+        [-0.2, 0.05],
+      ],
+      0.02,
+      {tile: GT.hide, bone: 'chest', bulge: 0.01, matrix: new THREE.Matrix4().setPosition(0, 1.5, z + 0.01)},
+    );
   },
   trachtenhose(k) {
     // knee breeches of loden with a green band under the knee
     trousers(k, 0.4, 1.08, GT.loden);
     for (const s of [-1, 1]) {
       const at = mix(side(ORC.ankle, s), side(ORC.knee, s), 0.8);
-      loft(k, [{at: [at[0], at[1] - 0.03, at[2]], r: 0.172}, {at: [at[0], at[1] + 0.04, at[2]], r: 0.175}], {seg: 12, tile: GT.cuff, bone: s > 0 ? 'shinL' : 'shinR', cap: [false, false]});
+      loft(
+        k,
+        [
+          {at: [at[0], at[1] - 0.03, at[2]], r: 0.172},
+          {at: [at[0], at[1] + 0.04, at[2]], r: 0.175},
+        ],
+        {seg: 12, tile: GT.cuff, bone: s > 0 ? 'shinL' : 'shinR', cap: [false, false]},
+      );
     }
   },
   haferl(k) {
@@ -1175,14 +1772,16 @@ export function dress(m, worn) {
   for (const g of m.gear || []) {
     m.root.remove(g);
   }
-  m.gear = worn.filter(id => Object.hasOwn(GEAR, id)).map(id => {
-    const mesh = new THREE.SkinnedMesh(gearGeo(id), gearMat(ITEMS[id]?.quality));
-    mesh.bind(m.mesh.skeleton, m.mesh.bindMatrix);
-    mesh.castShadow = true;
-    mesh.boundingSphere = m.mesh.boundingSphere;
-    m.root.add(mesh);
-    return mesh;
-  });
+  m.gear = worn
+    .filter(id => Object.hasOwn(GEAR, id))
+    .map(id => {
+      const mesh = new THREE.SkinnedMesh(gearGeo(id), gearMat(ITEMS[id]?.quality));
+      mesh.bind(m.mesh.skeleton, m.mesh.bindMatrix);
+      mesh.castShadow = true;
+      mesh.boundingSphere = m.mesh.boundingSphere;
+      m.root.add(mesh);
+      return mesh;
+    });
 }
 
 // -------------------------------------------------------------- villagers
@@ -1282,7 +1881,16 @@ function paintVillager(look, seed) {
   } else {
     clothTile(g, T, shirt, rand);
     // collar and placket
-    line(g, [[cx - 22, ty(1.64)], [cx, ty(1.56)], [cx + 22, ty(1.64)]], shade(shirt, 0.6), 5);
+    line(
+      g,
+      [
+        [cx - 22, ty(1.64)],
+        [cx, ty(1.56)],
+        [cx + 22, ty(1.64)],
+      ],
+      shade(shirt, 0.6),
+      5,
+    );
   }
   if (look.dress) {
     const d = look.dress;
@@ -1296,22 +1904,70 @@ function paintVillager(look, seed) {
     g.fill();
     for (let i = 0; i < 5; i++) {
       const y = ty(1.36 - i * 0.07);
-      line(g, [[cx - 12, y], [cx + 12, y + 10]], '#e8d8a0', 3);
-      line(g, [[cx + 12, y], [cx - 12, y + 10]], '#e8d8a0', 3);
+      line(
+        g,
+        [
+          [cx - 12, y],
+          [cx + 12, y + 10],
+        ],
+        '#e8d8a0',
+        3,
+      );
+      line(
+        g,
+        [
+          [cx + 12, y],
+          [cx - 12, y + 10],
+        ],
+        '#e8d8a0',
+        3,
+      );
       rivet(g, cx - 14, y, 3, '#d8d8d0');
       rivet(g, cx + 14, y, 3, '#d8d8d0');
     }
     // trim along the neckline
-    line(g, [[cx - 44, ty(1.42)], [cx + 44, ty(1.42)]], '#c83a2a', 5);
+    line(
+      g,
+      [
+        [cx - 44, ty(1.42)],
+        [cx + 44, ty(1.42)],
+      ],
+      '#c83a2a',
+      5,
+    );
     fill(g, [T[0], ty(1.0), T[2], T[1] + T[3] - ty(1.0)], [d, shade(d, 0.6)]);
   } else {
     fill(g, [T[0], ty(1.0), T[2], T[1] + T[3] - ty(1.0)], [shade(pants, 1.1), shade(pants, 0.7)]);
-    line(g, [[T[0], ty(1.0)], [T[0] + T[2], ty(1.0)]], shade(pants, 0.4), 8);
+    line(
+      g,
+      [
+        [T[0], ty(1.0)],
+        [T[0] + T[2], ty(1.0)],
+      ],
+      shade(pants, 0.4),
+      8,
+    );
     if (!look.vest && !longPants && !bare) {
       // braces with the embroidered chest bar of lederhosen
       for (const s of [-1, 1]) {
-        line(g, [[cx + s * 30, ty(1.0)], [cx + s * 30, ty(1.6)]], shade(pants, 0.8), 14);
-        line(g, [[T[0] + T[2] / 2 + s * 108, ty(1.62)], [T[0] + T[2] / 2 + s * 98, ty(1.0)]], shade(pants, 0.8), 14);
+        line(
+          g,
+          [
+            [cx + s * 30, ty(1.0)],
+            [cx + s * 30, ty(1.6)],
+          ],
+          shade(pants, 0.8),
+          14,
+        );
+        line(
+          g,
+          [
+            [T[0] + T[2] / 2 + s * 108, ty(1.62)],
+            [T[0] + T[2] / 2 + s * 98, ty(1.0)],
+          ],
+          shade(pants, 0.8),
+          14,
+        );
       }
       g.fillStyle = shade(pants, 0.9);
       g.fillRect(cx - 38, ty(1.36), 76, 18);
@@ -1322,7 +1978,10 @@ function paintVillager(look, seed) {
   }
   if (look.vest) {
     const v = look.vest;
-    for (const [x0, x1] of [[T[0], cx - 14], [cx + 14, T[0] + T[2]]]) {
+    for (const [x0, x1] of [
+      [T[0], cx - 14],
+      [cx + 14, T[0] + T[2]],
+    ]) {
       clothTile(g, [x0, ty(1.62), x1 - x0, ty(0.98) - ty(1.62)], v, rand);
     }
     // a V of shirt at the neck
@@ -1336,8 +1995,24 @@ function paintVillager(look, seed) {
       rivet(g, cx - 18, ty(1.36 - i * 0.065), 5, '#e8e8f0');
       rivet(g, cx + 18, ty(1.36 - i * 0.065), 5, '#e8e8f0');
     }
-    line(g, [[cx - 14, ty(1.4)], [cx - 14, ty(0.98)]], shade(v, 0.4), 3);
-    line(g, [[cx + 14, ty(1.4)], [cx + 14, ty(0.98)]], shade(v, 0.4), 3);
+    line(
+      g,
+      [
+        [cx - 14, ty(1.4)],
+        [cx - 14, ty(0.98)],
+      ],
+      shade(v, 0.4),
+      3,
+    );
+    line(
+      g,
+      [
+        [cx + 14, ty(1.4)],
+        [cx + 14, ty(0.98)],
+      ],
+      shade(v, 0.4),
+      3,
+    );
   }
   edges(g, T, 0.02, 0.04, 0.4);
 
@@ -1354,13 +2029,48 @@ function paintVillager(look, seed) {
     g.fill();
     blob(g, hx + s * 14, hy(0.585), 3.6, 3.8, look.troll ? '#ffd030' : look.dress ? '#2a5a9a' : '#4a3018', 1);
     blob(g, hx + s * 14, hy(0.585), 1.6, 1.6, '#000000', 1);
-    line(g, [[hx + s * 8, hy(0.615)], [hx + s * 15, hy(0.63)], [hx + s * 22, hy(0.61)]], '#3a1a0a', 2.2);
-    line(g, [[hx + s * 5, hy(0.68)], [hx + s * 15, hy(0.71)], [hx + s * 25, hy(0.67)]], shade(hair, 0.7), 4.5);
+    line(
+      g,
+      [
+        [hx + s * 8, hy(0.615)],
+        [hx + s * 15, hy(0.63)],
+        [hx + s * 22, hy(0.61)],
+      ],
+      '#3a1a0a',
+      2.2,
+    );
+    line(
+      g,
+      [
+        [hx + s * 5, hy(0.68)],
+        [hx + s * 15, hy(0.71)],
+        [hx + s * 25, hy(0.67)],
+      ],
+      shade(hair, 0.7),
+      4.5,
+    );
     blob(g, hx + s * 22, hy(0.42), 11, 8, '#e06a5a', 0.4);
   }
-  line(g, [[hx - 10, hy(0.3)], [hx, hy(0.28)], [hx + 10, hy(0.3)]], '#8a3a2a', 3);
+  line(
+    g,
+    [
+      [hx - 10, hy(0.3)],
+      [hx, hy(0.28)],
+      [hx + 10, hy(0.3)],
+    ],
+    '#8a3a2a',
+    3,
+  );
   if (look.dress) {
-    line(g, [[hx - 8, hy(0.29)], [hx + 8, hy(0.29)]], '#c84a4a', 4);
+    line(
+      g,
+      [
+        [hx - 8, hy(0.29)],
+        [hx + 8, hy(0.29)],
+      ],
+      '#c84a4a',
+      4,
+    );
   }
   fill(g, [H[0], H[1], H[2], 26], [shade(hair, 1), shade(skin, 0.95)]);
   skinTile(VT.skin);
@@ -1389,7 +2099,15 @@ function paintVillager(look, seed) {
   } else if (rolled) {
     skinTile([A[0], A[1] + A[3] * 0.55, A[2], A[3] * 0.45]);
     fill(g, [A[0], A[1] + A[3] * 0.48, A[2], A[3] * 0.09], [shade(shirt, 1.1), shade(shirt, 0.75)]);
-    line(g, [[A[0], A[1] + A[3] * 0.52], [A[0] + A[2], A[1] + A[3] * 0.52]], shade(shirt, 0.6), 2);
+    line(
+      g,
+      [
+        [A[0], A[1] + A[3] * 0.52],
+        [A[0] + A[2], A[1] + A[3] * 0.52],
+      ],
+      shade(shirt, 0.6),
+      2,
+    );
   } else {
     fill(g, [A[0], A[1] + A[3] * 0.92, A[2], A[3] * 0.08], [shade(shirt, 0.8), shade(shirt, 0.6)]);
   }
@@ -1406,7 +2124,16 @@ function paintVillager(look, seed) {
   } else {
     fill(g, L, ['#e8e2d4', '#c8c0b0']);
     for (let i = 0; i < 6; i++) {
-      line(g, [[L[0] + 10 + i * 20, L[1] + L[3] * 0.55], [L[0] + 10 + i * 20, L[1] + L[3]]], '#a8a090', 4, 0.6);
+      line(
+        g,
+        [
+          [L[0] + 10 + i * 20, L[1] + L[3] * 0.55],
+          [L[0] + 10 + i * 20, L[1] + L[3]],
+        ],
+        '#a8a090',
+        4,
+        0.6,
+      );
     }
     const P = [L[0], L[1], L[2], L[3] * 0.52];
     fill(g, P, [shade(pants, 1.15), pants, shade(pants, 0.7)]);
@@ -1426,7 +2153,16 @@ function paintVillager(look, seed) {
     const S = VT.skirt;
     clothTile(g, S, look.dress, rand);
     for (let i = 0; i < 16; i++) {
-      line(g, [[S[0] + i * 16 + 8, S[1]], [S[0] + i * 16 + 4, S[1] + S[3]]], shade(look.dress, 0.65), 4, 0.5);
+      line(
+        g,
+        [
+          [S[0] + i * 16 + 8, S[1]],
+          [S[0] + i * 16 + 4, S[1] + S[3]],
+        ],
+        shade(look.dress, 0.65),
+        4,
+        0.5,
+      );
     }
     fill(g, [S[0], S[1] + S[3] - 16, S[2], 16], ['#c83a2a', '#8a2010']);
     for (let i = 0; i < 16; i++) {
@@ -1494,7 +2230,7 @@ function buildVillager(look, detail) {
   loft(
     k,
     torso.map(([y, z, rs, rf, rb, bone, to, w]) => ({at: [0, y, z], r: [rs, rf, rb], bone, to, w})),
-    {seg: 14, tile: VT.torso, sq: 2.2, cap: [true, false]}
+    {seg: 14, tile: VT.torso, sq: 2.2, cap: [true, false]},
   );
   // head: a square jaw, a big nose, ears; built a little larger than life
   const big = new THREE.Matrix4()
@@ -1512,16 +2248,24 @@ function buildVillager(look, detail) {
   loft(
     k,
     head.map(([y, z, rs, rf, rb]) => ({at: [0, y, z], r: [rs, rf, rb]})),
-    {seg: 14, tile: VT.head, bone: 'head', matrix: big, sq: 2.3, dome: 0.6, cap: [false, true]}
+    {seg: 14, tile: VT.head, bone: 'head', matrix: big, sq: 2.3, dome: 0.6, cap: [false, true]},
   );
   const nose = look.troll ? 0.29 : 0.21;
-  loft(k, [{at: [0, 1.77, 0.16], r: [0.024, 0.02]}, {at: [0, 1.73, nose], r: [0.034, 0.03]}], {
-    seg: 8,
-    tile: VT.skin,
-    bone: 'head', matrix: big,
-    front: [0, 1, 0],
-    dome: 0.8,
-  });
+  loft(
+    k,
+    [
+      {at: [0, 1.77, 0.16], r: [0.024, 0.02]},
+      {at: [0, 1.73, nose], r: [0.034, 0.03]},
+    ],
+    {
+      seg: 8,
+      tile: VT.skin,
+      bone: 'head',
+      matrix: big,
+      front: [0, 1, 0],
+      dome: 0.8,
+    },
+  );
   for (const s of [-1, 1]) {
     if (look.troll) {
       // long ears swept out and back, tusks curling up out of the jaw
@@ -1532,7 +2276,7 @@ function buildVillager(look, detail) {
           {at: [s * 0.3, 1.82, -0.04], r: [0.012, 0.035]},
           {at: [s * 0.46, 1.88, -0.1], r: [0.004, 0.006]},
         ],
-        {seg: 6, tile: VT.skin, bone: 'head', matrix: big, front: [0, 1, 0]}
+        {seg: 6, tile: VT.skin, bone: 'head', matrix: big, front: [0, 1, 0]},
       );
       horn(k, [s * 0.07, 1.64, 0.13], [s * 0.4, 1, 0.5], 0.2, 0.025, {tile: VT.beard, bone: 'head', bend: [s * 0.2, 0.1]});
       continue;
@@ -1543,7 +2287,7 @@ function buildVillager(look, detail) {
         {at: [s * 0.12, 1.75, 0.05], r: [0.015, 0.035]},
         {at: [s * 0.15, 1.76, 0.04], r: [0.01, 0.03]},
       ],
-      {seg: 6, tile: VT.skin, bone: 'head', matrix: big, front: [0, 1, 0], dome: 0.8}
+      {seg: 6, tile: VT.skin, bone: 'head', matrix: big, front: [0, 1, 0], dome: 0.8},
     );
   }
   if (look.troll) {
@@ -1555,7 +2299,7 @@ function buildVillager(look, detail) {
         {at: [0, 1.99, -0.08], r: [0.03, 0.08]},
         {at: [0, 1.9, -0.18], r: [0.025, 0.05]},
       ],
-      {seg: 6, tile: VT.feather, bone: 'head', matrix: big}
+      {seg: 6, tile: VT.feather, bone: 'head', matrix: big},
     );
   }
   if (look.helmet) {
@@ -1569,7 +2313,7 @@ function buildVillager(look, detail) {
         {at: [0, 1.97, 0.04], r: 0.15},
         {at: [0, 2.04, 0.04], r: 0.1},
       ],
-      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.5, cap: [true, true]}
+      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.5, cap: [true, true]},
     );
   }
   // hair: a cap over the skull, longer at the back; a bun for women
@@ -1584,7 +2328,8 @@ function buildVillager(look, detail) {
     {
       seg: 14,
       tile: VT.hair,
-      bone: 'head', matrix: big,
+      bone: 'head',
+      matrix: big,
       dome: 0.5,
       shape: (p, u) => {
         // pull the front in so the face shows
@@ -1593,15 +2338,24 @@ function buildVillager(look, detail) {
           p.z -= (front - 0.2) * 0.16 * Math.min(1, (1.85 - p.y) / 0.05);
         }
       },
-    }
+    },
   );
   if (woman) {
-    loft(k, [{at: [0, 1.8, -0.1], r: 0.07}, {at: [0, 1.84, -0.16], r: 0.085}, {at: [0, 1.87, -0.21], r: 0.06}], {
-      seg: 10,
-      tile: VT.hair,
-      bone: 'head', matrix: big,
-      dome: 0.7,
-    });
+    loft(
+      k,
+      [
+        {at: [0, 1.8, -0.1], r: 0.07},
+        {at: [0, 1.84, -0.16], r: 0.085},
+        {at: [0, 1.87, -0.21], r: 0.06},
+      ],
+      {
+        seg: 10,
+        tile: VT.hair,
+        bone: 'head',
+        matrix: big,
+        dome: 0.7,
+      },
+    );
   }
   if (look.beard) {
     loft(
@@ -1616,7 +2370,8 @@ function buildVillager(look, detail) {
       {
         seg: 12,
         tile: VT.beard,
-        bone: 'head', matrix: big,
+        bone: 'head',
+        matrix: big,
         dome: 0.4,
         cap: [true, false],
         shape: (p, u) => {
@@ -1627,7 +2382,7 @@ function buildVillager(look, detail) {
             p.x *= 0.92;
           }
         },
-      }
+      },
     );
     // moustache
     loft(
@@ -1638,7 +2393,7 @@ function buildVillager(look, detail) {
         {at: [0.04, 1.71, 0.2], r: 0.024},
         {at: [0.09, 1.68, 0.17], r: 0.016},
       ],
-      {seg: 6, tile: VT.beard, bone: 'head', matrix: big}
+      {seg: 6, tile: VT.beard, bone: 'head', matrix: big},
     );
   }
   if (look.hat === 'toque') {
@@ -1650,7 +2405,7 @@ function buildVillager(look, detail) {
         {at: [0, 2.06, 0.03], r: 0.2},
         {at: [0, 2.13, 0.03], r: 0.18},
       ],
-      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.4}
+      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.4},
     );
   } else if (look.hat) {
     // a felt hat with a band and a tuft
@@ -1662,7 +2417,7 @@ function buildVillager(look, detail) {
         {at: [0, 1.89, 0.03], r: 0.24},
         {at: [0, 1.9, 0.03], r: 0.05},
       ],
-      {seg: 14, tile: VT.hat, bone: 'head', matrix: big, cap: [false, false]}
+      {seg: 14, tile: VT.hat, bone: 'head', matrix: big, cap: [false, false]},
     );
     loft(
       k,
@@ -1671,7 +2426,7 @@ function buildVillager(look, detail) {
         {at: [0, 1.98, 0.03], r: 0.14},
         {at: [0, 2.04, 0.03], r: [0.11, 0.08]},
       ],
-      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.3}
+      {seg: 12, tile: VT.hat, bone: 'head', matrix: big, dome: 0.3},
     );
     loft(
       k,
@@ -1680,7 +2435,7 @@ function buildVillager(look, detail) {
         {at: [0.17, 2.05, -0.08], r: 0.035},
         {at: [0.2, 2.16, -0.14], r: 0.01},
       ],
-      {seg: 6, tile: VT.feather, bone: 'head'}
+      {seg: 6, tile: VT.feather, bone: 'head'},
     );
   }
   for (const s of [-1, 1]) {
@@ -1699,7 +2454,7 @@ function buildVillager(look, detail) {
         {at: mix(el, sh, 0.5), r: 0.095 + puff, bone: 'arm' + sd},
         {at: mix(sh, side(J.shoulder, s), 0.3), r: 0.11 + puff, bone: 'arm' + sd, to: 'shoulder' + sd, w: 0.3},
       ],
-      {seg: 10, tile: VT.arm, flip: s < 0}
+      {seg: 10, tile: VT.arm, flip: s < 0},
     );
     // a big working hand
     const hand = side([J.wrist[0] + 0.01, J.wrist[1], J.wrist[2] + 0.01], s);
@@ -1710,7 +2465,7 @@ function buildVillager(look, detail) {
         {at: [hand[0], hand[1] - 0.08, hand[2] + 0.01], r: [0.07, 0.062]},
         {at: [hand[0], hand[1] - 0.17, hand[2] + 0.01], r: [0.06, 0.05]},
       ],
-      {seg: 8, tile: VT.skin, bone: 'hand' + sd, sq: 2.6, dome: 0.6, front: [-s, 0, 0]}
+      {seg: 8, tile: VT.skin, bone: 'hand' + sd, sq: 2.6, dome: 0.6, front: [-s, 0, 0]},
     );
     horn(k, [hand[0] - s * 0.01, hand[1] - 0.03, hand[2] + 0.04], [-s * 0.2, -0.6, 1], 0.06, 0.02, {tile: VT.skin, bone: 'hand' + sd});
     const hp = side(J.hip, s);
@@ -1726,7 +2481,7 @@ function buildVillager(look, detail) {
         {at: hp, r: 0.12, bone: 'thigh' + sd, to: 'hips', w: 0.2},
         {at: [hp[0] * 0.6, hp[1] + 0.06, 0], r: 0.12, bone: 'hips'},
       ],
-      {seg: 10, tile: VT.leg, flip: s < 0, cap: [false, false]}
+      {seg: 10, tile: VT.leg, flip: s < 0, cap: [false, false]},
     );
     // a heavy shoe
     loft(
@@ -1737,7 +2492,7 @@ function buildVillager(look, detail) {
         {at: [an[0], 0.065, 0.11], r: [0.085, 0.06, 0.065]},
         {at: [an[0], 0.055, 0.2], r: [0.07, 0.045, 0.055]},
       ],
-      {seg: 10, tile: VT.shoe, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.4, dome: 0.6}
+      {seg: 10, tile: VT.shoe, bone: 'foot' + sd, front: [0, 1, 0], sq: 2.4, dome: 0.6},
     );
   }
   if (woman) {
@@ -1761,13 +2516,18 @@ function buildVillager(look, detail) {
             p.z *= 1.05;
           }
         },
-      }
+      },
     );
   }
   if (look.apron) {
     // a curved sheet over the front: y, side and front radius, half width
     const rings = woman
-      ? [[1.0, 0.22, 0.2, 0.7], [0.9, 0.29, 0.27, 0.75], [0.62, 0.37, 0.36, 0.7], [0.45, 0.4, 0.39, 0.68]]
+      ? [
+          [1.0, 0.22, 0.2, 0.7],
+          [0.9, 0.29, 0.27, 0.75],
+          [0.62, 0.37, 0.36, 0.7],
+          [0.45, 0.4, 0.39, 0.68],
+        ]
       : [
           [1.4, 0.22, 0.19 + fat * 0.04, 0.45],
           [1.2, 0.24, 0.19 + fat * 0.13, 0.55],
@@ -1790,7 +2550,7 @@ function buildVillager(look, detail) {
           p.x = Math.sin(a) * (rs + 0.012);
           p.z = Math.cos(a) * (rf + 0.012);
         },
-      }
+      },
     );
   }
   return finish(k);
@@ -1805,12 +2565,17 @@ function buildVillager(look, detail) {
  * @return {!Object}
  */
 export function makeVillager(look) {
-  const m = rig(look.troll ? 'troll' : 'human', once(
-    JSON.stringify(look),
-    detail => buildVillager(look, detail),
-    () => paintMat(paintVillager(look, Math.round(new THREE.Color(look.shirt || '#888').getHex() / 997))),
-    DETAIL.human
-  ), 2.2, 2);
+  const m = rig(
+    look.troll ? 'troll' : 'human',
+    once(
+      JSON.stringify(look),
+      detail => buildVillager(look, detail),
+      () => paintMat(paintVillager(look, Math.round(new THREE.Color(look.shirt || '#888').getHex() / 997))),
+      DETAIL.human,
+    ),
+    2.2,
+    2,
+  );
   m.idle = look.dress && !look.kid ? 'hips' : '';
   m.gestureIn = 2 + Math.random() * 8;
   if (look.kid) {
@@ -1843,8 +2608,14 @@ function quadBones(k, j) {
   bone(k, 'jaw', 'head', j.jaw);
   bone(k, 'tail', 'back', j.tail);
   bone(k, 'tail2', 'tail', j.tail2);
-  for (const [leg, parent, at] of [['F', 'front', j.fl], ['B', 'back', j.bl]]) {
-    for (const [sd, s] of [['L', 1], ['R', -1]]) {
+  for (const [leg, parent, at] of [
+    ['F', 'front', j.fl],
+    ['B', 'back', j.bl],
+  ]) {
+    for (const [sd, s] of [
+      ['L', 1],
+      ['R', -1],
+    ]) {
       bone(k, 'upper' + leg + sd, parent, side(at.hip, s));
       bone(k, 'lower' + leg + sd, 'upper' + leg + sd, side(at.knee, s));
       bone(k, 'foot' + leg + sd, 'lower' + leg + sd, side(at.ankle, s));
@@ -1861,8 +2632,14 @@ function quadBones(k, j) {
  * @param {number=} paw How far the foot reaches forward.
  */
 function quadLegs(k, j, tile, radii, paw = 0) {
-  for (const [leg, parent, at] of [['F', 'front', j.fl], ['B', 'back', j.bl]]) {
-    for (const [sd, s] of [['L', 1], ['R', -1]]) {
+  for (const [leg, parent, at] of [
+    ['F', 'front', j.fl],
+    ['B', 'back', j.bl],
+  ]) {
+    for (const [sd, s] of [
+      ['L', 1],
+      ['R', -1],
+    ]) {
       const hp = side(at.hip, s);
       const kn = side(at.knee, s);
       const an = side(at.ankle, s);
@@ -1878,7 +2655,7 @@ function quadLegs(k, j, tile, radii, paw = 0) {
           {at: hp, r: rh, bone: 'upper' + leg + sd, to: parent, w: 0.3},
           {at: [hp[0] * 0.5, hp[1] + rh * 0.8, hp[2]], r: rh, bone: parent},
         ],
-        {seg: 8, tile, flip: s < 0, cap: [true, false], dome: 0.2}
+        {seg: 8, tile, flip: s < 0, cap: [true, false], dome: 0.2},
       );
     }
   }
@@ -1958,14 +2735,41 @@ function paintBoar(old) {
   for (const x of [0.32, 0.68]) {
     blob(g, B[0] + x * B[2], B[1] + B[3] * 0.5, 60, 140, old ? '#6a5a4a' : '#d0a878', 0.18);
   }
-  line(g, [[B[0] + 256, B[1]], [B[0] + 256, B[1] + B[3]]], '#0e0804', 40, 0.5);
+  line(
+    g,
+    [
+      [B[0] + 256, B[1]],
+      [B[0] + 256, B[1] + B[3]],
+    ],
+    '#0e0804',
+    40,
+    0.5,
+  );
   if (old) {
     // old scars
     for (let i = 0; i < 7; i++) {
       const x = B[0] + 60 + rand() * 390;
       const y = B[1] + 30 + rand() * 190;
-      line(g, [[x, y], [x + 30 + rand() * 30, y + 10 + rand() * 20]], '#8a7060', 4, 0.8);
-      line(g, [[x, y + 2], [x + 30, y + 14]], '#0a0604', 2, 0.6);
+      line(
+        g,
+        [
+          [x, y],
+          [x + 30 + rand() * 30, y + 10 + rand() * 20],
+        ],
+        '#8a7060',
+        4,
+        0.8,
+      );
+      line(
+        g,
+        [
+          [x, y + 2],
+          [x + 30, y + 14],
+        ],
+        '#0a0604',
+        2,
+        0.6,
+      );
     }
   }
   // head: eyes on the upper sides, a pale snout end (top of the tile)
@@ -1978,15 +2782,42 @@ function paintBoar(old) {
     blob(g, ex, ey, 12, 9, '#0a0604', 0.9);
     blob(g, ex, ey, 5, 5, old ? '#ff4010' : '#2a1a10', 1);
     blob(g, ex - 2, ey - 2, 2, 2, '#ffffff', 0.9);
-    line(g, [[ex - 14, ey - 9], [ex + 12, ey - 12]], '#0a0604', 4, 0.7);
+    line(
+      g,
+      [
+        [ex - 14, ey - 9],
+        [ex + 12, ey - 12],
+      ],
+      '#0a0604',
+      4,
+      0.7,
+    );
   }
   if (old) {
-    line(g, [[H[0] + 70, H[1] + 40], [H[0] + 100, H[1] + 100]], '#9a8070', 5, 0.9);
+    line(
+      g,
+      [
+        [H[0] + 70, H[1] + 40],
+        [H[0] + 100, H[1] + 100],
+      ],
+      '#9a8070',
+      5,
+      0.9,
+    );
   }
   const JW = BT.jaw;
   fill(g, JW, [old ? '#3a2e26' : '#8a6a50', old ? '#2a2018' : '#5a4430']);
   strokes(g, JW, hairs, 200, 10, 2, 0, 0.5, rand);
-  line(g, [[JW[0], JW[1] + 4], [JW[0] + JW[2], JW[1] + 4]], '#1a0e08', 6, 0.9);
+  line(
+    g,
+    [
+      [JW[0], JW[1] + 4],
+      [JW[0] + JW[2], JW[1] + 4],
+    ],
+    '#1a0e08',
+    6,
+    0.9,
+  );
   // legs: hoof at the bottom
   const L = BT.leg;
   fill(g, L, [old ? '#2a201a' : '#6a4a30', old ? '#1a1410' : '#3a2818']);
@@ -1994,7 +2825,16 @@ function paintBoar(old) {
   strokes(g, L, hairs, 60, 12, 2, 0, 0.3, rand);
   g.globalAlpha = 1;
   fill(g, [L[0], L[1] + L[3] * 0.82, L[2], L[3] * 0.18], ['#3a3430', '#141210']);
-  line(g, [[L[0] + L[2] / 2, L[1] + L[3] * 0.84], [L[0] + L[2] / 2, L[1] + L[3]]], '#000000', 3, 0.8);
+  line(
+    g,
+    [
+      [L[0] + L[2] / 2, L[1] + L[3] * 0.84],
+      [L[0] + L[2] / 2, L[1] + L[3]],
+    ],
+    '#000000',
+    3,
+    0.8,
+  );
   // bristle crest
   const M = BT.mane;
   fill(g, M, old ? ['#6a625a', '#3a3430', '#0e0a08'] : ['#c8a070', '#5a3a20', '#1a120c']);
@@ -2019,7 +2859,16 @@ function paintBoar(old) {
   const P = BT.plate;
   fill(g, P, ['#8a8478', '#4a4640', '#2a2622']);
   mottle(g, P, ['#a8a090', '#1a1814', '#6a5a48'], 30, 30, 0.4, rand);
-  line(g, [[P[0], P[1] + 100], [P[0] + 128, P[1] + 100]], '#1a1410', 6, 0.6);
+  line(
+    g,
+    [
+      [P[0], P[1] + 100],
+      [P[0] + 128, P[1] + 100],
+    ],
+    '#1a1410',
+    6,
+    0.6,
+  );
   return texture(g);
 }
 
@@ -2046,7 +2895,7 @@ function buildBoar(old, detail) {
   loft(
     k,
     body.map(([z, y, rs, rt, rb, bone, to, w]) => ({at: [0, y, z], r: [rs, rt, rb], bone, to, w})),
-    {seg: 16, tile: BT.body, front: [0, 1, 0], cap: [true, false], dome: 0.5}
+    {seg: 16, tile: BT.body, front: [0, 1, 0], cap: [true, false], dome: 0.5},
   );
   const head = [
     [0.5, 0.68, 0.28, 0.3, 0.3],
@@ -2059,7 +2908,7 @@ function buildBoar(old, detail) {
   loft(
     k,
     head.map(([z, y, rs, rt, rb]) => ({at: [0, y, z], r: [rs, rt, rb]})),
-    {seg: 14, tile: BT.head, front: [0, 1, 0], bone: 'head', cap: [false, false]}
+    {seg: 14, tile: BT.head, front: [0, 1, 0], bone: 'head', cap: [false, false]},
   );
   // the flat snout end
   const disc = [];
@@ -2076,7 +2925,7 @@ function buildBoar(old, detail) {
       {at: [0, 0.42, 0.94], r: [0.1, 0.04, 0.06]},
       {at: [0, 0.4, 1.08], r: [0.08, 0.03, 0.045]},
     ],
-    {seg: 10, tile: BT.jaw, front: [0, 1, 0], bone: 'jaw', dome: 0.5}
+    {seg: 10, tile: BT.jaw, front: [0, 1, 0], bone: 'jaw', dome: 0.5},
   );
   for (const s of [-1, 1]) {
     const sd = s > 0 ? 'L' : 'R';
@@ -2091,7 +2940,7 @@ function buildBoar(old, detail) {
         {at: [s * 0.24, 0.98, 0.6], r: [0.02, 0.06]},
         {at: [s * 0.3, 1.07, 0.55], r: [0.01, 0.01]},
       ],
-      {seg: 6, tile: BT.ear, bone: 'head', front: [0, 0, 1], flip: s < 0}
+      {seg: 6, tile: BT.ear, bone: 'head', front: [0, 0, 1], flip: s < 0},
     );
   }
   quadLegs(k, J, BT.leg, [0.055, 0.045, 0.06, 0.1, 0.13], 0.02);
@@ -2108,14 +2957,23 @@ function buildBoar(old, detail) {
         {at: [0, h * 0.5, -h * 0.15], r: [0.035, 0.05]},
         {at: [0, h, -h * 0.45], r: [0.004, 0.006]},
       ],
-      {seg: 6, tile: BT.mane, bone: z > 0 ? 'front' : 'back', matrix: aim([(i % 2 ? 1 : -1) * 0.025, base, z], [(i % 2 ? 1 : -1) * 0.15, 1, 0])}
+      {
+        seg: 6,
+        tile: BT.mane,
+        bone: z > 0 ? 'front' : 'back',
+        matrix: aim([(i % 2 ? 1 : -1) * 0.025, base, z], [(i % 2 ? 1 : -1) * 0.15, 1, 0]),
+      },
     );
   }
   if (old) {
     // bone spikes grown out of the shoulders, the hide around them scarred
     for (const s of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
-        horn(k, [s * 0.3, 0.98 - i * 0.07, 0.36 - i * 0.12], [s, 0.7 - i * 0.1, -0.35], 0.22 - i * 0.035, 0.045, {tile: BT.bone, bone: i < 2 ? 'front' : 'body', bend: [0, -0.3]});
+        horn(k, [s * 0.3, 0.98 - i * 0.07, 0.36 - i * 0.12], [s, 0.7 - i * 0.1, -0.35], 0.22 - i * 0.035, 0.045, {
+          tile: BT.bone,
+          bone: i < 2 ? 'front' : 'body',
+          bend: [0, -0.3],
+        });
       }
     }
   }
@@ -2128,7 +2986,7 @@ function buildBoar(old, detail) {
       {at: J.tail2, r: 0.035, bone: 'tail2'},
       {at: [0, 0.42, -0.76], r: 0.01, bone: 'tail2'},
     ],
-    {seg: 6, tile: BT.tail}
+    {seg: 6, tile: BT.tail},
   );
   return finish(k);
 }
@@ -2141,12 +2999,17 @@ function buildBoar(old, detail) {
  */
 export function makeBoar(old) {
   // main.js puts the old one's name plate at 1.8 times the height
-  const m = rig('boar', once(
-    old ? 'keiler' : 'boar',
-    detail => buildBoar(old, detail),
-    () => paintMat(paintBoar(old)),
-    old ? DETAIL.keiler : DETAIL.boar
-  ), old ? 1.85 : 1.5, 1.6);
+  const m = rig(
+    'boar',
+    once(
+      old ? 'keiler' : 'boar',
+      detail => buildBoar(old, detail),
+      () => paintMat(paintBoar(old)),
+      old ? DETAIL.keiler : DETAIL.boar,
+    ),
+    old ? 1.85 : 1.5,
+    1.6,
+  );
   m.stride = 1.1;
   m.halfWidth = 0.34;
   if (old) {
@@ -2210,10 +3073,28 @@ function paintWolf() {
     blob(g, ex, ey, 14, 8, '#0a0806', 0.9, u < 0.5 ? 0.4 : -0.4);
     blob(g, ex, ey, 7, 5, '#f0b020', 1);
     blob(g, ex, ey, 2.5, 4, '#000000', 1);
-    line(g, [[ex - 14, ey - 12], [ex + 10, ey - 6]].map(([x, y]) => [u < 0.5 ? x : 2 * ex - x, y]), '#1a1814', 4, 0.8);
+    line(
+      g,
+      [
+        [ex - 14, ey - 12],
+        [ex + 10, ey - 6],
+      ].map(([x, y]) => [u < 0.5 ? x : 2 * ex - x, y]),
+      '#1a1814',
+      4,
+      0.8,
+    );
     blob(g, ex + (u < 0.5 ? -30 : 30), ey + 10, 30, 22, '#e8e0d0', 0.5);
   }
-  line(g, [[H[0] + H[2] / 2, H[1] + 20], [H[0] + H[2] / 2, H[1] + 80]], '#2a2826', 10, 0.5);
+  line(
+    g,
+    [
+      [H[0] + H[2] / 2, H[1] + 20],
+      [H[0] + H[2] / 2, H[1] + 80],
+    ],
+    '#2a2826',
+    10,
+    0.5,
+  );
   const JW = WT.jaw;
   fill(g, JW, ['#3a3432', '#8a847a', '#a8a094']);
   g.globalAlpha = 0.4;
@@ -2265,13 +3146,27 @@ function buildWolf(detail) {
   loft(
     k,
     body.map(([z, y, rs, rt, rb, bone, to, w]) => ({at: [0, y, z], r: [rs, rt, rb], bone, to, w})),
-    {seg: 14, tile: WT.body, front: [0, 1, 0], cap: [true, false], dome: 0.5}
+    {seg: 14, tile: WT.body, front: [0, 1, 0], cap: [true, false], dome: 0.5},
   );
   // shaggy ruff: shells of fur that grow out of the body, their back edges
   // in long tufts
   for (const [rings, bone] of [
-    [[[0.02, 0.85, 0.28, 0.27, 0.38], [0.14, 0.87, 0.27, 0.25, 0.36], [0.3, 0.89, 0.24, 0.21, 0.31]], 'front'],
-    [[[0.3, 0.93, 0.27, 0.27, 0.34], [0.42, 0.97, 0.25, 0.25, 0.3], [0.58, 1.05, 0.14, 0.15, 0.15]], 'neck'],
+    [
+      [
+        [0.02, 0.85, 0.28, 0.27, 0.38],
+        [0.14, 0.87, 0.27, 0.25, 0.36],
+        [0.3, 0.89, 0.24, 0.21, 0.31],
+      ],
+      'front',
+    ],
+    [
+      [
+        [0.3, 0.93, 0.27, 0.27, 0.34],
+        [0.42, 0.97, 0.25, 0.25, 0.3],
+        [0.58, 1.05, 0.14, 0.15, 0.15],
+      ],
+      'neck',
+    ],
   ]) {
     loft(
       k,
@@ -2291,7 +3186,7 @@ function buildWolf(detail) {
             p.z -= j % 2 ? 0.12 : 0.03;
           }
         },
-      }
+      },
     );
   }
   const head = [
@@ -2304,7 +3199,7 @@ function buildWolf(detail) {
   loft(
     k,
     head.map(([z, y, rs, rt, rb]) => ({at: [0, y, z], r: [rs, rt, rb]})),
-    {seg: 12, tile: WT.head, front: [0, 1, 0], bone: 'head', cap: [false, true], dome: 0.6}
+    {seg: 12, tile: WT.head, front: [0, 1, 0], bone: 'head', cap: [false, true], dome: 0.6},
   );
   loft(
     k,
@@ -2313,7 +3208,7 @@ function buildWolf(detail) {
       {at: [0, 0.975, 0.8], r: [0.065, 0.025, 0.04]},
       {at: [0, 0.975, 0.91], r: [0.045, 0.02, 0.03]},
     ],
-    {seg: 8, tile: WT.jaw, front: [0, 1, 0], bone: 'jaw', dome: 0.5}
+    {seg: 8, tile: WT.jaw, front: [0, 1, 0], bone: 'jaw', dome: 0.5},
   );
   for (const s of [-1, 1]) {
     loft(
@@ -2323,12 +3218,19 @@ function buildWolf(detail) {
         {at: [s * 0.1, 1.29, 0.55], r: [0.045, 0.018]},
         {at: [s * 0.12, 1.4, 0.52], r: [0.004, 0.004]},
       ],
-      {seg: 6, tile: WT.ear, bone: 'head', front: [0, 0, 1], flip: s < 0}
+      {seg: 6, tile: WT.ear, bone: 'head', front: [0, 0, 1], flip: s < 0},
     );
     horn(k, [s * 0.035, 0.99, 0.9], [0, -1, 0.1], 0.05, 0.013, {tile: WT.bone, bone: 'head', seg: 5});
   }
   // a black nose
-  loft(k, [{at: [0, 1.025, 0.93], r: [0.04, 0.03]}, {at: [0, 1.03, 0.98], r: [0.035, 0.025]}], {seg: 8, tile: WT.nose, bone: 'head', dome: 0.7});
+  loft(
+    k,
+    [
+      {at: [0, 1.025, 0.93], r: [0.04, 0.03]},
+      {at: [0, 1.03, 0.98], r: [0.035, 0.025]},
+    ],
+    {seg: 8, tile: WT.nose, bone: 'head', dome: 0.7},
+  );
   quadLegs(k, J, WT.leg, [0.045, 0.035, 0.05, 0.08, 0.12], 0.05);
   // bushy tail
   loft(
@@ -2349,7 +3251,7 @@ function buildWolf(detail) {
           p.z -= 0.03;
         }
       },
-    }
+    },
   );
   return finish(k);
 }
@@ -2359,7 +3261,12 @@ function buildWolf(detail) {
  * @return {!Object}
  */
 export function makeWolf() {
-  const m = rig('wolf', once('wolf', buildWolf, () => paintMat(paintWolf()), DETAIL.wolf), 1.8, 1.6);
+  const m = rig(
+    'wolf',
+    once('wolf', buildWolf, () => paintMat(paintWolf()), DETAIL.wolf),
+    1.8,
+    1.6,
+  );
   m.stride = 1.4;
   m.halfWidth = 0.22;
   return m;
@@ -2420,7 +3327,12 @@ function paintMaggot() {
   g.fillRect(...T);
   mottle(g, T, ['#f8e890', '#e8b0a0', '#fff8e0'], 60, 40, 0.16, rand);
   // the dark gut under the skin of the back
-  const gut = [[256, row(14)], [244, row(10)], [266, row(6)], [256, row(2)]];
+  const gut = [
+    [256, row(14)],
+    [244, row(10)],
+    [266, row(6)],
+    [256, row(2)],
+  ];
   line(g, gut, '#5a4a3a', 34, 0.2);
   line(g, gut, '#3a2a20', 12, 0.3);
   // a horny head with two beady eyes, a dirty tail end
@@ -2438,8 +3350,26 @@ function paintMaggot() {
     const y = row(i);
     if (i % 2 === 0) {
       // the crease between two segments
-      line(g, [[T[0], y], [T[0] + T[2], y]], '#6a4a2a', 16, 0.25);
-      line(g, [[T[0], y], [T[0] + T[2], y]], '#3a2410', 3, 0.7);
+      line(
+        g,
+        [
+          [T[0], y],
+          [T[0] + T[2], y],
+        ],
+        '#6a4a2a',
+        16,
+        0.25,
+      );
+      line(
+        g,
+        [
+          [T[0], y],
+          [T[0] + T[2], y],
+        ],
+        '#3a2410',
+        3,
+        0.7,
+      );
       continue;
     }
     // wet shine on the fat, a breathing hole on each flank
@@ -2456,7 +3386,15 @@ function paintMaggot() {
   blob(g, M[0] + 64, M[1] + 64, 34, 34, '#1a0404', 1);
   for (let i = 0; i < 10; i++) {
     const [c, s] = [Math.cos(i * 0.628), Math.sin(i * 0.628)];
-    line(g, [[M[0] + 64 + c * 46, M[1] + 64 + s * 46], [M[0] + 64 + c * 28, M[1] + 64 + s * 28]], '#fff4d8', 7);
+    line(
+      g,
+      [
+        [M[0] + 64 + c * 46, M[1] + 64 + s * 46],
+        [M[0] + 64 + c * 28, M[1] + 64 + s * 28],
+      ],
+      '#fff4d8',
+      7,
+    );
   }
   fill(g, MT.hook, ['#1a0e08', '#5a3418', '#a87038']);
   return texture(g);
@@ -2495,7 +3433,12 @@ function buildMaggot(detail) {
  * @return {!Object}
  */
 export function makeMaggot() {
-  const m = rig('maggot', once('maggot', buildMaggot, () => paintMat(paintMaggot()), DETAIL.maggot), 1.3, 1.4);
+  const m = rig(
+    'maggot',
+    once('maggot', buildMaggot, () => paintMat(paintMaggot()), DETAIL.maggot),
+    1.3,
+    1.4,
+  );
   m.stride = 1.4;
   m.halfWidth = 0.38;
   // up to the orc's thigh
@@ -2627,8 +3570,26 @@ function paintCritters() {
   const CW = CT.crowWing;
   fill(g, CW, ['#262a36', '#101218']);
   for (let i = 0; i < 12; i++) {
-    line(g, [[CW[0] + i * 11 + 4, CW[1]], [CW[0] + i * 11 + 8, CW[1] + CW[3]]], '#3a4258', 3, 0.7);
-    line(g, [[CW[0] + i * 11 + 9, CW[1]], [CW[0] + i * 11 + 12, CW[1] + CW[3]]], '#000000', 2, 0.6);
+    line(
+      g,
+      [
+        [CW[0] + i * 11 + 4, CW[1]],
+        [CW[0] + i * 11 + 8, CW[1] + CW[3]],
+      ],
+      '#3a4258',
+      3,
+      0.7,
+    );
+    line(
+      g,
+      [
+        [CW[0] + i * 11 + 9, CW[1]],
+        [CW[0] + i * 11 + 12, CW[1] + CW[3]],
+      ],
+      '#000000',
+      2,
+      0.6,
+    );
   }
   soft(CT.crowHead, ['#2a2e3a', '#101218'], ['#3a4258', '#000000'], 2);
   for (const u of [0.3, 0.7]) {
@@ -2645,8 +3606,26 @@ function paintCritters() {
   const HW = CT.henWing;
   fill(g, HW, ['#a85a2a', '#7a3a18']);
   for (let i = 0; i < 12; i++) {
-    line(g, [[HW[0] + i * 11 + 4, HW[1]], [HW[0] + i * 11 + 8, HW[1] + HW[3]]], '#d89050', 3, 0.7);
-    line(g, [[HW[0] + i * 11 + 9, HW[1]], [HW[0] + i * 11 + 12, HW[1] + HW[3]]], '#4a1c08', 2, 0.6);
+    line(
+      g,
+      [
+        [HW[0] + i * 11 + 4, HW[1]],
+        [HW[0] + i * 11 + 8, HW[1] + HW[3]],
+      ],
+      '#d89050',
+      3,
+      0.7,
+    );
+    line(
+      g,
+      [
+        [HW[0] + i * 11 + 9, HW[1]],
+        [HW[0] + i * 11 + 12, HW[1] + HW[3]],
+      ],
+      '#4a1c08',
+      2,
+      0.6,
+    );
   }
   soft(CT.henHead, ['#c87a40', '#a0582a'], ['#e0a060', '#5a2410'], 2);
   for (const u of [0.3, 0.7]) {
@@ -2709,7 +3688,7 @@ function bodyAlongZ(k, rings, o) {
   loft(
     k,
     rings.map(([z, y, rs, rt = rs, rb = rt, bone, to, w]) => ({at: [0, y, z], r: [rs, rt, rb], bone, to, w})),
-    {front: [0, 1, 0], ...o}
+    {front: [0, 1, 0], ...o},
   );
 }
 
@@ -2745,7 +3724,7 @@ function buildRabbit(detail, monster = false) {
       [0.05, 0.135, 0.065, 0.065, 0.06, 'front'],
       [0.1, 0.16, 0.045, 0.045, 0.045, 'neck'],
     ],
-    {seg: 10, tile: CT.rabbit, dome: 0.6}
+    {seg: 10, tile: CT.rabbit, dome: 0.6},
   );
   bodyAlongZ(
     k,
@@ -2755,7 +3734,7 @@ function buildRabbit(detail, monster = false) {
       [0.18, 0.175, 0.035, 0.035, 0.035],
       [0.2, 0.17, 0.02, 0.02, 0.02],
     ],
-    {seg: 10, tile: CT.rabbitHead, bone: 'head', dome: 0.6}
+    {seg: 10, tile: CT.rabbitHead, bone: 'head', dome: 0.6},
   );
   for (const s of [-1, 1]) {
     loft(
@@ -2765,10 +3744,17 @@ function buildRabbit(detail, monster = false) {
         {at: [s * 0.035, 0.29, 0.1], r: [0.022, 0.008]},
         {at: [s * 0.045, 0.35, 0.07], r: [0.006, 0.004]},
       ],
-      {seg: 6, tile: CT.rabbitEar, bone: 'head', front: [0, 0, 1], flip: s < 0}
+      {seg: 6, tile: CT.rabbitEar, bone: 'head', front: [0, 0, 1], flip: s < 0},
     );
   }
-  loft(k, [{at: [0, 0.14, -0.13], r: 0.03}, {at: [0, 0.15, -0.16], r: 0.025}], {seg: 8, tile: CT.white, bone: 'tail', dome: 0.8});
+  loft(
+    k,
+    [
+      {at: [0, 0.14, -0.13], r: 0.03},
+      {at: [0, 0.15, -0.16], r: 0.025},
+    ],
+    {seg: 8, tile: CT.white, bone: 'tail', dome: 0.8},
+  );
   quadLegs(k, RABBIT, CT.rabbitLeg, [0.015, 0.012, 0.016, 0.022, 0.03], 0.025);
   for (const s of monster ? [-1, 1] : []) {
     // antlers in front of the ears, each with a tine
@@ -2776,8 +3762,22 @@ function buildRabbit(detail, monster = false) {
     horn(k, [s * 0.035, 0.28, 0.16], [s * 0.3, 0.5, 1], 0.05, 0.005, {tile: CT.antler, bone: 'head'});
     horn(k, [s * 0.015, 0.165, 0.195], [0, -1, 0.15], 0.03, 0.004, {tile: CT.white, bone: 'head'});
     // wings, half spread
-    const wing = [[0.02, 0.03], [0.14, 0.05], [0.24, 0], [0.2, -0.06], [0.1, -0.09], [0.02, -0.05]].map(([x, z]) => [x * s, z]);
-    slab(k, wing, 0.008, {tile: CT.crowWing, bone: 'body', matrix: new THREE.Matrix4().makeRotationX(Math.PI / 2).premultiply(new THREE.Matrix4().makeRotationZ(s * 0.5)).setPosition(s * 0.05, 0.19, 0)});
+    const wing = [
+      [0.02, 0.03],
+      [0.14, 0.05],
+      [0.24, 0],
+      [0.2, -0.06],
+      [0.1, -0.09],
+      [0.02, -0.05],
+    ].map(([x, z]) => [x * s, z]);
+    slab(k, wing, 0.008, {
+      tile: CT.crowWing,
+      bone: 'body',
+      matrix: new THREE.Matrix4()
+        .makeRotationX(Math.PI / 2)
+        .premultiply(new THREE.Matrix4().makeRotationZ(s * 0.5))
+        .setPosition(s * 0.05, 0.19, 0),
+    });
   }
   return finish(k);
 }
@@ -2811,16 +3811,23 @@ function buildFrog(detail) {
       [0.07, 0.05, 0.045, 0.025, 0.025, 'head'],
       [0.095, 0.045, 0.02, 0.015, 0.015, 'head'],
     ],
-    {seg: 10, tile: CT.frog, dome: 0.5}
+    {seg: 10, tile: CT.frog, dome: 0.5},
   );
   for (const s of [-1, 1]) {
-    loft(k, [{at: [s * 0.03, 0.07, 0.05], r: 0.016}, {at: [s * 0.03, 0.085, 0.055], r: 0.014}], {
-      seg: 8,
-      tile: CT.frogEye,
-      bone: 'head',
-      dome: 0.9,
-      front: [0, 0, 1],
-    });
+    loft(
+      k,
+      [
+        {at: [s * 0.03, 0.07, 0.05], r: 0.016},
+        {at: [s * 0.03, 0.085, 0.055], r: 0.014},
+      ],
+      {
+        seg: 8,
+        tile: CT.frogEye,
+        bone: 'head',
+        dome: 0.9,
+        front: [0, 0, 1],
+      },
+    );
   }
   quadLegs(k, FROG, CT.frogLeg, [0.012, 0.01, 0.012, 0.015, 0.02], 0.02);
   return finish(k);
@@ -2857,7 +3864,7 @@ function buildDeer(detail) {
       [0.3, 0.93, 0.15, 0.14, 0.18, 'front'],
       [0.38, 0.98, 0.1, 0.1, 0.1, 'front'],
     ],
-    {seg: 12, tile: CT.deer, cap: [true, true], dome: 0.4}
+    {seg: 12, tile: CT.deer, cap: [true, true], dome: 0.4},
   );
   loft(
     k,
@@ -2866,7 +3873,7 @@ function buildDeer(detail) {
       {at: [0, 1.1, 0.4], r: [0.08, 0.1, 0.08], bone: 'neck'},
       {at: [0, 1.26, 0.47], r: [0.07, 0.08, 0.07], bone: 'neck', to: 'head', w: 0.6},
     ],
-    {seg: 10, tile: CT.deerNeck, cap: [false, false]}
+    {seg: 10, tile: CT.deerNeck, cap: [false, false]},
   );
   bodyAlongZ(
     k,
@@ -2876,9 +3883,16 @@ function buildDeer(detail) {
       [0.6, 1.28, 0.06, 0.06, 0.06],
       [0.7, 1.23, 0.04, 0.035, 0.04],
     ],
-    {seg: 10, tile: CT.deerHead, bone: 'head', dome: 0.5}
+    {seg: 10, tile: CT.deerHead, bone: 'head', dome: 0.5},
   );
-  loft(k, [{at: [0, 1.235, 0.7], r: 0.03}, {at: [0, 1.23, 0.73], r: 0.022}], {seg: 8, tile: CT.nose, bone: 'head', dome: 0.8});
+  loft(
+    k,
+    [
+      {at: [0, 1.235, 0.7], r: 0.03},
+      {at: [0, 1.23, 0.73], r: 0.022},
+    ],
+    {seg: 8, tile: CT.nose, bone: 'head', dome: 0.8},
+  );
   for (const s of [-1, 1]) {
     loft(
       k,
@@ -2887,13 +3901,20 @@ function buildDeer(detail) {
         {at: [s * 0.12, 1.45, 0.44], r: [0.04, 0.012]},
         {at: [s * 0.17, 1.49, 0.42], r: [0.006, 0.004]},
       ],
-      {seg: 6, tile: CT.deerEar, bone: 'head', front: [0, 0, 1], flip: s < 0}
+      {seg: 6, tile: CT.deerEar, bone: 'head', front: [0, 0, 1], flip: s < 0},
     );
     horn(k, [s * 0.035, 1.39, 0.5], [s * 0.2, 1, 0.1], 0.24, 0.018, {tile: CT.antler, bone: 'head', bend: [0, -0.2]});
     horn(k, [s * 0.05, 1.5, 0.51], [s * 0.1, 0.6, 1], 0.08, 0.01, {tile: CT.antler, bone: 'head'});
     horn(k, [s * 0.065, 1.58, 0.49], [s * 0.2, 0.4, -1], 0.07, 0.009, {tile: CT.antler, bone: 'head'});
   }
-  loft(k, [{at: DEER.tail, r: 0.04}, {at: DEER.tail2, r: 0.03}], {seg: 6, tile: CT.white, bone: 'tail', dome: 0.6});
+  loft(
+    k,
+    [
+      {at: DEER.tail, r: 0.04},
+      {at: DEER.tail2, r: 0.03},
+    ],
+    {seg: 6, tile: CT.white, bone: 'tail', dome: 0.6},
+  );
   quadLegs(k, DEER, CT.deerLeg, [0.025, 0.022, 0.032, 0.05, 0.08], 0.02);
   return finish(k);
 }
@@ -2939,7 +3960,7 @@ function buildSheep(detail) {
         const bump = 1 + 0.07 * Math.sin(j * 2.1 + i * 1.7) * Math.sin(j * 1.3 - i * 2.3 + 1);
         p.sub(c).multiplyScalar(bump).add(c);
       },
-    }
+    },
   );
   bodyAlongZ(
     k,
@@ -2949,10 +3970,17 @@ function buildSheep(detail) {
       [0.64, 0.68, 0.065, 0.06, 0.06],
       [0.7, 0.64, 0.045, 0.04, 0.04],
     ],
-    {seg: 10, tile: CT.sheepHead, bone: 'head', dome: 0.5}
+    {seg: 10, tile: CT.sheepHead, bone: 'head', dome: 0.5},
   );
   // a woolly cap
-  loft(k, [{at: [0, 0.8, 0.47], r: 0.08}, {at: [0, 0.84, 0.5], r: 0.065}], {seg: 10, tile: CT.wool, bone: 'head', dome: 0.8, front: [0, 0, 1]});
+  loft(
+    k,
+    [
+      {at: [0, 0.8, 0.47], r: 0.08},
+      {at: [0, 0.84, 0.5], r: 0.065},
+    ],
+    {seg: 10, tile: CT.wool, bone: 'head', dome: 0.8, front: [0, 0, 1]},
+  );
   for (const s of [-1, 1]) {
     loft(
       k,
@@ -2961,7 +3989,7 @@ function buildSheep(detail) {
         {at: [s * 0.16, 0.76, 0.5], r: [0.012, 0.03]},
         {at: [s * 0.2, 0.74, 0.49], r: [0.005, 0.005]},
       ],
-      {seg: 6, tile: CT.sheepEar, bone: 'head', front: [0, 1, 0], flip: s < 0}
+      {seg: 6, tile: CT.sheepEar, bone: 'head', front: [0, 1, 0], flip: s < 0},
     );
   }
   quadLegs(k, SHEEP, CT.sheepLeg, [0.03, 0.025, 0.03, 0.04, 0.06], 0.01);
@@ -3000,7 +4028,7 @@ function buildRaccoon(detail) {
       [0.2, 0.29, 0.09, 0.08, 0.08, 'front'],
       [0.24, 0.3, 0.06, 0.06, 0.06, 'neck'],
     ],
-    {seg: 12, tile: CT.raccoon, cap: [true, true], dome: 0.5}
+    {seg: 12, tile: CT.raccoon, cap: [true, true], dome: 0.5},
   );
   bodyAlongZ(
     k,
@@ -3011,9 +4039,16 @@ function buildRaccoon(detail) {
       [0.36, 0.28, 0.03, 0.026, 0.024],
       [0.38, 0.275, 0.014, 0.012, 0.012],
     ],
-    {seg: 10, tile: CT.raccoonHead, bone: 'head', dome: 0.5}
+    {seg: 10, tile: CT.raccoonHead, bone: 'head', dome: 0.5},
   );
-  loft(k, [{at: [0, 0.276, 0.375], r: 0.015}, {at: [0, 0.276, 0.392], r: 0.01}], {seg: 8, tile: CT.nose, bone: 'head', dome: 0.8});
+  loft(
+    k,
+    [
+      {at: [0, 0.276, 0.375], r: 0.015},
+      {at: [0, 0.276, 0.392], r: 0.01},
+    ],
+    {seg: 8, tile: CT.nose, bone: 'head', dome: 0.8},
+  );
   for (const s of [-1, 1]) {
     loft(
       k,
@@ -3022,7 +4057,7 @@ function buildRaccoon(detail) {
         {at: [s * 0.06, 0.4, 0.245], r: [0.024, 0.007]},
         {at: [s * 0.065, 0.42, 0.24], r: [0.006, 0.003]},
       ],
-      {seg: 6, tile: CT.raccoonEar, bone: 'head', front: [0, 0, 1], flip: s < 0}
+      {seg: 6, tile: CT.raccoonEar, bone: 'head', front: [0, 0, 1], flip: s < 0},
     );
   }
   loft(
@@ -3034,7 +4069,7 @@ function buildRaccoon(detail) {
       {at: [0, 0.27, -0.55], r: 0.04, bone: 'tail2'},
       {at: [0, 0.25, -0.61], r: 0.012, bone: 'tail2'},
     ],
-    {seg: 8, tile: CT.raccoonTail, dome: 0.4}
+    {seg: 8, tile: CT.raccoonTail, dome: 0.4},
   );
   quadLegs(k, RACCOON, CT.raccoonLeg, [0.022, 0.018, 0.022, 0.035, 0.05], 0.02);
   return finish(k);
@@ -3066,7 +4101,10 @@ function buildCrow(detail, hen = false) {
   bone(k, 'neck', 'body', CROW.neck);
   bone(k, 'head', 'neck', CROW.head);
   bone(k, 'tail', 'body', CROW.tail);
-  for (const [sd, s] of [['L', 1], ['R', -1]]) {
+  for (const [sd, s] of [
+    ['L', 1],
+    ['R', -1],
+  ]) {
     bone(k, 'wing' + sd, 'body', [s * 0.065, 0.24, 0.03]);
     bone(k, 'tip' + sd, 'wing' + sd, [s * 0.2, 0.23, 0.01]);
     bone(k, 'leg' + sd, 'body', [s * 0.03, 0.13, 0]);
@@ -3080,7 +4118,7 @@ function buildCrow(detail, hen = false) {
       [0.08, 0.23, 0.055, 0.055, 0.055, 'neck'],
       [0.11, 0.26, 0.045, 0.045, 0.045, 'head'],
     ],
-    {seg: 10, tile: t.body, cap: [true, false]}
+    {seg: 10, tile: t.body, cap: [true, false]},
   );
   bodyAlongZ(
     k,
@@ -3089,30 +4127,82 @@ function buildCrow(detail, hen = false) {
       [0.13, 0.29, 0.05, 0.05, 0.045],
       [0.16, 0.285, 0.035, 0.035, 0.03],
     ],
-    {seg: 10, tile: t.head, bone: 'head', dome: 0.4}
+    {seg: 10, tile: t.head, bone: 'head', dome: 0.4},
   );
   horn(k, [0, 0.282, 0.155], [0, -0.2, 1], hen ? 0.045 : 0.08, 0.026, {tile: t.beak, bone: 'head', seg: 6});
   if (hen) {
     // the comb on top and the wattle under the beak
-    slab(k, [[-0.05, 0], [0.04, 0], [0.05, 0.03], [0.02, 0.05], [0, 0.035], [-0.02, 0.055], [-0.04, 0.035]], 0.014, {
-      tile: CT.comb,
-      bone: 'head',
-      matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0.315, 0.13),
-    });
-    loft(k, [{at: [0, 0.265, 0.165], r: 0.012}, {at: [0, 0.235, 0.16], r: 0.016}], {seg: 5, tile: CT.comb, bone: 'head'});
+    slab(
+      k,
+      [
+        [-0.05, 0],
+        [0.04, 0],
+        [0.05, 0.03],
+        [0.02, 0.05],
+        [0, 0.035],
+        [-0.02, 0.055],
+        [-0.04, 0.035],
+      ],
+      0.014,
+      {
+        tile: CT.comb,
+        bone: 'head',
+        matrix: new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(0, 0.315, 0.13),
+      },
+    );
+    loft(
+      k,
+      [
+        {at: [0, 0.265, 0.165], r: 0.012},
+        {at: [0, 0.235, 0.16], r: 0.016},
+      ],
+      {seg: 5, tile: CT.comb, bone: 'head'},
+    );
   }
   // fan tail
-  slab(k, [[-0.035, 0], [0.035, 0], [0.06, -0.15], [0.02, -0.17], [-0.02, -0.17], [-0.06, -0.15]], 0.012, {
-    tile: t.wing,
-    bone: 'tail',
-    // a hen's tail sticks up
-    matrix: new THREE.Matrix4().makeRotationX(hen ? 2.3 : Math.PI / 2).setPosition(0, hen ? 0.24 : 0.2, hen ? -0.12 : -0.08),
-  });
+  slab(
+    k,
+    [
+      [-0.035, 0],
+      [0.035, 0],
+      [0.06, -0.15],
+      [0.02, -0.17],
+      [-0.02, -0.17],
+      [-0.06, -0.15],
+    ],
+    0.012,
+    {
+      tile: t.wing,
+      bone: 'tail',
+      // a hen's tail sticks up
+      matrix: new THREE.Matrix4().makeRotationX(hen ? 2.3 : Math.PI / 2).setPosition(0, hen ? 0.24 : 0.2, hen ? -0.12 : -0.08),
+    },
+  );
   const flat = new THREE.Matrix4().makeRotationX(Math.PI / 2);
-  for (const [sd, s] of [['L', 1], ['R', -1]]) {
-    const inner = [[0.04, 0.05], [0.2, 0.04], [0.2, -0.1], [0.12, -0.12], [0.04, -0.06]].map(([x, z]) => [x * s, z]);
+  for (const [sd, s] of [
+    ['L', 1],
+    ['R', -1],
+  ]) {
+    const inner = [
+      [0.04, 0.05],
+      [0.2, 0.04],
+      [0.2, -0.1],
+      [0.12, -0.12],
+      [0.04, -0.06],
+    ].map(([x, z]) => [x * s, z]);
     slab(k, inner, 0.012, {tile: t.wing, bone: 'wing' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
-    const outer = [[0.19, 0.04], [0.3, 0.03], [0.4, -0.02], [0.42, -0.06], [0.36, -0.07], [0.37, -0.1], [0.3, -0.1], [0.3, -0.12], [0.24, -0.11], [0.19, -0.1]].map(([x, z]) => [x * s, z]);
+    const outer = [
+      [0.19, 0.04],
+      [0.3, 0.03],
+      [0.4, -0.02],
+      [0.42, -0.06],
+      [0.36, -0.07],
+      [0.37, -0.1],
+      [0.3, -0.1],
+      [0.3, -0.12],
+      [0.24, -0.11],
+      [0.19, -0.1],
+    ].map(([x, z]) => [x * s, z]);
     slab(k, outer, 0.01, {tile: t.wing, bone: 'tip' + sd, matrix: flat.clone().setPosition(0, 0.24, 0.0)});
     loft(
       k,
@@ -3121,7 +4211,7 @@ function buildCrow(detail, hen = false) {
         {at: [s * 0.03, 0.01, 0.01], r: 0.007},
         {at: [s * 0.03, 0.005, 0.05], r: 0.005},
       ],
-      {seg: 5, tile: t.leg, bone: 'leg' + sd}
+      {seg: 5, tile: t.leg, bone: 'leg' + sd},
     );
   }
   return finish(k);
@@ -3139,9 +4229,20 @@ function buildCrow(detail, hen = false) {
 export function makeCritter(kind) {
   switch (kind) {
     case 'rabbit':
-      return Object.assign(rig('rabbit', once('rabbit', buildRabbit, crittersPaint, DETAIL.critter), 0.6, 0.4), {stride: 0.5, halfWidth: 0.07});
+      return Object.assign(rig('rabbit', once('rabbit', buildRabbit, crittersPaint, DETAIL.critter), 0.6, 0.4), {
+        stride: 0.5,
+        halfWidth: 0.07,
+      });
     case 'wolpertinger':
-      return Object.assign(rig('rabbit', once('wolpertinger', d => buildRabbit(d, true), crittersPaint, DETAIL.human), 0.6, 0.4), {stride: 0.5, halfWidth: 0.07});
+      return Object.assign(
+        rig(
+          'rabbit',
+          once('wolpertinger', d => buildRabbit(d, true), crittersPaint, DETAIL.human),
+          0.6,
+          0.4,
+        ),
+        {stride: 0.5, halfWidth: 0.07},
+      );
     case 'frog':
       return Object.assign(rig('frog', once('frog', buildFrog, crittersPaint, DETAIL.critter), 0.4, 0.2), {stride: 0.3, halfWidth: 0.04});
     case 'deer':
@@ -3149,11 +4250,22 @@ export function makeCritter(kind) {
     case 'sheep':
       return Object.assign(rig('sheep', once('sheep', buildSheep, crittersPaint, DETAIL.critter), 1.3, 1.4), {stride: 1.0, halfWidth: 0.3});
     case 'raccoon':
-      return Object.assign(rig('raccoon', once('raccoon', buildRaccoon, crittersPaint, DETAIL.critter), 0.5, 0.7), {stride: 0.45, halfWidth: 0.12});
+      return Object.assign(rig('raccoon', once('raccoon', buildRaccoon, crittersPaint, DETAIL.critter), 0.5, 0.7), {
+        stride: 0.45,
+        halfWidth: 0.12,
+      });
     case 'crow':
       return Object.assign(rig('crow', once('crow', buildCrow, crittersPaint, DETAIL.critter), 0.7, 4), {stride: 0.25, air: 0});
     case 'hen': {
-      const m = Object.assign(rig('hen', once('hen', d => buildCrow(d, true), crittersPaint, [0.9, 0.4]), 0.7, 4), {stride: 0.25, air: 0});
+      const m = Object.assign(
+        rig(
+          'hen',
+          once('hen', d => buildCrow(d, true), crittersPaint, [0.9, 0.4]),
+          0.7,
+          4,
+        ),
+        {stride: 0.25, air: 0},
+      );
       m.root.scale.setScalar(1.35);
       return m;
     }
@@ -3210,7 +4322,16 @@ function paintHeld() {
     for (let x = HT.wicker[0] + ((y / 8) % 2) * 6; x < HT.wicker[0] + HT.wicker[2]; x += 12) {
       blob(g, x + 6, y + 4, 6, 3, '#e8c890', 0.7);
     }
-    line(g, [[HT.wicker[0], y], [HT.wicker[0] + HT.wicker[2], y]], '#5a3a18', 1.5, 0.6);
+    line(
+      g,
+      [
+        [HT.wicker[0], y],
+        [HT.wicker[0] + HT.wicker[2], y],
+      ],
+      '#5a3a18',
+      1.5,
+      0.6,
+    );
   }
   fill(g, HT.apples, ['#f0e0b8', '#c8a060']);
   for (let i = 0; i < 14; i++) {
@@ -3221,14 +4342,32 @@ function paintHeld() {
   }
   fill(g, HT.bread, ['#e8a858', '#b86a28', '#7a4214']);
   for (let i = 0; i < 4; i++) {
-    line(g, [[HT.bread[0] + 8 + i * 14, HT.bread[1] + 10], [HT.bread[0] + 16 + i * 14, HT.bread[1] + 54]], '#f8d8a0', 4, 0.8);
+    line(
+      g,
+      [
+        [HT.bread[0] + 8 + i * 14, HT.bread[1] + 10],
+        [HT.bread[0] + 16 + i * 14, HT.bread[1] + 54],
+      ],
+      '#f8d8a0',
+      4,
+      0.8,
+    );
   }
   fill(g, HT.beer, ['#f8c040', '#e09018', '#a85a08']);
   for (let i = 0; i < 12; i++) {
     blob(g, HT.beer[0] + rand() * 64, HT.beer[1] + rand() * 96, 2, 2, '#fff8d0', 0.8);
   }
   for (let i = 0; i < 6; i++) {
-    line(g, [[HT.beer[0] + 4 + i * 11, HT.beer[1]], [HT.beer[0] + 4 + i * 11, HT.beer[1] + 96]], '#fff4c0', 2, 0.35);
+    line(
+      g,
+      [
+        [HT.beer[0] + 4 + i * 11, HT.beer[1]],
+        [HT.beer[0] + 4 + i * 11, HT.beer[1] + 96],
+      ],
+      '#fff4c0',
+      2,
+      0.35,
+    );
   }
   fill(g, HT.foam, ['#ffffff', '#f4ecd8']);
   fill(g, HT.line, ['#f0f0e8', '#d0d0c8']);
@@ -3244,7 +4383,14 @@ function paintHeld() {
  * @param {!Array<number>} tile
  */
 function pole(k, a, b, r, tile = HT.wood) {
-  loft(k, [{at: [0, a, 0], r}, {at: [0, b, 0], r: r * 0.85}], {seg: 6, tile, bone: 'grip'});
+  loft(
+    k,
+    [
+      {at: [0, a, 0], r},
+      {at: [0, b, 0], r: r * 0.85},
+    ],
+    {seg: 6, tile, bone: 'grip'},
+  );
 }
 
 /**
@@ -3258,8 +4404,20 @@ function buildHeld(kind) {
   switch (kind) {
     case 'log':
       // three logs, ends showing
-      for (const [x, z] of [[-0.09, 0], [0.09, 0], [0, 0.15]]) {
-        loft(k, [{at: [x, -0.75, z], r: 0.095}, {at: [x, 0, z], r: 0.1}, {at: [x, 0.75, z], r: 0.09}], {seg: 7, tile: HT.bark, bone: 'grip', dome: 0.05});
+      for (const [x, z] of [
+        [-0.09, 0],
+        [0.09, 0],
+        [0, 0.15],
+      ]) {
+        loft(
+          k,
+          [
+            {at: [x, -0.75, z], r: 0.095},
+            {at: [x, 0, z], r: 0.1},
+            {at: [x, 0.75, z], r: 0.09},
+          ],
+          {seg: 7, tile: HT.bark, bone: 'grip', dome: 0.05},
+        );
       }
       break;
     case 'sack':
@@ -3273,54 +4431,167 @@ function buildHeld(kind) {
           {at: [0, 0.34, 0], r: [0.05, 0.04]},
           {at: [0, 0.42, 0], r: [0.08, 0.05]},
         ],
-        {seg: 10, tile: HT.sack, bone: 'grip', dome: 0.5}
+        {seg: 10, tile: HT.sack, bone: 'grip', dome: 0.5},
       );
       break;
     case 'basket':
-      loft(k, [{at: [0, -0.4, 0], r: 0.12}, {at: [0, -0.22, 0], r: 0.19}, {at: [0, -0.18, 0], r: 0.2}], {seg: 10, tile: HT.wicker, bone: 'grip', cap: [true, false]});
-      loft(k, [{at: [0, -0.24, 0], r: 0.18}, {at: [0, -0.16, 0], r: 0.12}], {seg: 10, tile: HT.apples, bone: 'grip', cap: [false, true], dome: 0.6});
       loft(
         k,
-        [{at: [0, -0.2, -0.19], r: 0.015}, {at: [0, 0.0, -0.08], r: 0.015}, {at: [0, 0.0, 0.08], r: 0.015}, {at: [0, -0.2, 0.19], r: 0.015}],
-        {seg: 4, tile: HT.wicker, bone: 'grip'}
+        [
+          {at: [0, -0.4, 0], r: 0.12},
+          {at: [0, -0.22, 0], r: 0.19},
+          {at: [0, -0.18, 0], r: 0.2},
+        ],
+        {seg: 10, tile: HT.wicker, bone: 'grip', cap: [true, false]},
+      );
+      loft(
+        k,
+        [
+          {at: [0, -0.24, 0], r: 0.18},
+          {at: [0, -0.16, 0], r: 0.12},
+        ],
+        {seg: 10, tile: HT.apples, bone: 'grip', cap: [false, true], dome: 0.6},
+      );
+      loft(
+        k,
+        [
+          {at: [0, -0.2, -0.19], r: 0.015},
+          {at: [0, 0.0, -0.08], r: 0.015},
+          {at: [0, 0.0, 0.08], r: 0.015},
+          {at: [0, -0.2, 0.19], r: 0.015},
+        ],
+        {seg: 4, tile: HT.wicker, bone: 'grip'},
       );
       break;
     case 'bread':
-      loft(k, [{at: [0, -0.16, 0], r: 0.04}, {at: [0, -0.08, 0], r: 0.08}, {at: [0, 0.08, 0], r: 0.08}, {at: [0, 0.16, 0], r: 0.04}], {seg: 8, tile: HT.bread, bone: 'grip', dome: 0.6});
+      loft(
+        k,
+        [
+          {at: [0, -0.16, 0], r: 0.04},
+          {at: [0, -0.08, 0], r: 0.08},
+          {at: [0, 0.08, 0], r: 0.08},
+          {at: [0, 0.16, 0], r: 0.04},
+        ],
+        {seg: 8, tile: HT.bread, bone: 'grip', dome: 0.6},
+      );
       break;
     case 'mug':
       // a Seidla: a glass of beer with a head of foam, handle at the grip
-      loft(k, [{at: [0.08, -0.08, 0], r: 0.055}, {at: [0.08, 0.08, 0], r: 0.06}], {seg: 10, tile: HT.beer, bone: 'grip', cap: [true, false]});
-      loft(k, [{at: [0.08, 0.075, 0], r: 0.063}, {at: [0.08, 0.1, 0], r: 0.05}], {seg: 10, tile: HT.foam, bone: 'grip', dome: 0.6});
-      loft(k, [{at: [0.025, 0.05, 0], r: 0.012}, {at: [0, 0.0, 0], r: 0.014}, {at: [0.025, -0.05, 0], r: 0.012}], {seg: 4, tile: HT.line, bone: 'grip'});
+      loft(
+        k,
+        [
+          {at: [0.08, -0.08, 0], r: 0.055},
+          {at: [0.08, 0.08, 0], r: 0.06},
+        ],
+        {seg: 10, tile: HT.beer, bone: 'grip', cap: [true, false]},
+      );
+      loft(
+        k,
+        [
+          {at: [0.08, 0.075, 0], r: 0.063},
+          {at: [0.08, 0.1, 0], r: 0.05},
+        ],
+        {seg: 10, tile: HT.foam, bone: 'grip', dome: 0.6},
+      );
+      loft(
+        k,
+        [
+          {at: [0.025, 0.05, 0], r: 0.012},
+          {at: [0, 0.0, 0], r: 0.014},
+          {at: [0.025, -0.05, 0], r: 0.012},
+        ],
+        {seg: 4, tile: HT.line, bone: 'grip'},
+      );
       break;
     case 'rod':
-      loft(k, [{at: [0, -0.4, 0], r: 0.025}, {at: [0, 1.2, 0], r: 0.014}, {at: [0, 2.8, 0], r: 0.006}], {seg: 5, tile: HT.wood, bone: 'grip'});
+      loft(
+        k,
+        [
+          {at: [0, -0.4, 0], r: 0.025},
+          {at: [0, 1.2, 0], r: 0.014},
+          {at: [0, 2.8, 0], r: 0.006},
+        ],
+        {seg: 5, tile: HT.wood, bone: 'grip'},
+      );
       // the line hangs from the tip (the rod is held out at about 40 degrees)
-      loft(k, [{at: [0, 2.8, 0], r: 0.006}, {at: [0, 0.76, 2.46], r: 0.006}], {seg: 3, tile: HT.line, bone: 'grip'});
+      loft(
+        k,
+        [
+          {at: [0, 2.8, 0], r: 0.006},
+          {at: [0, 0.76, 2.46], r: 0.006},
+        ],
+        {seg: 3, tile: HT.line, bone: 'grip'},
+      );
       break;
     case 'pitchfork':
       pole(k, -0.6, 1.0, 0.025);
-      loft(k, [{at: [-0.1, 1.0, 0], r: 0.018}, {at: [0.1, 1.0, 0], r: 0.018}], {seg: 4, tile: HT.metal, bone: 'grip', front: [0, 1, 0]});
+      loft(
+        k,
+        [
+          {at: [-0.1, 1.0, 0], r: 0.018},
+          {at: [0.1, 1.0, 0], r: 0.018},
+        ],
+        {seg: 4, tile: HT.metal, bone: 'grip', front: [0, 1, 0]},
+      );
       for (const x of [-0.1, 0, 0.1]) {
         horn(k, [x, 1.0, 0], [0, 1, 0], 0.32, 0.016, {tile: HT.metal, bone: 'grip', seg: 4});
       }
       break;
     case 'hammer':
       pole(k, -0.08, 0.3, 0.022);
-      loft(k, [{at: [-0.06, 0.3, 0], r: 0.035}, {at: [0.09, 0.3, 0], r: 0.03}], {seg: 6, tile: HT.metal, bone: 'grip', sq: 4, front: [0, 1, 0]});
+      loft(
+        k,
+        [
+          {at: [-0.06, 0.3, 0], r: 0.035},
+          {at: [0.09, 0.3, 0], r: 0.03},
+        ],
+        {seg: 6, tile: HT.metal, bone: 'grip', sq: 4, front: [0, 1, 0]},
+      );
       break;
     case 'axe':
       pole(k, -0.1, 0.75, 0.025);
-      slab(k, [[0, -0.02], [0.18, -0.08], [0.2, 0.08], [0, 0.07]], 0.03, {tile: HT.metal, bone: 'grip', matrix: new THREE.Matrix4().makeTranslation(0.01, 0.66, 0)});
+      slab(
+        k,
+        [
+          [0, -0.02],
+          [0.18, -0.08],
+          [0.2, 0.08],
+          [0, 0.07],
+        ],
+        0.03,
+        {tile: HT.metal, bone: 'grip', matrix: new THREE.Matrix4().makeTranslation(0.01, 0.66, 0)},
+      );
       break;
     case 'shovel':
       pole(k, -0.2, 0.9, 0.022);
-      slab(k, [[-0.1, 0], [0.1, 0], [0.11, 0.22], [0, 0.3], [-0.11, 0.22]], 0.02, {tile: HT.metal, bone: 'grip', matrix: new THREE.Matrix4().makeTranslation(0, -0.5, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI))});
+      slab(
+        k,
+        [
+          [-0.1, 0],
+          [0.1, 0],
+          [0.11, 0.22],
+          [0, 0.3],
+          [-0.11, 0.22],
+        ],
+        0.02,
+        {
+          tile: HT.metal,
+          bone: 'grip',
+          matrix: new THREE.Matrix4().makeTranslation(0, -0.5, 0).multiply(new THREE.Matrix4().makeRotationZ(Math.PI)),
+        },
+      );
       break;
     case 'broom':
       pole(k, -0.3, 1.0, 0.022);
-      loft(k, [{at: [0, -0.3, 0], r: 0.04}, {at: [0, -0.55, 0], r: 0.09}, {at: [0, -0.62, 0], r: 0.1}], {seg: 8, tile: HT.wicker, bone: 'grip'});
+      loft(
+        k,
+        [
+          {at: [0, -0.3, 0], r: 0.04},
+          {at: [0, -0.55, 0], r: 0.09},
+          {at: [0, -0.62, 0], r: 0.1},
+        ],
+        {seg: 8, tile: HT.wicker, bone: 'grip'},
+      );
       break;
   }
   return finish(k).geo;
@@ -3388,49 +4659,131 @@ const ease = t => t * t * (3 - 2 * t);
 // lift), angle. First the wind-up, then the hit.
 const CHOP = [
   [
-    ['armR', 'x', -2.8], ['armL', 'x', -2.6], ['foreR', 'x', -0.8], ['foreL', 'x', -0.9],
-    ['armL', 'z', -0.45], ['armR', 'z', 0.15], ['chest', 'x', -0.3], ['spine', 'x', -0.1],
-    ['chest', 'y', 0.25], ['head', 'x', 0.1], ['handR', 'x', -0.4],
+    ['armR', 'x', -2.8],
+    ['armL', 'x', -2.6],
+    ['foreR', 'x', -0.8],
+    ['foreL', 'x', -0.9],
+    ['armL', 'z', -0.45],
+    ['armR', 'z', 0.15],
+    ['chest', 'x', -0.3],
+    ['spine', 'x', -0.1],
+    ['chest', 'y', 0.25],
+    ['head', 'x', 0.1],
+    ['handR', 'x', -0.4],
   ],
   [
-    ['armR', 'x', -0.7], ['armL', 'x', -0.6], ['foreR', 'x', -0.3], ['foreL', 'x', -0.4],
-    ['armL', 'z', -0.55], ['armR', 'z', 0.25], ['chest', 'x', 0.4], ['spine', 'x', 0.3],
-    ['chest', 'y', -0.15], ['hips', 'py', -0.14], ['thighL', 'x', -0.6], ['thighR', 'x', -0.3],
-    ['shinL', 'x', 0.7], ['shinR', 'x', 0.6], ['head', 'x', -0.3], ['handR', 'x', 0.8],
+    ['armR', 'x', -0.7],
+    ['armL', 'x', -0.6],
+    ['foreR', 'x', -0.3],
+    ['foreL', 'x', -0.4],
+    ['armL', 'z', -0.55],
+    ['armR', 'z', 0.25],
+    ['chest', 'x', 0.4],
+    ['spine', 'x', 0.3],
+    ['chest', 'y', -0.15],
+    ['hips', 'py', -0.14],
+    ['thighL', 'x', -0.6],
+    ['thighR', 'x', -0.3],
+    ['shinL', 'x', 0.7],
+    ['shinR', 'x', 0.6],
+    ['head', 'x', -0.3],
+    ['handR', 'x', 0.8],
   ],
 ];
 const SWEEP = [
   [
-    ['armR', 'x', -1.3], ['armL', 'x', -1.2], ['armR', 'z', -0.5], ['armL', 'z', -0.7],
-    ['foreR', 'x', -0.5], ['foreL', 'x', -0.6], ['chest', 'y', -0.9], ['spine', 'y', -0.3],
-    ['chest', 'x', -0.1], ['head', 'y', 0.6],
+    ['armR', 'x', -1.3],
+    ['armL', 'x', -1.2],
+    ['armR', 'z', -0.5],
+    ['armL', 'z', -0.7],
+    ['foreR', 'x', -0.5],
+    ['foreL', 'x', -0.6],
+    ['chest', 'y', -0.9],
+    ['spine', 'y', -0.3],
+    ['chest', 'x', -0.1],
+    ['head', 'y', 0.6],
   ],
   [
-    ['armR', 'x', -1.4], ['armL', 'x', -1.2], ['armR', 'z', 0.4], ['armL', 'z', -0.2],
-    ['foreR', 'x', -0.2], ['foreL', 'x', -0.5], ['chest', 'y', 0.9], ['spine', 'y', 0.3],
-    ['chest', 'x', 0.2], ['hips', 'py', -0.1], ['thighL', 'x', -0.4], ['shinL', 'x', 0.5],
+    ['armR', 'x', -1.4],
+    ['armL', 'x', -1.2],
+    ['armR', 'z', 0.4],
+    ['armL', 'z', -0.2],
+    ['foreR', 'x', -0.2],
+    ['foreL', 'x', -0.5],
+    ['chest', 'y', 0.9],
+    ['spine', 'y', 0.3],
+    ['chest', 'x', 0.2],
+    ['hips', 'py', -0.1],
+    ['thighL', 'x', -0.4],
+    ['shinL', 'x', 0.5],
     ['head', 'y', -0.5],
   ],
 ];
 // A villager points or waves while talking.
 const GESTURE = [
-  [['armR', 'x', -1.1], ['armR', 'z', 0.2], ['foreR', 'x', -0.9], ['head', 'x', 0.1]],
-  [['armR', 'x', -1.4], ['armR', 'z', 0.35], ['foreR', 'x', -0.5], ['head', 'x', -0.1]],
+  [
+    ['armR', 'x', -1.1],
+    ['armR', 'z', 0.2],
+    ['foreR', 'x', -0.9],
+    ['head', 'x', 0.1],
+  ],
+  [
+    ['armR', 'x', -1.4],
+    ['armR', 'z', 0.35],
+    ['foreR', 'x', -0.5],
+    ['head', 'x', -0.1],
+  ],
 ];
 
 // Jobs held as a pose: carrying, guarding, sitting. Bone, axis, angle as
 // above. The moving ones (chopping, hammering, digging, drinking, fishing,
 // waving) are worked out in act().
-const CARRY = [['armR', 'x', -2.5], ['armR', 'z', -0.35], ['foreR', 'x', -1.7], ['head', 'y', 0.15]];
-const BASKET = [['armL', 'x', 0], ['armL', 'z', 0.12], ['foreL', 'x', -0.25]];
-const MUG = [['armR', 'x', -0.3], ['foreR', 'x', -1.3], ['foreR', 'y', 0.3]];
-const GUARD = [['armR', 'x', -0.25], ['armR', 'z', -0.1], ['foreR', 'x', -1.3], ['armL', 'x', -0.3], ['armL', 'z', 0.25], ['foreL', 'x', -0.35]];
-const SIT = [
-  ['thighL', 'x', -1.45], ['thighR', 'x', -1.45], ['shinL', 'x', 1.4], ['shinR', 'x', 1.4],
-  ['thighL', 'z', 0.1], ['thighR', 'z', -0.1], ['footL', 'x', 0.05], ['footR', 'x', 0.05],
-  ['spine', 'x', 0.12], ['armL', 'x', -0.55], ['armR', 'x', -0.55], ['foreL', 'x', -0.5], ['foreR', 'x', -0.5],
+const CARRY = [
+  ['armR', 'x', -2.5],
+  ['armR', 'z', -0.35],
+  ['foreR', 'x', -1.7],
+  ['head', 'y', 0.15],
 ];
-const FISH = [['armR', 'x', -0.8], ['foreR', 'x', -0.45], ['armL', 'x', -0.9], ['armL', 'z', -0.35], ['foreL', 'x', -0.6]];
+const BASKET = [
+  ['armL', 'x', 0],
+  ['armL', 'z', 0.12],
+  ['foreL', 'x', -0.25],
+];
+const MUG = [
+  ['armR', 'x', -0.3],
+  ['foreR', 'x', -1.3],
+  ['foreR', 'y', 0.3],
+];
+const GUARD = [
+  ['armR', 'x', -0.25],
+  ['armR', 'z', -0.1],
+  ['foreR', 'x', -1.3],
+  ['armL', 'x', -0.3],
+  ['armL', 'z', 0.25],
+  ['foreL', 'x', -0.35],
+];
+const SIT = [
+  ['thighL', 'x', -1.45],
+  ['thighR', 'x', -1.45],
+  ['shinL', 'x', 1.4],
+  ['shinR', 'x', 1.4],
+  ['thighL', 'z', 0.1],
+  ['thighR', 'z', -0.1],
+  ['footL', 'x', 0.05],
+  ['footR', 'x', 0.05],
+  ['spine', 'x', 0.12],
+  ['armL', 'x', -0.55],
+  ['armR', 'x', -0.55],
+  ['foreL', 'x', -0.5],
+  ['foreR', 'x', -0.5],
+];
+const FISH = [
+  ['armR', 'x', -0.8],
+  ['foreR', 'x', -0.45],
+  ['armL', 'x', -0.9],
+  ['armL', 'z', -0.35],
+  ['foreL', 'x', -0.6],
+];
 // Acts that only move the arms, so they go on while walking.
 const ARMS_ONLY = ['carry', 'basket', 'mug', 'guard'];
 
@@ -3473,7 +4826,16 @@ function act(m, dt, still) {
       sip(m, k, t);
       return;
     case 'toast':
-      pose(m, [['armR', 'x', -1.3], ['armR', 'z', 0.3], ['foreR', 'x', -0.3], ['head', 'x', -0.2]], k);
+      pose(
+        m,
+        [
+          ['armR', 'x', -1.3],
+          ['armR', 'z', 0.3],
+          ['foreR', 'x', -0.3],
+          ['head', 'x', -0.2],
+        ],
+        k,
+      );
       return;
     case 'sit':
       pose(m, SIT, k);
@@ -3488,34 +4850,79 @@ function act(m, dt, still) {
       return;
     case 'hammer': {
       const a = (1 + Math.sin(t * 8)) / 2;
-      pose(m, [
-        ['armR', 'x', -0.7 - a * 1.1], ['foreR', 'x', -0.5 - a * 0.6], ['chest', 'x', 0.25], ['spine', 'x', 0.15],
-        ['armL', 'x', -0.6], ['foreL', 'x', -0.9], ['head', 'x', 0.3],
-      ], k);
+      pose(
+        m,
+        [
+          ['armR', 'x', -0.7 - a * 1.1],
+          ['foreR', 'x', -0.5 - a * 0.6],
+          ['chest', 'x', 0.25],
+          ['spine', 'x', 0.15],
+          ['armL', 'x', -0.6],
+          ['foreL', 'x', -0.9],
+          ['head', 'x', 0.3],
+        ],
+        k,
+      );
       return;
     }
     case 'dig': {
       const a = (1 + Math.sin(t * 2.6)) / 2;
-      pose(m, [
-        ['spine', 'x', 0.15 + a * 0.3], ['chest', 'x', 0.1 + a * 0.2], ['armR', 'x', -0.5 - a * 0.5], ['armL', 'x', -0.9 - a * 0.4],
-        ['foreR', 'x', -0.5], ['foreL', 'x', -0.4], ['armL', 'z', -0.3], ['head', 'x', 0.2],
-      ], k);
+      pose(
+        m,
+        [
+          ['spine', 'x', 0.15 + a * 0.3],
+          ['chest', 'x', 0.1 + a * 0.2],
+          ['armR', 'x', -0.5 - a * 0.5],
+          ['armL', 'x', -0.9 - a * 0.4],
+          ['foreR', 'x', -0.5],
+          ['foreL', 'x', -0.4],
+          ['armL', 'z', -0.3],
+          ['head', 'x', 0.2],
+        ],
+        k,
+      );
       return;
     }
     case 'fish': {
       // now and then a tug on the line
       const tug = clamp01(Math.sin(((t % 6) / 6) * TAU * 3) * 4 - 3) * (t % 18 < 6 ? 1 : 0);
       pose(m, FISH, k);
-      pose(m, [['armR', 'x', -1.2], ['armL', 'x', -1.3]], k * tug);
+      pose(
+        m,
+        [
+          ['armR', 'x', -1.2],
+          ['armL', 'x', -1.3],
+        ],
+        k * tug,
+      );
       return;
     }
     case 'wave':
-      pose(m, [['armR', 'z', -2.6], ['armR', 'x', -0.3], ['foreR', 'x', -0.4], ['foreR', 'z', 0.5 * Math.sin(t * 9)], ['head', 'x', -0.1]], k);
+      pose(
+        m,
+        [
+          ['armR', 'z', -2.6],
+          ['armR', 'x', -0.3],
+          ['foreR', 'x', -0.4],
+          ['foreR', 'z', 0.5 * Math.sin(t * 9)],
+          ['head', 'x', -0.1],
+        ],
+        k,
+      );
       return;
     case 'cheer': {
       // kids: both arms up and a hop
       const hop = Math.abs(Math.sin(t * 6));
-      pose(m, [['armR', 'z', -2.5], ['armL', 'z', 2.5], ['foreR', 'x', -0.3], ['foreL', 'x', -0.3]], k);
+      pose(
+        m,
+        [
+          ['armR', 'z', -2.5],
+          ['armL', 'z', 2.5],
+          ['foreR', 'x', -0.3],
+          ['foreL', 'x', -0.3],
+        ],
+        k,
+      );
       m.b.hips.position.y += hop * 0.12 * k;
       return;
     }
@@ -3531,7 +4938,16 @@ function act(m, dt, still) {
 function sip(m, k, t) {
   const pull = clamp01(Math.sin(((t % 7) / 7) * TAU) * 3 - 2.2);
   pose(m, MUG, k);
-  pose(m, [['armR', 'x', -0.75], ['armR', 'z', 0.25], ['foreR', 'x', -2.4], ['head', 'x', -0.35]], k * pull);
+  pose(
+    m,
+    [
+      ['armR', 'x', -0.75],
+      ['armR', 'z', 0.25],
+      ['foreR', 'x', -2.4],
+      ['head', 'x', -0.35],
+    ],
+    k * pull,
+  );
 }
 
 /**
@@ -3633,7 +5049,10 @@ function animateBiped(m, dt, speed) {
   b.neck.rotation.x = -b.spine.rotation.x * 0.7;
   b.head.rotation.y = m.look;
   b.head.rotation.x = 0.04 * breathe * still - 0.1 * rn;
-  for (const [sd, sg, off] of [['L', 1, 0], ['R', -1, Math.PI]]) {
+  for (const [sd, sg, off] of [
+    ['L', 1, 0],
+    ['R', -1, Math.PI],
+  ]) {
     const p = ph + off;
     const thigh = -Math.sin(p) * (0.42 + 0.45 * m.run) * mv - 0.08;
     const shin = (Math.max(0, Math.cos(p)) * (0.5 + 1.0 * m.run) + 0.15 * m.run) * mv + 0.14;
@@ -3659,10 +5078,20 @@ function animateBiped(m, dt, speed) {
   } else {
     if (m.idle === 'hips' && !m.act) {
       // hands on the hips
-      pose(m, [
-        ['armL', 'z', 0.5], ['armR', 'z', -0.5], ['armL', 'x', 0.2], ['armR', 'x', 0.2],
-        ['foreL', 'x', -0.25], ['foreR', 'x', -0.25], ['foreL', 'z', -1.9], ['foreR', 'z', 1.9],
-      ], still);
+      pose(
+        m,
+        [
+          ['armL', 'z', 0.5],
+          ['armR', 'z', -0.5],
+          ['armL', 'x', 0.2],
+          ['armR', 'x', 0.2],
+          ['foreL', 'x', -0.25],
+          ['foreR', 'x', -0.25],
+          ['foreL', 'z', -1.9],
+          ['foreR', 'z', 1.9],
+        ],
+        still,
+      );
     }
     // now and then a villager talks with the hands
     m.gestureIn -= dt;
@@ -3684,24 +5113,61 @@ function animateBiped(m, dt, speed) {
     const fe = f * f;
     b.root.rotation.x = -1.48 * fe;
     b.root.position.y = 0.34 * fe;
-    pose(m, [
-      ['thighL', 'x', -0.7], ['thighR', 'x', -0.3], ['shinL', 'x', 1.1], ['shinR', 'x', 0.5],
-      ['armL', 'z', 1.2], ['armR', 'z', -1.0], ['armL', 'x', -0.4], ['armR', 'x', -0.2],
-      ['foreL', 'x', -0.6], ['foreR', 'x', -0.3], ['head', 'y', 0.7], ['head', 'x', -0.2],
-      ['spine', 'x', 0], ['chest', 'y', 0.1],
-    ], ease(f));
+    pose(
+      m,
+      [
+        ['thighL', 'x', -0.7],
+        ['thighR', 'x', -0.3],
+        ['shinL', 'x', 1.1],
+        ['shinR', 'x', 0.5],
+        ['armL', 'z', 1.2],
+        ['armR', 'z', -1.0],
+        ['armL', 'x', -0.4],
+        ['armR', 'x', -0.2],
+        ['foreL', 'x', -0.6],
+        ['foreR', 'x', -0.3],
+        ['head', 'y', 0.7],
+        ['head', 'x', -0.2],
+        ['spine', 'x', 0],
+        ['chest', 'y', 0.1],
+      ],
+      ease(f),
+    );
   }
 }
 
 // A boar drops its head, then tosses its tusks up while lunging; a wolf
 // lunges with its jaws open and snaps them shut.
 const GORE = [
-  [['neck', 'x', 0.5], ['head', 'x', 0.25], ['body', 'pz', -0.12], ['front', 'x', 0.12]],
-  [['neck', 'x', -0.4], ['head', 'x', -0.45], ['body', 'pz', 0.3], ['front', 'x', -0.15], ['jaw', 'x', 0.2]],
+  [
+    ['neck', 'x', 0.5],
+    ['head', 'x', 0.25],
+    ['body', 'pz', -0.12],
+    ['front', 'x', 0.12],
+  ],
+  [
+    ['neck', 'x', -0.4],
+    ['head', 'x', -0.45],
+    ['body', 'pz', 0.3],
+    ['front', 'x', -0.15],
+    ['jaw', 'x', 0.2],
+  ],
 ];
 const BITE = [
-  [['neck', 'x', -0.15], ['body', 'pz', -0.15], ['front', 'x', -0.12], ['jaw', 'x', 0.7], ['back', 'x', 0.1]],
-  [['neck', 'x', 0.15], ['head', 'x', 0.1], ['body', 'pz', 0.35], ['front', 'x', 0.08], ['jaw', 'x', 0]],
+  [
+    ['neck', 'x', -0.15],
+    ['body', 'pz', -0.15],
+    ['front', 'x', -0.12],
+    ['jaw', 'x', 0.7],
+    ['back', 'x', 0.1],
+  ],
+  [
+    ['neck', 'x', 0.15],
+    ['head', 'x', 0.1],
+    ['body', 'pz', 0.35],
+    ['front', 'x', 0.08],
+    ['jaw', 'x', 0],
+  ],
 ];
 
 /**
@@ -3757,18 +5223,40 @@ function animateBeast(m, dt, speed) {
     const fe = f * f;
     b.root.rotation.z = (Math.PI / 2) * fe;
     b.root.position.y = m.halfWidth * fe;
-    pose(m, [
-      ['upperFL', 'x', -0.3], ['upperFR', 'x', -0.1], ['upperBL', 'x', 0.3], ['upperBR', 'x', 0.15],
-      ['lowerFL', 'x', 0.2], ['lowerBL', 'x', -0.2], ['neck', 'x', 0.1], ['neck', 'y', 0], ['head', 'x', 0.2],
-      ['jaw', 'x', wolf ? 0.4 : 0.15], ['tail', 'x', 0.3],
-    ], ease(f));
+    pose(
+      m,
+      [
+        ['upperFL', 'x', -0.3],
+        ['upperFR', 'x', -0.1],
+        ['upperBL', 'x', 0.3],
+        ['upperBR', 'x', 0.15],
+        ['lowerFL', 'x', 0.2],
+        ['lowerBL', 'x', -0.2],
+        ['neck', 'x', 0.1],
+        ['neck', 'y', 0],
+        ['head', 'x', 0.2],
+        ['jaw', 'x', wolf ? 0.4 : 0.15],
+        ['tail', 'x', 0.3],
+      ],
+      ease(f),
+    );
   }
 }
 
 // A maggot rears up, then slams its mouth down on its prey.
 const CHOMP = [
-  [['front', 'x', -0.55], ['neck', 'x', -0.5], ['head', 'x', -0.3], ['body', 'pz', -0.1]],
-  [['front', 'x', 0.1], ['neck', 'x', 0.25], ['head', 'x', 0.3], ['body', 'pz', 0.3]],
+  [
+    ['front', 'x', -0.55],
+    ['neck', 'x', -0.5],
+    ['head', 'x', -0.3],
+    ['body', 'pz', -0.1],
+  ],
+  [
+    ['front', 'x', 0.1],
+    ['neck', 'x', 0.25],
+    ['head', 'x', 0.3],
+    ['body', 'pz', 0.3],
+  ],
 ];
 
 /**
@@ -3801,10 +5289,19 @@ function animateMaggot(m, dt, speed) {
     const turn = 2.9 * m.fall * m.fall;
     b.root.rotation.z = turn;
     b.root.position.y = m.halfWidth * (1 - Math.cos(turn));
-    pose(m, [
-      ['front', 'x', 0.5], ['neck', 'x', 0.5], ['neck', 'y', 0], ['head', 'x', 0.4], ['head', 'y', 0],
-      ['back', 'x', -0.5], ['tail', 'x', -0.5],
-    ], ease(m.fall));
+    pose(
+      m,
+      [
+        ['front', 'x', 0.5],
+        ['neck', 'x', 0.5],
+        ['neck', 'y', 0],
+        ['head', 'x', 0.4],
+        ['head', 'y', 0],
+        ['back', 'x', -0.5],
+        ['tail', 'x', -0.5],
+      ],
+      ease(m.fall),
+    );
   }
 }
 
@@ -3839,10 +5336,10 @@ function animateHop(m, dt, speed) {
 }
 
 const FOLD_L = new THREE.Quaternion().setFromRotationMatrix(
-  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0))
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0)),
 );
 const FOLD_R = new THREE.Quaternion().setFromRotationMatrix(
-  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0))
+  new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0)),
 );
 
 /**
@@ -3868,7 +5365,10 @@ function animateBird(m, dt, speed) {
   b.tail.rotation.x = -0.2 * ground + Math.sin(m.time * 3) * 0.05;
   const flap = Math.sin(m.time * 13);
   const tip = Math.sin(m.time * 13 - 0.8);
-  for (const [sd, s] of [['L', 1], ['R', -1]]) {
+  for (const [sd, s] of [
+    ['L', 1],
+    ['R', -1],
+  ]) {
     // folded wings lie along the sides, span back, leading edge up
     const w = b['wing' + sd];
     w.rotation.z = s * (0.15 + flap * 0.75);
@@ -3962,4 +5462,3 @@ export function strike(m) {
   m.hit = 0;
   m.hitKind = Math.random() < 0.35 ? 1 : 0;
 }
-

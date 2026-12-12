@@ -533,8 +533,12 @@ function survey() {
     const [vx, vy] = [x - dx * 0.25 - dy * 0.6, y - dy * 0.25 + dx * 0.6];
     STALLS.push({x: vx, y: vy, face: Math.atan2(dx, dy), cx: x + dx * 2.3, cy: y + dy * 2.3, back: Math.atan2(-dx, -dy)});
   }
-  const camp = CAMPS.slice().sort((p, q) => Math.hypot(p[0] - SQUARE[0], p[1] - SQUARE[1]) - Math.hypot(q[0] - SQUARE[0], q[1] - SQUARE[1]))[0];
-  PILES = (SPOTS.woodpile || []).filter(([x, y]) => Math.hypot(x - SQUARE[0], y - SQUARE[1]) < 280 && (!camp || Math.hypot(x - camp[0], y - camp[1]) > 30));
+  const camp = CAMPS.slice().sort(
+    (p, q) => Math.hypot(p[0] - SQUARE[0], p[1] - SQUARE[1]) - Math.hypot(q[0] - SQUARE[0], q[1] - SQUARE[1]),
+  )[0];
+  PILES = (SPOTS.woodpile || []).filter(
+    ([x, y]) => Math.hypot(x - SQUARE[0], y - SQUARE[1]) < 280 && (!camp || Math.hypot(x - camp[0], y - camp[1]) > 30),
+  );
   for (const [x, y] of SPOTS.watchtower || []) {
     if (Math.hypot(x - SQUARE[0], y - SQUARE[1]) > 500) {
       continue;
@@ -547,7 +551,10 @@ function survey() {
     const s = (r.x - SQUARE[0]) * r.ux + (r.y - SQUARE[1]) * r.uy > 0 ? 1 : -1;
     GATES.push({x: gx, y: gy, face: Math.atan2(r.ux * s, r.uy * s)});
   }
-  for (const [name, kind] of [['kindergarten', 'school'], ['playground', 'play']]) {
+  for (const [name, kind] of [
+    ['kindergarten', 'school'],
+    ['playground', 'play'],
+  ]) {
     const [px, py] = POI[name];
     const area = areaNear(kind, px, py);
     if (area) {
@@ -812,12 +819,38 @@ export function build(scene) {
   for (const def of CAST) {
     const model = makeModel(def);
     const a = {
-      def, model, x: SQUARE[0], y: SQUARE[1], face: rand() * TAU, speed: 0, side: rand() < 0.5 ? 1 : -1,
+      def,
+      model,
+      x: SQUARE[0],
+      y: SQUARE[1],
+      face: rand() * TAU,
+      speed: 0,
+      side: rand() < 0.5 ? 1 : -1,
       pace: def.job === 'patrol' ? 1.1 : def.model === 'peon' ? 1.5 : 1.25 + rand() * 0.2,
-      path: [], wp: 0, best: Infinity, stuck: 0, mode: 'stay', left: rand() * 6, act: '', post: null,
-      phase: 0, trip: Math.floor(rand() * 4), talk: null, chatIn: 5 + rand() * 20, sayIn: 10 + rand() * 30,
-      helloIn: 0, waveT: 0, sayT: 0, bubble: null, plate: null, seat: null, dist: Infinity, then: null,
-      faceTo: null, play: null, goal: null,
+      path: [],
+      wp: 0,
+      best: Infinity,
+      stuck: 0,
+      mode: 'stay',
+      left: rand() * 6,
+      act: '',
+      post: null,
+      phase: 0,
+      trip: Math.floor(rand() * 4),
+      talk: null,
+      chatIn: 5 + rand() * 20,
+      sayIn: 10 + rand() * 30,
+      helloIn: 0,
+      waveT: 0,
+      sayT: 0,
+      bubble: null,
+      plate: null,
+      seat: null,
+      dist: Infinity,
+      then: null,
+      faceTo: null,
+      play: null,
+      goal: null,
     };
     scene.add(model.root);
     agents.push(a);
@@ -1075,7 +1108,11 @@ function planStroll(a) {
     name = pick(def.places);
   }
   a.last = name;
-  const there = {secs: (home ? 25 : 8) + rand() * (home ? 35 : 18), act: home ? def.homeAct : '', hold: home ? def.homeHold || def.hold : def.hold};
+  const there = {
+    secs: (home ? 25 : 8) + rand() * (home ? 35 : 18),
+    act: home ? def.homeAct : '',
+    hold: home ? def.homeHold || def.hold : def.hold,
+  };
   // at the club, sit at the beer table if there is room
   const s = name === 'club' && SEATS.club.find(t => !t.taken);
   if (s) {
@@ -1083,7 +1120,13 @@ function planStroll(a) {
     a.seat = s;
     a.model.seat = 0.48;
     // walk up behind the bench, then sit down on it
-    go(a, s.x - Math.sin(s.face) * 0.9, s.y - Math.cos(s.face) * 0.9, {hold: def.hold}, {...there, act: 'sit', hold: 'mug', face: s.face, seat: s, secs: 30 + rand() * 40});
+    go(
+      a,
+      s.x - Math.sin(s.face) * 0.9,
+      s.y - Math.cos(s.face) * 0.9,
+      {hold: def.hold},
+      {...there, act: 'sit', hold: 'mug', face: s.face, seat: s, secs: 30 + rand() * 40},
+    );
     return;
   }
   const p = standAtPlace(name);
@@ -1110,7 +1153,13 @@ function planHaul(a) {
       from = standAtPlace(def.from === 'woodpile' ? 'church' : def.from);
     }
     a.dest = to;
-    go(a, from.x, from.y, {hold: def.tool || null}, {secs: def.work ? 6 + rand() * 6 : 2, act: def.work, hold: def.tool || null, face: from.face});
+    go(
+      a,
+      from.x,
+      from.y,
+      {hold: def.tool || null},
+      {secs: def.work ? 6 + rand() * 6 : 2, act: def.work, hold: def.tool || null, face: from.face},
+    );
     return;
   }
   const p = standAtPlace(a.dest);
@@ -1567,7 +1616,7 @@ function greetPassing(a, close) {
 }
 
 // What villagers say passing each other.
-const PASSING = ['Servus!', 'Grüß Gott!', 'Griaß di!', 'Ade!', 'Na?', 'Servus, wie geht\'s?'];
+const PASSING = ['Servus!', 'Grüß Gott!', 'Griaß di!', 'Ade!', 'Na?', "Servus, wie geht's?"];
 
 /**
  * Says the next line of a conversation when it is time.
@@ -1676,7 +1725,10 @@ function listen(canvas, camera, me) {
     }
     ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2), camera);
     const close = agents.filter(a => a.dist < 40 && a.model.root.visible);
-    const hit = ray.intersectObjects(close.map(a => a.model.root), true)[0];
+    const hit = ray.intersectObjects(
+      close.map(a => a.model.root),
+      true,
+    )[0];
     const a = hit && close.find(o => hit.object === o.model.mesh || hit.object === o.model.held);
     if (!a || a.talk) {
       return;

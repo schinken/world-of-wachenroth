@@ -178,7 +178,10 @@ export function loft(k, rings, o) {
   const cap = o.cap || [true, true];
   const tangents = [];
   rings.forEach((ring, i) => {
-    const t = pts[Math.min(i + 1, n - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize();
+    const t = pts[Math.min(i + 1, n - 1)]
+      .clone()
+      .sub(pts[Math.max(i - 1, 0)])
+      .normalize();
     tangents.push(t);
     const a = front.clone().addScaledVector(t, -front.dot(t)).normalize();
     const b = new V3().crossVectors(t, a);
@@ -258,7 +261,7 @@ export function slab(k, outline, depth, o) {
   const reach = Math.max(x1 - x0, y1 - y0) / 2 || 1;
   const faces = THREE.ShapeUtils.triangulateShape(
     outline.map(p => new THREE.Vector2(...p)),
-    []
+    [],
   );
   const m = outline.length;
   const pts = [];
@@ -489,7 +492,7 @@ export function strokes(g, r, colors, count, len, width, angle, jitter, rand) {
       x + Math.sin(a) * l * 0.5 + (rand() - 0.5) * width * 2,
       y + Math.cos(a) * l * 0.5,
       x + Math.sin(a) * l,
-      y + Math.cos(a) * l
+      y + Math.cos(a) * l,
     );
     g.stroke();
   }
