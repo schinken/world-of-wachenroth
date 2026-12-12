@@ -154,8 +154,11 @@ It also has the operational numbers (`server/src/ops.rs`):
 ## Beasts on the server
 
 The server implements beast stats and movement in [world.rs](../server/src/world.rs).
-For offline play, see [beasts.js](../src/data/beasts.js) for the values by kind
-and `moveBeasts` in [main.js](../src/main.js) for movement.
+For offline play, see [beast stats](../src/data/beasts.js) for the values by kind
+and [beast behaviour](../src/game/beasts.js) for spawning, movement and boss abilities.
+Offline beasts bite within `3.6 + size − 0.4` m, using the hero's
+[melee reach](../src/game/combat.js) minus 0.4 m. The server uses the shorter
+range described below.
 
 - Each spawn rolls a level in the range set by the den or, by default,
   the beast's kind. A boar has `40 + 22 × level` health and a bite of

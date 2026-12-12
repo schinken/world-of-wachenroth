@@ -1,5 +1,5 @@
 //! The shared world: players, beasts and gathering spots, ticked 10 times a second.
-//! Rules and numbers follow `beastStats` in `src/data/beasts.js` and `moveBeasts` in `src/main.js`.
+//! See `src/data/beasts.js` for client stats and `src/game/beasts.js` for offline behaviour.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -35,7 +35,7 @@ const VIEW: f64 = 170.0;
 const VIEW_LEAVE: f64 = 185.0;
 const SUMMARY_EVERY: f64 = 60.0;
 const MAX_JUMP: f64 = 15.0;
-/// The Graue Fürst's spells (src/main.js FURY alike): every HOWL_EVERY s he
+/// The Graue Fürst's spells (see FURY in src/game/beasts.js). Every HOWL_EVERY s he
 /// stands and howls for HOWL_CAST s, then hits everyone within HOWL_R for
 /// HOWL_HIT times his hardest bite; every FROST_EVERY s his frost bites one
 /// player FROST_NEAR to FROST_FAR m off for his hardest bite.

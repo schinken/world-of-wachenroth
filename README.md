@@ -121,7 +121,7 @@ Die Leiste merkt sich der Server.
 ```sh
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
-npm run check        # prüft u. a. Kampf, Inventar, Handel, Spielstände, Quests und zyklische Importe
+npm run check        # prüft u. a. Bewegung, Gegner, Kampf, Inventar, Spielstände und zyklische Importe
 npm run build        # bündelt alles nach _site/
 ```
 
@@ -135,6 +135,8 @@ node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.p
 node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
 node tools/shot.js --js "$(cat tools/combat-test.js)" --out shots/combat.png
 node tools/shot.js --js "$(cat tools/fight-test.js)" --out shots/fight.png
+node tools/shot.js --js "$(cat tools/fuerst-test.js)" --out shots/fuerst.png
+node tools/shot.js --js "$(cat tools/mount-test.js)" --out shots/mount.png
 env -u MP_SERVER node tools/mp-check.js
 ```
 
@@ -147,8 +149,10 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielschleife, Eingaben, Gegnerverhalten, Beute, Händlerfenster und Servernachrichten |
+| `src/main.js` | Spielschleife, Eingaben, Beute, Händlerfenster und Servernachrichten |
 | `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
+| `src/game/movement.js` | Steuerung, Laufen, Springen, Verfolgen, Auf- und Absteigen |
+| `src/game/beasts.js` | Platzierung und Verhalten der Gegner im lokalen Spiel, Angriffe des Grauen Fürsten |
 | `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
 | `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
 | `src/game/inventory.js` | Ausrüstung wechseln, Tränke trinken und Zauber aus Schriftrollen lernen |
@@ -168,6 +172,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/prop-village.js`, `src/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
 | `src/actors.js` | Ork, Dorfleute, Tiere |
+| `src/vehicles.js` | Fahrzeuge, Routen, Sitzplätze und Hindernisse durch geparkte Fahrzeuge |
 | `server/src/` | der Server: Welt, Tiere, Datenbank |
 | `map.js` | die Karte, geteilt mit [Grand Theft Wachenroth](https://github.com/schinken/grand-theft-wachenroth) |
 
