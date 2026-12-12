@@ -1,5 +1,5 @@
 //! The shared world: players, beasts and gathering spots, ticked 10 times a second.
-//! Rules and numbers follow `beastStats` and `moveBeasts` in `src/main.js`.
+//! Rules and numbers follow `beastStats` in `src/data/beasts.js` and `moveBeasts` in `src/main.js`.
 
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -241,7 +241,7 @@ fn stats(kind: &str, level: u32) -> Stats {
     let elite = matches!(kind, "keiler" | "alpha" | "fuerst" | "wolpertinger");
     let l = level as f64;
     // health and bite against a boar's: the old one is tough, a maggot soft,
-    // the pack in the north is for many players at once (src/main.js beastStats alike)
+    // the pack in the north is for many players at once (src/data/beasts.js beastStats alike)
     let (tough, e) = match kind {
         "keiler" => (3.5, 1.3),
         "dieb" => (1.3, 1.1),

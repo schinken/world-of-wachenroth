@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {animate, dress, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
+import {beastStats, beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import * as daylight from './daylight.js';
@@ -326,71 +327,6 @@ const npcs = Q.NPCS.map(d => {
 // ----------------------------------------------------------------- beasts
 
 /**
- * What a kind of beast is called.
- * @param {string} kind
- * @return {string}
- */
-function beastName(kind) {
-  switch (kind) {
-    case 'wolf':
-      return 'Steigerwaldwolf';
-    case 'keiler':
-      return 'Der Alte Keiler';
-    case 'maggot':
-      return 'Madenwurm';
-    case 'buck':
-      return 'Rehbock';
-    case 'alpha':
-      return 'Leitwolf';
-    case 'fuerst':
-      return 'Der Graue Fürst';
-    case 'dieb':
-      return 'Nachtdieb';
-    case 'waschbaer':
-      return 'Diebischer Waschbär';
-    case 'bursche':
-      return 'Höchstadter Bursche';
-    case 'geist':
-      return 'Ruheloser Geist';
-    case 'wolpertinger':
-      return 'Der Wolpertinger';
-    default:
-      return 'Wildschwein';
-  }
-}
-
-/**
- * What a kind of beast is like at a level.
- * @param {string} kind
- * @param {number} level
- * @return {!Object}
- */
-function beastStats(kind, level) {
-  const wolpertinger = kind === 'wolpertinger';
-  const elite = kind === 'keiler' || kind === 'alpha' || kind === 'fuerst' || wolpertinger;
-  const maggot = kind === 'maggot';
-  const wolfish = kind === 'wolf' || kind === 'alpha' || kind === 'fuerst';
-  // a maggot is soft and slow; ten share a small garden, so they see only
-  // what stands right in front of them and stay close to home
-  const soft = maggot ? 0.6 : 1;
-  // health and bite against a boar's (server/src/world.rs stats() alike)
-  const [hp, bite] = kind === 'keiler' ? [3.5, 1.3] : kind === 'alpha' ? [4, 1.5] : kind === 'fuerst' ? [30, 2.6] : wolpertinger ? [6, 1.6] : kind === 'dieb' ? [1.3, 1.1] : [soft, soft];
-  return {
-    name: beastName(kind),
-    maxHp: Math.round((40 + 22 * level) * hp),
-    hit: [2 + 2 * level, 4 + 3 * level].map(v => Math.round(v * bite)),
-    aggro: kind === 'fuerst' ? 20 : kind === 'alpha' || kind === 'keiler' || wolpertinger ? 16 : wolfish ? 13 : maggot ? 3 : kind === 'dieb' ? 10 : 9,
-    run: wolpertinger ? 7.6 : wolfish ? (elite ? 7.6 : 7.2) : maggot ? 3.5 : 6.4,
-    roam: maggot ? 3 : kind === 'fuerst' || wolpertinger ? 4 : kind === 'dieb' ? 6 : 14,
-    // maggots take their time: the garden is not to be emptied in a moment
-    respawn: kind === 'fuerst' || wolpertinger ? 300 : kind === 'dieb' ? 120 : kind === 'alpha' ? 90 : elite || maggot ? 60 : 25,
-    size: kind === 'fuerst' ? 2.2 : elite ? 1.6 : 0.8,
-    elite,
-    boss: kind === 'fuerst',
-  };
-}
-
-/**
  * A free spot somewhere in a den.
  * @param {!Object} den
  * @return {!Array<number>}
@@ -414,8 +350,8 @@ function inDen(den) {
  */
 function spawn(m) {
   const [x, y] = inDen(m.den);
-  const levels = m.den.levels || (m.kind === 'boar' ? [1, 3] : m.kind === 'wolf' ? [3, 5] : m.kind === 'maggot' ? [2, 3] : m.kind === 'alpha' ? [12, 13] : m.kind === 'fuerst' ? [15, 15] : m.kind === 'dieb' ? [5, 6] : [6, 6]);
-  m.level = levels[0] + Math.floor(Math.random() * (levels[1] - levels[0] + 1));
+  const [low, high] = m.den.levels ?? beastType(m.kind).levels ?? [6, 6];
+  m.level = low + Math.floor(Math.random() * (high - low + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
   Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1, loot: null, howl: undefined, frost: undefined, casting: 0});
@@ -1310,9 +1246,7 @@ const reach = m => 3.6 + m.size;
 const TURN = Math.PI;
 const BOLT_RANGE = 30;
 const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
-// The pack in the north sounds like the wolves they are.
-const voiceOf = kind =>
-  ['alpha', 'fuerst', 'wolpertinger'].includes(kind) ? 'wolf' : ['dieb', 'waschbaer', 'bursche', 'geist'].includes(kind) ? 'buck' : kind;
+const voiceOf = kind => beastType(kind).voice ?? kind;
 
 /**
  * Starts the fight with the target: the hero runs up to it by himself and
@@ -1637,9 +1571,6 @@ function hurt(m, dmg, special = false, spell = false) {
   }
 }
 
-// Each thief has Claudia's goods; most raccoons a bale of Murk's linen.
-const QUEST_DROPS = {dieb: ['diebesgut', 1], waschbaer: ['leinen', 0.6]};
-
 // The Graue Fürst's spells (server/src/world.rs HOWL_* and FROST_* alike):
 // every 12 s he stands and howls for 2.5 s, then hits everyone within 12 m
 // for 1.8 times his hardest bite; every 8 s his frost bites one who stands
@@ -1744,7 +1675,7 @@ function die(m) {
   gainXp(gain);
   const l = L.roll(m.kind, m.level);
   // what a quest wants a beast to carry, and how often it does
-  const [what, chance] = QUEST_DROPS[m.kind] || [];
+  const [what, chance] = beastType(m.kind).questDrop || [];
   if (what && wanted(what) && Math.random() < chance) {
     l.items.push(what);
   }
@@ -3017,7 +2948,7 @@ function drawHud(now) {
       maxHp: t.poi || t.player ? 100 : t.maxHp,
       hostile: !t.poi && !t.player,
       elite: t.elite,
-      icon: t.player ? '🧌' : t.poi ? '🧑' : t.kind === 'dieb' ? '🦹' : t.kind === 'bursche' ? '🍺' : t.kind === 'geist' ? '👻' : t.kind === 'wolpertinger' ? '🐇' : t.kind === 'waschbaer' ? '🦝' : t.kind === 'wolf' || t.kind === 'alpha' || t.kind === 'fuerst' ? '🐺' : t.kind === 'maggot' ? '🐛' : t.kind === 'buck' ? '🦌' : '🐗',
+      icon: t.player ? '🧌' : t.poi ? '🧑' : beastType(t.kind).icon,
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
