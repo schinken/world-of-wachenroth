@@ -11,7 +11,8 @@ Rules we agreed on while building quests. Check a new quest against all of them.
    is recognisable from afar: the lads from Höchstadt camp by the broken-down tractor and the
    stolen maypole. Such props may stand there all the time.
 3. **Seen is not taken.** A quest's things may be visible without the quest, but they can be
-   picked up, looted or bought only while a quest under way wants them (`wanted()` in main.js):
+   picked up, looted or bought only while a quest under way wants them (see `wantsItem()` in
+   `src/game/gathering.js`). Examples include
    the maypole, the thieves' loot, the linen, N.O.S. at the Grönert's. A quest's things cannot be
    sold or thrown away, and hand-in takes them out of the bag.
 4. **The task says where, in words players know.** Name real places and landmarks, with
@@ -40,6 +41,15 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 - Give it a place in `DENS` or `ITEM_DENS` in `src/data/spawns.js`. The quest
   goal uses the same key for kills or gathering. For a drop, use the item key.
 
+## Items and rewards
+
+- `src/quests.js` tracks objectives. Use `src/game/quest-actions.js` to update the hero and
+  the log together. All delivery items must fit before acceptance. A recipient can accept
+  multiple deliveries at once. Apply XP, coins and items before saving a completed quest.
+- `src/game/gathering.js` checks the requirements again when a cast finishes or the server
+  confirms a pickup. Herbs and water go into the bag. Other gathering spots advance the
+  quest counter directly. A goal with `with: 'wasser'` consumes one bucket per success.
+
 ## Online
 
 8. **New things to gather or beasts go to the server too:** append them to server/spawns.json by
@@ -50,7 +60,8 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 ## Checks
 
 10. Add the quest to QUESTS.md (tools/check.js fails without it) and to the play-through in
-    tools/check.js. Cover rules 1–3 for a new kind of quest in tools/quests-test.js.
+    tools/check.js. Test inventory and reward changes in `tools/quest-actions-check.js`
+    and gathering in `tools/gathering-check.js`. Cover rules 1–3 for a new kind of quest in tools/quests-test.js.
     Look at the spot in a screenshot (`node tools/shot.js --page "index.html?hour=13"`).
 
 ## Ideas not built yet
