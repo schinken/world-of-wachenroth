@@ -18,7 +18,7 @@ import {
   nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
-import {walkTowards} from './game/movement.js';
+import {movementInput, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -1888,16 +1888,11 @@ function moveHero(dt) {
     me.speed = 0;
     return;
   }
-  const held = action => keys.has(binds.code(action));
-  const orbit = (buttons & 1) !== 0;
-  // the right mouse button steers: the hero faces where the camera looks,
-  // and A and D step sideways
-  const steer = (buttons & 2) !== 0;
+  const {orbit, steer, turn, side, forward, back, sprint, jump} = movementInput(keys, buttons, binds.code);
   if (steer) {
     me.heading = view.yaw;
     me.face = me.heading;
   }
-  const turn = (held('turnLeft') && !steer) - (held('turnRight') && !steer) + keys.has('ArrowLeft') - keys.has('ArrowRight');
   if (turn) {
     me.heading += TURN * turn * dt;
     me.face = me.heading;
@@ -1906,9 +1901,7 @@ function moveHero(dt) {
       view.yaw += TURN * turn * dt;
     }
   }
-  const forward = held('forward') || keys.has('ArrowUp') || (buttons & 3) === 3 || me.autorun;
-  const ahead = (forward ? 1 : 0) - (held('back') || keys.has('ArrowDown') ? 1 : 0);
-  const side = (held('right') || (steer && held('turnRight')) ? 1 : 0) - (held('left') || (steer && held('turnLeft')) ? 1 : 0);
+  const ahead = (forward || me.autorun) - back;
   const fx = Math.sin(me.heading);
   const fy = Math.cos(me.heading);
   let dx = fx * ahead - fy * side;
@@ -1927,8 +1920,7 @@ function moveHero(dt) {
   if (len > 0) {
     me.cast = null;
     // Shift sprints, but only forwards
-    const sprint = ahead > 0 && held('sprint');
-    const speed = me.walk && !me.mount ? 2.5 : ahead < 0 && !side ? 4.5 : me.mount ? 15 : sprint ? 12 : 8;
+    const speed = me.walk && !me.mount ? 2.5 : ahead < 0 && !side ? 4.5 : me.mount ? 15 : ahead > 0 && sprint ? 12 : 8;
     dx /= len;
     dy /= len;
     me.face = ahead < 0 && !side ? me.heading : Math.atan2(dx, dy);
@@ -1953,7 +1945,7 @@ function moveHero(dt) {
   } else if (me.target && me.auto && !me.target.dead) {
     me.face = Math.atan2(me.target.x - me.x, me.target.y - me.y);
   }
-  if (held('jump') && me.lift === 0 && !me.mount) {
+  if (jump && me.lift === 0 && !me.mount) {
     me.climb = 7;
   }
   me.lift = Math.max(0, me.lift + me.climb * dt);
