@@ -5,7 +5,7 @@
  */
 
 import * as THREE from 'three';
-import {hash, rng} from './world.js';
+import {hash, rng} from './world-math.js';
 
 const TAU = Math.PI * 2;
 // Pixels across one tile.

@@ -10,7 +10,7 @@
  */
 
 import * as THREE from 'three';
-import {rng} from './world.js';
+import {rng} from './world-math.js';
 
 const S = 2048;
 const D = 1024;

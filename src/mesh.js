@@ -5,8 +5,9 @@
  */
 
 import * as THREE from 'three';
-import {cellKey, hash, tone} from './world.js';
+import {cellKey, hash} from './world-math.js';
 
+export const tone = (hex, f = 1) => new THREE.Color(hex).multiplyScalar(f);
 export const WOOD = '#4a2f1c';
 
 /**

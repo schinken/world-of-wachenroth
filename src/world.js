@@ -8,7 +8,8 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
-import {lumpy} from './mesh.js';
+import {lumpy, tone} from './mesh.js';
+import {cellKey, clamp, hash, rng} from './world-math.js';
 import * as paint from './paint.js';
 import {
   GROUND_MAIN,
@@ -21,6 +22,7 @@ import {
   WATER_VERTEX,
 } from './shaders.js';
 
+export {cellKey, clamp, hash, rng, tone};
 export const W = MAP.w;
 export const H = MAP.h;
 export const POI = MAP.pois;
@@ -34,21 +36,6 @@ const X0 = -PAD;
 const Y0 = -PAD;
 const NX = Math.ceil((W + 2 * PAD) / STEP);
 const NY = Math.ceil((H + 2 * PAD) / STEP);
-
-export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-export const tone = (hex, f = 1) => new THREE.Color(hex).multiplyScalar(f);
-
-/**
- * A repeatable random number in [0, 1) for a pair of integers.
- * @param {number} i
- * @param {number} j
- * @return {number}
- */
-export function hash(i, j) {
-  let h = Math.imul(i | 0, 374761393) + Math.imul(j | 0, 668265263);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
 
 /**
  * Smooth value noise in [0, 1).
@@ -66,20 +53,6 @@ function noise(x, y) {
   const c = hash(i, j + 1);
   const d = hash(i + 1, j + 1);
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
-}
-
-/**
- * A seeded random number generator (mulberry32).
- * @param {number} seed
- * @return {function(): number}
- */
-export function rng(seed) {
-  return () => {
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
 }
 
 /**
@@ -238,7 +211,6 @@ function circleOut(x, y, r, p) {
 
 // Buckets of 32 m for finding houses and trees near a point.
 const CELL = 32;
-export const cellKey = (ix, iy) => (ix + 64) * 1024 + iy + 64;
 const HOUSES = new Map();
 const TRUNKS = new Map();
 

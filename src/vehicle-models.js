@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import {CELL, GRID, PAD, PICTURES, REP, T, atlas} from './vehicle-textures.js';
-import {rng} from './world.js';
+import {rng} from './world-math.js';
 
 const TAU = Math.PI * 2;
 const WHITE = [1, 1, 1];

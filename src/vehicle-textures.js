@@ -10,7 +10,7 @@
  * repeat a cell with fract() and still filter cleanly.
  */
 
-import {rng} from './world.js';
+import {rng} from './world-math.js';
 
 export const GRID = 6;
 export const CELL = 256;
