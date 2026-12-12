@@ -13,7 +13,25 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {paintHomes} from './landmark-homes-textures.js';
-import {WHITE, beam, box, clipHalf, curve, drum, flame, lin, list, meshOf, pole, poly, quadT, rod, spike, tintedMaterial, uvIn} from './house-mesh.js';
+import {
+  WHITE,
+  beam,
+  box,
+  clipHalf,
+  curve,
+  drum,
+  flame,
+  lin,
+  list,
+  meshOf,
+  pole,
+  poly,
+  quadT,
+  rod,
+  spike,
+  tintedMaterial,
+  uvIn,
+} from './house-mesh.js';
 import {CHUNKS, OPEN, POIat} from './houses.js';
 import {furnish} from './interiors.js';
 import {clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
@@ -218,7 +236,12 @@ function face(m, pts, out, tile, cw, ch, tint = WHITE, shade = 1, org = null) {
       const cs = s0 + i * cw;
       const ct = t0 + j * ch;
       let piece = st;
-      for (const [k, v, d] of [[0, cs, 1], [0, cs + cw, -1], [1, ct, 1], [1, ct + ch, -1]]) {
+      for (const [k, v, d] of [
+        [0, cs, 1],
+        [0, cs + cw, -1],
+        [1, ct, 1],
+        [1, ct + ch, -1],
+      ]) {
         piece = clipHalf(piece, p => (p[k] - v) * d);
         if (piece.length < 3) {
           break;
@@ -227,11 +250,20 @@ function face(m, pts, out, tile, cw, ch, tint = WHITE, shade = 1, org = null) {
       if (piece.length < 3) {
         continue;
       }
-      const tris = THREE.ShapeUtils.triangulateShape(piece.map(([s, t]) => new THREE.Vector2(s, t)), []);
+      const tris = THREE.ShapeUtils.triangulateShape(
+        piece.map(([s, t]) => new THREE.Vector2(s, t)),
+        [],
+      );
       for (const tri of tris) {
         const q = tri.map(k => piece[k]);
         const p3 = q.map(back);
-        poly(m, p3, q.map(([s, t]) => uvH(tile, (s - cs) / cw, (t - ct) / ch)), tint, p3.map(sh));
+        poly(
+          m,
+          p3,
+          q.map(([s, t]) => uvH(tile, (s - cs) / cw, (t - ct) / ch)),
+          tint,
+          p3.map(sh),
+        );
       }
     }
   }
@@ -289,7 +321,8 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
   const dv = (b[1] - a[1]) / len;
   const at = (s, z) => P(F, a[0] + du * s, a[1] + dv * s, z);
   const out = D(F, dv, -du);
-  const plain = (s0, s1) => s1 - s0 > 0.01 && face(m, [at(s0, z0), at(s1, z0), at(s1, z1), at(s0, z1)], out, 'plaster', 2, 2, tint, shade, at(0, z0));
+  const plain = (s0, s1) =>
+    s1 - s0 > 0.01 && face(m, [at(s0, z0), at(s1, z0), at(s1, z1), at(s0, z1)], out, 'plaster', 2, 2, tint, shade, at(0, z0));
   let s = 0;
   // in order along the wall, or the plaster between would run over windows
   for (const [r0, r1, tile] of [...list].sort((p, q) => p[0] - q[0])) {
@@ -308,10 +341,22 @@ function storey(m, F, a, b, z0, z1, list, tint, shade) {
       const mid = (b0 + b1) / 2;
       const ex = D(F, du * 0.74, dv * 0.74);
       const ez = [out[0] * 0.07, 0, out[2] * 0.07];
-      for (const [t, h, k] of [[0.245, 0.05, 0.95], [0.875, 0.045, 1]]) {
+      for (const [t, h, k] of [
+        [0.245, 0.05, 0.95],
+        [0.875, 0.045, 1],
+      ]) {
         const c = at(mid, z0 + (z1 - z0) * t);
         // its back stays 5 cm off the window, or the two would flicker
-        boxH(m, [c[0] + ez[0] * 1.7, c[1], c[2] + ez[2] * 1.7], ex.map(v => v * k), [0, h, 0], ez, 'sand', WHITE, 1);
+        boxH(
+          m,
+          [c[0] + ez[0] * 1.7, c[1], c[2] + ez[2] * 1.7],
+          ex.map(v => v * k),
+          [0, h, 0],
+          ez,
+          'sand',
+          WHITE,
+          1,
+        );
       }
     }
     s = b1;
@@ -455,7 +500,12 @@ function paving(m, q, tile, shade = 0.95) {
   for (let x = Math.floor(Math.min(...xs) / step) * step; x < Math.max(...xs); x += step) {
     for (let y = Math.floor(Math.min(...ys) / step) * step; y < Math.max(...ys); y += step) {
       let cell = q;
-      for (const [px, py, dx, dy] of [[x, 0, 1, 0], [x + step, 0, -1, 0], [0, y, 0, 1], [0, y + step, 0, -1]]) {
+      for (const [px, py, dx, dy] of [
+        [x, 0, 1, 0],
+        [x + step, 0, -1, 0],
+        [0, y, 0, 1],
+        [0, y + step, 0, -1],
+      ]) {
         cell = clipHalf(cell, ([a, b]) => (a - px) * dx + (b - py) * dy);
         if (cell.length < 3) {
           break;
@@ -471,7 +521,13 @@ function paving(m, q, tile, shade = 0.95) {
           continue;
         }
         const pts = half.map(([a, b]) => [a, groundAt(a, b) + 0.04, b]);
-        poly(m, pts, half.map(([a, b]) => uvH(tile, (a - x) / step, 1 - (b - y) / step)), WHITE, shade);
+        poly(
+          m,
+          pts,
+          half.map(([a, b]) => uvH(tile, (a - x) / step, 1 - (b - y) / step)),
+          WHITE,
+          shade,
+        );
       }
     }
   }
@@ -518,22 +574,91 @@ function rathaus(b, K) {
   const tint = WALL_TH;
   const shift = ([a, c, t]) => [a - TH_PASS.u, c - TH_PASS.u, t];
   // ground floor: front (south), east, back, west
-  storey(K.low, F, [TH_PASS.u, 0], [L, 0], TH_G0, TH_G1, [
-    ...bays(TH_AXES.slice(1, 3), 2.6, 'thWin').map(shift),
-    shift([TH_AXES[3] - 1.3, TH_AXES[3] + 1.3, null]),
-    ...bays(TH_AXES.slice(4), 2.6, 'thWin').map(shift),
-  ], tint, sh);
+  storey(
+    K.low,
+    F,
+    [TH_PASS.u, 0],
+    [L, 0],
+    TH_G0,
+    TH_G1,
+    [
+      ...bays(TH_AXES.slice(1, 3), 2.6, 'thWin').map(shift),
+      shift([TH_AXES[3] - 1.3, TH_AXES[3] + 1.3, null]),
+      ...bays(TH_AXES.slice(4), 2.6, 'thWin').map(shift),
+    ],
+    tint,
+    sh,
+  );
   storey(K.low, F, [L, 0], [L, DD], TH_G0, TH_G1, bays(TH_END, 2.6, 'thWin'), tint, sh);
-  storey(K.low, F, [L, DD], [0, DD], TH_G0, TH_G1, bays(TH_AXES.map(a => L - a), 2.6, 'thWinBars'), tint, sh);
+  storey(
+    K.low,
+    F,
+    [L, DD],
+    [0, DD],
+    TH_G0,
+    TH_G1,
+    bays(
+      TH_AXES.map(a => L - a),
+      2.6,
+      'thWinBars',
+    ),
+    tint,
+    sh,
+  );
   storey(K.low, F, [0, DD], [0, TH_PASS.v], TH_G0, TH_G1, bays([DD - 7.2, DD - 4.65], 2.6, 'thWinBars'), tint, sh);
   passage(K, F, tint, sh);
   portal(K, F, tint, sh);
   // the upper floor all round, and the strip behind the band
   storey(K.up, F, [0, 0], [L, 0], TH_U0, TH_U1, bays(TH_AXES, 2.6, 'thWin'), tint, shU);
   storey(K.up, F, [L, 0], [L, DD], TH_U0, TH_U1, bays(TH_END, 2.6, 'thWin'), tint, shU);
-  storey(K.up, F, [L, DD], [0, DD], TH_U0, TH_U1, bays(TH_AXES.map(a => L - a), 2.6, 'thWin'), tint, shU);
-  storey(K.up, F, [0, DD], [0, 0], TH_U0, TH_U1, bays(TH_END.map(v => DD - v), 2.6, 'thWin'), tint, shU);
-  for (const [a, c] of [[[0, 0], [L, 0]], [[L, 0], [L, DD]], [[L, DD], [0, DD]], [[0, DD], [0, 0]]]) {
+  storey(
+    K.up,
+    F,
+    [L, DD],
+    [0, DD],
+    TH_U0,
+    TH_U1,
+    bays(
+      TH_AXES.map(a => L - a),
+      2.6,
+      'thWin',
+    ),
+    tint,
+    shU,
+  );
+  storey(
+    K.up,
+    F,
+    [0, DD],
+    [0, 0],
+    TH_U0,
+    TH_U1,
+    bays(
+      TH_END.map(v => DD - v),
+      2.6,
+      'thWin',
+    ),
+    tint,
+    shU,
+  );
+  for (const [a, c] of [
+    [
+      [0, 0],
+      [L, 0],
+    ],
+    [
+      [L, 0],
+      [L, DD],
+    ],
+    [
+      [L, DD],
+      [0, DD],
+    ],
+    [
+      [0, DD],
+      [0, 0],
+    ],
+  ]) {
     storey(K.up, F, a, c, TH_G1, TH_U0, [], tint, shU);
   }
   sandstone(K, F);
@@ -541,15 +666,38 @@ function rathaus(b, K) {
   rathausTrim(K, F);
   // the arms of Wachenroth on a long cloth in the hall, facing the door
   const zb = TH_G0 + 0.7;
-  quadH(K.low, P(F, TH_AXES[3] + 0.75, DD - 0.3, zb), P(F, TH_AXES[3] - 0.75, DD - 0.3, zb), P(F, TH_AXES[3] - 0.75, DD - 0.3, zb + 2.6), P(F, TH_AXES[3] + 0.75, DD - 0.3, zb + 2.6), 'armsBanner');
+  quadH(
+    K.low,
+    P(F, TH_AXES[3] + 0.75, DD - 0.3, zb),
+    P(F, TH_AXES[3] - 0.75, DD - 0.3, zb),
+    P(F, TH_AXES[3] - 0.75, DD - 0.3, zb + 2.6),
+    P(F, TH_AXES[3] + 0.75, DD - 0.3, zb + 2.6),
+    'armsBanner',
+  );
   // walk in by the door; the hall leaves out the passage
-  const q = ring(F, [[TH_PASS.u, 0], [L, 0], [L, DD], [0, DD], [0, TH_PASS.v], [TH_PASS.u, TH_PASS.v]]);
+  const q = ring(F, [
+    [TH_PASS.u, 0],
+    [L, 0],
+    [L, DD],
+    [0, DD],
+    [0, TH_PASS.v],
+    [TH_PASS.u, TH_PASS.v],
+  ]);
   b.door = doorOn(q, M(F, ...door), 1.6);
   b.q = q;
   b.F = {base: F.z + TH_G0, n: 2, sh: TH_G1 - TH_G0};
   b.walls = wallSegments(q, b.door);
   // the passage's outer walls, with its two openings
-  const pw = [[0, 0], [TH_PASS.s[0], 0], [TH_PASS.s[1], 0], [TH_PASS.u, 0], [0, 0], [0, TH_PASS.w[0]], [0, TH_PASS.w[1]], [0, TH_PASS.v]];
+  const pw = [
+    [0, 0],
+    [TH_PASS.s[0], 0],
+    [TH_PASS.s[1], 0],
+    [TH_PASS.u, 0],
+    [0, 0],
+    [0, TH_PASS.w[0]],
+    [0, TH_PASS.w[1]],
+    [0, TH_PASS.v],
+  ];
   for (let i = 0; i < pw.length; i += 2) {
     b.walls.push(...M(F, ...pw[i]), ...M(F, ...pw[i + 1]));
   }
@@ -576,10 +724,18 @@ function passage(K, F, tint, sh) {
   const south = D(F, 0, -1);
   const west = D(F, -1, 0);
   // the walls of the corner beside and over the openings
-  for (const [a, c, out] of [[[0, 0], [s[0], 0], south], [[s[1], 0], [u, 0], south], [[0, v], [0, w[1]], west], [[0, w[0]], [0, 0], west]]) {
+  for (const [a, c, out] of [
+    [[0, 0], [s[0], 0], south],
+    [[s[1], 0], [u, 0], south],
+    [[0, v], [0, w[1]], west],
+    [[0, w[0]], [0, 0], west],
+  ]) {
     face(m, [P(F, ...a, TH_G0), P(F, ...c, TH_G0), P(F, ...c, TH_G1), P(F, ...a, TH_G1)], out, 'plaster', 2, 2, tint, sh);
   }
-  for (const [a, c, out] of [[[s[0], 0], [s[1], 0], south], [[0, w[1]], [0, w[0]], west]]) {
+  for (const [a, c, out] of [
+    [[s[0], 0], [s[1], 0], south],
+    [[0, w[1]], [0, w[0]], west],
+  ]) {
     face(m, [P(F, ...a, h), P(F, ...c, h), P(F, ...c, TH_G1), P(F, ...a, TH_G1)], out, 'plaster', 2, 2, tint, sh);
   }
   // inside: the two walls of the hall, the reveals, the ceiling
@@ -588,16 +744,40 @@ function passage(K, F, tint, sh) {
   face(m, [P(F, u, v, -0.5), P(F, 0.25, v, -0.5), P(F, 0.25, v, h), P(F, u, v, h)], D(F, 0, -1), 'plaster', 2, 2, inner, 0.7);
   face(m, [P(F, 0.25, 0.25, h), P(F, u, 0.25, h), P(F, u, v, h), P(F, 0.25, v, h)], DOWN, 'beam', 1.2, 0.6, WHITE, 0.45);
   // sandstone frames round both openings
-  for (const [a, c, n] of [[s[0], s[1], [0, -1]], [w[1], w[0], [-1, 0]]]) {
+  for (const [a, c, n] of [
+    [s[0], s[1], [0, -1]],
+    [w[1], w[0], [-1, 0]],
+  ]) {
     const pt = (k, z) => (n[1] ? P(F, k, -0.02, z) : P(F, -0.02, k, z));
-    const along = (hw) => (n[1] ? D(F, hw, 0) : D(F, 0, hw));
+    const along = hw => (n[1] ? D(F, hw, 0) : D(F, 0, hw));
     const outw = D(F, n[0] * 0.07, n[1] * 0.07);
     for (const k of [a, c]) {
       boxH(m, pt(k, (h + 0.5) / 2), along(0.14), [0, (h - 0.5) / 2, 0], outw, 'sand', WHITE, 1);
     }
     boxH(m, pt((a + c) / 2, h + 0.12), along(Math.abs(c - a) / 2 + 0.2), [0, 0.14, 0], outw, 'sand', WHITE, 1);
   }
-  for (const [a, c, out] of [[[s[0], 0], [s[0], 0.25], [1, 0]], [[s[1], 0], [s[1], 0.25], [-1, 0]], [[0, w[0]], [0.25, w[0]], [0, 1]], [[0, w[1]], [0.25, w[1]], [0, -1]]]) {
+  for (const [a, c, out] of [
+    [
+      [s[0], 0],
+      [s[0], 0.25],
+      [1, 0],
+    ],
+    [
+      [s[1], 0],
+      [s[1], 0.25],
+      [-1, 0],
+    ],
+    [
+      [0, w[0]],
+      [0.25, w[0]],
+      [0, 1],
+    ],
+    [
+      [0, w[1]],
+      [0.25, w[1]],
+      [0, -1],
+    ],
+  ]) {
     face(m, [P(F, ...a, -0.3), P(F, ...c, -0.3), P(F, ...c, h), P(F, ...a, h)], D(F, ...out), 'sand', 1, 1);
   }
   // the notice board on the back wall, like a quest board
@@ -631,15 +811,31 @@ function portal(K, F, tint, sh) {
   piece(f1, 1, TH_G0, 0);
   piece(f0, f1, top, ft);
   // the leaves, swung in against the reveals
-  for (const [s, sgn] of [[f0, 1], [f1, -1]]) {
+  for (const [s, sgn] of [
+    [f0, 1],
+    [f1, -1],
+  ]) {
     const hinge = P(F, a0 + s * bw, 0.3, 0);
     const tip = P(F, a0 + s * bw + sgn * 0.12, 1.05, 0);
     const z0 = F.z + TH_G0 - 0.3;
     const z1 = F.z + top - 0.02;
-    quadH(K.low, [hinge[0], z0, hinge[2]], [tip[0], z0, tip[2]], [tip[0], z1, tip[2]], [hinge[0], z1, hinge[2]], 'thDoor', WHITE, 0.8, sgn > 0 ? [f0, 0, 0.5, ft * 0.98] : [f1, 0, 0.5, ft * 0.98]);
+    quadH(
+      K.low,
+      [hinge[0], z0, hinge[2]],
+      [tip[0], z0, tip[2]],
+      [tip[0], z1, tip[2]],
+      [hinge[0], z1, hinge[2]],
+      'thDoor',
+      WHITE,
+      0.8,
+      sgn > 0 ? [f0, 0, 0.5, ft * 0.98] : [f1, 0, 0.5, ft * 0.98],
+    );
   }
   // two sandstone steps, the upper one level with the floor
-  for (const [hw, out, z] of [[1.5, 1.0, 0.18], [1.25, 0.55, TH_G0]]) {
+  for (const [hw, out, z] of [
+    [1.5, 1.0, 0.18],
+    [1.25, 0.55, TH_G0],
+  ]) {
     const g = -0.4;
     boxH(K.low, P(F, c, -out / 2, (g + z) / 2), D(F, hw, 0), [0, (z - g) / 2, 0], D(F, 0, out / 2), 'sand', WHITE, 1);
   }
@@ -651,7 +847,15 @@ function portal(K, F, tint, sh) {
     rod(K.tLow, P(F, u, -1.0, 1.1), P(F, u, -0.1, 1.3), 0.05, 0.05, 4, 'iron');
   }
   // "Rathaus" right of the door
-  quadH(K.low, P(F, c + 1.02, -0.03, 2.05), P(F, c + 2.02, -0.03, 2.05), P(F, c + 2.02, -0.03, 2.3), P(F, c + 1.02, -0.03, 2.3), 'thName', tint);
+  quadH(
+    K.low,
+    P(F, c + 1.02, -0.03, 2.05),
+    P(F, c + 2.02, -0.03, 2.05),
+    P(F, c + 2.02, -0.03, 2.3),
+    P(F, c + 1.02, -0.03, 2.3),
+    'thName',
+    tint,
+  );
 }
 
 /**
@@ -662,7 +866,28 @@ function portal(K, F, tint, sh) {
  */
 function sandstone(K, F) {
   const {L, D: DD} = TH;
-  const sides = [[[0, 0], [L, 0], [0, -1]], [[L, 0], [L, DD], [1, 0]], [[L, DD], [0, DD], [0, 1]], [[0, DD], [0, 0], [-1, 0]]];
+  const sides = [
+    [
+      [0, 0],
+      [L, 0],
+      [0, -1],
+    ],
+    [
+      [L, 0],
+      [L, DD],
+      [1, 0],
+    ],
+    [
+      [L, DD],
+      [0, DD],
+      [0, 1],
+    ],
+    [
+      [0, DD],
+      [0, 0],
+      [-1, 0],
+    ],
+  ];
   for (const [a, c, n] of sides) {
     const len = Math.hypot(c[0] - a[0], c[1] - a[1]);
     const d = [(c[0] - a[0]) / len, (c[1] - a[1]) / len];
@@ -670,11 +895,15 @@ function sandstone(K, F) {
     const along = hw => D(F, d[0] * hw, d[1] * hw);
     const outw = hw => D(F, n[0] * hw, n[1] * hw);
     // the plinth down into the ground, in pieces round the openings
-    const gaps = n[1] === -1 ? [TH_PASS.s, [TH_AXES[3] - 0.8, TH_AXES[3] + 0.8]] : n[0] === -1 ? [[DD - TH_PASS.w[1], DD - TH_PASS.w[0]]] : [];
+    const gaps =
+      n[1] === -1 ? [TH_PASS.s, [TH_AXES[3] - 0.8, TH_AXES[3] + 0.8]] : n[0] === -1 ? [[DD - TH_PASS.w[1], DD - TH_PASS.w[0]]] : [];
     let s = -0.12;
     for (const [g0, g1] of [...gaps, [len + 0.12, len + 0.12]]) {
       if (g0 > s + 0.05) {
-        const lo = Math.min(...[s, (s + g0) / 2, g0].map(k => groundAt(...M(F, a[0] + d[0] * k + n[0] * 0.3, a[1] + d[1] * k + n[1] * 0.3)))) - F.z - 0.3;
+        const lo =
+          Math.min(...[s, (s + g0) / 2, g0].map(k => groundAt(...M(F, a[0] + d[0] * k + n[0] * 0.3, a[1] + d[1] * k + n[1] * 0.3)))) -
+          F.z -
+          0.3;
         boxH(K.low, mid((s + g0) / 2, 0.04, (lo + 0.62) / 2), along((g0 - s) / 2), [0, (0.62 - lo) / 2, 0], outw(0.1), 'sand', WHITE, 1.2);
       }
       s = g1;
@@ -684,14 +913,20 @@ function sandstone(K, F) {
     boxH(K.up, mid(len / 2, 0.12, TH_U1 + 0.12), along(len / 2 + 0.3), [0, 0.13, 0], outw(0.24), 'sand', WHITE, 1.5);
     // corner pilasters, a metre wide on each face, storey by storey
     for (const k of [0.5, len - 0.5]) {
-      for (const [z0, z1, m] of [[0.6, TH_G1, K.low], [TH_U0, TH_U1, K.up]]) {
+      for (const [z0, z1, m] of [
+        [0.6, TH_G1, K.low],
+        [TH_U0, TH_U1, K.up],
+      ]) {
         boxH(m, mid(k, 0.05, (z0 + z1) / 2), along(0.5), [0, (z1 - z0) / 2, 0], outw(0.1), 'sand', WHITE, 1.2);
       }
     }
   }
   // the pilasters either side of the middle axis on the front
   for (const u of [TH_AXES[3] - 1.38, TH_AXES[3] + 1.38]) {
-    for (const [z0, z1, m] of [[0.6, TH_G1, K.low], [TH_U0, TH_U1, K.up]]) {
+    for (const [z0, z1, m] of [
+      [0.6, TH_G1, K.low],
+      [TH_U0, TH_U1, K.up],
+    ]) {
       boxH(m, P(F, u, -0.06, (z0 + z1) / 2), D(F, 0.14, 0), [0, (z1 - z0) / 2, 0], D(F, 0, 0.08), 'sand', WHITE, 1.2);
     }
   }
@@ -709,27 +944,73 @@ function mansard(K, F) {
   const m = K.up;
   const roofShade = p => 0.78 + 0.22 * clamp((p[1] - F.z - eave) / (ridge - eave), 0, 1);
   // corners of the eaves, of the break and of the ridge, anticlockwise
-  const E = [[0, 0], [L, 0], [L, DD], [0, DD]];
-  const B = [[i, i], [L - i, i], [L - i, DD - i], [i, DD - i]];
-  const R = [[r0, DD / 2], [r1, DD / 2], [r1, DD / 2], [r0, DD / 2]];
+  const E = [
+    [0, 0],
+    [L, 0],
+    [L, DD],
+    [0, DD],
+  ];
+  const B = [
+    [i, i],
+    [L - i, i],
+    [L - i, DD - i],
+    [i, DD - i],
+  ];
+  const R = [
+    [r0, DD / 2],
+    [r1, DD / 2],
+    [r1, DD / 2],
+    [r0, DD / 2],
+  ];
   const k = 0.55;
-  const out = [[-k, -k], [k, -k], [k, k], [-k, k]];
+  const out = [
+    [-k, -k],
+    [k, -k],
+    [k, k],
+    [-k, k],
+  ];
   const o = 0.3;
-  const bo = [[i - o, i - o], [L - i + o, i - o], [L - i + o, DD - i + o], [i - o, DD - i + o]];
+  const bo = [
+    [i - o, i - o],
+    [L - i + o, i - o],
+    [L - i + o, DD - i + o],
+    [i - o, DD - i + o],
+  ];
   const zb = brk - o * 0.6;
   const org = P(F, 0, 0, eave);
   for (let s = 0; s < 4; s++) {
     const t = (s + 1) % 4;
-    const n = D(F, ...[[0, -1], [1, 0], [0, 1], [-1, 0]][s]);
+    const n = D(
+      F,
+      ...[
+        [0, -1],
+        [1, 0],
+        [0, 1],
+        [-1, 0],
+      ][s],
+    );
     const look = [n[0], 0.5, n[2]];
-    face(m, [P(F, ...E[s], eave), P(F, ...E[t], eave), P(F, ...B[t], brk), P(F, ...B[s], brk)], look, 'roofRed', 1.6, 1.6, WHITE, roofShade, org);
+    face(
+      m,
+      [P(F, ...E[s], eave), P(F, ...E[t], eave), P(F, ...B[t], brk), P(F, ...B[s], brk)],
+      look,
+      'roofRed',
+      1.6,
+      1.6,
+      WHITE,
+      roofShade,
+      org,
+    );
     // the kick: a flatter skirt out over the cornice, with a thick edge
     const e0 = P(F, E[s][0] + out[s][0], E[s][1] + out[s][1], eave - 0.22);
     const e1 = P(F, E[t][0] + out[t][0], E[t][1] + out[t][1], eave - 0.22);
     face(m, [e0, e1, P(F, ...E[t], eave), P(F, ...E[s], eave)], look, 'roofRed', 1.6, 1.6, WHITE, 0.74, org);
     quadH(m, [e0[0], e0[1] - 0.18, e0[2]], [e1[0], e1[1] - 0.18, e1[2]], e1, e0, 'beam', WHITE, 0.7, [0, 0, 1, 1]);
     // the hipped top, overhanging the band a little
-    const top = s % 2 === 0 ? [P(F, ...bo[s], zb), P(F, ...bo[t], zb), P(F, ...R[t], ridge), P(F, ...R[s], ridge)] : [P(F, ...bo[s], zb), P(F, ...bo[t], zb), P(F, ...R[t], ridge)];
+    const top =
+      s % 2 === 0
+        ? [P(F, ...bo[s], zb), P(F, ...bo[t], zb), P(F, ...R[t], ridge), P(F, ...R[s], ridge)]
+        : [P(F, ...bo[s], zb), P(F, ...bo[t], zb), P(F, ...R[t], ridge)];
     face(m, top, look, 'roofRed', 1.6, 1.6, WHITE, roofShade, org);
     // the dark wooden band at the break
     const b0 = P(F, ...B[s], brk);
@@ -753,7 +1034,15 @@ function mansard(K, F) {
   const vane = P(F, r0, DD / 2, ridge);
   rod(K.tUp, vane, [vane[0], vane[1] + 2.2, vane[2]], 0.08, 0.05, 4, 'iron');
   drum(K.tUp, [vane[0], vane[1] + 0.9, vane[2]], 0.14, 0.14, 0.28, 6, 'iron');
-  quadT(K.tUp, [vane[0], vane[1] + 1.65, vane[2]], [vane[0] + F.ux * 0.7, vane[1] + 1.65, vane[2] + F.uy * 0.7], [vane[0] + F.ux * 0.7, vane[1] + 2.0, vane[2] + F.uy * 0.7], [vane[0], vane[1] + 2.05, vane[2]], 'bannerSkull', lin('#b02018'));
+  quadT(
+    K.tUp,
+    [vane[0], vane[1] + 1.65, vane[2]],
+    [vane[0] + F.ux * 0.7, vane[1] + 1.65, vane[2] + F.uy * 0.7],
+    [vane[0] + F.ux * 0.7, vane[1] + 2.0, vane[2] + F.uy * 0.7],
+    [vane[0], vane[1] + 2.05, vane[2]],
+    'bannerSkull',
+    lin('#b02018'),
+  );
   const siren = P(F, 13.4, DD / 2, ridge);
   rod(K.tUp, siren, [siren[0], siren[1] + 1.7, siren[2]], 0.08, 0.06, 4, 'iron');
   drum(K.tUp, [siren[0], siren[1] + 1.55, siren[2]], 0.55, 0.15, 0.2, 10, 'iron', WHITE, 'iron');
@@ -802,7 +1091,16 @@ function dormer(K, F, u, v, nu, nv) {
   const o = 0.18;
   for (const s of [-1, 1]) {
     const side = D(F, au * s, av * s);
-    face(m, [Q(s * (hw + o), d0 - o, z1 - 0.12), Q(s * (hw + o), back, z1 - 0.12), Q(0, back, zp + 0.08), Q(0, d0 - o, zp + 0.08)], [out[0] * 0.2 + side[0], 1, out[2] * 0.2 + side[2]], 'roofRed', 1.2, 1.2, WHITE, 0.92);
+    face(
+      m,
+      [Q(s * (hw + o), d0 - o, z1 - 0.12), Q(s * (hw + o), back, z1 - 0.12), Q(0, back, zp + 0.08), Q(0, d0 - o, zp + 0.08)],
+      [out[0] * 0.2 + side[0], 1, out[2] * 0.2 + side[2]],
+      'roofRed',
+      1.2,
+      1.2,
+      WHITE,
+      0.92,
+    );
   }
   cap(m, Q(0, d0 - o, zp + 0.08), Q(0, back, zp + 0.08), 0.12, 'roofRed');
   // dark barge boards and sill
@@ -875,7 +1173,15 @@ function rathausTrim(K, F) {
   for (const u of [TH_AXES[1], TH_AXES[2], TH_AXES[4], TH_AXES[5], TH_AXES[6]]) {
     const z = TH_G0 + 0.82;
     box(t, P(F, u, -0.2, z), D(F, 0.62, 0), [0, 0.12, 0], D(F, 0, 0.16), 'crate', WHITE, 'flowers');
-    quadT(t, P(F, u - 0.62, -0.37, z), P(F, u + 0.62, -0.37, z), P(F, u + 0.62, -0.4, z + 0.3), P(F, u - 0.62, -0.4, z + 0.3), 'flowers', lin('#ff6050'));
+    quadT(
+      t,
+      P(F, u - 0.62, -0.37, z),
+      P(F, u + 0.62, -0.37, z),
+      P(F, u + 0.62, -0.4, z + 0.3),
+      P(F, u - 0.62, -0.4, z + 0.3),
+      'flowers',
+      lin('#ff6050'),
+    );
   }
   // torches either side of the door
   for (const sgn of [-1, 1]) {
@@ -916,7 +1222,17 @@ function warBanner(m, F, u, v, sgn) {
   for (const s of [-1, 1]) {
     curve(m, P(F, u + s * 0.7, v, bar), P(F, u + s * 0.95, v, bar + 0.2), P(F, u + s * 0.95, v, bar + 0.55), 0.08, 'bone', 3);
   }
-  quadT(m, P(F, u - 0.62, v - 0.08, bar - 2.6), P(F, u + 0.62, v - 0.08, bar - 2.6), P(F, u + 0.62, v - 0.08, bar - 0.05), P(F, u - 0.62, v - 0.08, bar - 0.05), sgn < 0 ? 'bannerSkull' : 'bannerAxes', lin('#b02018'), 1, [0, 0.1, 1, 1]);
+  quadT(
+    m,
+    P(F, u - 0.62, v - 0.08, bar - 2.6),
+    P(F, u + 0.62, v - 0.08, bar - 2.6),
+    P(F, u + 0.62, v - 0.08, bar - 0.05),
+    P(F, u - 0.62, v - 0.08, bar - 0.05),
+    sgn < 0 ? 'bannerSkull' : 'bannerAxes',
+    lin('#b02018'),
+    1,
+    [0, 0.1, 1, 1],
+  );
 }
 
 /**
@@ -930,7 +1246,15 @@ function fireBowl(K, F, u, v) {
   const c = P(F, u, v, groundAt(...M(F, u, v)) - F.z);
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * Math.PI * 2;
-    rod(K.tLow, [c[0] + Math.cos(a) * 0.32, c[1] - 0.1, c[2] + Math.sin(a) * 0.32], [c[0] + Math.cos(a) * 0.12, c[1] + 0.85, c[2] + Math.sin(a) * 0.12], 0.06, 0.05, 4, 'iron');
+    rod(
+      K.tLow,
+      [c[0] + Math.cos(a) * 0.32, c[1] - 0.1, c[2] + Math.sin(a) * 0.32],
+      [c[0] + Math.cos(a) * 0.12, c[1] + 0.85, c[2] + Math.sin(a) * 0.12],
+      0.06,
+      0.05,
+      4,
+      'iron',
+    );
   }
   drum(K.tLow, [c[0], c[1] + 0.8, c[2]], 0.18, 0.42, 0.28, 8, 'iron', WHITE, 'dark');
   flame(K.tDet, [c[0], c[1] + 0.95, c[2]], 0.28);
@@ -1052,7 +1376,12 @@ function roofByFaces(K, F, spec, slate, wall) {
       }
     }
     for (const [u0, v0, u1, v1] of panels) {
-      const c = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => P(F, u, v, z(u, v) + 0.12));
+      const c = [
+        [u0, v0],
+        [u1, v0],
+        [u1, v1],
+        [u0, v1],
+      ].map(([u, v]) => P(F, u, v, z(u, v) + 0.12));
       face(K.up, c, look, 'solar', 1.05, 1.7);
       // the frame's thickness at the foot
       const foot = c.map(p => [p[0], p[1] - 0.1, p[2]]);
@@ -1069,7 +1398,14 @@ function roofByFaces(K, F, spec, slate, wall) {
     face(m, pts, D(F, du, dv), 'plaster', 2, 2, wall, wallShade(F.z, F.z + 99), P(F, 0, 0, spec.eaves));
   }
   for (const r of spec.ridges) {
-    cap(m, P(F, r[0], r[1], r[2] + 0.04), P(F, r[3], r[4], r[5] + 0.04), 0.2, 'roofSlate', slate.map(c => c * 0.7));
+    cap(
+      m,
+      P(F, r[0], r[1], r[2] + 0.04),
+      P(F, r[3], r[4], r[5] + 0.04),
+      0.2,
+      'roofSlate',
+      slate.map(c => c * 0.7),
+    );
   }
 }
 
@@ -1100,7 +1436,17 @@ function plinthRound(m, F, ol, top, gaps = []) {
         const lo = Math.min(groundAt(...M(F, ...at(s, 0.4))), groundAt(...M(F, ...at(e, 0.4)))) - F.z - 0.4;
         const p = (t, z, o) => P(F, ...at(t, o), z);
         const h = top - lo;
-        quadT(m, p(s, lo, 0.18), p(e, lo, 0.18), p(e, top, 0.1), p(s, top, 0.1), 'plinth', tint, [0.65, 0.65, 0.9, 0.9], [0, 0, (e - s) / 6, Math.min(1, h)]);
+        quadT(
+          m,
+          p(s, lo, 0.18),
+          p(e, lo, 0.18),
+          p(e, top, 0.1),
+          p(s, top, 0.1),
+          'plinth',
+          tint,
+          [0.65, 0.65, 0.9, 0.9],
+          [0, 0, (e - s) / 6, Math.min(1, h)],
+        );
         quadT(m, p(s, top, 0.1), p(e, top, 0.1), p(e, top, -0.02), p(s, top, -0.02), 'plinth', tint, 1, [0, 0.8, (e - s) / 6, 1]);
       }
     }
@@ -1128,16 +1474,35 @@ function timbers(m, F, ol, z0, z1, beams) {
     const d = [(b[0] - c[0]) / len, (b[1] - c[1]) / len];
     const o = [d[1], -d[0]];
     for (const z of beams) {
-      beam(m, P(F, c[0] + o[0] * 0.1 - d[0] * 0.1, c[1] + o[1] * 0.1 - d[1] * 0.1, z), P(F, b[0] + o[0] * 0.1 + d[0] * 0.1, b[1] + o[1] * 0.1 + d[1] * 0.1, z), 0.26, 'woodDark', 1, D(F, -o[0], -o[1]));
+      beam(
+        m,
+        P(F, c[0] + o[0] * 0.1 - d[0] * 0.1, c[1] + o[1] * 0.1 - d[1] * 0.1, z),
+        P(F, b[0] + o[0] * 0.1 + d[0] * 0.1, b[1] + o[1] * 0.1 + d[1] * 0.1, z),
+        0.26,
+        'woodDark',
+        1,
+        D(F, -o[0], -o[1]),
+      );
     }
     if (turn <= 0) {
       continue;
     }
     // an outer corner: a post standing out of both walls
-    const ip = [(c[0] - a[0]), (c[1] - a[1])];
+    const ip = [c[0] - a[0], c[1] - a[1]];
     const il = Math.hypot(...ip);
     const out = [o[0] + ip[0] / il, o[1] + ip[1] / il];
-    rod(m, P(F, c[0] + out[0] * 0.08, c[1] + out[1] * 0.08, z0), P(F, c[0] + out[0] * 0.08, c[1] + out[1] * 0.08, z1), 0.4, 0.4, 4, 'woodDark', WHITE, 1, squareTo(F));
+    rod(
+      m,
+      P(F, c[0] + out[0] * 0.08, c[1] + out[1] * 0.08, z0),
+      P(F, c[0] + out[0] * 0.08, c[1] + out[1] * 0.08, z1),
+      0.4,
+      0.4,
+      4,
+      'woodDark',
+      WHITE,
+      1,
+      squareTo(F),
+    );
   }
 }
 
@@ -1151,16 +1516,48 @@ function timbers(m, F, ol, z0, z1, beams) {
 // north to the garden.
 const HQ = {
   eaves: 5.1,
-  outline: [[0, 0], [10.92, 0], [10.92, 1.94], [19.35, 1.94], [19.35, 9.95], [8, 9.95], [8, 11.35], [2.9, 11.35], [2.9, 9.93], [0, 9.93]],
+  outline: [
+    [0, 0],
+    [10.92, 0],
+    [10.92, 1.94],
+    [19.35, 1.94],
+    [19.35, 9.95],
+    [8, 9.95],
+    [8, 11.35],
+    [2.9, 11.35],
+    [2.9, 9.93],
+    [0, 9.93],
+  ],
   slopes: [
-    [[0, 0, 5.1, 2.15, 0, 5.1, 5.45, 4.35, 10, 8.75, 0, 5.1, 10.92, 0, 5.1, 10.92, 4.97, 10.7, 0, 4.97, 10.7],
-      [0.3, 2.2, 3.3, 4.4], [0.3, 0.5, 2.3, 2.2], [7, 3.3, 10.6, 4.5], [9, 0.4, 10.6, 3.3]],
-    [[0, 4.97, 10.7, 10.92, 4.97, 10.7, 10.92, 9.93, 5.1, 8, 9.93, 5.1, 8, 7.89, 7.4, 5.45, 5.32, 10.3, 2.9, 7.89, 7.4, 2.9, 9.93, 5.1, 0, 9.93, 5.1]],
-    [[10.92, 1.94, 5.1, 13.25, 1.94, 5.1, 15.4, 4.75, 8.25, 17.55, 1.94, 5.1, 19.35, 1.94, 5.1, 19.35, 5.95, 9.6, 10.92, 5.95, 9.6],
-      [16.7, 3.9, 19, 5.4], [17.9, 2.3, 19, 3.9]],
-    [[10.92, 5.95, 9.6, 19.35, 5.95, 9.6, 19.35, 9.95, 5.1, 17.2, 9.95, 5.1, 17.2, 8.26, 7, 15.3, 6.31, 9.2, 13.4, 8.26, 7, 13.4, 9.95, 5.1, 10.92, 9.95, 5.1]],
+    [
+      [0, 0, 5.1, 2.15, 0, 5.1, 5.45, 4.35, 10, 8.75, 0, 5.1, 10.92, 0, 5.1, 10.92, 4.97, 10.7, 0, 4.97, 10.7],
+      [0.3, 2.2, 3.3, 4.4],
+      [0.3, 0.5, 2.3, 2.2],
+      [7, 3.3, 10.6, 4.5],
+      [9, 0.4, 10.6, 3.3],
+    ],
+    [
+      [
+        0, 4.97, 10.7, 10.92, 4.97, 10.7, 10.92, 9.93, 5.1, 8, 9.93, 5.1, 8, 7.89, 7.4, 5.45, 5.32, 10.3, 2.9, 7.89, 7.4, 2.9, 9.93, 5.1, 0,
+        9.93, 5.1,
+      ],
+    ],
+    [
+      [10.92, 1.94, 5.1, 13.25, 1.94, 5.1, 15.4, 4.75, 8.25, 17.55, 1.94, 5.1, 19.35, 1.94, 5.1, 19.35, 5.95, 9.6, 10.92, 5.95, 9.6],
+      [16.7, 3.9, 19, 5.4],
+      [17.9, 2.3, 19, 3.9],
+    ],
+    [
+      [
+        10.92, 5.95, 9.6, 19.35, 5.95, 9.6, 19.35, 9.95, 5.1, 17.2, 9.95, 5.1, 17.2, 8.26, 7, 15.3, 6.31, 9.2, 13.4, 8.26, 7, 13.4, 9.95,
+        5.1, 10.92, 9.95, 5.1,
+      ],
+    ],
     [[5.45, 4.35, 10, 5.45, 0, 10, 2.15, 0, 5.1]],
-    [[5.45, 4.35, 10, 8.75, 0, 5.1, 5.45, 0, 10], [6.2, 0.5, 8, 2.4]],
+    [
+      [5.45, 4.35, 10, 8.75, 0, 5.1, 5.45, 0, 10],
+      [6.2, 0.5, 8, 2.4],
+    ],
     [[5.45, 5.32, 10.3, 2.9, 7.89, 7.4, 2.9, 11.35, 7.4, 5.45, 11.35, 10.3]],
     [[5.45, 5.32, 10.3, 5.45, 11.35, 10.3, 8, 11.35, 7.4, 8, 7.89, 7.4]],
     [[15.4, 4.75, 8.25, 15.4, 1.94, 8.25, 13.25, 1.94, 5.1]],
@@ -1182,9 +1579,12 @@ const HQ = {
     [1, 0, [17.2, 8.26, 7, 17.2, 9.95, 7, 17.2, 9.95, 5.1]],
   ],
   ridges: [
-    [0, 4.97, 10.7, 10.92, 4.97, 10.7], [10.92, 5.95, 9.6, 19.35, 5.95, 9.6],
-    [5.45, 0, 10, 5.45, 4.35, 10], [15.4, 1.94, 8.25, 15.4, 4.75, 8.25],
-    [5.45, 5.32, 10.3, 5.45, 11.35, 10.3], [15.3, 6.31, 9.2, 15.3, 9.95, 9.2],
+    [0, 4.97, 10.7, 10.92, 4.97, 10.7],
+    [10.92, 5.95, 9.6, 19.35, 5.95, 9.6],
+    [5.45, 0, 10, 5.45, 4.35, 10],
+    [15.4, 1.94, 8.25, 15.4, 4.75, 8.25],
+    [5.45, 5.32, 10.3, 5.45, 11.35, 10.3],
+    [15.3, 6.31, 9.2, 15.3, 9.95, 9.2],
   ],
 };
 // Floors: the ground floor a little above the street, the beam between the
@@ -1208,11 +1608,27 @@ function floHouse(b, K) {
   const ol = HQ.outline;
   // [edge, ground floor bays, upper floor bays], s along the edge
   const plan = [
-    [0, [[1.0, 2.8, 'modWin'], [4.65, 6.25, null], [8.0, 9.8, 'modWin']], bays([1.9, 5.45, 8.9], w, 'modWin')],
+    [
+      0,
+      [
+        [1.0, 2.8, 'modWin'],
+        [4.65, 6.25, null],
+        [8.0, 9.8, 'modWin'],
+      ],
+      bays([1.9, 5.45, 8.9], w, 'modWin'),
+    ],
     [1, [], []],
     [2, [...bays([1.2], w, 'modWin'), [2.98, 5.98, 'garage']], bays([1.2, 4.48, 7.2], w, 'modWin')],
     [3, bays([2.0, 6.0], w, 'modWin'), bays([2.0, 6.0], w, 'modWin')],
-    [4, [[1.15, 2.95, 'modWin'], [3.15, 4.95, 'modTall'], [7.15, 8.95, 'modWin']], bays([2.05, 4.05, 8.05], w, 'modWin')],
+    [
+      4,
+      [
+        [1.15, 2.95, 'modWin'],
+        [3.15, 4.95, 'modTall'],
+        [7.15, 8.95, 'modWin'],
+      ],
+      bays([2.05, 4.05, 8.05], w, 'modWin'),
+    ],
     [5, [], []],
     [6, bays([1.3, 3.8], w, 'modTall'), bays([2.55], w, 'modWin')],
     [7, [], []],
@@ -1232,7 +1648,12 @@ function floHouse(b, K) {
   timbers(K.tUp, F, ol, -0.3, HQ.eaves, [HQ_G1]);
   roofByFaces(K, F, HQ, SLATE_HQ, tint);
   // windows high in the cross gables
-  for (const [u, v, du, dv, z] of [[5.45, 0, 1, 0, 5.4], [15.4, 1.94, 1, 0, 5.3], [5.45, 11.35, -1, 0, 5.6], [15.3, 9.95, -1, 0, 5.3]]) {
+  for (const [u, v, du, dv, z] of [
+    [5.45, 0, 1, 0, 5.4],
+    [15.4, 1.94, 1, 0, 5.3],
+    [5.45, 11.35, -1, 0, 5.6],
+    [15.3, 9.95, -1, 0, 5.3],
+  ]) {
     const n = [dv, -du];
     const a = [u - du * 0.75 + n[0] * 0.03, v - dv * 0.75 + n[1] * 0.03];
     const c = [u + du * 0.75 + n[0] * 0.03, v + dv * 0.75 + n[1] * 0.03];
@@ -1241,7 +1662,14 @@ function floHouse(b, K) {
   hqDoor(K, F, tint, sh);
   // Flo's map of the village on the wall inside, opposite the door
   const zm = HQ_G0 + 0.55;
-  quadH(K.low, P(F, 4.5, 11.35 - 0.3, zm), P(F, 3.1, 11.35 - 0.3, zm), P(F, 3.1, 11.35 - 0.3, zm + 0.93), P(F, 4.5, 11.35 - 0.3, zm + 0.93), 'villageMap');
+  quadH(
+    K.low,
+    P(F, 4.5, 11.35 - 0.3, zm),
+    P(F, 3.1, 11.35 - 0.3, zm),
+    P(F, 3.1, 11.35 - 0.3, zm + 0.93),
+    P(F, 4.5, 11.35 - 0.3, zm + 0.93),
+    'villageMap',
+  );
   hqYard(K, F);
   // walk in by the door
   const q = ring(F, ol);
@@ -1266,7 +1694,16 @@ function hqDoor(K, F, tint, sh) {
   const c = 5.45;
   const top = HQ_G0 + 2.35;
   // the wall over the doorway
-  face(K.low, [P(F, c - 0.8, 0, top), P(F, c + 0.8, 0, top), P(F, c + 0.8, 0, HQ_G1), P(F, c - 0.8, 0, HQ_G1)], D(F, 0, -1), 'plaster', 2, 2, tint, sh);
+  face(
+    K.low,
+    [P(F, c - 0.8, 0, top), P(F, c + 0.8, 0, top), P(F, c + 0.8, 0, HQ_G1), P(F, c - 0.8, 0, HQ_G1)],
+    D(F, 0, -1),
+    'plaster',
+    2,
+    2,
+    tint,
+    sh,
+  );
   // posts and lintel
   for (const s of [-0.85, 0.85]) {
     rod(K.tLow, P(F, c + s, -0.08, -0.3), P(F, c + s, -0.08, top + 0.1), 0.26, 0.26, 4, 'postIron', WHITE, 1, squareTo(F));
@@ -1275,13 +1712,32 @@ function hqDoor(K, F, tint, sh) {
   // the leaf, swung in
   const hinge = P(F, c - 0.8, 0.25, 0);
   const tip = P(F, c - 0.62, 1.15, 0);
-  quadH(K.low, [hinge[0], F.z + HQ_G0 - 0.25, hinge[2]], [tip[0], F.z + HQ_G0 - 0.25, tip[2]], [tip[0], F.z + top, tip[2]], [hinge[0], F.z + top, hinge[2]], 'modDoor', WHITE, 0.8, [0.2, 0.02, 0.6, 0.76]);
+  quadH(
+    K.low,
+    [hinge[0], F.z + HQ_G0 - 0.25, hinge[2]],
+    [tip[0], F.z + HQ_G0 - 0.25, tip[2]],
+    [tip[0], F.z + top, tip[2]],
+    [hinge[0], F.z + top, hinge[2]],
+    'modDoor',
+    WHITE,
+    0.8,
+    [0.2, 0.02, 0.6, 0.76],
+  );
   // a canopy of slates on two iron brackets
   const z = top + 0.55;
   const front = [P(F, c - 1.3, -1.2, z - 0.35), P(F, c + 1.3, -1.2, z - 0.35)];
   const back = [P(F, c + 1.3, 0, z + 0.1), P(F, c - 1.3, 0, z + 0.1)];
   face(K.low, [...front, ...back], [0, 1, -0.3], 'roofSlate', 1.2, 1.2, SLATE_HQ, 0.9);
-  quadH(K.low, [front[0][0], front[0][1] - 0.15, front[0][2]], [front[1][0], front[1][1] - 0.15, front[1][2]], front[1], front[0], 'beam', WHITE, 0.7);
+  quadH(
+    K.low,
+    [front[0][0], front[0][1] - 0.15, front[0][2]],
+    [front[1][0], front[1][1] - 0.15, front[1][2]],
+    front[1],
+    front[0],
+    'beam',
+    WHITE,
+    0.7,
+  );
   for (const s of [-1.1, 1.1]) {
     beam(K.tLow, P(F, c + s, -0.05, top - 0.4), P(F, c + s, -1.1, z - 0.4), 0.08, 'iron');
   }
@@ -1361,25 +1817,51 @@ function cart(m, F, u, v) {
 // the back, where the front door is.
 const N14 = {
   eaves: 5.7,
-  outline: [[0, 0], [10.2, 0], [10.2, 8.55], [0, 8.55]],
-  slopes: [
-    [[0, 0, 5.7, 10.2, 0, 5.7, 10.2, 4.27, 8.7, 0, 4.27, 8.7]],
-    [[0, 8.55, 5.7, 0, 4.27, 8.7, 10.2, 4.27, 8.7, 10.2, 8.55, 5.7]],
+  outline: [
+    [0, 0],
+    [10.2, 0],
+    [10.2, 8.55],
+    [0, 8.55],
   ],
+  slopes: [[[0, 0, 5.7, 10.2, 0, 5.7, 10.2, 4.27, 8.7, 0, 4.27, 8.7]], [[0, 8.55, 5.7, 0, 4.27, 8.7, 10.2, 4.27, 8.7, 10.2, 8.55, 5.7]]],
   gables: [
     [1, 0, [10.2, 0, 5.7, 10.2, 8.55, 5.7, 10.2, 4.27, 8.7]],
     [-1, 0, [0, 8.55, 5.7, 0, 0, 5.7, 0, 4.27, 8.7]],
   ],
   ridges: [[0, 4.27, 8.7, 10.2, 4.27, 8.7]],
   // the garden: trees [u, v, height], fences and hedges as lines, the plot
-  trees: [[16.4, 3.6, 6], [11.8, -8.5, 6], [-4.6, -19.5, 6.5]],
-  fences: [[5.5, 11.4, 6.2, 11.4, 21.5, 8.2, 19.1, 3.2, -8, -24.5], [0.4, 11.4, 4.1, 11.4]],
+  trees: [
+    [16.4, 3.6, 6],
+    [11.8, -8.5, 6],
+    [-4.6, -19.5, 6.5],
+  ],
+  fences: [
+    [5.5, 11.4, 6.2, 11.4, 21.5, 8.2, 19.1, 3.2, -8, -24.5],
+    [0.4, 11.4, 4.1, 11.4],
+  ],
   hedges: [[-8.1, -24.2, -8.1, -2.7]],
-  plot: [[-9.5, -26.5], [-9.5, 13], [7, 13], [23, 9.5], [20.5, 2.5], [-6.5, -26.5]],
+  plot: [
+    [-9.5, -26.5],
+    [-9.5, 13],
+    [7, 13],
+    [23, 9.5],
+    [20.5, 2.5],
+    [-6.5, -26.5],
+  ],
 };
 // The garage, and a lobby between it and the house.
-const N14_GARAGE = [[-8.5, -2.4], [0, -2.4], [0, 4.6], [-8.5, 4.6]];
-const N14_LOBBY = [[-2.6, 4.6], [0, 4.6], [0, 7.0], [-2.6, 7.0]];
+const N14_GARAGE = [
+  [-8.5, -2.4],
+  [0, -2.4],
+  [0, 4.6],
+  [-8.5, 4.6],
+];
+const N14_LOBBY = [
+  [-2.6, 4.6],
+  [0, 4.6],
+  [0, 7.0],
+  [-2.6, 7.0],
+];
 
 /**
  * Builds the house no14 with its garage, terrace, sun sail and the path to
@@ -1413,7 +1895,17 @@ function no14(K) {
   timbers(K.tUp, F, ol, -0.3, N14.eaves, [G1]);
   roofByFaces(K, F, N14, SLATE_14, tint);
   // a window high in the east gable
-  quadH(K.up, P(F, 10.23, 3.45, 6.0), P(F, 10.23, 5.1, 6.0), P(F, 10.23, 5.1, 7.9), P(F, 10.23, 3.45, 7.9), 'modWin', tint, 0.95, [0.1, 0.15, 0.9, 1]);
+  quadH(
+    K.up,
+    P(F, 10.23, 3.45, 6.0),
+    P(F, 10.23, 5.1, 6.0),
+    P(F, 10.23, 5.1, 7.9),
+    P(F, 10.23, 3.45, 7.9),
+    'modWin',
+    tint,
+    0.95,
+    [0.1, 0.15, 0.9, 1],
+  );
   // steps and a canopy at the front door, torches either side
   const steps = Math.max(1, Math.round(G0 / 0.18));
   for (let k = 0; k < steps; k++) {
@@ -1439,7 +1931,11 @@ function no14(K) {
   paving(K.ground, [M(F, 1, -0.05), M(F, 10.4, -0.05), M(F, 10.4, -3.6), M(F, 1, -3.6)], 'slabs');
   paving(K.ground, [M(F, 4.0, 8.6), M(F, 5.6, 8.6), M(F, 5.6, 14.5), M(F, 4.0, 14.5)], 'slabs');
   paving(K.ground, [M(F, -8.7, 4.6), M(F, -2.6, 4.6), M(F, -2.6, 7.0), M(F, 0, 7.0), M(F, 0.4, 14.5), M(F, -9.0, 14.5)], 'pavers');
-  sunSail(K, F, [[-5.4, -2.9], [1.4, -3.3], [-1.6, -8.2]]);
+  sunSail(K, F, [
+    [-5.4, -2.9],
+    [1.4, -3.3],
+    [-1.6, -8.2],
+  ]);
   // on the terrace a table with benches and a fire bowl to grill on
   terraceTable(K.tLow, F, 6.6, -1.9);
   fireBowl(K, F, 9.4, -2.6);
@@ -1490,7 +1986,13 @@ function shield(m, F, u, v, z, nu, nv) {
   const at = (s, h, o) => P(F, u + au * s + nu * o, v + av * s + nv * o, z + h);
   for (const s of [-1, 1]) {
     pole(m, at(s * 0.9, -0.9, 0.04), at(-s * 0.9, 0.9, 0.04), 0.07, 'woodDark');
-    spike(m, at(-s * 0.9, 0.9, 0.04), [...D(F, -s * au * 0.6, -s * av * 0.6)].map((x, i) => (i === 1 ? 0.8 : x)), 0.35, 0.09);
+    spike(
+      m,
+      at(-s * 0.9, 0.9, 0.04),
+      [...D(F, -s * au * 0.6, -s * av * 0.6)].map((x, i) => (i === 1 ? 0.8 : x)),
+      0.35,
+      0.09,
+    );
   }
   const ring = [];
   const uvs = [];
@@ -1499,7 +2001,13 @@ function shield(m, F, u, v, z, nu, nv) {
     ring.push(at(Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0.1));
     uvs.push([0.5 + Math.cos(a) * 0.49, 0.5 + Math.sin(a) * 0.49]);
   }
-  poly(m, ring, uvs.map(([s, t]) => uvIn('shield0', s, t)), lin('#c02818'), 1);
+  poly(
+    m,
+    ring,
+    uvs.map(([s, t]) => uvIn('shield0', s, t)),
+    lin('#c02818'),
+    1,
+  );
 }
 
 /**
@@ -1517,16 +2025,22 @@ function garage(K, F) {
   const plan = [bays([4.2], 1.8, 'modWin'), [], [[1.6, 4.9, 'garage']], bays([3.5], 1.4, 'modWin')];
   plan.forEach((list, i) => storey(K.low, F, ol[i], ol[(i + 1) % 4], G0, eave, list, tint, sh));
   plinthRound(K.tLow, F, ol, G0 + 0.05);
-  roofByFaces(K, F, {
-    eaves: eave,
-    outline: ol,
-    slopes: [
-      [[-8.5, -2.4, eave, 0, -2.4, eave, 0, 1.1, eave + 1.3, -8.5, 1.1, eave + 1.3]],
-      [[-8.5, 4.6, eave, -8.5, 1.1, eave + 1.3, 0, 1.1, eave + 1.3, 0, 4.6, eave]],
-    ],
-    gables: [[-1, 0, [-8.5, 4.6, eave, -8.5, -2.4, eave, -8.5, 1.1, eave + 1.3]]],
-    ridges: [[-8.5, 1.1, eave + 1.3, 0, 1.1, eave + 1.3]],
-  }, SLATE_14, tint);
+  roofByFaces(
+    K,
+    F,
+    {
+      eaves: eave,
+      outline: ol,
+      slopes: [
+        [[-8.5, -2.4, eave, 0, -2.4, eave, 0, 1.1, eave + 1.3, -8.5, 1.1, eave + 1.3]],
+        [[-8.5, 4.6, eave, -8.5, 1.1, eave + 1.3, 0, 1.1, eave + 1.3, 0, 4.6, eave]],
+      ],
+      gables: [[-1, 0, [-8.5, 4.6, eave, -8.5, -2.4, eave, -8.5, 1.1, eave + 1.3]]],
+      ridges: [[-8.5, 1.1, eave + 1.3, 0, 1.1, eave + 1.3]],
+    },
+    SLATE_14,
+    tint,
+  );
   // the lobby: walls and a flat roof with a dark rim
   const lob = N14_LOBBY;
   for (let i = 0; i < 3; i++) {
@@ -1616,9 +2130,24 @@ export function claim() {
     }
   }
   const th = frameOf('townhall', 0);
-  clear.push(flat(th, [[-4, -5.5], [TH.L + 3, -5.5], [TH.L + 3, 0], [-4, 0]]));
+  clear.push(
+    flat(th, [
+      [-4, -5.5],
+      [TH.L + 3, -5.5],
+      [TH.L + 3, 0],
+      [-4, 0],
+    ]),
+  );
   const hq = frameOf('hq', 0);
-  clear.push(flat(hq, [[11, 2], [19.9, 2], [19.9, -13], [4, -13], [4, 0]]));
+  clear.push(
+    flat(hq, [
+      [11, 2],
+      [19.9, 2],
+      [19.9, -13],
+      [4, -13],
+      [4, 0],
+    ]),
+  );
   // no14's garage, and its garden replaced by the one measured
   const n14 = frameOf('no14', 0);
   const gb = MAP.buildings.find(b => pip(...M(n14, -4, 1), b.p));
@@ -1628,8 +2157,22 @@ export function claim() {
   }
   clear.push(flat(n14, N14.plot));
   clearMap(clear);
-  MAP.fences.push(...N14.fences.map(line => flat(n14, line.reduce((out, v, i) => (i % 2 ? out : [...out, [v, line[i + 1]]]), []))));
-  MAP.hedges.push(...N14.hedges.map(line => flat(n14, [[line[0], line[1]], [line[2], line[3]]])));
+  MAP.fences.push(
+    ...N14.fences.map(line =>
+      flat(
+        n14,
+        line.reduce((out, v, i) => (i % 2 ? out : [...out, [v, line[i + 1]]]), []),
+      ),
+    ),
+  );
+  MAP.hedges.push(
+    ...N14.hedges.map(line =>
+      flat(n14, [
+        [line[0], line[1]],
+        [line[2], line[3]],
+      ]),
+    ),
+  );
   for (const [u, v, h] of N14.trees) {
     MAP.trees.push(...M(n14, u, v), h);
   }
@@ -1788,8 +2331,10 @@ export function update(x, y) {
     const d = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
     H.near = d < NEAR + (H.near ? HYST : 0);
     const b = H.b;
-    H.hit = H.walk && ((x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
-      (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < b.eaveZ && pip(eye.x, eye.z, b.p)));
+    H.hit =
+      H.walk &&
+      ((x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1 && pip(x, y, b.p)) ||
+        (eye.x > b.x0 && eye.x < b.x1 && eye.z > b.y0 && eye.z < b.y1 && eye.y < b.eaveZ && pip(eye.x, eye.z, b.p)));
     H.up.visible = !H.hit;
     H.tUp.visible = H.near && !H.hit;
     H.tLow.visible = H.near;
@@ -1812,7 +2357,12 @@ export function clampCamera(head, pos) {
     if (!H.walk) {
       continue;
     }
-    if (Math.max(head.x, pos.x) < b.x0 || Math.min(head.x, pos.x) > b.x1 || Math.max(head.z, pos.z) < b.y0 || Math.min(head.z, pos.z) > b.y1) {
+    if (
+      Math.max(head.x, pos.x) < b.x0 ||
+      Math.min(head.x, pos.x) > b.x1 ||
+      Math.max(head.z, pos.z) < b.y0 ||
+      Math.min(head.z, pos.z) > b.y1
+    ) {
       continue;
     }
     const top = H.hit ? b.F.base + b.F.sh : b.top;

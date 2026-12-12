@@ -114,7 +114,13 @@ function norm(x, y) {
 function floor(ctx) {
   patches(ctx.qi, 2, (tris, x0, y0) => {
     for (const t of tris) {
-      poly(ctx.m.t, t.map(([x, y]) => [x, groundAt(x, y) + 0.06, y]), t.map(([x, y]) => uvIn('floor', (x - x0) / 2, (y - y0) / 2)), WHITE, 0.85);
+      poly(
+        ctx.m.t,
+        t.map(([x, y]) => [x, groundAt(x, y) + 0.06, y]),
+        t.map(([x, y]) => uvIn('floor', (x - x0) / 2, (y - y0) / 2)),
+        WHITE,
+        0.85,
+      );
     }
   });
 }
@@ -149,7 +155,18 @@ function innerWalls(ctx) {
       const tile = j % 3 === 1 ? 'mann' : j % 2 ? 'brace' : 'plain';
       const z0 = Math.min(g(s0), g(s1));
       const h = top - z0;
-      const span = (a, c, zb, zt) => quadT(m.w, at(a, zb), at(c, zb), at(c, zt), at(a, zt), tile, ctx.tint, [0.7, 0.7, 0.95, 0.95], [(a - s0) / (s1 - s0), (zb - z0) / h, (c - s0) / (s1 - s0), (zt - z0) / h]);
+      const span = (a, c, zb, zt) =>
+        quadT(
+          m.w,
+          at(a, zb),
+          at(c, zb),
+          at(c, zt),
+          at(a, zt),
+          tile,
+          ctx.tint,
+          [0.7, 0.7, 0.95, 0.95],
+          [(a - s0) / (s1 - s0), (zb - z0) / h, (c - s0) / (s1 - s0), (zt - z0) / h],
+        );
       if (gap && s1 > gap[0] && s0 < gap[1]) {
         if (gap[0] > s0) {
           span(s0, gap[0], z0, top);
@@ -165,24 +182,81 @@ function innerWalls(ctx) {
     // the cap on top of the wall
     const O = q[i];
     const P = q[(i + 1) % n];
-    quadT(m.t, [O[0], top + 0.01, O[1]], [P[0], top + 0.01, P[1]], [B[0], top + 0.01, B[1]], [A[0], top + 0.01, A[1]], 'woodDark', WHITE, 0.9, [0, 0, 1, Math.min(1, len / 3)]);
+    quadT(
+      m.t,
+      [O[0], top + 0.01, O[1]],
+      [P[0], top + 0.01, P[1]],
+      [B[0], top + 0.01, B[1]],
+      [A[0], top + 0.01, A[1]],
+      'woodDark',
+      WHITE,
+      0.9,
+      [0, 0, 1, Math.min(1, len / 3)],
+    );
   }
   // the reveals of the doorway
   const zt = b.F.base + 2.35;
   for (const s of [D.s0 + 0.1, D.s1 - 0.1]) {
     const o = [D.A[0] + D.dir[0] * s, D.A[1] + D.dir[1] * s];
     const z0 = groundAt(o[0], o[1]) - 0.2;
-    quadT(m.t, [o[0], z0, o[1]], [o[0] - D.nrm[0] * THICK, z0, o[1] - D.nrm[1] * THICK], [o[0] - D.nrm[0] * THICK, zt, o[1] - D.nrm[1] * THICK], [o[0], zt, o[1]], 'wood', WHITE, 0.8, [0, 0, 0.5, 1]);
+    quadT(
+      m.t,
+      [o[0], z0, o[1]],
+      [o[0] - D.nrm[0] * THICK, z0, o[1] - D.nrm[1] * THICK],
+      [o[0] - D.nrm[0] * THICK, zt, o[1] - D.nrm[1] * THICK],
+      [o[0], zt, o[1]],
+      'wood',
+      WHITE,
+      0.8,
+      [0, 0, 0.5, 1],
+    );
   }
   const a = [D.A[0] + D.dir[0] * (D.s0 + 0.1), D.A[1] + D.dir[1] * (D.s0 + 0.1)];
   const c = [D.A[0] + D.dir[0] * (D.s1 - 0.1), D.A[1] + D.dir[1] * (D.s1 - 0.1)];
-  quadT(m.t, [a[0], zt, a[1]], [c[0], zt, c[1]], [c[0] - D.nrm[0] * THICK, zt, c[1] - D.nrm[1] * THICK], [a[0] - D.nrm[0] * THICK, zt, a[1] - D.nrm[1] * THICK], 'woodDark', WHITE, 0.7);
+  quadT(
+    m.t,
+    [a[0], zt, a[1]],
+    [c[0], zt, c[1]],
+    [c[0] - D.nrm[0] * THICK, zt, c[1] - D.nrm[1] * THICK],
+    [a[0] - D.nrm[0] * THICK, zt, a[1] - D.nrm[1] * THICK],
+    'woodDark',
+    WHITE,
+    0.7,
+  );
   // a heavy lintel and posts round the opening outside
   const g0 = groundAt(...a) - 0.2;
   const g1 = groundAt(...c) - 0.2;
-  rod(m.t, [a[0] + D.nrm[0] * 0.1, g0, a[1] + D.nrm[1] * 0.1], [a[0] + D.nrm[0] * 0.1, zt + 0.2, a[1] + D.nrm[1] * 0.1], 0.3, 0.3, 4, 'woodDark', WHITE, 1, -Math.atan2(D.nrm[1], D.nrm[0]));
-  rod(m.t, [c[0] + D.nrm[0] * 0.1, g1, c[1] + D.nrm[1] * 0.1], [c[0] + D.nrm[0] * 0.1, zt + 0.2, c[1] + D.nrm[1] * 0.1], 0.3, 0.3, 4, 'woodDark', WHITE, 1, -Math.atan2(D.nrm[1], D.nrm[0]));
-  beam(m.t, [a[0] - D.dir[0] * 0.4 + D.nrm[0] * 0.12, zt + 0.15, a[1] - D.dir[1] * 0.4 + D.nrm[1] * 0.12], [c[0] + D.dir[0] * 0.4 + D.nrm[0] * 0.12, zt + 0.15, c[1] + D.dir[1] * 0.4 + D.nrm[1] * 0.12], 0.34, 'woodDark');
+  rod(
+    m.t,
+    [a[0] + D.nrm[0] * 0.1, g0, a[1] + D.nrm[1] * 0.1],
+    [a[0] + D.nrm[0] * 0.1, zt + 0.2, a[1] + D.nrm[1] * 0.1],
+    0.3,
+    0.3,
+    4,
+    'woodDark',
+    WHITE,
+    1,
+    -Math.atan2(D.nrm[1], D.nrm[0]),
+  );
+  rod(
+    m.t,
+    [c[0] + D.nrm[0] * 0.1, g1, c[1] + D.nrm[1] * 0.1],
+    [c[0] + D.nrm[0] * 0.1, zt + 0.2, c[1] + D.nrm[1] * 0.1],
+    0.3,
+    0.3,
+    4,
+    'woodDark',
+    WHITE,
+    1,
+    -Math.atan2(D.nrm[1], D.nrm[0]),
+  );
+  beam(
+    m.t,
+    [a[0] - D.dir[0] * 0.4 + D.nrm[0] * 0.12, zt + 0.15, a[1] - D.dir[1] * 0.4 + D.nrm[1] * 0.12],
+    [c[0] + D.dir[0] * 0.4 + D.nrm[0] * 0.12, zt + 0.15, c[1] + D.dir[1] * 0.4 + D.nrm[1] * 0.12],
+    0.34,
+    'woodDark',
+  );
 }
 
 /**
@@ -240,7 +314,12 @@ function lamp(ctx, p, z) {
   // a lantern: iron cap and foot, four bars round a flame
   rod(m.t, [p[0], zl + 0.12, p[1]], [p[0], zl + 0.28, p[1]], 0.26, 0.06, 4, 'iron');
   rod(m.t, [p[0], zl - 0.22, p[1]], [p[0], zl - 0.17, p[1]], 0.22, 0.22, 4, 'iron');
-  for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+  for (const [dx, dz] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
     beam(m.t, [p[0] + dx * 0.09, zl - 0.18, p[1] + dz * 0.09], [p[0] + dx * 0.09, zl + 0.13, p[1] + dz * 0.09], 0.025, 'iron');
   }
   flame(m.g, [p[0], zl - 0.15, p[1]], 0.07);
@@ -339,15 +418,16 @@ function solid(ctx, ax, ay, bx = ax, by = ay) {
  */
 function alongWalls(ctx) {
   const {qi, r, b} = ctx;
-  const kinds = b.enter === 'butcher'
-    ? ['hams', 'barrels', 'counter', 'rack', 'crates', 'shelf', 'hams']
-    : b.enter === 'bakery'
-      ? ['shelf', 'oven', 'sacks', 'counter', 'shelf', 'barrels']
-      : b.enter === 'inn' || b.enter === 'adler'
-        ? ['barrels', 'counter', 'shelf', 'barrels', 'bed', 'crates']
-        : b.enter === 'church'
-          ? ['altar', 'shelf', 'rack', 'barrels']
-          : ['rack', 'shelf', 'bed', 'barrels', 'crates', 'chest'];
+  const kinds =
+    b.enter === 'butcher'
+      ? ['hams', 'barrels', 'counter', 'rack', 'crates', 'shelf', 'hams']
+      : b.enter === 'bakery'
+        ? ['shelf', 'oven', 'sacks', 'counter', 'shelf', 'barrels']
+        : b.enter === 'inn' || b.enter === 'adler'
+          ? ['barrels', 'counter', 'shelf', 'barrels', 'bed', 'crates']
+          : b.enter === 'church'
+            ? ['altar', 'shelf', 'rack', 'barrels']
+            : ['rack', 'shelf', 'bed', 'barrels', 'crates', 'chest'];
   let next = 0;
   for (let i = 0; i < qi.length; i++) {
     const A = qi[i];
@@ -450,7 +530,13 @@ function wallThing(ctx, kind, f) {
       break;
     case 'bed':
       box(t, P(0, 0.4, 0.2), E(1, 0), [0, 0.2, 0], E(0, 0.55), 'wood', WHITE, 'fur');
-      poly(t, [P(-1.15, -0.05, 0.42), P(1.15, -0.05, 0.42), P(1.15, 1.1, 0.45), P(-1.15, 1.1, 0.45)], [uvIn('fur', 0, 0), uvIn('fur', 1, 0), uvIn('fur', 1, 1), uvIn('fur', 0, 1)], lin(FURS[(r() * FURS.length) | 0]), 1);
+      poly(
+        t,
+        [P(-1.15, -0.05, 0.42), P(1.15, -0.05, 0.42), P(1.15, 1.1, 0.45), P(-1.15, 1.1, 0.45)],
+        [uvIn('fur', 0, 0), uvIn('fur', 1, 0), uvIn('fur', 1, 1), uvIn('fur', 0, 1)],
+        lin(FURS[(r() * FURS.length) | 0]),
+        1,
+      );
       rod(t, P(-0.95, 0.05, 0.55), P(-0.95, 0.75, 0.55), 0.3, 0.3, 6, 'fur', lin(FURS[(r() * FURS.length) | 0]));
       solid(ctx, ...pt(P(-0.9, 0.4, 0)), ...pt(P(0.9, 0.4, 0)));
       break;
@@ -574,7 +660,13 @@ function firePit(ctx, p) {
   poly(t, ring, uvs, WHITE, 1);
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * TAU + 0.4;
-    pole(t, [p[0] + Math.cos(a) * 0.6, g + 0.1, p[1] + Math.sin(a) * 0.6], [p[0] - Math.cos(a) * 0.1, g + 0.45, p[1] - Math.sin(a) * 0.1], 0.14, 'logDark');
+    pole(
+      t,
+      [p[0] + Math.cos(a) * 0.6, g + 0.1, p[1] + Math.sin(a) * 0.6],
+      [p[0] - Math.cos(a) * 0.1, g + 0.45, p[1] - Math.sin(a) * 0.1],
+      0.14,
+      'logDark',
+    );
   }
   flame(m.g, [p[0], g + 0.2, p[1]], 0.3);
   flame(m.g, [p[0] + 0.15, g + 0.15, p[1] - 0.1], 0.18);
@@ -589,7 +681,16 @@ function firePit(ctx, p) {
     }
   }
   pole(t, [p[0] - d[0] * 1.35, g + 1.2, p[1] - d[1] * 1.35], [p[0] + d[0] * 1.35, g + 1.2, p[1] + d[1] * 1.35], 0.06, 'woodDark');
-  rod(t, [p[0] - d[0] * 0.5, g + 1.18, p[1] - d[1] * 0.5], [p[0] + d[0] * 0.5, g + 1.18, p[1] + d[1] * 0.5], 0.45, 0.3, 7, 'white', lin('#8a4a24'));
+  rod(
+    t,
+    [p[0] - d[0] * 0.5, g + 1.18, p[1] - d[1] * 0.5],
+    [p[0] + d[0] * 0.5, g + 1.18, p[1] + d[1] * 0.5],
+    0.45,
+    0.3,
+    7,
+    'white',
+    lin('#8a4a24'),
+  );
   solid(ctx, p[0] - d[0] * 0.5, p[1] - d[1] * 0.5, p[0] + d[0] * 0.5, p[1] + d[1] * 0.5);
   solid(ctx, p[0] + d[1] * 0.5, p[1] - d[0] * 0.5, p[0] - d[1] * 0.5, p[1] + d[0] * 0.5);
 }
@@ -659,7 +760,12 @@ function rug(ctx, p) {
   const a = r() * Math.PI;
   const d = [Math.cos(a) * 1.4, Math.sin(a) * 1.4];
   const n = [-Math.sin(a) * 0.8, Math.cos(a) * 0.8];
-  const c = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, o]) => {
+  const c = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ].map(([s, o]) => {
     const x = p[0] + d[0] * s + n[0] * o;
     const y = p[1] + d[1] * s + n[1] * o;
     return [x, groundAt(x, y) + 0.09, y];
@@ -675,7 +781,22 @@ function rug(ctx, p) {
 function pelt(ctx, p) {
   const {r} = ctx;
   const a = r() * TAU;
-  const shape = [[0, 1.2], [0.25, 0.8], [0.8, 0.9], [0.5, 0.4], [0.55, -0.4], [0.85, -0.8], [0.3, -0.7], [0, -1.1], [-0.3, -0.7], [-0.85, -0.8], [-0.55, -0.4], [-0.5, 0.4], [-0.8, 0.9], [-0.25, 0.8]];
+  const shape = [
+    [0, 1.2],
+    [0.25, 0.8],
+    [0.8, 0.9],
+    [0.5, 0.4],
+    [0.55, -0.4],
+    [0.85, -0.8],
+    [0.3, -0.7],
+    [0, -1.1],
+    [-0.3, -0.7],
+    [-0.85, -0.8],
+    [-0.55, -0.4],
+    [-0.5, 0.4],
+    [-0.8, 0.9],
+    [-0.25, 0.8],
+  ];
   const tint = lin(FURS[(r() * FURS.length) | 0]);
   const pts = shape.map(([u, v]) => {
     const x = p[0] + Math.cos(a) * u - Math.sin(a) * v;

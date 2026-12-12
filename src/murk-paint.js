@@ -52,7 +52,16 @@ function shade(hex, f, a = 1) {
  */
 function tone(hex, f) {
   const n = parseInt(hex.slice(1), 16);
-  return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.min(255, Math.round(v * f)).toString(16).padStart(2, '0')).join('');
+  return (
+    '#' +
+    [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+      .map(v =>
+        Math.min(255, Math.round(v * f))
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 /**
@@ -380,7 +389,11 @@ function flats() {
  * Wood: light and dark planks along x, one dark woodwork tile.
  */
 function woods() {
-  for (const [name, base] of [['wood', '#8a5a34'], ['woodDark', '#4a2e1c'], ['woodLight', '#c09060']]) {
+  for (const [name, base] of [
+    ['wood', '#8a5a34'],
+    ['woodDark', '#4a2e1c'],
+    ['woodLight', '#c09060'],
+  ]) {
     const b = place(name, 128, 64);
     grain(b, base);
     mask(b, false);
@@ -556,7 +569,7 @@ function orielFace(name, kind) {
   P.g.lineTo(x + 46, y + dBot);
   P.g.fill();
   // white transoms and the panes above
-  const band = (z) => bevel(x + 4, y + h - z * px - 12, w - 8, 24, '#f4f2ec', 4);
+  const band = z => bevel(x + 4, y + h - z * px - 12, w - 8, 24, '#f4f2ec', 4);
   pane(h - 5.0 * px, h - 2.95 * px, 0.35);
   pane(h - 6.75 * px, h - 5.25 * px, 0.25);
   band(2.82);
@@ -1442,7 +1455,12 @@ function priceBoard() {
   letters('ELO', x + w / 2, y + 48, 46, ELO_GREEN, null, 100, SLAB, 700);
   P.g.fillStyle = ELO_RED;
   P.g.fillRect(x, y + 88, w, 10);
-  const rows = [['SUPER E10', '1g 69s'], ['SUPER', '1g 75s'], ['DIESEL', '1g 62s'], ['ADBLUE', '89s']];
+  const rows = [
+    ['SUPER E10', '1g 69s'],
+    ['SUPER', '1g 75s'],
+    ['DIESEL', '1g 62s'],
+    ['ADBLUE', '89s'],
+  ];
   rows.forEach(([name, price], i) => {
     const ry = y + 112 + i * 62;
     bevel(x + 8, ry, w - 16, 54, '#1a1c1a', 3);
@@ -1497,7 +1515,12 @@ function washMenu() {
   const [x, y, w, h] = b;
   bevel(x, y, w, h, '#1a3a7a', 5);
   letters('WASCHEN', x + w / 2, y + 24, 20, '#ffffff', null, w - 16, SLAB, 700);
-  const rows = [['BASIS', '6s', '#4aa0e0'], ['GLANZ', '9s', '#3ac0a0'], ['SHINETEC', '14s', '#e0b030'], ['UNTERBODEN', '+2s', '#a0a8b0']];
+  const rows = [
+    ['BASIS', '6s', '#4aa0e0'],
+    ['GLANZ', '9s', '#3ac0a0'],
+    ['SHINETEC', '14s', '#e0b030'],
+    ['UNTERBODEN', '+2s', '#a0a8b0'],
+  ];
   rows.forEach(([name, price, c], i) => {
     const ry = y + 48 + i * 48;
     bevel(x + 8, ry, w - 16, 40, c, 3);
@@ -1996,7 +2019,12 @@ function crate() {
     P.g.fillStyle = 'rgba(30,18,8,0.5)';
     P.g.fillRect(x, y + j * 32, w, 2);
   }
-  for (const [cx, cy] of [[x, y], [x + w - 22, y], [x, y + h - 22], [x + w - 22, y + h - 22]]) {
+  for (const [cx, cy] of [
+    [x, y],
+    [x + w - 22, y],
+    [x, y + h - 22],
+    [x + w - 22, y + h - 22],
+  ]) {
     bevel(cx, cy, 22, 22, '#4a4a50', 3);
     rivets(cx + 11, cy + 11, cx + 11, cy + 11, 1, 3);
   }
@@ -2123,7 +2151,12 @@ export function paintMurk() {
   P.r = rng(91);
   // the tall and wide ones first
   murkSign();
-  for (const [name, kind] of [['orielDirndl', 'dirndl'], ['orielLeder', 'leder'], ['orielTabard', 'tabard'], ['orielGown', 'gown']]) {
+  for (const [name, kind] of [
+    ['orielDirndl', 'dirndl'],
+    ['orielLeder', 'leder'],
+    ['orielTabard', 'tabard'],
+    ['orielGown', 'gown'],
+  ]) {
     orielFace(name, kind);
   }
   poster();
@@ -2131,7 +2164,21 @@ export function paintMurk() {
   washSign();
   bannerTile();
   priceBoard();
-  for (const f of [logoTile, backSign, roofFlat, asphalt, grassTile, wallShelf, innerWall, floorTile, pumpFront, tankautomat, washMenu, curtain, mirror]) {
+  for (const f of [
+    logoTile,
+    backSign,
+    roofFlat,
+    asphalt,
+    grassTile,
+    wallShelf,
+    innerWall,
+    floorTile,
+    pumpFront,
+    tankautomat,
+    washMenu,
+    curtain,
+    mirror,
+  ]) {
     f();
   }
   pavers('paveRed', '#a39e96', false);
@@ -2150,10 +2197,48 @@ export function paintMurk() {
   rackClothes('rackTracht', ['#2a5a3a', '#b83a3a', '#6a4222', '#f2ece0', '#3a5a9a'], true);
   rackClothes('rackMen', ['#2a2c34', '#3a4a6a', '#5a5a5a', '#e8e4dc', '#6a5a4a', '#1a2a4a'], true);
   folded();
-  for (const [name, text] of [['deptDamen', 'DAMEN'], ['deptHerren', 'HERREN'], ['deptKinder', 'KINDER'], ['deptTracht', 'TRACHTEN'], ['deptBraut', 'BRAUTMODE'], ['deptKasse', 'KASSE'], ['deptUmkleide', 'UMKLEIDE'], ['deptCafe', 'CAFÉ BACK'], ['deptSchuhe', 'SCHUHE'], ['deptSchneider', 'SCHNEIDEREI']]) {
+  for (const [name, text] of [
+    ['deptDamen', 'DAMEN'],
+    ['deptHerren', 'HERREN'],
+    ['deptKinder', 'KINDER'],
+    ['deptTracht', 'TRACHTEN'],
+    ['deptBraut', 'BRAUTMODE'],
+    ['deptKasse', 'KASSE'],
+    ['deptUmkleide', 'UMKLEIDE'],
+    ['deptCafe', 'CAFÉ BACK'],
+    ['deptSchuhe', 'SCHUHE'],
+    ['deptSchneider', 'SCHNEIDEREI'],
+  ]) {
     deptSign(name, text);
   }
-  for (const f of [shoeShelf, washWall, hangSign, rackTop, rugTile, crate, placard, capTeal, glassRoof, canopyUnder, brushTile, washTiles, rollDoor, parasol, mulch, leaves, cloth, leather, mail, hazard, dome, bark, glow, stones, woods, flats]) {
+  for (const f of [
+    shoeShelf,
+    washWall,
+    hangSign,
+    rackTop,
+    rugTile,
+    crate,
+    placard,
+    capTeal,
+    glassRoof,
+    canopyUnder,
+    brushTile,
+    washTiles,
+    rollDoor,
+    parasol,
+    mulch,
+    leaves,
+    cloth,
+    leather,
+    mail,
+    hazard,
+    dome,
+    bark,
+    glow,
+    stones,
+    woods,
+    flats,
+  ]) {
     f();
   }
   const img = P.g.getImageData(0, 0, S, S).data;

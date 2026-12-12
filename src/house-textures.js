@@ -26,7 +26,10 @@ const GLASS = ['#1a2430', '#2c3c4c'];
  */
 function rgbOf(hex) {
   if (hex.startsWith('rgb')) {
-    return hex.match(/[\d.]+/g).slice(0, 3).map(Number);
+    return hex
+      .match(/[\d.]+/g)
+      .slice(0, 3)
+      .map(Number);
   }
   const n = parseInt(hex.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -175,7 +178,12 @@ function strokes(s, box, n, len, width, angle, colors, alpha) {
     g.lineWidth = width * (0.5 + r());
     g.beginPath();
     g.moveTo(x, y);
-    g.quadraticCurveTo(x + Math.cos(a) * l * 0.5 + (r() - 0.5) * 4, y + Math.sin(a) * l * 0.5 + (r() - 0.5) * 4, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.quadraticCurveTo(
+      x + Math.cos(a) * l * 0.5 + (r() - 0.5) * 4,
+      y + Math.sin(a) * l * 0.5 + (r() - 0.5) * 4,
+      x + Math.cos(a) * l,
+      y + Math.sin(a) * l,
+    );
     g.stroke();
   }
   g.globalAlpha = 1;
@@ -621,7 +629,15 @@ function strap(s, x0, y0, x1, y1, t) {
   }
   g.globalAlpha = 1;
   g.restore();
-  rivets(s, x0 + ((x1 - x0) * 8) / len, y0 + ((y1 - y0) * 8) / len, x1 - ((x1 - x0) * 8) / len, y1 - ((y1 - y0) * 8) / len, Math.max(2, Math.round(len / 40)), t * 0.22);
+  rivets(
+    s,
+    x0 + ((x1 - x0) * 8) / len,
+    y0 + ((y1 - y0) * 8) / len,
+    x1 - ((x1 - x0) * 8) / len,
+    y1 - ((y1 - y0) * 8) / len,
+    Math.max(2, Math.round(len / 40)),
+    t * 0.22,
+  );
   mask(s, false, c => {
     c.save();
     c.translate(x0, y0);
@@ -666,7 +682,7 @@ function stones(s, box, size, tint = true) {
   dabs(s, box, (w * h) / 400, 2, 6, ['#433c3e', '#7a7070'], 0.6);
   for (let row = y - size * 0.3; row < y + h; row += size * (0.75 + r() * 0.3)) {
     const rh = size * (0.8 + r() * 0.4);
-    for (let col = x - r() * size; col < x + w; ) {
+    for (let col = x - r() * size; col < x + w;) {
       const cw = size * (1 + r() * 1.2);
       const sx = col + 3 + r() * 3;
       const sy = row + 3 + r() * 3;
@@ -1706,10 +1722,20 @@ function paintThings() {
     }
     s.g.restore();
     timber(s, x + 16, y + h - 16, x + w - 16, y + 16, 30, '#7a5430', false);
-    for (const [ax, ay, bx, by] of [[x, y + 14, x + w, y + 14], [x, y + h - 14, x + w, y + h - 14], [x + 14, y, x + 14, y + h], [x + w - 14, y, x + w - 14, y + h]]) {
+    for (const [ax, ay, bx, by] of [
+      [x, y + 14, x + w, y + 14],
+      [x, y + h - 14, x + w, y + h - 14],
+      [x + 14, y, x + 14, y + h],
+      [x + w - 14, y, x + w - 14, y + h],
+    ]) {
       timber(s, ax, ay, bx, by, 28, '#6a4628', false);
     }
-    for (const [cx, cy] of [[x, y], [x + w - 34, y], [x, y + h - 34], [x + w - 34, y + h - 34]]) {
+    for (const [cx, cy] of [
+      [x, y],
+      [x + w - 34, y],
+      [x, y + h - 34],
+      [x + w - 34, y + h - 34],
+    ]) {
       s.g.fillStyle = '#3a3638';
       s.g.fillRect(cx, cy, 34, 34);
       rivets(s, cx + 17, cy + 17, cx + 17, cy + 17, 1, 5);
@@ -1773,10 +1799,33 @@ function paintThings() {
 function paintWalls() {
   const s = surface(3);
   for (const kind of [
-    'plain', 'brace', 'cross', 'mann', 'curved', 'winRed', 'winWood', 'winShut',
-    'winCross', 'door', 'doorHide', 'barn', 'attic', 'atticWin', 'adobe', 'adobeWin',
-    'planks', 'planksWin', 'logs', 'logsWin', 'stone', 'stoneWin', 'stoneSlit',
-    'doorStone', 'doorLogs', 'doorPlanks', 'doorAdobe',
+    'plain',
+    'brace',
+    'cross',
+    'mann',
+    'curved',
+    'winRed',
+    'winWood',
+    'winShut',
+    'winCross',
+    'door',
+    'doorHide',
+    'barn',
+    'attic',
+    'atticWin',
+    'adobe',
+    'adobeWin',
+    'planks',
+    'planksWin',
+    'logs',
+    'logsWin',
+    'stone',
+    'stoneWin',
+    'stoneSlit',
+    'doorStone',
+    'doorLogs',
+    'doorPlanks',
+    'doorAdobe',
   ]) {
     bay(s, kind);
   }

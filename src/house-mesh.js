@@ -116,7 +116,7 @@ export function quadT(m, a, b, c, d, tile, tint = WHITE, shade = 1, st = [0, 0, 
     [a, b, c, d],
     [uvIn(tile, st[0], st[1]), uvIn(tile, st[2], st[1]), uvIn(tile, st[2], st[3]), uvIn(tile, st[0], st[3])],
     tint,
-    shade
+    shade,
   );
 }
 
@@ -194,7 +194,17 @@ export function rod(m, a, b, t0, t1, n, tile, tint = WHITE, shade = 1, twist = 0
       poly(m, [a0, a1, b], [uvIn(tile, s0, 0), uvIn(tile, s0 + 0.5, 0), uvIn(tile, s0 + 0.25, vLen)], tint, lightOf(ny) * shade);
       continue;
     }
-    quadT(m, a0, a1, [b[0] + p[0] * t1, b[1] + p[1] * t1, b[2] + p[2] * t1], [b[0] + o[0] * t1, b[1] + o[1] * t1, b[2] + o[2] * t1], tile, tint, lightOf(ny) * shade, [s0, 0, s0 + 0.5, vLen]);
+    quadT(
+      m,
+      a0,
+      a1,
+      [b[0] + p[0] * t1, b[1] + p[1] * t1, b[2] + p[2] * t1],
+      [b[0] + o[0] * t1, b[1] + o[1] * t1, b[2] + o[2] * t1],
+      tile,
+      tint,
+      lightOf(ny) * shade,
+      [s0, 0, s0 + 0.5, vLen],
+    );
   }
 }
 
@@ -331,15 +341,23 @@ export function drum(m, at, r0, r1, h, n, tile, tint = WHITE, top = null, reps =
       tile,
       tint,
       shade,
-      [s0, 0, Math.min(1, s1), 1]
+      [s0, 0, Math.min(1, s1), 1],
     );
     if (top && r1 > 0.01) {
       poly(
         m,
-        [[x, y + h, z], [x + Math.cos(a1) * r1, y + h, z + Math.sin(a1) * r1], [x + Math.cos(a0) * r1, y + h, z + Math.sin(a0) * r1]],
-        [uvIn(top, 0.5, 0.5), uvIn(top, 0.5 + Math.cos(a1) / 2, 0.5 + Math.sin(a1) / 2), uvIn(top, 0.5 + Math.cos(a0) / 2, 0.5 + Math.sin(a0) / 2)],
+        [
+          [x, y + h, z],
+          [x + Math.cos(a1) * r1, y + h, z + Math.sin(a1) * r1],
+          [x + Math.cos(a0) * r1, y + h, z + Math.sin(a0) * r1],
+        ],
+        [
+          uvIn(top, 0.5, 0.5),
+          uvIn(top, 0.5 + Math.cos(a1) / 2, 0.5 + Math.sin(a1) / 2),
+          uvIn(top, 0.5 + Math.cos(a0) / 2, 0.5 + Math.sin(a0) / 2),
+        ],
         tint,
-        1
+        1,
       );
     }
   }
@@ -366,7 +384,12 @@ export function patches(q, size, each) {
   for (let cx = Math.floor(x0 / size) * size; cx < x1; cx += size) {
     for (let cy = Math.floor(y0 / size) * size; cy < y1; cy += size) {
       let piece = q;
-      for (const [px, py, dx, dy] of [[cx, 0, 1, 0], [cx + size, 0, -1, 0], [0, cy, 0, 1], [0, cy + size, 0, -1]]) {
+      for (const [px, py, dx, dy] of [
+        [cx, 0, 1, 0],
+        [cx + size, 0, -1, 0],
+        [0, cy, 0, 1],
+        [0, cy + size, 0, -1],
+      ]) {
         piece = clipHalf(piece, ([x, y]) => (x - px) * dx + (y - py) * dy);
         if (piece.length < 3) {
           break;
@@ -398,7 +421,7 @@ export function clipHalf(pts, f) {
     if (fa >= 0) {
       out.push(a);
     }
-    if ((fa >= 0) !== (fb >= 0)) {
+    if (fa >= 0 !== fb >= 0) {
       const t = fa / (fa - fb);
       out.push(a.map((v, k) => v + (b[k] - v) * t));
     }
@@ -418,13 +441,41 @@ export function skull(m, p, D, size) {
   const d = [D.dir[0], 0, D.dir[1]];
   const f = (s, out, up) => [p[0] + d[0] * s + n[0] * out, p[1] + up, p[2] + d[2] * s + n[2] * out];
   const back = n.map(v => -v);
-  box(m, f(0, size * 0.35, 0), d.map(v => v * size * 0.4), [0, size * 0.35, 0], n.map(v => v * size * 0.35), 'bone', WHITE, 'bone', back);
-  box(m, f(0, size * 0.85, -size * 0.1), d.map(v => v * size * 0.24), [0, size * 0.2, 0], n.map(v => v * size * 0.3), 'bone', WHITE, 'bone', back);
+  box(
+    m,
+    f(0, size * 0.35, 0),
+    d.map(v => v * size * 0.4),
+    [0, size * 0.35, 0],
+    n.map(v => v * size * 0.35),
+    'bone',
+    WHITE,
+    'bone',
+    back,
+  );
+  box(
+    m,
+    f(0, size * 0.85, -size * 0.1),
+    d.map(v => v * size * 0.24),
+    [0, size * 0.2, 0],
+    n.map(v => v * size * 0.3),
+    'bone',
+    WHITE,
+    'bone',
+    back,
+  );
   for (const s of [-1, 1]) {
     // a dark eye socket painted on the face
     const e = (ds, du) => f(s * size * 0.2 + ds * size * 0.09, size * 0.72, size * 0.12 + du * size * 0.08);
     quadT(m, e(-1, -1), e(1, -1), e(1, 1), e(-1, 1), 'dark');
-    curve(m, f(s * size * 0.2, size * 0.95, -size * 0.2), f(s * size * 0.75, size * 1.2, -size * 0.1), f(s * size * 0.5, size * 1.0, size * 0.6), size * 0.16, 'bone', 4);
+    curve(
+      m,
+      f(s * size * 0.2, size * 0.95, -size * 0.2),
+      f(s * size * 0.75, size * 1.2, -size * 0.1),
+      f(s * size * 0.5, size * 1.0, size * 0.6),
+      size * 0.16,
+      'bone',
+      4,
+    );
   }
 }
 
@@ -439,8 +490,28 @@ export function flame(m, p, s) {
   for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
     const dx = Math.cos(a) * s;
     const dz = Math.sin(a) * s;
-    poly(m, [[p[0] - dx, p[1], p[2] - dz], [p[0] + dx, p[1], p[2] + dz], [p[0], p[1] + s * 3, p[2]]], [uv, uv, uv], lin('#ffb040'), FLICKER);
-    poly(m, [[p[0] - dx * 0.5, p[1], p[2] - dz * 0.5], [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5], [p[0], p[1] + s * 1.8, p[2]]], [uv, uv, uv], lin('#fff2b0'), FLICKER);
+    poly(
+      m,
+      [
+        [p[0] - dx, p[1], p[2] - dz],
+        [p[0] + dx, p[1], p[2] + dz],
+        [p[0], p[1] + s * 3, p[2]],
+      ],
+      [uv, uv, uv],
+      lin('#ffb040'),
+      FLICKER,
+    );
+    poly(
+      m,
+      [
+        [p[0] - dx * 0.5, p[1], p[2] - dz * 0.5],
+        [p[0] + dx * 0.5, p[1], p[2] + dz * 0.5],
+        [p[0], p[1] + s * 1.8, p[2]],
+      ],
+      [uv, uv, uv],
+      lin('#fff2b0'),
+      FLICKER,
+    );
   }
 }
 
@@ -474,17 +545,19 @@ export function tintedMaterial(map) {
   const mat = new THREE.MeshLambertMaterial({map, vertexColors: true, side: THREE.DoubleSide});
   mat.onBeforeCompile = shader => {
     shader.uniforms.flicker = flicker;
-    shader.fragmentShader = 'uniform float flicker;\n' + shader.fragmentShader
-      .replace(
-        '#include <color_fragment>',
-        `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
+    shader.fragmentShader =
+      'uniform float flicker;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <color_fragment>',
+          `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
         vec3 painted = sampledDiffuseColor.rgb * diffuse * mix(vec3(1.0), vColor.rgb, tintMask);
         float glow = step(${GLOW - 0.5}, vColor.a);
         vec3 shine = painted * glow * mix(1.0, flicker, step(${FLICKER - 0.5}, vColor.a));
         diffuseColor.rgb = painted * vColor.a * (1.0 - glow);
-        diffuseColor.a = 1.0;`
-      )
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += shine;');
+        diffuseColor.a = 1.0;`,
+        )
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += shine;');
   };
   return mat;
 }

@@ -48,7 +48,16 @@ function shade(hex, f, a = 1) {
  * @return {string}
  */
 function tone(hex, f) {
-  return '#' + rgbOf(hex).map(v => Math.min(255, Math.round(v * f)).toString(16).padStart(2, '0')).join('');
+  return (
+    '#' +
+    rgbOf(hex)
+      .map(v =>
+        Math.min(255, Math.round(v * f))
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')
+  );
 }
 
 /**
@@ -345,7 +354,10 @@ function casement(s, x, y, w, h) {
   glass(s, x, y, w, h);
   // lace curtains, white with a scalloped hem
   g.fillStyle = 'rgba(240,236,228,0.8)';
-  for (const [cx, cw] of [[x + 4, w / 2 - 6], [x + w / 2 + 2, w / 2 - 6]]) {
+  for (const [cx, cw] of [
+    [x + 4, w / 2 - 6],
+    [x + w / 2 + 2, w / 2 - 6],
+  ]) {
     g.beginPath();
     g.moveTo(cx, y + h * 0.42);
     g.lineTo(cx + cw, y + h * 0.42);
@@ -360,8 +372,12 @@ function casement(s, x, y, w, h) {
   g.strokeStyle = '#6a6458';
   g.lineWidth = 2;
   for (const [bx, by, bw, bh] of [
-    [x, y, w, bar], [x, y + h - bar, w, bar], [x, y, bar, h], [x + w - bar, y, bar, h],
-    [x + w / 2 - bar / 2, y + h * 0.3, bar, h * 0.7], [x, y + h * 0.3, w, bar],
+    [x, y, w, bar],
+    [x, y + h - bar, w, bar],
+    [x, y, bar, h],
+    [x + w - bar, y, bar, h],
+    [x + w / 2 - bar / 2, y + h * 0.3, bar, h * 0.7],
+    [x, y + h * 0.3, w, bar],
     [x, y + h * 0.65, w, bar * 0.7],
   ]) {
     g.fillRect(bx, by, bw, bh);
@@ -380,16 +396,21 @@ function casement(s, x, y, w, h) {
  * @param {number} h
  */
 function apron(s, cx, y, w, h) {
-  carved(s, c => {
-    c.moveTo(cx - w / 2, y);
-    c.lineTo(cx + w / 2, y);
-    c.quadraticCurveTo(cx + w / 2 + 6, y + h * 0.55, cx + w / 2 - 14, y + h * 0.55);
-    c.quadraticCurveTo(cx + w * 0.2, y + h * 0.5, cx + 10, y + h);
-    c.lineTo(cx - 10, y + h);
-    c.quadraticCurveTo(cx - w * 0.2, y + h * 0.5, cx - w / 2 + 14, y + h * 0.55);
-    c.quadraticCurveTo(cx - w / 2 - 6, y + h * 0.55, cx - w / 2, y);
-    c.closePath();
-  }, SAND, 3);
+  carved(
+    s,
+    c => {
+      c.moveTo(cx - w / 2, y);
+      c.lineTo(cx + w / 2, y);
+      c.quadraticCurveTo(cx + w / 2 + 6, y + h * 0.55, cx + w / 2 - 14, y + h * 0.55);
+      c.quadraticCurveTo(cx + w * 0.2, y + h * 0.5, cx + 10, y + h);
+      c.lineTo(cx - 10, y + h);
+      c.quadraticCurveTo(cx - w * 0.2, y + h * 0.5, cx - w / 2 + 14, y + h * 0.55);
+      c.quadraticCurveTo(cx - w / 2 - 6, y + h * 0.55, cx - w / 2, y);
+      c.closePath();
+    },
+    SAND,
+    3,
+  );
   // a carved shell in the middle
   const {g} = s;
   g.strokeStyle = shade(SAND, 0.55, 0.8);
@@ -413,30 +434,40 @@ function apron(s, cx, y, w, h) {
  * @param {number} f Frame width.
  */
 function earFrame(s, x, y, w, h, f) {
-  carved(s, c => {
-    c.moveTo(x - f - f * 0.5, y - f);
-    c.lineTo(x + w + f * 1.5, y - f);
-    c.lineTo(x + w + f * 1.5, y + f * 0.6);
-    c.lineTo(x + w + f, y + f * 0.6);
-    c.lineTo(x + w + f, y + h);
-    c.lineTo(x - f, y + h);
-    c.lineTo(x - f, y + f * 0.6);
-    c.lineTo(x - f * 1.5, y + f * 0.6);
-    c.closePath();
-    c.moveTo(x, y);
-    c.lineTo(x, y + h);
-    c.lineTo(x + w, y + h);
-    c.lineTo(x + w, y);
-    c.closePath();
-  }, SAND, 3);
+  carved(
+    s,
+    c => {
+      c.moveTo(x - f - f * 0.5, y - f);
+      c.lineTo(x + w + f * 1.5, y - f);
+      c.lineTo(x + w + f * 1.5, y + f * 0.6);
+      c.lineTo(x + w + f, y + f * 0.6);
+      c.lineTo(x + w + f, y + h);
+      c.lineTo(x - f, y + h);
+      c.lineTo(x - f, y + f * 0.6);
+      c.lineTo(x - f * 1.5, y + f * 0.6);
+      c.closePath();
+      c.moveTo(x, y);
+      c.lineTo(x, y + h);
+      c.lineTo(x + w, y + h);
+      c.lineTo(x + w, y);
+      c.closePath();
+    },
+    SAND,
+    3,
+  );
   // keystone
-  carved(s, c => {
-    c.moveTo(x + w / 2 - f * 0.6, y - f - 4);
-    c.lineTo(x + w / 2 + f * 0.6, y - f - 4);
-    c.lineTo(x + w / 2 + f * 0.4, y + f * 0.4);
-    c.lineTo(x + w / 2 - f * 0.4, y + f * 0.4);
-    c.closePath();
-  }, tone(SAND, 1.05), 3);
+  carved(
+    s,
+    c => {
+      c.moveTo(x + w / 2 - f * 0.6, y - f - 4);
+      c.lineTo(x + w / 2 + f * 0.6, y - f - 4);
+      c.lineTo(x + w / 2 + f * 0.4, y + f * 0.4);
+      c.lineTo(x + w / 2 - f * 0.4, y + f * 0.4);
+      c.closePath();
+    },
+    tone(SAND, 1.05),
+    3,
+  );
   // sill
   carved(s, c => c.rect(x - f * 1.4, y + h, w + f * 2.8, f * 0.8), SAND, 3);
 }
@@ -586,14 +617,19 @@ function rathausDoor(s) {
   const dx = x + (w - dw) / 2;
   const dy = y + h - dh;
   // frame with a crown of scrolls
-  carved(s, c => {
-    c.moveTo(dx - 26, y + h);
-    c.lineTo(dx - 26, dy - 14);
-    c.quadraticCurveTo(dx - 30, dy - 60, dx + dw / 2, dy - 92);
-    c.quadraticCurveTo(dx + dw + 30, dy - 60, dx + dw + 26, dy - 14);
-    c.lineTo(dx + dw + 26, y + h);
-    c.closePath();
-  }, SAND, 4);
+  carved(
+    s,
+    c => {
+      c.moveTo(dx - 26, y + h);
+      c.lineTo(dx - 26, dy - 14);
+      c.quadraticCurveTo(dx - 30, dy - 60, dx + dw / 2, dy - 92);
+      c.quadraticCurveTo(dx + dw + 30, dy - 60, dx + dw + 26, dy - 14);
+      c.lineTo(dx + dw + 26, y + h);
+      c.closePath();
+    },
+    SAND,
+    4,
+  );
   // a cartouche in the crown
   carved(s, c => c.ellipse(dx + dw / 2, dy - 46, 30, 22, 0, 0, TAU), tone(SAND, 1.12), 3);
   // the door itself
@@ -787,12 +823,17 @@ function rathausGable(s) {
   arms(s, x + w / 2, y + h * 0.6, 56);
   // garlands either side of the medallion
   for (const sgn of [-1, 1]) {
-    carved(s, c => {
-      c.moveTo(x + w / 2 + sgn * 58, y + h * 0.5);
-      c.quadraticCurveTo(x + w / 2 + sgn * 92, y + h * 0.86, x + w / 2 + sgn * 112, y + h * 0.56);
-      c.quadraticCurveTo(x + w / 2 + sgn * 92, y + h * 0.72, x + w / 2 + sgn * 58, y + h * 0.5);
-      c.closePath();
-    }, SAND, 2);
+    carved(
+      s,
+      c => {
+        c.moveTo(x + w / 2 + sgn * 58, y + h * 0.5);
+        c.quadraticCurveTo(x + w / 2 + sgn * 92, y + h * 0.86, x + w / 2 + sgn * 112, y + h * 0.56);
+        c.quadraticCurveTo(x + w / 2 + sgn * 92, y + h * 0.72, x + w / 2 + sgn * 58, y + h * 0.5);
+        c.closePath();
+      },
+      SAND,
+      2,
+    );
   }
   done(s);
 }
