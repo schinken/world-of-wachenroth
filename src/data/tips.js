@@ -9,7 +9,8 @@ export const TIPS = {
   herb: 'Kräuter und Pilze braut dir die Wirtin im Grünen Baum zu Heil- und Manatränken. Trinken: 9 und 0.',
   mana: 'Zauber kosten Mana, den blauen Balken. Es kommt von selbst zurück, schneller, wenn du nicht kämpfst.',
   spells: 'Zul’mok, der Schamane im Hordenlager südwestlich vom Dorf, verkauft Schriftrollen mit neuen Zaubern. P öffnet dein Zauberbuch.',
-  scroll: 'Klick die Schriftrolle im Rucksack an, um den Zauber zu lernen. Heilen und Stärken geht auch auf andere Spieler: klick sie erst an.',
+  scroll:
+    'Klick die Schriftrolle im Rucksack an, um den Zauber zu lernen. Heilen und Stärken geht auch auf andere Spieler: klick sie erst an.',
   full:
     'Rucksack voll? Zieh etwas mit der Maus aus dem Rucksack heraus, um es wegzuwerfen. ' +
     'Waltraud vom Murk näht dir für 5 Silber einen Leinenbeutel an: 4 Plätze mehr.',

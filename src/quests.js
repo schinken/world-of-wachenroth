@@ -318,9 +318,7 @@ export const QUESTS = [
     text:
       'Die Wölfe waren nicht das eigentliche Problem. Im Wald östlich vom Dorf, hinter der Mühle, haust der Alte Keiler. ' +
       'Riesig ist er, und älter als ich. Bring ihn zur Strecke und erzähl Flo davon. Nimm dich in Acht!',
-    done:
-      'Den Alten Keiler? Allein? Respekt. Ab heute gehörst du zu Wachenroth. ' +
-      'Die Kerwa wird dieses Jahr dir zu Ehren gefeiert!',
+    done: 'Den Alten Keiler? Allein? Respekt. Ab heute gehörst du zu Wachenroth. ' + 'Die Kerwa wird dieses Jahr dir zu Ehren gefeiert!',
     xp: 800,
   },
   {
@@ -336,8 +334,7 @@ export const QUESTS = [
       'Der Laster vom Getränke Braun hat in der Kurve beim ehemaligen Getränke Braun in Kleinwachenroth seine Fässla verloren. ' +
       'Bring mir sechs davon, bevor die Wildsäu sie aussaufen.',
     done:
-      'Sechs Fässla, und keins leer! Willkommen im Schwallclub. Ab heute trägst du unseren Namen. ' +
-      'Und jetzt: ein K1 auf den Neuen!',
+      'Sechs Fässla, und keins leer! Willkommen im Schwallclub. Ab heute trägst du unseren Namen. ' + 'Und jetzt: ein K1 auf den Neuen!',
     xp: 300,
     guild: true,
   },
@@ -980,9 +977,7 @@ export const QUESTS = [
     text:
       'Unsere Anlage hat der Hausmeister beim Sommerfest gegrillt, frag net. Das Toxicity an der Hauptstraße leiht uns zwei Boxen, ' +
       'die stehen scho draußen vor der Tür. Bring sie her. Aber dreh fei net auf, die sind für Heavy Metal eingestellt.',
-    done:
-      'Die sind ja größer als die Kinder! Gut, dann leiser drehen. ' +
-      'Jetzt fehlt bloß noch der Clown.',
+    done: 'Die sind ja größer als die Kinder! Gut, dann leiser drehen. ' + 'Jetzt fehlt bloß noch der Clown.',
     xp: 300,
   },
   {

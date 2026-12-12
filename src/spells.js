@@ -10,20 +10,97 @@
 // many seconds that gives `str`, `armor` or heals `hot` of health a second.
 // A `friendly` spell goes to the player in the target, else to the hero.
 export const SPELLS = [
-  {id: 'bolt', name: 'Blitzschlag', icon: '⚡', action: 'bolt', mana: 15, cast: 1.5, cd: 6, range: 30, hit: 1.2,
-    text: 'Ein Blitz aus der Ferne.'},
-  {id: 'heal', name: 'Heilende Woge', icon: '💚', action: 'heal', mana: 30, cast: 2, cd: 0, range: 40, friendly: true, heal: 0.35,
-    text: 'Heilt 35 % der Gesundheit, deine oder die eines anderen Spielers.'},
-  {id: 'flame', name: 'Flammenschock', icon: '🔥', action: 'flame', mana: 25, cast: 0, cd: 8, range: 20, hit: 1,
-    text: 'Sofort, aus bis zu 20 m.'},
-  {id: 'regen', name: 'Lebensquell', icon: '🌿', action: 'regen', mana: 35, cast: 0, cd: 10, range: 40, friendly: true, buff: 12, hot: 0.04,
-    text: '12 Sekunden lang 4 % Gesundheit pro Sekunde, für dich oder einen anderen Spieler.'},
-  {id: 'might', name: 'Bärenkraft', icon: '💪', action: 'might', mana: 30, cast: 0, cd: 5, range: 40, friendly: true, buff: 60, str: 6,
-    text: 'Eine Minute lang 6 Stärke mehr, für dich oder einen anderen Spieler.'},
-  {id: 'stone', name: 'Steinhaut', icon: '🪨', action: 'stone', mana: 40, cast: 0, cd: 60, range: 0, buff: 20, armor: 60,
-    text: '20 Sekunden lang 60 Rüstung mehr.'},
-  {id: 'chain', name: 'Kettenblitz', icon: '🌩️', action: 'chain', mana: 45, cast: 2, cd: 12, range: 30, hit: 1, jumps: 2,
-    text: 'Springt auf zwei Gegner in der Nähe über.'},
+  {
+    id: 'bolt',
+    name: 'Blitzschlag',
+    icon: '⚡',
+    action: 'bolt',
+    mana: 15,
+    cast: 1.5,
+    cd: 6,
+    range: 30,
+    hit: 1.2,
+    text: 'Ein Blitz aus der Ferne.',
+  },
+  {
+    id: 'heal',
+    name: 'Heilende Woge',
+    icon: '💚',
+    action: 'heal',
+    mana: 30,
+    cast: 2,
+    cd: 0,
+    range: 40,
+    friendly: true,
+    heal: 0.35,
+    text: 'Heilt 35 % der Gesundheit, deine oder die eines anderen Spielers.',
+  },
+  {
+    id: 'flame',
+    name: 'Flammenschock',
+    icon: '🔥',
+    action: 'flame',
+    mana: 25,
+    cast: 0,
+    cd: 8,
+    range: 20,
+    hit: 1,
+    text: 'Sofort, aus bis zu 20 m.',
+  },
+  {
+    id: 'regen',
+    name: 'Lebensquell',
+    icon: '🌿',
+    action: 'regen',
+    mana: 35,
+    cast: 0,
+    cd: 10,
+    range: 40,
+    friendly: true,
+    buff: 12,
+    hot: 0.04,
+    text: '12 Sekunden lang 4 % Gesundheit pro Sekunde, für dich oder einen anderen Spieler.',
+  },
+  {
+    id: 'might',
+    name: 'Bärenkraft',
+    icon: '💪',
+    action: 'might',
+    mana: 30,
+    cast: 0,
+    cd: 5,
+    range: 40,
+    friendly: true,
+    buff: 60,
+    str: 6,
+    text: 'Eine Minute lang 6 Stärke mehr, für dich oder einen anderen Spieler.',
+  },
+  {
+    id: 'stone',
+    name: 'Steinhaut',
+    icon: '🪨',
+    action: 'stone',
+    mana: 40,
+    cast: 0,
+    cd: 60,
+    range: 0,
+    buff: 20,
+    armor: 60,
+    text: '20 Sekunden lang 60 Rüstung mehr.',
+  },
+  {
+    id: 'chain',
+    name: 'Kettenblitz',
+    icon: '🌩️',
+    action: 'chain',
+    mana: 45,
+    cast: 2,
+    cd: 12,
+    range: 30,
+    hit: 1,
+    jumps: 2,
+    text: 'Springt auf zwei Gegner in der Nähe über.',
+  },
 ];
 
 /** @return {?Object} A spell by id. */
@@ -48,9 +125,15 @@ export const SKILLS = [
   {id: 'heavy', name: 'Wuchtschlag', icon: '🪓', text: 'Ein harter Schlag für 20 Wut.'},
   {id: 'bandage', name: 'Verband', icon: '🩹', text: 'Heilt 40 % in sechs Sekunden.'},
   // every hero has it: `cast` seconds of standing still, then home at the inn
-  {id: 'heim', name: 'Stammtischstein', icon: '🍻', cast: 10, cd: 180,
+  {
+    id: 'heim',
+    name: 'Stammtischstein',
+    icon: '🍻',
+    cast: 10,
+    cd: 180,
     text: 'Bringt dich heim an den Stammtisch im Grünen Baum. Zehn Sekunden stillstehen, alle 3 Minuten.',
-    lore: 'Ein Kiesel aus dem Biergarten. Er findet immer heim.'},
+    lore: 'Ein Kiesel aus dem Biergarten. Er findet immer heim.',
+  },
 ];
 
 // The action bar: twelve slots on 1 to 0, - and =, as in the old game. A
@@ -136,6 +219,8 @@ export function barFrom(saved, known, isItem) {
   }
   const ok = s =>
     Array.isArray(s) &&
-    ((s[0] === 'skill' && SKILLS.some(k => k.id === s[1])) || (s[0] === 'spell' && known.includes(s[1])) || (s[0] === 'item' && isItem(s[1])));
+    ((s[0] === 'skill' && SKILLS.some(k => k.id === s[1])) ||
+      (s[0] === 'spell' && known.includes(s[1])) ||
+      (s[0] === 'item' && isItem(s[1])));
   return placeStone(Array.from({length: BAR_SIZE}, (_, i) => (ok(saved[i]) ? [saved[i][0], saved[i][1]] : null)));
 }

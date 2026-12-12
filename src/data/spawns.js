@@ -42,7 +42,10 @@ export const DENS = [
 
 // The ride from the Förster to the Wolpertinger's clearing, along the forest
 // tracks: trees.js keeps it open and grassy, so it shows the way.
-export const RIDE = [1754, 230, 1822, 266, 1862, 283, 1898, 292, 1970, 291, 1986, 283, 2031, 218, 2069, 244, 2125, 259, 2177, 291, 2131, 339, 2145, 358, 2181, 380, 2231, 395];
+export const RIDE = [
+  1754, 230, 1822, 266, 1862, 283, 1898, 292, 1970, 291, 1986, 283, 2031, 218, 2069, 244, 2125, 259, 2177, 291, 2131, 339, 2145, 358, 2181,
+  380, 2231, 395,
+];
 
 export const ITEM_DENS = [
   {what: 'sheaf', x: 955, y: 1040, r: 55, n: 12},
@@ -95,9 +98,20 @@ export const ITEM_DENS = [
   {what: 'lautsprecher', x: 1212, y: 880, r: 6, n: 3},
   // last year's Christmas trees, put out all over Wachenroth at the street
   // side in front of a house (picked with world.indoors and trees.onRoad)
-  ...[[1387, 1022.5], [1182, 821], [1353.8, 631.3], [1507, 896], [1713, 734], [1475.5, 630], [1487, 720], [1579.5, 837], [1328.8, 787.7], [1611.5, 654], [1588.5, 1003.5], [1386, 914.5]].map(
-    ([x, y]) => ({what: 'christbaum', x, y, r: 0, n: 1}),
-  ),
+  ...[
+    [1387, 1022.5],
+    [1182, 821],
+    [1353.8, 631.3],
+    [1507, 896],
+    [1713, 734],
+    [1475.5, 630],
+    [1487, 720],
+    [1579.5, 837],
+    [1328.8, 787.7],
+    [1611.5, 654],
+    [1588.5, 1003.5],
+    [1386, 914.5],
+  ].map(([x, y]) => ({what: 'christbaum', x, y, r: 0, n: 1})),
 ];
 
 // Harmless life: where the critters live, how many, and how close the hero

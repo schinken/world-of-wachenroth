@@ -25,10 +25,24 @@ export function spawnBeast(m, world, random = Math.random) {
   const level = low + Math.floor(random() * (high - low + 1));
   const stats = beastStats(m.kind, level);
   Object.assign(m, {
-    ...stats, level, hp: stats.maxHp,
-    x, y, hx: x, hy: y, tx: x, ty: y, wait: random() * 4,
-    state: 'idle', dead: false, deadFor: 0, loot: null,
-    swing: 1, howl: undefined, frost: undefined, casting: 0,
+    ...stats,
+    level,
+    hp: stats.maxHp,
+    x,
+    y,
+    hx: x,
+    hy: y,
+    tx: x,
+    ty: y,
+    wait: random() * 4,
+    state: 'idle',
+    dead: false,
+    deadFor: 0,
+    loot: null,
+    swing: 1,
+    howl: undefined,
+    frost: undefined,
+    casting: 0,
   });
 }
 
