@@ -11,7 +11,7 @@ import {beastStats, beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {pickDenSpot, spawnBeast} from './game/beasts.js';
+import {FURY, advanceBoss, pickDenSpot, spawnBeast} from './game/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
   GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
@@ -1086,11 +1086,6 @@ function hurt(m, dmg, special = false, spell = false) {
   }
 }
 
-// The Graue Fürst's spells (server/src/world.rs HOWL_* and FROST_* alike):
-// every 12 s he stands and howls for 2.5 s, then hits everyone within 12 m
-// for 1.8 times his hardest bite; every 8 s his frost bites one who stands
-// 8 to 35 m off for his hardest bite. A group spreads out and runs in.
-const FURY = {howlEvery: 12, howlCast: 2.5, howlR: 12, howlHit: 1.8, frostEvery: 8, frostNear: 8, frostFar: 35};
 const SPELL_NAMES = {heulen: 'Heulen des Grauen Fürsten', frost: 'Frostbiss des Grauen Fürsten'};
 
 /**
@@ -1118,37 +1113,7 @@ function spellHit(m, dmg, spell) {
   hitMe(m, dmg);
 }
 
-/**
- * The Fürst's spells while he fights the hero offline.
- * @param {!Object} m
- * @param {number} dt
- * @param {number} d How far the hero is.
- * @return {boolean} Whether he is howling (and does nothing else).
- */
-function fury(m, dt, d) {
-  if (m.casting > 0) {
-    m.casting -= dt;
-    m.speed = 0;
-    if (m.casting <= 0 && d <= FURY.howlR && !me.dead) {
-      spellHit(m, Math.round(m.hit[1] * FURY.howlHit), 'heulen');
-    }
-    return true;
-  }
-  m.howl = (m.howl ?? FURY.howlEvery / 2) - dt;
-  m.frost = (m.frost ?? FURY.frostEvery / 2) - dt;
-  if (m.howl <= 0) {
-    [m.howl, m.casting] = [FURY.howlEvery, FURY.howlCast];
-    howl(m, FURY.howlCast);
-    return true;
-  }
-  if (m.frost <= 0) {
-    m.frost = FURY.frostEvery;
-    if (d >= FURY.frostNear && d <= FURY.frostFar && !me.dead) {
-      spellHit(m, m.hit[1], 'frost');
-    }
-  }
-  return false;
-}
+const beastEvents = {howl, spellHit};
 
 /**
  * A beast falls: experience, quest credit, and back to its den later.
@@ -2121,7 +2086,7 @@ function moveBeasts(dt) {
       me.calm = Math.min(me.calm, 0);
       if (me.dead || Math.hypot(m.x - m.hx, m.y - m.hy) > 55) {
         m.state = 'home';
-      } else if (m.boss && fury(m, dt, d)) {
+      } else if (m.boss && advanceBoss(m, dt, d, beastEvents)) {
         // howling
       } else if (d > reach(m) - 0.4) {
         walk(m, me.x, me.y, m.run, dt);
