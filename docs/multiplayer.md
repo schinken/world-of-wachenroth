@@ -5,9 +5,9 @@ a server. Then they see the other players move, can chat with them, and the
 beasts and gathering spots are shared: the server owns them, everybody sees the
 same boar, and when somebody else killed it you wait for it to come back.
 
-Level, experience, quests and the saved game stay in each player's browser.
-Not part of this: PvP, groups, accounts, protection against a modified client
-beyond the limits below.
+The browser runs quests and awards experience. It keeps a local save and
+sends the hero to the server during online play. See [Heroes on the server](#heroes-on-the-server)
+for persistence and accounts.
 
 ## Pieces
 
@@ -72,7 +72,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `mobhit` | `mob`, `by` (player id), `dmg`, `crit`, `hp` | a hit was applied |
 | `bite` | `mob`, `target` (player id), `dmg`, `spell` (optional: `heulen`, `frost`) | a beast bit somebody, or hit them with a spell; only the target loses health, everybody plays the animation |
 | `mobcast` | `mob`, `spell`, `time` (s) | the Graue Fürst starts to howl: a ring round him, `heulen` hits after `time` |
-| `kill` | `mob`, `by` (player id of the tag owner) | a beast died; only `by` gets experience and quest credit |
+| `kill` | `mob`, `by` (tag owner), `with` (other connected players who hit the beast) | The tag owner and each player in `with` get kill credit. Their clients calculate experience, loot and quest progress. |
 | `spawn` | `mob` (mob object) | a beast came back |
 | `item` | `id`, `away` (bool) | a gathering spot was taken (`away: true`) or came back |
 | `gathered` | `item` | to the gatherer only: the gather was accepted, give credit |
@@ -82,18 +82,21 @@ Player object: `{id, name, guild, level, x, y, z, face, speed, dead, mount, look
 `mount` is the machine the player rides: its place in the game's list of
 machines (`VEHICLES` in `src/vehicles.js`, the same on every client) plus 1,
 or 0 on foot. The server only passes it on.
-Mob object: `{id, kind, level, maxHp, hp, x, y, face, state, tag}`;
-`kind` is `boar`, `wolf`, `keiler`, `maggot` or `buck`; `state` is `idle`, `fight`, `home` or
-`dead`; `tag` is the player id that owns the kill, or 0.
-Item object: `{id, what, x, y, away}`; `what` is `sheaf`, `carp` or `keg`.
+
+A mob has the shape `{id, kind, level, maxHp, hp, x, y, face, state, tag}`.
+Its `kind` is a key in [BEASTS](../src/data/beasts.js). The possible states are
+`idle`, `fight`, `home` and `dead`. The first hitter's id goes in `tag` (0 before a hit).
+
+An item has the shape `{id, what, x, y, away}`. The `what` field identifies a
+[gatherable](../src/data/gatherables.js).
 The sword of Randy's quest stays per player and is not on the server.
 
 ## Heroes on the server
 
 The server keeps every hero in SQLite (`DB`, in Docker `/data/wow.sqlite` on
 the volume `heroes`). A hero is
-`{level, xp, x, y, copper, log: {active: {quest: progress}, done: [quest]}, bag: [[item, count] or null]}`;
-the bag is as long as the game sends it (16 slots, up to 32 with bags
+`{level, xp, x, y, copper, gear, spells, tips, bar, log: {active: {quest: progress}, done: [quest]}, bag: [[item, count] or null]}`.
+The bag is as long as the game sends it (16 slots, up to 32 with bags
 bought). The server holds anything odd in it to its bounds or leaves it out. The game
 decides what happens (quests, loot, money); the server only keeps it.
 
@@ -145,20 +148,16 @@ It also has the operational numbers (`server/src/ops.rs`):
 
 ## Beasts on the server
 
-Same rules and numbers as the offline game (`beastStats` and `moveBeasts` in
-`src/main.js`):
+The server implements beast stats and movement in [world.rs](../server/src/world.rs).
+For offline play, see [beasts.js](../src/data/beasts.js) for the values by kind
+and `moveBeasts` in [main.js](../src/main.js) for movement.
 
-- Stats by kind and level: max health `(40 + 22·level) · (keiler ? 3.5 :
-  maggot ? 0.6 : 1)`, bite `[2 + 2·level, 4 + 3·level] · (keiler ? 1.3 :
-  maggot ? 0.6 : 1)` rounded, aggro range boar 9, wolf 13, keiler 16, maggot
-  3 m, run speed wolf 7.2, maggot 3.5 else 6.4 m/s, respawn keiler 60 else
-  25 s, size keiler 1.6 else 0.8. A buck is like a boar. Levels: boar 1–3,
-  wolf 3–5, keiler 6, maggot 2–3, or what the den says (`levels`, as the
-  dens to grind in, up to 16–19), rolled anew on every spawn. The
-  `wolpertinger` (level 10) is an elite for two: health × 6, bite × 1.6,
-  aggro 16 m, 7.6 m/s, back after 300 s. `bursche` and `geist` are like
-  boars and there only while somebody online has their quest.
-  The Graue Fürst (`fuerst`, level 15) is a boss for a group: health × 30,
+- Each spawn rolls a level in the range set by the den or, by default,
+  the beast's kind. A boar has `40 + 22 × level` health and a bite of
+  `[2 + 2 × level, 4 + 3 × level]`. Other kinds apply their health and bite
+  multipliers before rounding. Dens with a `quest` wake up while at least
+  one online player has that quest.
+- The Graue Fürst (`fuerst`, level 15) is a boss for a group: health × 30,
   bite × 2.6 (11100 hp, 83–127). Every 12 s he howls (`mobcast`, stands
   still 2.5 s), then `heulen` hits every player within 12 m for bite × 1.8;
   every 8 s his `frost` hits a random player 8–35 m away for a full bite.

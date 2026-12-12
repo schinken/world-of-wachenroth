@@ -39,8 +39,8 @@ Das Spiel spricht Deutsch, und ab und zu Fränkisch.
 
 - ⚔️ **Kämpfen wie früher in WoW:** Gegner anklicken, Rechtsklick, und dein
   Ork schlägt von selbst zu. Wut für den Wuchtschlag, Mana für Zauber.
-- 📜 **29 Quests** bei 17 Leuten im Dorf, von Flos Begrüßung bis zum Alten
-  Keiler hinter der Mühle.
+- 📜 **[Quests](QUESTS.md)** bei den Leuten im Dorf, von Flos Begrüßung
+  bis zum Wolpertinger im Wald.
 - 💰 **Beute und Geld:** Gold, Silber und Kupfer (100 Kupfer sind 1 Silber,
   100 Silber 1 Gold). Besiegte Gegner glitzern, solange sie Beute tragen.
 - 🛡️ **Ausrüstung:** Waffen und Rüstung mit Stärke, Ausdauer, Intelligenz und
@@ -75,23 +75,8 @@ Passwort selbst.
 
 ### Die Quests
 
-| Wer | Quests |
-|---|---|
-| Flo, Rathaus | Ein Fremder in Wachenroth · Kerwa ausgraben |
-| Metzger Braun | Wildschweinplage |
-| Der Bäck | Ohne Mehl koa Brezn |
-| Wirtin vom Grünen Baum | Aischgründer Karpfen |
-| Der Förster | Die Wölfe vom Steigerwald · Der Alte Keiler |
-| Pasi, Schwallclub | Aufnahme in den Schwallclub · Pasis K1 (vier Teile) |
-| Randy Marsh | Grinden · Das Schwert der tausend Wahrheiten |
-| Erzieherin Kunni, Kita | Maden im Sandkasten |
-| Der Pizzaiolo, La Vite | Kalter Ofen · Salami nach Art des Hauses · Pizza-Express, von dort weiter zur Feuerwehr, zur Kläranlage und zu Flo |
-| Michi, Hühnerwart | Hühnerjagd |
-| Oma Gerda, Ringstraße | Unkraut im Vorgarten · Die geliehene Heckenschere |
-| Claudia, Edeka | Einbruch im Edeka (zwei Nachtdiebe am alten Bahnhof) · Lakupiippu |
-| Brigitte, Bürgerbüro der Gemeinde | Gelbe Säcke für Wachenroth (fünf Leute im Dorf beliefern) |
-| Herbert, An der Leite | Gartenzwerge in Not · Laub für den Kompost · Grillfest An der Leite (mit Metzger Braun) |
-| Waltraud, Schneiderin im Murk | Leinen für den Murk (Waschbären an der Reichen Ebrach) · Blau wie früher (Färberwaid ernten) |
+Im [Questverzeichnis](QUESTS.md) findest du zu jeder Quest, wer sie vergibt,
+was du dafür brauchst, wo du sie abgibst und wie viele Erfahrungspunkte du bekommst.
 
 ## Tasten
 
@@ -151,6 +136,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 |---|---|
 | `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Handel, Kamera |
 | `src/quests.js` | Leute im Dorf und ihre Quests |
+| `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
+| `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
+| `src/rendering/` | Modelle der Gegner und Sammelobjekte |
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
 | `src/spells.js` | Zauber |
 | `src/hud.js` | Fenster, Leisten, Minikarte, Tipps |

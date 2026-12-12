@@ -5,8 +5,8 @@ each other, chat, and share the beasts and gathering spots. The protocol and
 the rules are in [`docs/multiplayer.md`](../docs/multiplayer.md); this file is
 about running it.
 
-Rust (axum + tokio), one process, everything in memory. Nothing is stored:
-level, experience and quests stay in each player's browser.
+One Rust process (axum + tokio) runs the shared world in memory and
+stores heroes in SQLite.
 
 ## Spawns file (`spawns.json`)
 
@@ -25,21 +25,22 @@ start (path from `SPAWNS`). Format:
 }
 ```
 
-- `dens`: one entry per den. `kind` is `boar`, `wolf`, `keiler`, `maggot` or `buck`; `x`, `y`
-  the den centre in map metres (x east, y south); `r` its radius (informative,
-  the server does not use it); `n` how many beasts live there; `levels`
-  (optional) the lowest and highest level, when not the kind's own; `spots` free
-  places to spawn, `[x, y]` each. The server spawns `n` beasts, each at a
-  random spot, and a respawn picks a random spot again (a spot may be used
-  twice). With no spots, beasts spawn at the centre. A beast's home is the
-  spot it spawned at. Mob ids are 1, 2, 3 … in file order.
-- `items`: fixed gathering spots. `id` is unique (the client and server talk
-  about items by it), `what` is `sheaf`, `carp` or `keg`, `x`, `y` where it
-  lies.
+- Each entry in `dens` identifies a [beast](../src/data/beasts.js) by `kind`,
+  a centre in metres (`x` east and `y` south) and a count `n`. The client
+  uses the radius `r` to find free spots. The server picks a random entry in
+  `spots` on each spawn, falling back to the centre if the list is empty.
+  Each entry is an `[x, y]` pair. A spot can be used more than once.
+  The optional `levels` pair overrides the default level range. A `quest`
+  limits the den to times when a player has that quest. Mob ids start at
+  1 and follow file order.
+- `items` lists gathering spots with unique ids. The `what` field identifies a
+  [gatherable](../src/data/gatherables.js). Each spot has coordinates `x` and `y`.
+  Herbs can move to another point in their `spots` list when they regrow.
 
-The committed file is a sample made from `DENS` and `ITEM_DENS` in
-`src/data/spawns.js` with random spots inside each den, not checked against the map.
-`tools/export-spawns.js` replaces it with spots that are really free.
+The local game uses `DENS` and `ITEM_DENS` from [spawns.js](../src/data/spawns.js).
+For additions, follow the [quest guide](../docs/quests.md#online) to preserve
+existing server ids. A full export with `tools/export-spawns.js` regenerates
+the file and rerolls positions.
 
 ## Run it
 
