@@ -1,6 +1,7 @@
 // Hero state and saves, without a renderer or a server.
 import assert from 'node:assert/strict';
 import {awardExperience, killExperience} from '../src/game/progression.js';
+import {advanceCombatTimers} from '../src/game/recovery.js';
 import {heroSave, playerFromSave} from '../src/game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from '../src/game/player.js';
 
@@ -54,6 +55,7 @@ assert.equal(stale.copper, 0);
 assert.deepEqual(stale.spells, ['bolt', 'heal']);
 assert.deepEqual(stale.bar.slice(0, 2), [['spell', 'heal'], null]);
 assert.deepEqual(stale.tips, {off: true, seen: ['start']});
+
 // Level 8, plus the old quest reward and two temporary buffs.
 const fighter = playerFromSave(reward, 'Arni');
 assert.deepEqual([fighter.hp, fighter.mana], [330, 211]);
@@ -87,3 +89,27 @@ assert.equal(killExperience(hero, {level: 16}), 212);
 assert.equal(killExperience(hero, {level: 16, elite: true}), 636);
 assert.equal(killExperience(hero, {level: 16, elite: true, boss: true}), 1696);
 console.log('progression ok');
+
+// A buff that expires halfway through a tick heals only for its remaining time.
+const wounded = {...createPlayer(), hp: 10, mana: 0, rage: 3, calm: 4, buffs: {regen: 0.5}};
+advanceCombatTimers(wounded, 1);
+assert.deepEqual(wounded.buffs, {});
+assert.equal(wounded.hp, 12.1);
+assert.equal(wounded.mana, 0.624);
+assert.equal(wounded.rage, 3, 'still in combat at five seconds');
+wounded.heal = 2;
+advanceCombatTimers(wounded, 1);
+assert.equal(wounded.heal, 0);
+assert.equal(wounded.hp, 19.35, 'last bandage healing plus rest');
+assert.equal(wounded.mana, 2.704);
+assert.equal(wounded.rage, 0);
+advanceCombatTimers(wounded, 30);
+assert.equal(wounded.hp, wounded.maxHp);
+assert.equal(wounded.mana, wounded.maxMana);
+
+const dead = {...createPlayer(), dead: true, hp: 0, mana: 0, heal: 5, buffs: {regen: 1}, cds: {bolt: 3}, potionCd: 4};
+advanceCombatTimers(dead, 2);
+assert.deepEqual(dead.buffs, {});
+assert.deepEqual([dead.hp, dead.mana, dead.heal], [0, 0, 5]);
+assert.deepEqual([dead.cds.bolt, dead.potionCd], [1, 2]);
+console.log('cooldowns and recovery ok');

@@ -14,6 +14,7 @@ import {TIPS} from './data/tips.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
+import {advanceCombatTimers} from './game/recovery.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -2185,39 +2186,10 @@ function moveHero(dt) {
  * @param {number} dt
  */
 function fightHero(dt) {
-  me.swing -= dt;
-  me.gcd -= dt;
-  me.strikeCd -= dt;
-  me.bandageCd -= dt;
-  me.potionCd -= dt;
-  for (const id of Object.keys(me.cds)) {
-    me.cds[id] -= dt;
-  }
-  for (const id of Object.keys(me.buffs)) {
-    const hot = SP.spell(id).hot;
-    if (hot && !me.dead) {
-      me.hp = Math.min(me.maxHp, me.hp + me.maxHp * hot * Math.min(dt, me.buffs[id]));
-    }
-    if ((me.buffs[id] -= dt) <= 0) {
-      delete me.buffs[id];
-      updatePools(me);
-    }
-  }
-  me.calm += dt;
+  advanceCombatTimers(me, dt);
   if (me.dead) {
     return;
   }
-  if (me.heal > 0) {
-    const h = Math.min(me.heal, me.maxHp * 0.4 * (dt / 6));
-    me.heal -= h;
-    me.hp = Math.min(me.maxHp, me.hp + h);
-  }
-  if (me.calm > 5) {
-    me.hp = Math.min(me.maxHp, me.hp + me.maxHp * 0.05 * dt);
-    me.rage = Math.max(0, me.rage - 4 * dt);
-  }
-  // mana comes back slowly, faster at rest
-  me.mana = Math.min(me.maxMana, me.mana + me.maxMana * (me.calm > 5 ? 0.04 : 0.012) * dt);
   const t = me.target;
   if (me.auto && t && !t.dead && me.swing <= 0 && distTo(t) <= reach(t)) {
     me.swing = 2.2;
