@@ -15,7 +15,7 @@ import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
 import {advanceCombatTimers} from './game/recovery.js';
-import {buyItem, sellJunk, sellStack} from './game/trade.js';
+import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -1555,6 +1555,13 @@ function takeLoot(m, i) {
   save();
 }
 
+const TRADE_ERRORS = {
+  funds: 'Nicht genug Geld',
+  bagLimit: 'Mehr Taschen kannst du nicht tragen',
+  full: 'Dein Rucksack ist voll',
+  herbs: 'Dir fehlen Kräuter',
+};
+
 /**
  * Deals with a trader: they buy what is in the bag.
  * @param {!Object} npc
@@ -1579,7 +1586,7 @@ function trade(npc) {
       return;
     }
     if (error) {
-      hud.warn(error === 'funds' ? 'Nicht genug Geld' : 'Mehr Taschen kannst du nicht tragen', true);
+      hud.warn(TRADE_ERRORS[error], true);
       return;
     }
     if (kind === 'bag') {
@@ -1624,22 +1631,16 @@ function brewing(npc) {
   hud.dialog(null);
   trading = npc;
   selling = null;
-  const redraw = () =>
-    hud.brew({name: npc.name, copper: me.copper, recipes: L.RECIPES.map(r => ({...r, have: r.needs.map(([id, n]) => [id, n, L.count(me.bag, id)])}))}, make);
+  const redraw = () => hud.brew({name: npc.name, copper: me.copper, recipes: recipesFor(me)}, make);
   const make = i => {
-    const r = L.RECIPES[i];
-    if (me.copper < r.fee) {
-      hud.warn('Nicht genug Geld', true);
+    const {error, price, id} = brewPotion(me, L.RECIPES[i]);
+    if (error) {
+      hud.warn(TRADE_ERRORS[error], true);
       return;
     }
-    if (!L.brew(me.bag, r)) {
-      hud.warn(r.needs.every(([id, n]) => L.count(me.bag, id) >= n) ? 'Dein Rucksack ist voll' : 'Dir fehlen Kräuter', true);
-      return;
-    }
-    me.copper -= r.fee;
-    net.send({t: 'bought', copper: r.fee, items: 0});
+    net.send({t: 'bought', copper: price, items: 0});
     sfx.play('gathered');
-    hud.log(`${npc.name} braut dir einen [${L.ITEMS[r.make].name}].`, 'xp');
+    hud.log(`${npc.name} braut dir einen [${L.ITEMS[id].name}].`, 'xp');
     hud.bag(me.bag, me.copper, true, useSlot);
     redraw();
     save();

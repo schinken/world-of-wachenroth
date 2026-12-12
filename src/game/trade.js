@@ -1,6 +1,6 @@
 // Transactions update the hero. The caller reports each sale to the server
 // and shows it in the log, even when selling all junk in one click.
-import {ITEMS, buyPrice, grow, kindOf, sell, stow} from '../loot.js';
+import {ITEMS, RECIPES, buyPrice, count, grow, kindOf, sell, stow, take} from '../loot.js';
 import {credit} from '../quests.js';
 
 // Only charge the player and advance quests once the item fits.
@@ -43,4 +43,34 @@ export function sellJunk(player) {
     }
   });
   return sales;
+}
+
+export function recipesFor(player) {
+  return RECIPES.map(recipe => ({
+    ...recipe,
+    have: recipe.needs.map(([id, n]) => [id, n, count(player.bag, id)]),
+  }));
+}
+
+export function brewPotion(player, recipe) {
+  const {bag} = player;
+  if (player.copper < recipe.fee) {
+    return {error: 'funds'};
+  }
+  if (!recipe.needs.every(([id, n]) => count(bag, id) >= n)) {
+    return {error: 'herbs'};
+  }
+
+  // Using the last herbs can free a slot. Restore them if the potion
+  // still doesn't fit, keeping the bag reference used by the UI.
+  const before = bag.map(stack => stack && [...stack]);
+  for (const [id, n] of recipe.needs) {
+    take(bag, id, n);
+  }
+  if (!stow(bag, recipe.make)) {
+    bag.splice(0, bag.length, ...before);
+    return {error: 'full'};
+  }
+  player.copper -= recipe.fee;
+  return {price: recipe.fee, id: recipe.make};
 }

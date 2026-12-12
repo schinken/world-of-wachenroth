@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createPlayer} from '../src/game/player.js';
-import {buyItem, sellJunk, sellStack} from '../src/game/trade.js';
-import {BAG_MAX} from '../src/loot.js';
+import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from '../src/game/trade.js';
+import {BAG_MAX, RECIPES} from '../src/loot.js';
 
 const seller = createPlayer();
 seller.bag[0] = ['nos', 1];
@@ -37,3 +37,23 @@ assert.equal(buyer.log.active.nos, 1);
 assert.equal(buyer.copper, 340);
 assert.deepEqual(buyer.bag[0], ['nos', 1]);
 console.log('purchases ok');
+
+const guest = createPlayer();
+const healing = RECIPES.find(r => r.make === 'heiltrank');
+assert.equal(brewPotion(guest, healing).error, 'funds');
+guest.copper = 5;
+assert.equal(brewPotion(guest, healing).error, 'herbs');
+guest.bag = [['kraut', 3], ['hauer', 2]];
+const bag = guest.bag;
+const original = structuredClone(guest);
+assert.equal(brewPotion(guest, healing).error, 'full');
+assert.deepEqual(guest, original, 'return the herbs and keep the fee when the potion does not fit');
+assert.equal(guest.bag, bag);
+bag[0][1] = 2;
+const herbs = () => recipesFor(guest).find(r => r.make === 'heiltrank').have;
+assert.deepEqual(herbs(), [['kraut', 2, 2]]);
+assert.deepEqual(brewPotion(guest, healing), {price: 5, id: 'heiltrank'});
+assert.deepEqual(bag[0], ['heiltrank', 1], 'using the last herbs frees a slot');
+assert.equal(guest.copper, 0);
+assert.deepEqual(herbs(), [['kraut', 2, 0]]);
+console.log('brewing ok');

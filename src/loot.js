@@ -311,26 +311,6 @@ export function take(bag, id, n = 1) {
 }
 
 /**
- * Brews a recipe: its herbs out of the bag, the potion in.
- * @param {!Array<?Array>} bag
- * @param {!Object} recipe
- * @return {boolean} Whether all was there and the potion fitted.
- */
-export function brew(bag, recipe) {
-  if (!recipe.needs.every(([id, n]) => count(bag, id) >= n)) {
-    return false;
-  }
-  const before = bag.map(s => s && [...s]);
-  recipe.needs.forEach(([id, n]) => take(bag, id, n));
-  if (stow(bag, recipe.make)) {
-    return true;
-  }
-  // no room for the potion: everything back as it was
-  before.forEach((s, i) => (bag[i] = s));
-  return false;
-}
-
-/**
  * Worn gear from a save: slot to item id, only what fits the slot.
  * @param {*} saved
  * @return {!Object<string, string>}
