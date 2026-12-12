@@ -206,6 +206,22 @@ export function moneyText(copper) {
  */
 export const newBag = () => Array(BAG_SLOTS).fill(null);
 
+// Check the whole delivery before adding any of it to the bag.
+export function canStow(bag, id, amount = 1) {
+  const stacks = kindOf(id) !== 'gear';
+  for (const slot of bag) {
+    if (!slot) {
+      amount -= stacks ? STACK : 1;
+    } else if (stacks && slot[0] === id) {
+      amount -= STACK - slot[1];
+    }
+    if (amount <= 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Puts one piece into the bag: onto a stack of its kind with room, or into
  * a free slot.

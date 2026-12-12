@@ -22,6 +22,7 @@ import {dismountPlayer, mountPlayer, movePlayer, movementInput, walkTowards} fro
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
+import {acceptQuest, deliverTo} from './game/quest-actions.js';
 import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
@@ -1244,15 +1245,17 @@ function talk(npc) {
   dismount();
   talking = npc;
   // somebody waiting for a delivery gets it first
-  const handed = Q.deliver(me.log, npc.id);
+  const handed = deliverTo(me, npc.id);
   if (handed.length) {
-    const q = handed[0];
-    L.take(me.bag, q.goal.what);
     sfx.play('gathered');
-    progressed(q);
+    handed.forEach(progressed);
     redrawBag();
     save();
-    hud.dialog({title: q.title, text: (q.thanks && q.thanks[npc.id]) || 'Danke!', buttons: [{label: 'Gern geschehen', act: () => talk(npc)}]});
+    hud.dialog({
+      title: handed.map(q => q.title).join(' · '),
+      text: handed.map(q => q.thanks?.[npc.id] || 'Danke!').join(' '),
+      buttons: [{label: 'Gern geschehen', act: () => talk(npc)}],
+    });
     return;
   }
   const o = Q.offers(me.log, npc.id);
@@ -1276,7 +1279,7 @@ function talk(npc) {
       goal: q.task,
       xp: q.xp,
       copper: q.copper,
-      buttons: [{label: 'Annehmen', act: () => take(npc, q)}, {label: 'Ablehnen'}],
+      buttons: [{label: 'Annehmen', act: () => take(q)}, {label: 'Ablehnen'}],
     });
   } else if (o.busy.length) {
     const q = o.busy[0];
@@ -1602,20 +1605,21 @@ function tip(id) {
   save();
 }
 
-/**
- * Takes a quest. A talk quest to the same person ends at once.
- * @param {!Object} npc
- * @param {!Object} q
- */
-function take(npc, q) {
-  Q.accept(me.log, q.id);
+function take(q) {
+  const {error, quantity} = acceptQuest(me, q);
+  if (error === 'full') {
+    bagFull();
+    return;
+  }
+  if (error) {
+    hud.dialog(null);
+    return;
+  }
   phase();
   sfx.play('quest-take');
   hud.log(`Quest angenommen: ${q.title}`, 'quest');
-  // a delivery: one of the things for each who waits for it
-  if (q.goal.kind === 'deliver') {
-    q.goal.to.forEach(() => L.stow(me.bag, q.goal.what));
-    hud.log(`Du erhältst ${q.goal.to.length}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
+  if (quantity) {
+    hud.log(`Du erhältst ${quantity}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
     redrawBag();
   }
   refresh();

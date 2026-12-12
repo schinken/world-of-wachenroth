@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {createPlayer} from '../src/game/player.js';
+import {acceptQuest, deliverTo} from '../src/game/quest-actions.js';
+import {count, STACK} from '../src/loot.js';
+import {done, quest} from '../src/quests.js';
+
+const courier = createPlayer();
+const bags = quest('gelbesaecke');
+assert.equal(acceptQuest(courier, bags).error, 'unavailable');
+courier.log.done.push('welcome', 'tannenbaum');
+courier.bag = [['gelbesack', STACK - 4]];
+const before = structuredClone(courier);
+assert.equal(acceptQuest(courier, bags).error, 'full');
+assert.deepEqual(courier, before, 'a delivery must fit in full before acceptance');
+courier.bag = [null, null];
+assert.equal(acceptQuest(courier, bags).quantity, 5);
+assert.equal(acceptQuest(courier, bags).error, 'unavailable');
+assert.equal(count(courier.bag, 'gelbesack'), 5);
+assert.equal(acceptQuest(courier, quest('spenden')).quantity, 1);
+assert.deepEqual(deliverTo(courier, 'kunni').map(q => q.id), ['gelbesaecke', 'spenden']);
+assert.deepEqual(deliverTo(courier, 'kunni'), []);
+assert.equal(done(courier.log, bags), 1);
+assert.equal(count(courier.bag, 'gelbesack'), 4);
+assert.equal(count(courier.bag, 'spenden'), 0);
+console.log('quest acceptance and deliveries ok');

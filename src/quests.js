@@ -1118,11 +1118,14 @@ export function cleanLog(log) {
  * Takes a quest.
  * @param {!Object} log
  * @param {string} id
+ * @return {boolean} Whether the quest was added.
  */
 export function accept(log, id) {
-  if (canTake(log, quest(id))) {
-    log.active[id] = 0;
+  if (!canTake(log, quest(id))) {
+    return false;
   }
+  log.active[id] = 0;
+  return true;
 }
 
 /**
