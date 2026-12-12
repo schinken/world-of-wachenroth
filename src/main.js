@@ -1755,7 +1755,7 @@ function interactNearest() {
     dismount();
     return;
   }
-  const parked = vehicles.VEHICLES.filter(v => v.m.seat && !v.route && !v.rider && distTo(v) < 5);
+  const parked = vehicles.VEHICLES.filter(v => vehicles.canRide(v) && distTo(v) < 5);
   const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...mobs.filter(m => m.dead && m.loot && !m.out), ...parked]
     .map(o => [o, distTo(o)])
     .sort((a, b) => a[1] - b[1])[0];
@@ -1781,11 +1781,9 @@ function interactNearest() {
  * @param {!Object} v
  */
 function mount(v) {
-  if (me.dead) {
+  if (me.dead || !vehicles.takeSeat(v, me)) {
     return;
   }
-  vehicles.unpark(v);
-  v.rider = me;
   me.mount = v;
   me.auto = false;
   me.cast = null;
@@ -1807,8 +1805,7 @@ function dismount() {
   }
   me.mount = null;
   me.model.act = '';
-  v.rider = null;
-  vehicles.settle(v);
+  vehicles.leaveSeat(v);
   const off = v.m.wid / 2 + 0.8;
   [me.x, me.y] = world.pushOut(v.x + Math.sin(v.a) * off, v.y - Math.cos(v.a) * off, 0.6);
 }

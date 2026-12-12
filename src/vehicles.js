@@ -428,7 +428,7 @@ function park(name, x, y, a, reach = 14) {
  * @param {!Object} v
  * @return {!Object}
  */
-export function settle(v) {
+function settle(v) {
   v.speed = 0;
   v.rings = circles(v.x, v.y, v.a, v.m).map(([cx, cy, r]) => {
     TAKEN.push([cx, cy, r + 0.4]);
@@ -437,13 +437,22 @@ export function settle(v) {
   return v;
 }
 
-/**
- * Hands a parked machine to a rider: it is out of the way, its fire lit.
- * @param {!Object} v
- */
-export function unpark(v) {
+export const canRide = v => !!v?.m.seat && !v.route && !v.rider;
+
+// Local and remote riders share the same seats and collision map.
+export function takeSeat(v, rider) {
+  if (!canRide(v)) {
+    return false;
+  }
+  v.rider = rider;
   v.rings.forEach(unfileTrunk);
   v.warm = true;
+  return true;
+}
+
+export function leaveSeat(v) {
+  v.rider = null;
+  settle(v);
 }
 
 /**

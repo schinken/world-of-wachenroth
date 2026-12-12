@@ -269,17 +269,11 @@ function seat(p, n) {
   }
   const old = vehicles.VEHICLES[p.mount - 1];
   if (old) {
-    old.rider = null;
-    vehicles.settle(old);
+    vehicles.leaveSeat(old);
   }
   const v = vehicles.VEHICLES[n - 1];
-  // not one that drives by itself, has no seat or is ridden already
-  p.mount = v && v.m.seat && !v.route && !v.rider ? n : 0;
+  p.mount = vehicles.takeSeat(v, p) ? n : 0;
   p.model.act = p.mount ? 'sit' : '';
-  if (p.mount) {
-    v.rider = p;
-    vehicles.unpark(v);
-  }
 }
 
 /**
