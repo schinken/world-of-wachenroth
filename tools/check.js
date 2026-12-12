@@ -7,6 +7,7 @@ import './movement-check.js';
 import './inventory-check.js';
 import './trade-check.js';
 import './quest-actions-check.js';
+import './gathering-check.js';
 import fs from 'node:fs';
 import {BEASTS, beastStats} from '../src/data/beasts.js';
 import {GATHERABLES} from '../src/data/gatherables.js';

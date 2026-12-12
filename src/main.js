@@ -22,6 +22,7 @@ import {dismountPlayer, mountPlayer, movePlayer, movementInput, walkTowards} fro
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
+import {beginGathering, collectGathered, wantsItem} from './game/gathering.js';
 import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
 import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
@@ -461,15 +462,7 @@ for (const den of ITEM_DENS) {
 const ownItems = [...items];
 // How near a herb shows on the minimap.
 const HERB_SEEN = 90;
-// what a quest under way wants found, and what its finds take (goal.with)
-const wanted = what =>
-  L.ITEMS[what]?.kind === 'herb' ||
-  Object.keys(me.log.active).some(id => {
-    const q = Q.quest(id);
-    return (q.goal.what === what || q.goal.with === what) && !Q.isReady(me.log, q);
-  });
-/** @return {string|undefined} What a find takes to deal with: water for a fire. */
-const takes = what => Object.keys(me.log.active).map(id => Q.quest(id).goal).find(g => g.what === what)?.with;
+const wanted = what => wantsItem(me.log, what);
 
 // ----------------------------------------------------------------- camera
 
@@ -1452,22 +1445,6 @@ function brewing(npc) {
 }
 
 /**
- * Puts something into the bag, or says it does not fit.
- * @param {string} id
- * @return {boolean}
- */
-function give(id) {
-  if (!L.stow(me.bag, id)) {
-    bagFull();
-    hud.log(`Kein Platz für [${L.ITEMS[id].name}]. Mach Platz im Rucksack!`, 'system');
-    return false;
-  }
-  hud.log(`Du erhältst [${L.ITEMS[id].name}].`, 'xp');
-  redrawBag();
-  return true;
-}
-
-/**
  * A click on something in the bag: gear is put on, a potion drunk, a scroll
  * read.
  * @param {number} i
@@ -1731,29 +1708,24 @@ function questLog(redraw = false) {
  * @param {!Object} item
  */
 function gather(item) {
-  if (!wanted(item.what) || item.away) {
-    return;
-  }
-  if (L.ITEMS[item.what] && !me.bag.includes(null) && !me.bag.some(s => s && s[0] === item.what && s[1] < L.STACK)) {
-    bagFull();
-    return;
-  }
-  const {range, duration, action} = gatherable(item.what);
-  if (distTo(item) > range) {
-    hud.warn('Zu weit entfernt', true);
-    return;
-  }
-  const tool = takes(item.what);
-  if (tool && !L.count(me.bag, tool)) {
-    hud.warn(`Dazu brauchst du: ${L.ITEMS[tool].name}`, true);
-    return;
-  }
-  if (L.count(me.bag, item.what) >= L.ITEMS[item.what]?.max) {
-    hud.warn('Mehr kannst du nicht tragen', true);
+  const result = beginGathering(me, item);
+  if (result.error) {
+    gatheringWarning(result);
     return;
   }
   dismount();
-  me.cast = {item, t: 0, total: duration, label: action};
+}
+
+function gatheringWarning({error, tool}) {
+  if (error === 'full') {
+    bagFull();
+  } else if (error === 'range') {
+    hud.warn('Zu weit entfernt', true);
+  } else if (error === 'tool') {
+    hud.warn(`Dazu brauchst du: ${L.ITEMS[tool].name}`, true);
+  } else if (error === 'limit') {
+    hud.warn('Mehr kannst du nicht tragen', true);
+  }
 }
 
 /** F: get off, or talk to, gather or get into whatever is closest. */
@@ -1900,39 +1872,38 @@ function finishGathering(it) {
     net.send({t: 'gather', item: it.id});
     return;
   }
+  if (!collect(it)) {
+    return;
+  }
   it.away = 30;
-  collect(it);
   if (it.den?.roam) {
     [it.x, it.y] = inDen(it.den);
     it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
   }
 }
 
-/**
- * Quest credit for something gathered.
- * @param {!Object} it
- */
-function collect(it) {
+function collect({what}) {
+  const result = collectGathered(me, what);
+  if (result.error) {
+    gatheringWarning(result);
+    return false;
+  }
   sfx.play('gathered');
-  const thing = L.ITEMS[it.what];
-  if (thing?.kind === 'herb') {
-    give(it.what);
-    net.send({t: 'loot', copper: 0, items: [it.what]});
-    tip('herb');
+  for (let i = 0; i < result.quantity; i++) {
+    hud.log(`Du erhältst [${L.ITEMS[what].name}].`, 'xp');
   }
-  // buckets: as many as he can carry
-  for (let n = thing?.max - L.count(me.bag, it.what); n > 0; n--) {
-    give(it.what);
-  }
-  const tool = takes(it.what);
-  if (tool) {
-    L.take(me.bag, tool);
+  if (result.quantity || result.tool) {
     redrawBag();
   }
-  for (const q of Q.credit(me.log, it.what)) {
+  if (result.herb) {
+    net.send({t: 'loot', copper: 0, items: [what]});
+    tip('herb');
+  }
+  for (const q of result.quests) {
     progressed(q);
   }
   save();
+  return true;
 }
 
 const beastEvents = {
