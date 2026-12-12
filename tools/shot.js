@@ -38,7 +38,9 @@ tab.on('console', m => m.type() === 'error' && console.log('CONSOLE ERROR:', m.t
 await tab.goto(`http://127.0.0.1:${port}/${page}`);
 await tab.evaluate(() => localStorage.clear());
 // the game is ready when `wow` is there; other pages have no loading screen
-await tab.waitForFunction(() => window.wow || (document.readyState === 'complete' && !document.getElementById('loading')), null, {timeout: 60000});
+await tab.waitForFunction(() => window.wow || (document.readyState === 'complete' && !document.getElementById('loading')), null, {
+  timeout: 60000,
+});
 if (!title && (await tab.$('#play'))) {
   await tab.fill('#name', 'Gromsch');
   await tab.click('#play');

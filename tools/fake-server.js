@@ -23,7 +23,7 @@ const mobs = spawns.dens.flatMap(d =>
     const level = Math.floor((low + high) / 2);
     const {maxHp} = beastStats(d.kind, level);
     return {id: next++, kind: d.kind, level, maxHp, hp: maxHp, x, y, face: 0, state: 'idle', tag: 0};
-  })
+  }),
 );
 const items = spawns.items.map(i => ({...i, away: false}));
 
@@ -56,7 +56,9 @@ wss.on('connection', ws => {
     switch (msg.t) {
       case 'hello':
         me = {ws, id: next++, name: msg.name, guild: msg.guild, level: msg.level, x: 0, y: 0, z: 0, face: 0, speed: 0, dead: false};
-        ws.send(JSON.stringify({t: 'welcome', id: me.id, players: [...players.values()].map(pub), mobs, items, motd: 'Fake server', build}));
+        ws.send(
+          JSON.stringify({t: 'welcome', id: me.id, players: [...players.values()].map(pub), mobs, items, motd: 'Fake server', build}),
+        );
         all({t: 'join', player: pub(me)});
         players.set(me.id, me);
         return;

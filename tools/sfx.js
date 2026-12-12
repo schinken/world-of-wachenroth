@@ -6,7 +6,15 @@
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 
-const out = execFileSync('node', ['tools/shot.js', '--title', '--size', '1400x1000', '--js', `
+const out = execFileSync(
+  'node',
+  [
+    'tools/shot.js',
+    '--title',
+    '--size',
+    '1400x1000',
+    '--js',
+    `
   const s = await import('/src/sfx.js');
   const m = await import('/src/music.js');
   const vol = await import('/src/volume.js');
@@ -67,7 +75,12 @@ const out = execFileSync('node', ['tools/shot.js', '--title', '--size', '1400x10
   // a pile-up: the loudest of the fight at once
   const pile = measure(await s.render(['crit', 'hit', 'swing', 'hurt', 'boar-aggro', 'keiler-aggro', 'wolf-bite', 'levelup', 'land', 'quest-done'], 2.5));
   const music = measure(await m.render(20, 'village'), vol.get('music'));
-  return {res, pile, music};`, '--out', 'shots/sfx-waves.png'], {encoding: 'utf8', maxBuffer: 1 << 30});
+  return {res, pile, music};`,
+    '--out',
+    'shots/sfx-waves.png',
+  ],
+  {encoding: 'utf8', maxBuffer: 1 << 30},
+);
 for (const line of out.split('\n')) {
   if (line.startsWith('PAGE ERROR') || line.startsWith('CONSOLE ERROR')) {
     console.log(line);

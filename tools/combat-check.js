@@ -31,8 +31,14 @@ fighter.swing = 0;
 fighter.rage = 98;
 assert.equal(startAutoSwing(fighter), true);
 assert.equal(fighter.rage, 100);
-assert.equal(meleeDamage(fighter, false, () => 0), 11);
-assert.equal(meleeDamage(fighter, true, () => 0.999), 32);
+assert.equal(
+  meleeDamage(fighter, false, () => 0),
+  11,
+);
+assert.equal(
+  meleeDamage(fighter, true, () => 0.999),
+  32,
+);
 console.log('targeting and melee ok');
 
 const local = {...boar, hp: 100, state: 'idle'};
@@ -40,10 +46,16 @@ const online = {...local, id: 1};
 assert.equal(hitBeast(fighter, {...local, state: 'home'}, 20), null);
 assert.equal(hitBeast(fighter, {...local, dead: true}, 20), null);
 assert.equal(fighter.calm, 99);
-assert.deepEqual(hitBeast(fighter, online, 20, () => 0.09), {amount: 40, crit: true});
+assert.deepEqual(
+  hitBeast(fighter, online, 20, () => 0.09),
+  {amount: 40, crit: true},
+);
 assert.equal(online.hp, 100, 'wait for server confirmation');
 assert.equal(fighter.calm, 0);
-assert.deepEqual(hitBeast(fighter, local, 20, () => 0.1), {amount: 20, crit: false});
+assert.deepEqual(
+  hitBeast(fighter, local, 20, () => 0.1),
+  {amount: 20, crit: false},
+);
 assert.deepEqual([local.hp, local.state], [80, 'fight']);
 
 const defender = createPlayer();
@@ -68,7 +80,9 @@ console.log('hits, revival and bandages ok');
 const caster = createPlayer();
 const bolt = spell('bolt');
 const enemy = {...boar, x: 30, y: 0};
-const selectEnemy = () => { caster.target = enemy; };
+const selectEnemy = () => {
+  caster.target = enemy;
+};
 assert.equal(beginSpell(caster, 'heal', selectEnemy).error, 'unknown');
 caster.mana = 14;
 assert.equal(beginSpell(caster, 'bolt', selectEnemy).error, 'mana');
@@ -112,15 +126,30 @@ assert.equal(recipient.hp, 105);
 recipient.buffs.might = 2;
 applyFriendlySpell(recipient, spell('might'));
 assert.equal(recipient.buffs.might, 60);
-assert.equal(meleeDamage(recipient, false, () => 0), 17);
+assert.equal(
+  meleeDamage(recipient, false, () => 0),
+  17,
+);
 recipient.dead = true;
 assert.equal(applyFriendlySpell(recipient, spell('stone')), null);
 assert.equal(recipient.buffs.stone, undefined);
 
 const chain = spell('chain');
 const nearby = [boar, {...boar, x: 10}, {...boar, x: 5}, {...boar, x: 1, dead: true}, {...boar, x: 2}, {...boar, x: 9}];
-assert.deepEqual(chainTargets(nearby, boar, chain.jumps).map(m => m.x), [2, 5]);
-assert.deepEqual(chainTargets(nearby, boar, 5).map(m => m.x), [2, 5, 9]);
-assert.deepEqual([0, 1, 2].map(jump => spellHitDamage(caster, chain, jump, () => 0)), [13, 8, 7]);
-assert.equal(spellHitDamage(caster, bolt, 0, () => 0), 15);
+assert.deepEqual(
+  chainTargets(nearby, boar, chain.jumps).map(m => m.x),
+  [2, 5],
+);
+assert.deepEqual(
+  chainTargets(nearby, boar, 5).map(m => m.x),
+  [2, 5, 9],
+);
+assert.deepEqual(
+  [0, 1, 2].map(jump => spellHitDamage(caster, chain, jump, () => 0)),
+  [13, 8, 7],
+);
+assert.equal(
+  spellHitDamage(caster, bolt, 0, () => 0),
+  15,
+);
 console.log('spell effects ok');

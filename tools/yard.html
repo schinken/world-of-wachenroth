@@ -2,9 +2,22 @@
 <!-- Röckelein's yards: the land, the houses, the village landmarks, the yard dressing and the machines, with a free camera: look(x, y, yaw, pitch, dist, hero) -->
 <meta charset="utf-8" />
 <script type="importmap">
-  {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
 </script>
-<style>body{margin:0;overflow:hidden}canvas{display:block}</style>
+<style>
+  body {
+    margin: 0;
+    overflow: hidden;
+  }
+  canvas {
+    display: block;
+  }
+</style>
 <script type="module">
   import * as THREE from 'three';
   import * as world from '../src/world.js';
@@ -43,7 +56,11 @@
   const mine = scene.children.slice(before);
   // the box test that keeps the stock apart
   const O = yard.overlap;
-  const ok = O([0, 0, 0, 1, 1], [1.9, 0, 0, 1, 1]) && !O([0, 0, 0, 1, 1], [2.1, 0, 0, 1, 1]) && O([0, 0, Math.PI / 4, 1, 1], [1.85, 0, 0, 0.5, 0.5]) && !O([0, 0, Math.PI / 4, 1, 1], [2.0, 0, 0, 0.5, 0.5]);
+  const ok =
+    O([0, 0, 0, 1, 1], [1.9, 0, 0, 1, 1]) &&
+    !O([0, 0, 0, 1, 1], [2.1, 0, 0, 1, 1]) &&
+    O([0, 0, Math.PI / 4, 1, 1], [1.85, 0, 0, 0.5, 0.5]) &&
+    !O([0, 0, Math.PI / 4, 1, 1], [2.0, 0, 0, 0.5, 0.5]);
   console[ok ? 'log' : 'error']('works yard check', ok ? 'ok' : 'FAILED');
   vehicles.build(scene);
   let t = 0;

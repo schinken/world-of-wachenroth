@@ -12,8 +12,20 @@
       }
     </script>
     <style>
-      html, body { margin: 0; height: 100%; overflow: hidden; background: #bcd4d8; }
-      #names { position: fixed; left: 8px; top: 8px; font: 12px monospace; color: #000; }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #bcd4d8;
+      }
+      #names {
+        position: fixed;
+        left: 8px;
+        top: 8px;
+        font: 12px monospace;
+        color: #000;
+      }
     </style>
   </head>
   <body>
@@ -39,7 +51,10 @@
       Object.assign(sun.shadow.camera, {left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 300});
       sun.shadow.bias = -0.0004;
       scene.add(sun, sun.target);
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(2000, 200).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({color: '#a8865a'}));
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(2000, 200).rotateX(-Math.PI / 2),
+        new THREE.MeshLambertMaterial({color: '#a8865a'}),
+      );
       ground.receiveShadow = true;
       scene.add(ground);
       const list = vehicles.lineup(scene, location.search.includes('low'));

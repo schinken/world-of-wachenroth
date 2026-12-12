@@ -59,7 +59,11 @@ assert.equal(shortcuts[4], null);
 console.log('action bar ok');
 
 const wearer = createPlayer();
-wearer.bag = [['schwert', 1], ['knueppel', 1], ['zahn', 2]];
+wearer.bag = [
+  ['schwert', 1],
+  ['knueppel', 1],
+  ['zahn', 2],
+];
 equip(wearer, 0);
 assert.deepEqual(wearer.bag[0], ['axt', 1]);
 assert.deepEqual([wearer.maxHp, wearer.maxMana], [155, 127]);

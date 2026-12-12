@@ -3,7 +3,13 @@
 import fs from 'node:fs';
 import {execFileSync} from 'node:child_process';
 
-const out = execFileSync('node', ['tools/shot.js', '--title', '--js', `
+const out = execFileSync(
+  'node',
+  [
+    'tools/shot.js',
+    '--title',
+    '--js',
+    `
   const m = await import('/src/music.js');
   const res = {};
   for (const mood of ['village', 'wild']) {
@@ -22,7 +28,12 @@ const out = execFileSync('node', ['tools/shot.js', '--title', '--js', `
     for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
     res[mood] = {peakDb: Math.round(20 * Math.log10(peak) * 10) / 10, rmsDb: Math.round(10 * Math.log10(sum / L.length / 2) * 10) / 10, pcm: btoa(s)};
   }
-  return res;`, '--out', 'shots/music-title.png'], {encoding: 'utf8', maxBuffer: 1 << 30});
+  return res;`,
+    '--out',
+    'shots/music-title.png',
+  ],
+  {encoding: 'utf8', maxBuffer: 1 << 30},
+);
 const res = JSON.parse(out.split('\n').find(l => l.startsWith('{')));
 for (const [mood, r] of Object.entries(res)) {
   const pcm = Buffer.from(r.pcm, 'base64');

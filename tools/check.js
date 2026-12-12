@@ -23,14 +23,23 @@ const spawns = JSON.parse(fs.readFileSync(new URL('../server/spawns.json', impor
 for (const {kind, quest} of DENS) {
   assert.ok(Object.hasOwn(BEASTS, kind), `missing beast definition: ${kind}`);
   if (quest) {
-    assert.ok(QUESTS.some(q => q.id === quest), `unknown quest for ${kind}: ${quest}`);
+    assert.ok(
+      QUESTS.some(q => q.id === quest),
+      `unknown quest for ${kind}: ${quest}`,
+    );
   }
-  assert.ok(spawns.dens.some(d => d.kind === kind && d.quest === quest), `missing server den: ${kind} (${quest || 'always'})`);
+  assert.ok(
+    spawns.dens.some(d => d.kind === kind && d.quest === quest),
+    `missing server den: ${kind} (${quest || 'always'})`,
+  );
 }
 for (const {what} of ITEM_DENS) {
   assert.ok(Object.hasOwn(GATHERABLES, what), `missing gathering definition: ${what}`);
   if (what !== 'sword') {
-    assert.ok(spawns.items.some(i => i.what === what), `missing server gathering spot: ${what}`);
+    assert.ok(
+      spawns.items.some(i => i.what === what),
+      `missing server gathering spot: ${what}`,
+    );
   }
 }
 assert.ok(!spawns.items.some(i => i.what === 'sword'), 'the sword stays local');
@@ -40,7 +49,9 @@ const den = DENS.find(d => d.kind === 'wolpertinger');
 assert.ok(Math.hypot(RIDE[0] - MAP.pois.forest[0], RIDE[1] - MAP.pois.forest[1]) < 15, 'ride starts at the Förster');
 assert.ok(Math.hypot(RIDE.at(-2) - den.x, RIDE.at(-1) - den.y) < 30, 'ride ends at the Wolpertinger');
 for (let i = 0; i < RIDE.length; i += 2) {
-  const on = MAP.roads.some(r => r.t === 'track' && r.p.some((v, k) => k % 2 === 0 && Math.hypot(v - RIDE[i], r.p[k + 1] - RIDE[i + 1]) < 2));
+  const on = MAP.roads.some(
+    r => r.t === 'track' && r.p.some((v, k) => k % 2 === 0 && Math.hypot(v - RIDE[i], r.p[k + 1] - RIDE[i + 1]) < 2),
+  );
   assert.ok(on, `ride point ${RIDE[i]},${RIDE[i + 1]} is on a track`);
 }
 
@@ -65,7 +76,10 @@ assert.equal(mark(log, 'kunni'), '');
 accept(log, 'welcome');
 assert.equal(mark(log, 'metzger'), 'ready', 'a talk quest is ready at once');
 assert.ok(finish(log, 'welcome'));
-assert.deepEqual(offers(log, 'metzger').take.map(q => q.id), ['boars']);
+assert.deepEqual(
+  offers(log, 'metzger').take.map(q => q.id),
+  ['boars'],
+);
 
 // one quest at a time from each giver: Pasi has several open, gives only one
 const club = {active: {}, done: ['welcome', 'schwallclub']};
@@ -131,10 +145,17 @@ for (const [id, what, n] of [
   assert.ok(finish(log, id), id);
 }
 // the pizza run: each box is handed in where it goes, not at La Vite
-for (const [id, to] of [['diavolo', 'kommandant'], ['klaeranlage', 'klaerwaerter'], ['extrakaese', 'flo']]) {
+for (const [id, to] of [
+  ['diavolo', 'kommandant'],
+  ['klaeranlage', 'klaerwaerter'],
+  ['extrakaese', 'flo'],
+]) {
   accept(log, id);
   assert.equal(mark(log, 'pizzaiolo'), '', `${id}: nothing at La Vite`);
-  assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
+  assert.deepEqual(
+    offers(log, to).ready.map(q => q.id),
+    [id],
+  );
   assert.ok(finish(log, id), id);
 }
 // the yellow bags: one to each who waits, each only once
@@ -146,7 +167,10 @@ for (const who of bags.goal.to) {
   assert.equal(deliver(log, who).length, 0, `${who} only once`);
 }
 assert.equal(done(log, bags), bags.goal.to.length);
-assert.deepEqual(offers(log, 'brigitte').ready.map(q => q.id), ['gelbesaecke']);
+assert.deepEqual(
+  offers(log, 'brigitte').ready.map(q => q.id),
+  ['gelbesaecke'],
+);
 assert.ok(finish(log, 'gelbesaecke'));
 // Bernhard: the fire brigade's motor there and back, parts and N.O.S. between;
 // and the Kellerfest's things, handed in to Josef
@@ -167,7 +191,11 @@ for (const [id, what, n, to] of [
     credit(log, what);
   }
   deliver(log, to);
-  assert.deepEqual(offers(log, to).ready.map(q => q.id), [id], id);
+  assert.deepEqual(
+    offers(log, to).ready.map(q => q.id),
+    [id],
+    id,
+  );
   assert.ok(finish(log, id), id);
 }
 assert.equal(QUESTS.find(q => q.id === 'nos').copper, 500, 'Bernhard pays for the N.O.S.');
@@ -181,11 +209,26 @@ const listed = fs.readFileSync(new URL('../QUESTS.md', import.meta.url), 'utf8')
 for (const q of QUESTS) {
   assert.ok(listed.includes(`| ${q.title} |`), `QUESTS.md lacks ${q.title}`);
 }
-assert.deepEqual(cleanLog({active: {gone: 1, unkraut: 2}, done: ['welcome', 'gone']}), {active: {unkraut: 2}, done: ['welcome']}, 'quests no more drop out of a save');
+assert.deepEqual(
+  cleanLog({active: {gone: 1, unkraut: 2}, done: ['welcome', 'gone']}),
+  {active: {unkraut: 2}, done: ['welcome']},
+  'quests no more drop out of a save',
+);
 // Pasi's K1: three shops, then back to him
-for (const [id, to] of [['k1', 'claudia'], ['lakupiippu', 'groenert'], ['k1metzger', 'metzger'], ['k1fertig', 'pasi'], ['heckenschere', 'herbert'], ['grillfest', 'metzger'], ['grillfest2', 'herbert']]) {
+for (const [id, to] of [
+  ['k1', 'claudia'],
+  ['lakupiippu', 'groenert'],
+  ['k1metzger', 'metzger'],
+  ['k1fertig', 'pasi'],
+  ['heckenschere', 'herbert'],
+  ['grillfest', 'metzger'],
+  ['grillfest2', 'herbert'],
+]) {
   accept(log, id);
-  assert.deepEqual(offers(log, to).ready.map(q => q.id), [id]);
+  assert.deepEqual(
+    offers(log, to).ready.map(q => q.id),
+    [id],
+  );
   assert.ok(finish(log, id), id);
 }
 assert.equal(log.done.length, QUESTS.length);
@@ -211,13 +254,26 @@ const pack = L.newBag();
 for (let i = 0; i < L.STACK + 1; i++) {
   assert.ok(L.stow(pack, 'zahn'));
 }
-assert.deepEqual(pack.slice(0, 2), [['zahn', L.STACK], ['zahn', 1]], 'a full stack starts a new one');
+assert.deepEqual(
+  pack.slice(0, 2),
+  [
+    ['zahn', L.STACK],
+    ['zahn', 1],
+  ],
+  'a full stack starts a new one',
+);
 pack.fill(['pelz', L.STACK], 2);
 assert.ok(!L.stow(pack, 'altehauer') && !L.stow(pack, 'pelz'), 'a full bag takes no more');
 assert.equal(L.sell(pack, 0), L.ITEMS.zahn.price * L.STACK);
 assert.equal(pack[0], null);
 assert.equal(L.sell(pack, 0), 0, 'an empty slot fetches nothing');
-assert.deepEqual(L.bagFrom([['zahn', 3], ['gibtsnet', 1], ['pelz', -2], 'x', ['pelz', 99]]).slice(0, 5), [['zahn', 3], null, null, null, ['pelz', L.STACK]]);
+assert.deepEqual(L.bagFrom([['zahn', 3], ['gibtsnet', 1], ['pelz', -2], 'x', ['pelz', 99]]).slice(0, 5), [
+  ['zahn', 3],
+  null,
+  null,
+  null,
+  ['pelz', L.STACK],
+]);
 assert.equal(L.bagFrom(null).length, L.BAG_SLOTS);
 // a bag bought makes it longer, and it stays that long
 const grown = L.newBag();
@@ -238,7 +294,11 @@ for (let n = 0; n < 64; n++) {
   for (const mood of ['village', 'wild']) {
     const notes = bar(n, mood);
     assert.ok(notes.some(x => x.voice === 'pad') && notes.some(x => x.voice === 'bass'), `bar ${n} has a chord`);
-    assert.equal(notes.some(x => x.voice === 'drum'), mood === 'wild', `drums in bar ${n} ${mood}`);
+    assert.equal(
+      notes.some(x => x.voice === 'drum'),
+      mood === 'wild',
+      `drums in bar ${n} ${mood}`,
+    );
     for (const x of notes) {
       const semi = Math.round(12 * Math.log2(freq(x.step) / D));
       assert.ok(dorian.includes(((semi % 12) + 12) % 12), `${x.voice} in key`);
@@ -312,7 +372,11 @@ volume.listen((kind, v) => heard.push([kind, v]));
 volume.set('all', 0.5);
 assert.equal(volume.get('music'), 0.175);
 assert.equal(volume.slider('music'), 0.35, 'its own slider stays where it was');
-assert.deepEqual(heard, [['music', 0.175], ['ambient', 0.25], ['sfx', 0.3]]);
+assert.deepEqual(heard, [
+  ['music', 0.175],
+  ['ambient', 0.25],
+  ['sfx', 0.3],
+]);
 volume.set('sfx', 1);
 assert.deepEqual(heard.at(-1), ['sfx', 0.5]);
 console.log('volume ok');
@@ -326,5 +390,8 @@ savedBar[11] = ['item', 'heiltrank'];
 assert.deepEqual(SP.barFrom(savedBar, ['bolt'], () => true)[10], ['skill', 'heim'], 'a saved bar gets it in its last free slot');
 const stoned = SP.barFrom([['skill', 'heim']], ['bolt'], () => true);
 assert.equal(stoned.filter(s => s && s[1] === 'heim').length, 1, 'and only once');
-assert.ok(!SP.barFrom(Array(SP.BAR_SIZE).fill(['skill', 'attack']), ['bolt'], () => true).some(s => s[1] === 'heim'), 'a full bar is left alone');
+assert.ok(
+  !SP.barFrom(Array(SP.BAR_SIZE).fill(['skill', 'attack']), ['bolt'], () => true).some(s => s[1] === 'heim'),
+  'a full bar is left alone',
+);
 console.log('stone ok');

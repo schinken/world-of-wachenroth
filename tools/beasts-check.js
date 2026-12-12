@@ -25,7 +25,11 @@ const events = {
 assert.equal(advanceBoss(boss, 4, 8, events), false);
 assert.equal(advanceBoss(boss, 2, 20, events), true);
 assert.equal(advanceBoss(boss, 2.5, 12, events), true);
-assert.deepEqual(attacks, [['frost', 127], ['howl', 2.5], ['heulen', 229]]);
+assert.deepEqual(attacks, [
+  ['frost', 127],
+  ['howl', 2.5],
+  ['heulen', 229],
+]);
 assert.deepEqual([boss.howl, boss.frost], [12, 6], 'cooldowns pause during a howl');
 assert.equal(advanceBoss(boss, 6, 35, events), false);
 assert.deepEqual(attacks.pop(), ['frost', 127]);

@@ -16,7 +16,13 @@ export async function check() {
   const went = new Map(agents.map(a => [a, 0]));
   const inside = new Map();
   // the hero walks through the village so everybody near him gets pushed about
-  const route = [[1480, 1000], [1440, 900], [1416, 770], [1270, 890], [1480, 1000]];
+  const route = [
+    [1480, 1000],
+    [1440, 900],
+    [1416, 770],
+    [1270, 890],
+    [1480, 1000],
+  ];
   for (let t = 0; t < 300; t += 1 / 20) {
     const k = (t / 300) * (route.length - 1);
     const [a, b] = [route[Math.floor(k)], route[Math.min(route.length - 1, Math.floor(k) + 1)]];

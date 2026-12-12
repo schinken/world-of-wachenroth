@@ -15,5 +15,9 @@ export async function byName() {
     const n = batch.getGeometryRangeAt(id).count / 3;
     out[l.name] = (out[l.name] || 0) + n;
   }
-  return Object.entries(out).sort((a, b) => b[1] - a[1]).slice(0, 25).map(([k, v]) => `${k}:${Math.round(v / 1000)}k`).join(' ');
+  return Object.entries(out)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 25)
+    .map(([k, v]) => `${k}:${Math.round(v / 1000)}k`)
+    .join(' ');
 }

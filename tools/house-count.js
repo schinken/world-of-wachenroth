@@ -31,7 +31,12 @@ export async function view(name) {
   others.forEach(o => (o.visible = true));
   let built = 0;
   for (const top of wow.scene.children.filter(o => o.userData.part === 'houses')) {
-    top.traverse(o => o.isMesh && (built += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3 * (o.isInstancedMesh ? o.count : 1)));
+    top.traverse(
+      o =>
+        o.isMesh &&
+        (built +=
+          ((o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1)),
+    );
   }
   await wait(200);
   return {name, all, houses, built: Math.round(built), split: await split()};
@@ -46,7 +51,8 @@ export async function split() {
   const THREE = await import('three');
   const {wow} = window;
   const sun = wow.scene.children.find(o => o.isDirectionalLight && o.castShadow);
-  const frustum = cam => new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  const frustum = cam =>
+    new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   const main = frustum(wow.camera);
   const shadow = frustum(sun.shadow.camera);
   const out = {};

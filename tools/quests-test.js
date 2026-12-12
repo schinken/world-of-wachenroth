@@ -207,7 +207,12 @@ next(who('kunni'));
 await run(0.2);
 key('KeyF');
 const tracker = document.querySelector('#tracker').textContent;
-if (count('gelbesack') !== 4 || count('spenden') || !tracker.includes('Gelbe Säcke verteilt: 1/5') || !tracker.includes(`Zurück zu ${who('kunni').name}`)) {
+if (
+  count('gelbesack') !== 4 ||
+  count('spenden') ||
+  !tracker.includes('Gelbe Säcke verteilt: 1/5') ||
+  !tracker.includes(`Zurück zu ${who('kunni').name}`)
+) {
   throw new Error(`expected both deliveries at Kunni, tracker shows ${tracker}`);
 }
 return 'quests ok';

@@ -14,7 +14,8 @@ const WS = 7791;
 const web = await startBrowserServer();
 const REAL = process.env.MP_SERVER;
 const url = `http://127.0.0.1:${web.address().port}/index.html?server=${REAL || `ws://localhost:${WS}/ws`}`;
-const startFake = (env = {}) => spawn('node', ['tools/fake-server.js', String(WS)], {cwd: root, stdio: 'ignore', env: {...process.env, ...env}});
+const startFake = (env = {}) =>
+  spawn('node', ['tools/fake-server.js', String(WS)], {cwd: root, stdio: 'ignore', env: {...process.env, ...env}});
 let fake = REAL ? null : startFake();
 process.on('exit', () => fake && fake.kill());
 /**
@@ -28,15 +29,18 @@ process.on('exit', () => fake && fake.kill());
 async function jump(page, x, y, more = {}) {
   await page.evaluate(more => void Object.assign(wow.me, more), more);
   for (;;) {
-    const left = await page.evaluate(([x, y]) => {
-      const d = Math.hypot(x - wow.me.x, y - wow.me.y);
-      const k = Math.min(1, 8 / (d || 1));
-      wow.me.x += (x - wow.me.x) * k;
-      wow.me.y += (y - wow.me.y) * k;
-      // boars on the way bite a walking hero: keep them alive for the test
-      wow.me.hp = wow.me.maxHp;
-      return d;
-    }, [x, y]);
+    const left = await page.evaluate(
+      ([x, y]) => {
+        const d = Math.hypot(x - wow.me.x, y - wow.me.y);
+        const k = Math.min(1, 8 / (d || 1));
+        wow.me.x += (x - wow.me.x) * k;
+        wow.me.y += (y - wow.me.y) * k;
+        // boars on the way bite a walking hero: keep them alive for the test
+        wow.me.hp = wow.me.maxHp;
+        return d;
+      },
+      [x, y],
+    );
     await wait(250);
     if (left <= 8) {
       return;
@@ -57,7 +61,13 @@ await new Promise(r => setTimeout(r, 500));
 // both heroes keep running: headless Chrome would pause the page in the background
 const browser = await chromium.launch({
   channel: 'chrome',
-  args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'],
+  args: [
+    '--enable-unsafe-swiftshader',
+    '--ignore-gpu-blocklist',
+    '--disable-background-timer-throttling',
+    '--disable-renderer-backgrounding',
+    '--disable-backgrounding-occluded-windows',
+  ],
 });
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -156,14 +166,16 @@ const worn = await b.evaluate(() => {
   const arni = [...wow.net.players.values()][0];
   return arni.model.gear.map(g => [g.geometry.uuid !== undefined, g.material.emissiveIntensity > 0.3]);
 });
-assert.deepEqual(worn, [[true, true]], 'Berta sees the glowing sword in Arni\'s fist');
+assert.deepEqual(worn, [[true, true]], "Berta sees the glowing sword in Arni's fist");
 assert.equal(await a.evaluate(() => wow.gear.weapon), 'schwert');
 console.log('ok: the others see the gear');
 
 // Arni rides a parked machine: Berta sees it go with him, and stay where he gets off
 const car = await a.evaluate(async () => {
   const {VEHICLES} = await import('/src/vehicles.js');
-  const v = VEHICLES.filter(v => v.m.seat && !v.route).sort((p, q) => Math.hypot(p.x - wow.me.x, p.y - wow.me.y) - Math.hypot(q.x - wow.me.x, q.y - wow.me.y))[0];
+  const v = VEHICLES.filter(v => v.m.seat && !v.route).sort(
+    (p, q) => Math.hypot(p.x - wow.me.x, p.y - wow.me.y) - Math.hypot(q.x - wow.me.x, q.y - wow.me.y),
+  )[0];
   return {i: VEHICLES.indexOf(v), x: v.x, y: v.y};
 });
 const cameFrom = await a.evaluate(() => [wow.me.x, wow.me.y]);
@@ -181,11 +193,14 @@ assert.deepEqual([rides.mount, rides.sits], [car.i + 1, 'sit'], 'Berta sees Arni
 assert.ok(rides.off < 0.5, `the machine is under him for Berta (${rides.off.toFixed(2)} m off)`);
 await a.keyboard.press('KeyF');
 await wait(500);
-const gotOff = await b.evaluate(async ([i, x]) => {
-  const {VEHICLES} = await import('/src/vehicles.js');
-  const p = [...wow.net.players.values()][0];
-  return [p.mount, p.model.act, Math.abs(VEHICLES[i].x - x) > 4, !!VEHICLES[i].rider];
-}, [car.i, car.x]);
+const gotOff = await b.evaluate(
+  async ([i, x]) => {
+    const {VEHICLES} = await import('/src/vehicles.js');
+    const p = [...wow.net.players.values()][0];
+    return [p.mount, p.model.act, Math.abs(VEHICLES[i].x - x) > 4, !!VEHICLES[i].rider];
+  },
+  [car.i, car.x],
+);
 assert.deepEqual(gotOff, [0, '', true, false], 'he got off, the machine stays where he left it');
 await jump(a, ...cameFrom);
 console.log('ok: a ridden machine shows to the others');
@@ -220,7 +235,13 @@ await b.waitForSelector('.float.hit, .float.crit', {timeout: 3000});
 // the real boar runs over first and bites 0.6 s later
 await b.waitForFunction(h => wow.me.hp < h, hp, {timeout: 4000}).catch(() => {});
 if (process.env.MP_LOG) {
-  console.log(await b.evaluate(() => ({out: __out.filter(m => !m.includes('"move"')).slice(-5), in: __in.filter(m => !/"t":"(players|mobs)"/.test(m)).slice(-8), boar: __in.filter(m => m.includes('"mobs"')).slice(-2)})));
+  console.log(
+    await b.evaluate(() => ({
+      out: __out.filter(m => !m.includes('"move"')).slice(-5),
+      in: __in.filter(m => !/"t":"(players|mobs)"/.test(m)).slice(-8),
+      boar: __in.filter(m => m.includes('"mobs"')).slice(-2),
+    })),
+  );
 }
 assert.ok((await b.evaluate(() => wow.me.hp)) < hp, 'the boar bites back');
 console.log('ok: a hit shows the number, the bite hurts');
@@ -236,15 +257,24 @@ await a.evaluate(id => {
 }, boar.id);
 await wait(300);
 await a.keyboard.press('Digit1');
-await a.waitForFunction(id => wow.mobs.find(m => m.id === id).dead, boar.id, {timeout: 20000}).catch(async e => {
-  if (process.env.MP_LOG) {
-    console.log(await a.evaluate(id => {
-      const m = wow.mobs.find(m => m.id === id);
-      return {me: [wow.me.x, wow.me.y, wow.me.auto, wow.me.target && wow.me.target.id, wow.me.dead, wow.me.hp], mob: [m.x, m.y, m.hp, m.state, m.tag], out: __out.filter(t => !t.includes('"move"')).slice(-4), in: __in.filter(t => /mobhit|kill|bite|error/.test(t)).slice(-5)};
-    }, boar.id));
-  }
-  throw e;
-});
+await a
+  .waitForFunction(id => wow.mobs.find(m => m.id === id).dead, boar.id, {timeout: 20000})
+  .catch(async e => {
+    if (process.env.MP_LOG) {
+      console.log(
+        await a.evaluate(id => {
+          const m = wow.mobs.find(m => m.id === id);
+          return {
+            me: [wow.me.x, wow.me.y, wow.me.auto, wow.me.target && wow.me.target.id, wow.me.dead, wow.me.hp],
+            mob: [m.x, m.y, m.hp, m.state, m.tag],
+            out: __out.filter(t => !t.includes('"move"')).slice(-4),
+            in: __in.filter(t => /mobhit|kill|bite|error/.test(t)).slice(-5),
+          };
+        }, boar.id),
+      );
+    }
+    throw e;
+  });
 await wait(300);
 assert.ok((await a.evaluate(() => wow.me.xp)) > xp[0], 'the second fighter also gets experience');
 assert.ok((await b.evaluate(() => wow.me.xp)) > xp[1], 'the tagger gets the experience');
@@ -278,8 +308,16 @@ const off = await a.evaluate(() => ({
 }));
 assert.equal(off.serverIds, false, 'no server beasts or items left');
 assert.equal(off.players, 0);
-assert.deepEqual(off.mobs, DENS.flatMap(d => Array(d.n).fill(d.kind)), 'own beasts are back');
-assert.deepEqual(off.items, ITEM_DENS.flatMap(d => Array(d.n).fill(d.what)), 'own items are back');
+assert.deepEqual(
+  off.mobs,
+  DENS.flatMap(d => Array(d.n).fill(d.kind)),
+  'own beasts are back',
+);
+assert.deepEqual(
+  off.items,
+  ITEM_DENS.flatMap(d => Array(d.n).fill(d.what)),
+  'own items are back',
+);
 assert.ok((await a.textContent('#chat')).includes('Verbindung zum Server verloren'));
 console.log('ok: falls back to offline');
 
@@ -301,10 +339,16 @@ if (fake) {
   await a.fill('#name', 'Arni');
   await a.waitForFunction(() => document.querySelector('#play').textContent.startsWith('Beitreten'), null, {timeout: 5000});
   await a.click('#play');
-  await a.waitForFunction(() => document.querySelector('#chat').textContent.includes('Der Server ist neuer als dein Spiel'), null, {timeout: 10000});
+  await a.waitForFunction(() => document.querySelector('#chat').textContent.includes('Der Server ist neuer als dein Spiel'), null, {
+    timeout: 10000,
+  });
   await wait(11000);
   assert.ok(await a.evaluate(() => wow.net.online()), 'no second reload: still in the game');
-  assert.deepEqual(await a.evaluate(() => [wow.me.name, wow.me.level, wow.me.xp, Object.keys(wow.log.active).join(), wow.log.done.join()]), hero, 'the hero is the same after the reload');
+  assert.deepEqual(
+    await a.evaluate(() => [wow.me.name, wow.me.level, wow.me.xp, Object.keys(wow.log.active).join(), wow.log.done.join()]),
+    hero,
+    'the hero is the same after the reload',
+  );
   console.log('ok: a newer server reloads the game once');
   fake.kill();
 }

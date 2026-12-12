@@ -32,7 +32,10 @@ assert.equal(buyItem(buyer, 'beutel').error, 'bagLimit');
 assert.deepEqual(buyer, before, 'failed purchases keep money, inventory and quest progress');
 buyer.bag[0] = null;
 const purchase = buyItem(buyer, 'nos');
-assert.deepEqual(purchase.quests.map(q => q.id), ['nos']);
+assert.deepEqual(
+  purchase.quests.map(q => q.id),
+  ['nos'],
+);
 assert.equal(buyer.log.active.nos, 1);
 assert.equal(buyer.copper, 340);
 assert.deepEqual(buyer.bag[0], ['nos', 1]);
@@ -43,7 +46,10 @@ const healing = RECIPES.find(r => r.make === 'heiltrank');
 assert.equal(brewPotion(guest, healing).error, 'funds');
 guest.copper = 5;
 assert.equal(brewPotion(guest, healing).error, 'herbs');
-guest.bag = [['kraut', 3], ['hauer', 2]];
+guest.bag = [
+  ['kraut', 3],
+  ['hauer', 2],
+];
 const bag = guest.bag;
 const original = structuredClone(guest);
 assert.equal(brewPotion(guest, healing).error, 'full');

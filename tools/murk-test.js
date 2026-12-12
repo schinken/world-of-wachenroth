@@ -22,7 +22,11 @@ for (const [name, u, v, nu, nv, steps] of [
   out.push(`${name}: walked ${went.toFixed(1)} m of ${(steps * 0.1).toFixed(1)}${went > steps * 0.1 - 0.5 ? '' : ' BLOCKED'}`);
 }
 // a camera 30 m behind a hero on the shop floor, through the back wall
-for (const [name, u, v] of [['shop floor', -3, 5], ['café', 36, 28], ['car wash', 5, 90.7]]) {
+for (const [name, u, v] of [
+  ['shop floor', -3, 5],
+  ['café', 36, 28],
+  ['car wash', 5, 90.7],
+]) {
   const [cx, cy] = M(u, v);
   murk.update(cx, cy);
   const g = world.groundAt(cx, cy);
@@ -33,7 +37,10 @@ for (const [name, u, v] of [['shop floor', -3, 5], ['café', 36, 28], ['car wash
   const d = Math.hypot(pos.x - cx, pos.z - cy);
   out.push(`${name}: camera ${d < 29 ? 'stays in' : 'LEFT'} (${d.toFixed(1)} m back, ${(pos.y - g).toFixed(1)} m up)`);
 }
-for (const [u, v, nu, nv] of [[-3.25, 22.7, 0, 1], [19.87, 23.06, -0.712, 0.702]]) {
+for (const [u, v, nu, nv] of [
+  [-3.25, 22.7, 0, 1],
+  [19.87, 23.06, -0.712, 0.702],
+]) {
   for (const k of [1.2, 2.6]) {
     const [x, y] = M(u + nu * k, v + nv * k);
     const [px, py] = world.pushOut(x, y, 0.6);

@@ -23,7 +23,8 @@ const run = secs =>
   });
 
 // open ground with nobody about, away from the other hens
-const open = p => [0, 5, 10, 14].every(r => [...Array(12).keys()].every(k => !world.blocked(p.x + Math.sin(k) * r, p.y + Math.cos(k) * r, 1)));
+const open = p =>
+  [0, 5, 10, 14].every(r => [...Array(12).keys()].every(k => !world.blocked(p.x + Math.sin(k) * r, p.y + Math.cos(k) * r, 1)));
 const alone = p => [...npcs, ...mobs, ...items].every(o => far(o, p) > 50);
 let home;
 search: for (let x = 200; x < world.W - 200; x += 25) {

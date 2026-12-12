@@ -23,7 +23,7 @@ if (slots().length !== 16) {
 }
 dragOut(1);
 if (!document.getElementById('dialog').hidden || !bag[1]) {
-  throw new Error('a quest\'s thing can be thrown away');
+  throw new Error("a quest's thing can be thrown away");
 }
 dragOut(0);
 button('dialog', 'Behalten').click();

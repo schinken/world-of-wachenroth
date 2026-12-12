@@ -12,7 +12,7 @@ assert.equal(input(['turnRight', 'ArrowLeft'], 2).turn, 1);
 assert.equal(input([], 3).forward, true);
 assert.equal(input(['ArrowDown']).back, true);
 assert.equal(input(['ArrowUp']).forward, true);
-assert.equal(movementInput(new Set(['KeyI']), 0, action => action === 'forward' ? 'KeyI' : action).forward, true);
+assert.equal(movementInput(new Set(['KeyI']), 0, action => (action === 'forward' ? 'KeyI' : action)).forward, true);
 console.log('movement controls ok');
 
 const world = {W: 500, H: 600, pushOut: (x, y) => [x, y]};

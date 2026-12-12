@@ -18,7 +18,10 @@ assert.equal(acceptQuest(courier, bags).quantity, 5);
 assert.equal(acceptQuest(courier, bags).error, 'unavailable');
 assert.equal(count(courier.bag, 'gelbesack'), 5);
 assert.equal(acceptQuest(courier, quest('spenden')).quantity, 1);
-assert.deepEqual(deliverTo(courier, 'kunni').map(q => q.id), ['gelbesaecke', 'spenden']);
+assert.deepEqual(
+  deliverTo(courier, 'kunni').map(q => q.id),
+  ['gelbesaecke', 'spenden'],
+);
 assert.deepEqual(deliverTo(courier, 'kunni'), []);
 assert.equal(done(courier.log, bags), 1);
 assert.equal(count(courier.bag, 'gelbesack'), 4);

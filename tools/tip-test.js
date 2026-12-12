@@ -25,7 +25,16 @@ wow.bag[1] = ['wasser', 2];
 dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyB', bubbles: true}));
 const slots = document.querySelectorAll('#bag .slot');
 const shirt = over(slots[0]);
-for (const part of ['name rare|Kettenhemd', '|Brust', '|40 Rüstung', '|+2 Stärke', '|Benötigt Stufe 8', 'lore|„Tausend Ringe', 'sell|Verkaufspreis:7', 'hint|Klick: benutzen']) {
+for (const part of [
+  'name rare|Kettenhemd',
+  '|Brust',
+  '|40 Rüstung',
+  '|+2 Stärke',
+  '|Benötigt Stufe 8',
+  'lore|„Tausend Ringe',
+  'sell|Verkaufspreis:7',
+  'hint|Klick: benutzen',
+]) {
   if (!shirt.includes(part)) {
     throw new Error(`the mail shirt's box lacks "${part}":\n${shirt}`);
   }

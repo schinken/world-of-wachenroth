@@ -49,8 +49,19 @@ const carried = playerFromSave({...reward, bag: [['schwert', 1]]}, 'Arni');
 assert.equal(carried.gear.weapon, 'axt', 'a sword in the bag is not granted twice');
 assert.deepEqual(carried.bag[0], ['schwert', 1]);
 
-const stale = playerFromSave({...legacy, copper: -1, spells: ['heal', 'retired'],
-  bar: [['spell', 'heal'], ['spell', 'retired']], tips: {off: true, seen: ['start', 'retired']}}, 'Arni');
+const stale = playerFromSave(
+  {
+    ...legacy,
+    copper: -1,
+    spells: ['heal', 'retired'],
+    bar: [
+      ['spell', 'heal'],
+      ['spell', 'retired'],
+    ],
+    tips: {off: true, seen: ['start', 'retired']},
+  },
+  'Arni',
+);
 assert.equal(stale.copper, 0);
 assert.deepEqual(stale.spells, ['bolt', 'heal']);
 assert.deepEqual(stale.bar.slice(0, 2), [['spell', 'heal'], null]);
@@ -78,7 +89,10 @@ hero.hp = hero.mana = 1;
 const levels = [];
 const onLevel = level => levels.push([level, hero.xp, hero.hp, hero.mana]);
 awardExperience(hero, 451, onLevel);
-assert.deepEqual(levels, [[2, 301, 130, 64], [3, 1, 155, 76]]);
+assert.deepEqual(levels, [
+  [2, 301, 130, 64],
+  [3, 1, 155, 76],
+]);
 hero.level = 19;
 awardExperience(hero, 6000, onLevel);
 assert.equal(hero.level, 20);

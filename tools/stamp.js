@@ -16,9 +16,7 @@ for (const old of readdirSync('_site')) {
 }
 renameSync('_site/game.js', `_site/${name}`);
 const page = readFileSync('index.html', 'utf8');
-const stamped = page
-  .replace('src="src/main.js"', `src="${name}"`)
-  .replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, '');
+const stamped = page.replace('src="src/main.js"', `src="${name}"`).replace(/\s*<script type="importmap">[\s\S]*?<\/script>/, '');
 if (!stamped.includes(name) || stamped.includes('importmap')) {
   throw new Error('index.html no longer loads src/main.js through an import map');
 }

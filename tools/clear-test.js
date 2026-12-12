@@ -88,11 +88,23 @@ for (const [kind, x, y, r] of things) {
 }
 
 const tally = list => Object.entries(list.reduce((c, o) => ((c[o.kind] = (c[o.kind] || 0) + 1), c), {})).sort((a, b) => b[1] - a[1]);
-const lines = [`doors: ${doors.length} circles, ${atDoors.length} things in them`, '  by kind: ' + tally(atDoors).map(([k, n]) => `${k} ${n}`).join(', ')];
+const lines = [
+  `doors: ${doors.length} circles, ${atDoors.length} things in them`,
+  '  by kind: ' +
+    tally(atDoors)
+      .map(([k, n]) => `${k} ${n}`)
+      .join(', '),
+];
 for (const o of atDoors.sort((a, b) => a.d - b.d).slice(0, 25)) {
   lines.push(`  ${o.kind} at (${f(o.x)}, ${f(o.y)}) ${f(-o.d)} m into the door circle at (${f(o.door[0])}, ${f(o.door[1])})`);
 }
-lines.push(`roads: ${onRoad.length} things on them`, '  by kind: ' + tally(onRoad).map(([k, n]) => `${k} ${n}`).join(', '));
+lines.push(
+  `roads: ${onRoad.length} things on them`,
+  '  by kind: ' +
+    tally(onRoad)
+      .map(([k, n]) => `${k} ${n}`)
+      .join(', '),
+);
 for (const o of onRoad.sort((a, b) => a.d - b.d).slice(0, 25)) {
   lines.push(`  ${o.kind} at (${f(o.x)}, ${f(o.y)}) ${f(-o.d)} m inside a ${o.road}`);
 }
