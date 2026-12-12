@@ -18,7 +18,7 @@ import {
   nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
-import {movePlayer, movementInput, walkTowards} from './game/movement.js';
+import {dismountPlayer, mountPlayer, movePlayer, movementInput, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -1775,39 +1775,17 @@ function interactNearest() {
   }
 }
 
-/**
- * Gets into a parked machine: a mount, a bit faster than sprinting. The
- * other players see it too (net.js sends which one).
- * @param {!Object} v
- */
 function mount(v) {
-  if (me.dead || !vehicles.takeSeat(v, me)) {
-    return;
+  if (mountPlayer(me, v, vehicles)) {
+    me.model.act = 'sit';
+    hud.log('Aufgesessen. F: absteigen.', 'system');
   }
-  me.mount = v;
-  me.auto = false;
-  me.cast = null;
-  me.model.act = 'sit';
-  [me.x, me.y, me.face] = [v.x, v.y, Math.PI / 2 - v.a];
-  hud.log('Aufgesessen. F: absteigen.', 'system');
 }
 
-/**
- * Gets off, to the machine's left; it stays where it is and blocks the way
- * again.
- * ponytail: the drivers do not see a machine left on the road and drive
- * through it; push it to vehicles.BLOCKERS if that shows.
- */
 function dismount() {
-  const v = me.mount;
-  if (!v) {
-    return;
+  if (dismountPlayer(me, vehicles, world)) {
+    me.model.act = '';
   }
-  me.mount = null;
-  me.model.act = '';
-  vehicles.leaveSeat(v);
-  const off = v.m.wid / 2 + 0.8;
-  [me.x, me.y] = world.pushOut(v.x + Math.sin(v.a) * off, v.y - Math.cos(v.a) * off, 0.6);
 }
 
 // ------------------------------------------------------------------ guild

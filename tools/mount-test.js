@@ -2,7 +2,7 @@
 // gets into the nearest parked machine with F, drives it across open
 // ground, gets off and walks away. Throws when the machine is not 15 m/s
 // fast, does not come along, or does not stay behind and block the way.
-const {VEHICLES} = await import('/src/vehicles.js');
+const {VEHICLES, canRide, takeSeat} = await import('/src/vehicles.js');
 const {me, view} = wow;
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, {code}));
 const away = v => Math.hypot(v.x - me.x, v.y - me.y);
@@ -32,9 +32,14 @@ const speedOver = secs =>
 
 const v = VEHICLES.filter(o => o.m.seat && !o.route).sort((a, b) => away(a) - away(b))[0];
 [me.x, me.y] = [v.x + 1, v.y];
+me.auto = true;
+me.cast = {spell: 'bolt', t: 0, total: 1.5};
 key('keydown', 'KeyF');
-if (me.mount !== v) {
+if (me.mount !== v || v.rider !== me || me.auto || me.cast || me.model.act !== 'sit') {
   throw new Error(`F next to a parked ${v.name} did not mount it`);
+}
+if (canRide(v) || takeSeat(v, {}) || v.rider !== me) {
+  throw new Error('an occupied seat accepted another rider');
 }
 
 // a straight 50 m with nothing in the way, the way the camera looks
@@ -62,7 +67,7 @@ if (world.blocked(v.x + 0.3, v.y + 0.2, 0.6)) {
 }
 
 key('keydown', 'KeyF');
-if (me.mount) {
+if (me.mount || !canRide(v) || me.model.act === 'sit') {
   throw new Error('F did not get the hero off');
 }
 const [px, py, pa] = [v.x, v.y, v.a];

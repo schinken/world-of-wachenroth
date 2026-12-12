@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {movePlayer, movementInput} from '../src/game/movement.js';
+import {dismountPlayer, mountPlayer, movePlayer, movementInput} from '../src/game/movement.js';
 import {createPlayer} from '../src/game/player.js';
 
 // Use action names as keys so these checks do not depend on saved bindings.
@@ -56,3 +56,29 @@ assert.equal(step([], 0.05), 'blocked');
 assert.equal(player.chase, false);
 assert.equal(step([], 0.05), undefined, 'only warn once when stuck');
 console.log('running, jumping and chasing ok');
+
+const vehicle = {x: 100, y: 120, a: 0, m: {wid: 3}};
+const vehicles = {
+  takeSeat(v, rider) {
+    v.rider = rider;
+    return true;
+  },
+  leaveSeat(v) {
+    v.rider = null;
+  },
+};
+player.dead = true;
+assert.equal(mountPlayer(player, vehicle, vehicles), false);
+player.dead = false;
+assert.ok(mountPlayer(player, vehicle, vehicles));
+assert.deepEqual([player.x, player.y, player.face], [100, 120, Math.PI / 2]);
+world.pushOut = (x, y, radius) => {
+  assert.equal(radius, vehicle.rider ? 1.5 : 0.6);
+  return [x, y];
+};
+step(['forward', 'jump'], 0.1);
+assert.deepEqual([player.speed, player.lift], [15, 0]);
+assert.ok(dismountPlayer(player, vehicles, world));
+assert.deepEqual([player.x, player.y, player.mount, vehicle.rider], [100, 117.7, null, null]);
+assert.equal(dismountPlayer(player, vehicles, world), false);
+console.log('mounts ok');

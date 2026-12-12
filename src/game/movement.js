@@ -1,6 +1,8 @@
 import {clamp} from '../world-math.js';
 import {distance, reach} from './combat.js';
 
+const PLAYER_RADIUS = 0.6;
+
 // Holding the right mouse button turns the usual left/right turns into
 // sideways steps. Arrow keys always turn, even when steering with the mouse.
 export function movementInput(keys, buttons, code) {
@@ -102,7 +104,7 @@ function moveOnGround(player, input, view, world, dt) {
   }
 
   // A mounted vehicle uses a single collision circle based on its width.
-  const radius = player.mount ? player.mount.m.wid / 2 : 0.6;
+  const radius = player.mount ? player.mount.m.wid / 2 : PLAYER_RADIUS;
   const [x, y] = world.pushOut(player.x + dx * speed * dt, player.y + dy * speed * dt, radius, player.lift);
   player.x = clamp(x, 15, world.W - 15);
   player.y = clamp(y, 15, world.H - 15);
@@ -136,4 +138,32 @@ export function movePlayer(player, input, view, world, dt) {
   const result = moveOnGround(player, input, view, world, dt);
   advanceJump(player, input.jump, dt);
   return result;
+}
+
+export function mountPlayer(player, vehicle, vehicles) {
+  if (player.dead || player.mount || !vehicles.takeSeat(vehicle, player)) {
+    return false;
+  }
+  player.mount = vehicle;
+  player.auto = false;
+  player.cast = null;
+  player.x = vehicle.x;
+  player.y = vehicle.y;
+  player.face = Math.PI / 2 - vehicle.a;
+  return true;
+}
+
+// Park first so collision handling also clears the machine being left.
+export function dismountPlayer(player, vehicles, world) {
+  const vehicle = player.mount;
+  if (!vehicle) {
+    return false;
+  }
+  player.mount = null;
+  vehicles.leaveSeat(vehicle);
+  const offset = vehicle.m.wid / 2 + 0.8;
+  const x = vehicle.x + Math.sin(vehicle.a) * offset;
+  const y = vehicle.y - Math.cos(vehicle.a) * offset;
+  [player.x, player.y] = world.pushOut(x, y, PLAYER_RADIUS);
+  return true;
 }
