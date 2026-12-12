@@ -5,7 +5,8 @@ import './trade-check.js';
 import fs from 'node:fs';
 import {BEASTS, beastStats} from '../src/data/beasts.js';
 import {GATHERABLES} from '../src/data/gatherables.js';
-import {DENS, ITEM_DENS} from '../src/data/spawns.js';
+import {MAP} from '../map.js';
+import {DENS, ITEM_DENS, RIDE} from '../src/data/spawns.js';
 import * as L from '../src/loot.js';
 import {NPCS, QUESTS, accept, cleanLog, credit, deliver, done, finish, mark, newLog, offers} from '../src/quests.js';
 
@@ -27,6 +28,15 @@ for (const {what} of ITEM_DENS) {
   }
 }
 assert.ok(!spawns.items.some(i => i.what === 'sword'), 'the sword stays local');
+
+// The ride to the Wolpertinger runs from the Förster to its den, on tracks.
+const den = DENS.find(d => d.kind === 'wolpertinger');
+assert.ok(Math.hypot(RIDE[0] - MAP.pois.forest[0], RIDE[1] - MAP.pois.forest[1]) < 15, 'ride starts at the Förster');
+assert.ok(Math.hypot(RIDE.at(-2) - den.x, RIDE.at(-1) - den.y) < 30, 'ride ends at the Wolpertinger');
+for (let i = 0; i < RIDE.length; i += 2) {
+  const on = MAP.roads.some(r => r.t === 'track' && r.p.some((v, k) => k % 2 === 0 && Math.hypot(v - RIDE[i], r.p[k + 1] - RIDE[i + 1]) < 2));
+  assert.ok(on, `ride point ${RIDE[i]},${RIDE[i + 1]} is on a track`);
+}
 
 // Same examples as stats_match_the_game in server/src/world.rs.
 for (const [kind, level, hp, hit] of [

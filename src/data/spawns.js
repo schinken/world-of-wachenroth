@@ -40,6 +40,10 @@ export const DENS = [
   {kind: 'wolpertinger', x: 2240, y: 400, r: 3, n: 1, levels: [10, 10]},
 ];
 
+// The ride from the Förster to the Wolpertinger's clearing, along the forest
+// tracks: trees.js keeps it open and grassy, so it shows the way.
+export const RIDE = [1754, 230, 1822, 266, 1862, 283, 1898, 292, 1970, 291, 1986, 283, 2031, 218, 2069, 244, 2125, 259, 2177, 291, 2131, 339, 2145, 358, 2181, 380, 2231, 395];
+
 export const ITEM_DENS = [
   {what: 'sheaf', x: 955, y: 1040, r: 55, n: 12},
   {what: 'carp', x: 1153, y: 1561, r: 0, n: 6},

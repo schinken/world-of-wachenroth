@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import {MAP} from '../map.js';
+import {RIDE} from './data/spawns.js';
 import {FADE, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from './tree-shapes.js';
 import {cellKey, fileTrunk, groundAt, H, hash, ISLAND, nearDoor, nearHouse, pip, PONDS, rng, W} from './world.js';
 
@@ -165,9 +166,55 @@ function wetAt(x, y) {
 // Clearings: stumps, fallen trunks and grass, but no trees, bushes or ferns.
 // Where the beech was felled for La Vite's oven (ITEM_DENS in data/spawns.js: the
 // logs lie within 20 m of it), so nothing hides the logs; and where the
-// Wolpertinger lives (DENS in data/spawns.js), so it can be seen and fought.
+// Wolpertinger lives (DENS in data/spawns.js), so it can be seen and fought;
+// and along the ride that leads there (RIDE), 12 m either side.
 const FELLED = [[783, 760, 23], [2240, 400, 32]];
-const felled = (x, y) => FELLED.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r);
+const felled = (x, y) => FELLED.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r) || onRide(x, y, 12);
+
+/**
+ * Whether a point lies within a distance of the ride.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} d
+ * @return {boolean}
+ */
+function onRide(x, y, d) {
+  for (let i = 0; i + 3 < RIDE.length; i += 2) {
+    if (toSegment(x, y, RIDE[i], RIDE[i + 1], RIDE[i + 2], RIDE[i + 3]) < d) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The distance from a point to a line segment.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} ax
+ * @param {number} ay
+ * @param {number} bx
+ * @param {number} by
+ * @return {number}
+ */
+function toSegment(x, y, ax, ay, bx, by) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - ax - dx * t, y - ay - dy * t);
+}
+
+/**
+ * How tall a tree of the woods may grow at a point, as a share: none within
+ * 4 m of a way, half as tall within 10 m (20 m of the ride), so the ways
+ * stay open.
+ * @param {number} x
+ * @param {number} y
+ * @return {number}
+ */
+function room(x, y) {
+  return onRoad(x, y, 4) ? 0 : onRoad(x, y, ROOM) || onRide(x, y, 20) ? 0.5 : 1;
+}
 
 /**
  * Plants one plant. Each plant in a bed is x, y, ground, width, height,
@@ -377,8 +424,10 @@ function houseAt(x, y, r) {
 }
 
 // The ways (not waterways or rails) by buckets: ax, ay, bx, by, half width.
-// Filed in build(), after the landmarks have added their car parks.
+// Filed in build(), after the landmarks have added their car parks, ROOM
+// metres wide on each side for room().
 const WAYS = new Map();
+const ROOM = 10;
 
 /** Files the ways for onRoad(). */
 function fileWays() {
@@ -387,11 +436,12 @@ function fileWays() {
       continue;
     }
     const hw = road.w / 2;
+    const reach = hw + ROOM;
     for (let i = 0; i + 3 < road.p.length; i += 2) {
       const s = [road.p[i], road.p[i + 1], road.p[i + 2], road.p[i + 3], hw];
       const [x0, y0, x1, y1] = bounds(s.slice(0, 4));
-      for (let j = Math.floor((y0 - hw) / BUCKET); j <= Math.floor((y1 + hw) / BUCKET); j++) {
-        for (let k = Math.floor((x0 - hw) / BUCKET); k <= Math.floor((x1 + hw) / BUCKET); k++) {
+      for (let j = Math.floor((y0 - reach) / BUCKET); j <= Math.floor((y1 + reach) / BUCKET); j++) {
+        for (let k = Math.floor((x0 - reach) / BUCKET); k <= Math.floor((x1 + reach) / BUCKET); k++) {
           const key = cellKey(k, j);
           WAYS.has(key) || WAYS.set(key, []);
           WAYS.get(key).push(s);
@@ -402,18 +452,15 @@ function fileWays() {
 }
 
 /**
- * Whether a point lies on a way, within its half width.
+ * Whether a point lies on a way, within its half width and a margin of up
+ * to ROOM.
  * @param {number} x
  * @param {number} y
+ * @param {number=} margin
  * @return {boolean}
  */
-export function onRoad(x, y) {
-  return (WAYS.get(cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET))) || []).some(([ax, ay, bx, by, hw]) => {
-    const dx = bx - ax;
-    const dy = by - ay;
-    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(x - ax - dx * t, y - ay - dy * t) < hw;
-  });
+export function onRoad(x, y, margin = 0) {
+  return (WAYS.get(cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET))) || []).some(([ax, ay, bx, by, hw]) => toSegment(x, y, ax, ay, bx, by) < hw + margin);
 }
 
 /**
@@ -430,7 +477,10 @@ function trees(beds) {
       continue;
     }
     const land = landAt(x, y);
-    const h = Math.min(26, Math.max(6, t[i + 2] || 9 + r() * 7));
+    const h = Math.min(26, Math.max(6, t[i + 2] || 9 + r() * 7)) * (land === 'forest' ? room(x, y) : 1);
+    if (!h) {
+      continue;
+    }
     const kind = land === 'forest' ? woodsTree(r, x, y) : villageTree(r, land);
     tree(beds, kind, x, y, kind === 'apple' ? Math.min(h, 6 + r() * 3) : h, r);
   }
@@ -438,7 +488,7 @@ function trees(beds) {
   for (const a of MAP.areas) {
     switch (a.k) {
       case 'forest':
-        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && tree(beds, woodsTree(r, x, y), x, y, 12 + r() * 9, r));
+        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && room(x, y) && tree(beds, woodsTree(r, x, y), x, y, (12 + r() * 9) * room(x, y), r));
         sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.7 ? 'bush' : 'shrub', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
         sow(a.p, 30, 0.3, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, 'stump', x, y, 1.2 + r() * 0.8, 1 + r() * 0.6, r));
         sow(a.p, 34, 0.3, r, (x, y) => woods(x, y) && free(x, y, 3) && plant(beds, 'log', x, y, 4 + r() * 3, 4 + r() * 3, r));
