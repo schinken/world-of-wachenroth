@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {createPlayer} from '../src/game/player.js';
-import {sellJunk, sellStack} from '../src/game/trade.js';
+import {buyItem, sellJunk, sellStack} from '../src/game/trade.js';
+import {BAG_MAX} from '../src/loot.js';
 
 const seller = createPlayer();
 seller.bag[0] = ['nos', 1];
@@ -19,3 +20,20 @@ assert.equal(seller.copper, 66);
 assert.deepEqual(sellStack(seller, 2), {id: 'kraut', quantity: 2, copper: 6});
 assert.equal(seller.copper, 72);
 console.log('sales ok');
+
+const buyer = createPlayer();
+buyer.log.active.nos = 0;
+buyer.bag = Array.from({length: BAG_MAX}, () => ['zahn', 1]);
+assert.equal(buyItem(buyer, 'nos').error, 'funds');
+buyer.copper = 500;
+const before = structuredClone(buyer);
+assert.equal(buyItem(buyer, 'nos').error, 'full');
+assert.equal(buyItem(buyer, 'beutel').error, 'bagLimit');
+assert.deepEqual(buyer, before, 'failed purchases keep money, inventory and quest progress');
+buyer.bag[0] = null;
+const purchase = buyItem(buyer, 'nos');
+assert.deepEqual(purchase.quests.map(q => q.id), ['nos']);
+assert.equal(buyer.log.active.nos, 1);
+assert.equal(buyer.copper, 340);
+assert.deepEqual(buyer.bag[0], ['nos', 1]);
+console.log('purchases ok');

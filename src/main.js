@@ -15,7 +15,7 @@ import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
 import {advanceCombatTimers} from './game/recovery.js';
-import {sellJunk, sellStack} from './game/trade.js';
+import {buyItem, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -1573,29 +1573,25 @@ function trade(npc) {
     save();
   };
   const buy = id => {
-    const price = L.buyPrice(id);
-    if (me.copper < price) {
-      hud.warn('Nicht genug Geld', true);
-      return;
-    }
-    if (L.kindOf(id) === 'bag') {
-      if (!L.grow(me.bag, id)) {
-        hud.warn('Mehr Taschen kannst du nicht tragen', true);
-        return;
-      }
-      hud.log(`Dein Rucksack hat jetzt ${me.bag.length} Plätze.`, 'xp');
-    } else if (!L.stow(me.bag, id)) {
+    const {error, price, kind, quests} = buyItem(me, id);
+    if (error === 'full') {
       bagFull();
       return;
     }
-    me.copper -= price;
+    if (error) {
+      hud.warn(error === 'funds' ? 'Nicht genug Geld' : 'Mehr Taschen kannst du nicht tragen', true);
+      return;
+    }
+    if (kind === 'bag') {
+      hud.log(`Dein Rucksack hat jetzt ${me.bag.length} Plätze.`, 'xp');
+    }
     net.send({t: 'bought', copper: price, items: 1});
     sfx.play('clink');
     hud.log(`Gekauft: [${L.ITEMS[id].name}] für ${L.moneyText(price)}.`, 'xp');
-    for (const q of Q.credit(me.log, id)) {
+    for (const q of quests) {
       progressed(q);
     }
-    tip(L.kindOf(id) === 'scroll' ? 'scroll' : L.kindOf(id) === 'gear' ? 'gear' : 'bag');
+    tip(kind === 'scroll' ? 'scroll' : kind === 'gear' ? 'gear' : 'bag');
     redraw();
   };
   const reportSales = sales => {
