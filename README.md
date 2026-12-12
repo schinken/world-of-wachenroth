@@ -121,8 +121,19 @@ Die Leiste merkt sich der Server.
 ```sh
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
-npm run check        # prüft Helden, Spielstände, Handel, Quests, Beute, Tasten, Klang und zyklische Importe
+npm run check        # prüft u. a. Helden, Inventar, Handel, Spielstände, Quests und zyklische Importe
 npm run build        # bündelt alles nach _site/
+```
+
+Die Browsertests starten Chrome und einen lokalen Webserver. Wenn die
+installierte Three.js-Version zur Seite passt, laden sie Three.js direkt
+aus `node_modules`. Für den Mehrspielertest ohne `MP_SERVER` startet
+das Skript einen eigenen Testserver.
+
+```sh
+node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
+node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
+env -u MP_SERVER node tools/mp-check.js
 ```
 
 Jeder Push auf `master` geht über GitHub Pages live auf
@@ -136,6 +147,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 |---|---|
 | `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Händlerfenster |
 | `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
+| `src/game/inventory.js` | Ausrüstung wechseln, Tränke trinken und Zauber aus Schriftrollen lernen |
 | `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände |
 | `src/game/progression.js` | Erfahrungspunkte und Stufenaufstiege |
 | `src/game/recovery.js` | Abklingzeiten, Zaubereffekte und Erholung |
@@ -146,7 +158,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
 | `src/rendering/` | Kamera, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
-| `src/spells.js` | Zauber |
+| `src/spells.js` | Zauber, Fähigkeiten und Aktionsleiste |
 | `src/hud.js` | Fenster, Leisten, Minikarte, Tipps |
 | `src/world.js`, `src/houses.js`, `src/props.js`, `src/trees.js` | Land, Häuser, Kram, Bäume |
 | `src/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
