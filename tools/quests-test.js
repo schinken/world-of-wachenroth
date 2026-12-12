@@ -77,6 +77,10 @@ await handIn('bernhard');
 if (wow.copper !== 1340 || count('nos')) {
   throw new Error(`Bernhard paid: ${wow.copper - 840} copper, the bottle still in the bag: ${count('nos')}`);
 }
+const rewarded = JSON.parse(localStorage.getItem('world-of-wachenroth'));
+if (!rewarded.log.done.includes('nos') || rewarded.copper !== wow.copper || rewarded.bag.some(s => s?.[0] === 'nos')) {
+  throw new Error('The hand-in save must include the payment and the returned bottle');
+}
 
 // fire and water
 log.active.johannifeuer = 0;

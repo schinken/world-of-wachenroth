@@ -1644,7 +1644,6 @@ function handIn(npc, q) {
     L.take(me.bag, q.goal.with, L.count(me.bag, q.goal.with));
     redrawBag();
   }
-  gainXp(q.xp);
   if (q.copper) {
     me.copper += q.copper;
     net.send({t: 'loot', copper: q.copper, items: []});
@@ -1656,6 +1655,8 @@ function handIn(npc, q) {
     give('schwert');
     hud.banner('Schwert der tausend Wahrheiten', 'Klick es im Rucksack an, um es anzulegen!');
   }
+  // gainXp saves the hero. Include the other rewards in that same save.
+  gainXp(q.xp);
   if (q.guild) {
     joinGuild();
   } else if (inGuild() && Math.random() < 0.5) {
