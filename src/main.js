@@ -10,6 +10,7 @@ import * as binds from './binds.js';
 import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
+import {forgetLocalHero, heroSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -125,7 +126,6 @@ resize();
 
 // ------------------------------------------------------------------- hero
 
-const SAVE = 'world-of-wachenroth';
 const me = createPlayer();
 me.model = makeOrc();
 scene.add(me.model.root);
@@ -2082,8 +2082,6 @@ function dismount() {
   [me.x, me.y] = world.pushOut(v.x + Math.sin(v.a) * off, v.y - Math.cos(v.a) * off, 0.6);
 }
 
-// ------------------------------------------------------------ save & load
-
 // ------------------------------------------------------------------ guild
 
 // What the Schwallclub says in guild chat now and then.
@@ -2136,33 +2134,11 @@ function guildChat(dt) {
   guildSay(text, who);
 }
 
-/** @return {!Object} The hero as the browser and the server keep it. */
-function hero() {
-  const {name, level, xp, x, y, log, bag, copper, gear, spells, tips, bar} = me;
-  return {name, level, xp, x, y, log, bag, copper, gear, spells, tips, bar};
-}
-
 /** Keeps the hero in the browser, and on the server while online. */
 function save() {
-  const h = hero();
-  net.send({t: 'save', hero: h});
-  try {
-    localStorage.setItem(SAVE, JSON.stringify(h));
-  } catch {
-    // private window: play on without saving
-  }
-}
-
-/**
- * The saved hero, if any.
- * @return {?Object}
- */
-function load() {
-  try {
-    return JSON.parse(localStorage.getItem(SAVE));
-  } catch {
-    return null;
-  }
+  const hero = heroSave(me);
+  net.send({t: 'save', hero});
+  writeLocalHero(hero);
 }
 
 // ------------------------------------------------------------------- loop
@@ -2753,7 +2729,7 @@ function status(text) {
  * @return {!Object}
  */
 function greeting() {
-  const s = running ? hero() : load();
+  const s = running ? heroSave(me) : readLocalHero();
   const guild = s && s.log.done.includes('schwallclub');
   // the browser's hero goes along: a name new to the server takes it over
   return {
@@ -3139,7 +3115,7 @@ const named = go => () => {
  * @param {boolean} fresh Start over instead of loading the saved hero.
  */
 function start(fresh, kept = null) {
-  const s = kept || (!fresh && load());
+  const s = kept || (!fresh && readLocalHero());
   Object.assign(me, createPlayer(), {name: heroName()});
   if (s) {
     Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
@@ -3186,7 +3162,7 @@ function start(fresh, kept = null) {
   setTimeout(() => tip('start'), 3000);
 }
 
-const saveGame = load();
+const saveGame = readLocalHero();
 if (saveGame) {
   document.getElementById('name').value = saveGame.name;
   document.getElementById('fresh').hidden = false;
@@ -3229,11 +3205,7 @@ document.getElementById('fresh').onclick = named(() => {
     return;
   }
   // joining starts the saved hero: forget them first
-  try {
-    localStorage.removeItem(SAVE);
-  } catch {
-    // private window: nothing was saved
-  }
+  forgetLocalHero();
   join();
 });
 document.getElementById('offline').onclick = named(() => {

@@ -1,5 +1,6 @@
 // Hero state and saves, without a renderer or a server.
 import assert from 'node:assert/strict';
+import {heroSave} from '../src/game/persistence.js';
 import {createPlayer} from '../src/game/player.js';
 
 const first = createPlayer();
@@ -18,4 +19,11 @@ assert.equal(next.gear.weapon, 'axt');
 assert.deepEqual(next.spells, ['bolt']);
 assert.deepEqual(next.bar[0], ['skill', 'attack']);
 assert.equal(next.bag[0], null);
-console.log('player state ok');
+
+// Runtime objects can contain cycles. Only the persistent fields belong in a save.
+first.model = {owner: first};
+first.target = first;
+const saved = heroSave(first);
+assert.deepEqual(Object.keys(saved).sort(), 'bag bar copper gear level log name spells tips x xp y'.split(' '));
+assert.deepEqual(JSON.parse(JSON.stringify(saved)), saved);
+console.log('player state and saves ok');
