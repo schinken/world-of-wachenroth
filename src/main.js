@@ -1118,9 +1118,7 @@ function die(m) {
   me.auto = false;
   const gain = killExperience(me, m);
   hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
-  for (const q of Q.credit(me.log, m.kind)) {
-    progressed(q);
-  }
+  showQuestProgress(Q.credit(me.log, m.kind));
   gainXp(gain);
   const l = L.roll(m.kind, m.level);
   // what a quest wants a beast to carry, and how often it does
@@ -1132,19 +1130,6 @@ function die(m) {
   if (m.loot) {
     tip('loot');
   }
-}
-
-/**
- * Tells how far a quest has come.
- * @param {!Object} q
- */
-function progressed(q) {
-  const n = Q.done(me.log, q);
-  hud.warn(`${q.goal.label}: ${n}/${q.goal.n}`);
-  if (n >= q.goal.n) {
-    hud.log(`${q.title} abgeschlossen. Zurück zu ${Q.NPCS.find(p => p.id === q.ender).name}!`, 'quest');
-  }
-  refresh();
 }
 
 /**
@@ -1230,6 +1215,21 @@ document.querySelector('#dead button').onclick = () => {
 
 // ----------------------------------------------------------------- quests
 
+// One action can advance several quests. Redraw the tracker once for all of them.
+function showQuestProgress(quests) {
+  if (!quests.length) {
+    return;
+  }
+  for (const q of quests) {
+    const n = Q.done(me.log, q);
+    hud.warn(`${q.goal.label}: ${n}/${q.goal.n}`);
+    if (n >= q.goal.n) {
+      hud.log(`${q.title} abgeschlossen. Zurück zu ${Q.NPCS.find(p => p.id === q.ender).name}!`, 'quest');
+    }
+  }
+  refreshQuests();
+}
+
 /**
  * Talks to a villager: hand in, take or ask about a quest.
  * @param {!Object} npc
@@ -1245,7 +1245,7 @@ function talk(npc) {
   const handed = deliverTo(me, npc.id);
   if (handed.length) {
     sfx.play('gathered');
-    handed.forEach(progressed);
+    showQuestProgress(handed);
     redrawBag();
     save();
     hud.dialog({
@@ -1333,9 +1333,7 @@ function takeLoot(m, i) {
     net.send({t: 'loot', copper: 0, items: [l.items[i]]});
     hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
     // a quest's thing taken from a body counts for it
-    for (const q of Q.credit(me.log, l.items[i])) {
-      progressed(q);
-    }
+    showQuestProgress(Q.credit(me.log, l.items[i]));
     sfx.play('gathered');
     tip(L.kindOf(l.items[i]) === 'gear' ? 'gear' : 'bag');
     l.items.splice(i, 1);
@@ -1391,9 +1389,7 @@ function trade(npc) {
     net.send({t: 'bought', copper: price, items: 1});
     sfx.play('clink');
     hud.log(`Gekauft: [${L.ITEMS[id].name}] für ${L.moneyText(price)}.`, 'xp');
-    for (const q of quests) {
-      progressed(q);
-    }
+    showQuestProgress(quests);
     tip(kind === 'scroll' ? 'scroll' : kind === 'gear' ? 'gear' : 'bag');
     redraw();
   };
@@ -1603,7 +1599,7 @@ function take(q) {
     hud.log(`Du erhältst ${quantity}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
     redrawBag();
   }
-  refresh();
+  refreshQuests();
   hud.dialog(null);
   save();
 }
@@ -1644,7 +1640,7 @@ function handIn(npc, q) {
   } else if (inGuild() && Math.random() < 0.5) {
     guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
   }
-  refresh();
+  refreshQuests();
   const mark = Q.mark(me.log, npc.id);
   if (mark === 'take' || mark === 'ready') {
     talk(npc);
@@ -1667,9 +1663,10 @@ poleFoot.visible = false;
 scene.add(poleFoot);
 
 /** Redraws the quest tracker, and the square with or without its maypole. */
-function refresh() {
-  hud.tracker(underWay());
-  questLog(true);
+function refreshQuests() {
+  const active = underWay();
+  hud.tracker(active);
+  questLog(active, true);
   const home = me.log.done.includes('maibaum');
   showProp('maypole', home);
   poleFoot.visible = !home;
@@ -1695,12 +1692,12 @@ function underWay() {
 }
 
 /**
- * Opens or closes the quest log; with `redraw` only brings an open one up
- * to date.
+ * Toggles the quest log or refreshes an already open log.
+ * @param {!Array<!Object>=} active
  * @param {boolean=} redraw
  */
-function questLog(redraw = false) {
-  hud.questLog(underWay(), me.log.done.map(id => Q.quest(id).title), redraw);
+function questLog(active = underWay(), redraw = false) {
+  hud.questLog(active, me.log.done.map(id => Q.quest(id).title), redraw);
 }
 
 /**
@@ -1899,9 +1896,7 @@ function collect({what}) {
     net.send({t: 'loot', copper: 0, items: [what]});
     tip('herb');
   }
-  for (const q of result.quests) {
-    progressed(q);
-  }
+  showQuestProgress(result.quests);
   save();
   return true;
 }
@@ -2639,7 +2634,7 @@ function start(fresh, kept = null) {
   document.getElementById('title').hidden = true;
   document.getElementById('hud').hidden = false;
   running = true;
-  refresh();
+  refreshQuests();
   save();
   music.start();
   hud.volumePanel(volume.slider, volume.set);

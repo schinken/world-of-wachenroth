@@ -191,4 +191,23 @@ key('Equal');
 if (me.cast) {
   throw new Error('the stone works again right away');
 }
+
+// Kunni can receive a roll of bags and the donation in one conversation.
+log.done.push('welcome', 'schwallclub', 'k1', 'kellerfest', 'fasching', 'tannenbaum');
+for (const giver of ['brigitte', 'pasi']) {
+  next(who(giver));
+  await run(0.2);
+  key('KeyF');
+  [...document.querySelectorAll('#dialog button')].find(b => b.textContent === 'Annehmen').click();
+}
+if (count('gelbesack') !== 5 || count('spenden') !== 1) {
+  throw new Error('delivery items missing on acceptance');
+}
+next(who('kunni'));
+await run(0.2);
+key('KeyF');
+const tracker = document.querySelector('#tracker').textContent;
+if (count('gelbesack') !== 4 || count('spenden') || !tracker.includes('Gelbe Säcke verteilt: 1/5') || !tracker.includes(`Zurück zu ${who('kunni').name}`)) {
+  throw new Error(`expected both deliveries at Kunni, tracker shows ${tracker}`);
+}
 return 'quests ok';
