@@ -127,8 +127,12 @@ npm run serve        # http://localhost:8790, ohne Bauschritt
 npm run check        # prüft u. a. Bewegung, Gegner, Kampf, Quests, Inventar, Spielstände und zyklische Importe
 npm run format       # formatiert Spiel und Browserwerkzeuge mit Prettier
 npm run format:check # prüft die Formatierung, ohne Dateien zu ändern
-npm run build        # bündelt alles nach _site/
+npm run build        # erstellt den Produktionsbuild in _site/
 ```
+
+Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten
+Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
+die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
 Die Browsertests starten Chrome und einen lokalen Webserver. Wenn die
 installierte Three.js-Version zur Seite passt, laden sie Three.js direkt

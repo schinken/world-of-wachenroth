@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "esbuild src/main.js --bundle --minify --format=esm --outfile=_site/game.js && node tools/stamp.js",
+    "build": "esbuild src/main.js --bundle --minify --tree-shaking=true --format=esm --outfile=_site/game.js && node tools/stamp.js",
     "check": "node tools/check.js && node tools/check-imports.js",
     "format": "prettier --write src tools index.html package.json .prettierrc.json",
     "format:check": "prettier --check src tools index.html package.json .prettierrc.json",
