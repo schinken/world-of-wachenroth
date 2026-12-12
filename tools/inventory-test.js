@@ -1,0 +1,61 @@
+// node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
+// Use the same items through the keyboard, bag and action bar.
+const {me, bag, bar} = wow;
+const key = code => dispatchEvent(new KeyboardEvent('keydown', {code, bubbles: true}));
+const slot = i => document.querySelectorAll('#bag .slot')[i];
+const action = i => document.getElementById('bar').children[i];
+const saved = () => JSON.parse(localStorage.getItem('world-of-wachenroth'));
+function drag(from, to) {
+  const dataTransfer = new DataTransfer();
+  from.dispatchEvent(new DragEvent('dragstart', {dataTransfer, bubbles: true}));
+  to.dispatchEvent(new DragEvent('drop', {dataTransfer, bubbles: true}));
+  from.dispatchEvent(new DragEvent('dragend', {dataTransfer, bubbles: true}));
+}
+
+bag[0] = ['heiltrank', 2];
+bag[1] = ['manatrank', 1];
+bag[2] = ['rolle_heil', 2];
+bag[3] = ['schwert', 1];
+me.hp = 10;
+me.mana = 1;
+key('KeyB');
+key('Digit9');
+slot(1).click();
+if (me.hp !== 52 || me.mana !== 1 || me.potionCd !== 60 || bag[0][1] !== 1 || !bag[1]) {
+  throw new Error('Keyboard and bag must share the potion cooldown');
+}
+me.potionCd = 0;
+action(9).click();
+if (me.mana !== 1 + me.maxMana * 0.4 || saved().bag[1]) {
+  throw new Error('The action bar should consume and save one mana potion');
+}
+
+slot(2).click();
+if (bag[2][1] !== 2 || me.spells.includes('heal')) {
+  throw new Error('A low level hero should keep the scroll');
+}
+wow.gainXp(450);
+slot(2).click();
+slot(2).click();
+const learned = saved();
+if (bag[2][1] !== 1 || learned.spells.join() !== 'bolt,heal' || learned.bar[4]?.join() !== 'spell,heal') {
+  throw new Error('Learning should use one scroll and save one spell on the bar');
+}
+
+drag(slot(2), slot(5));
+drag(slot(5), action(6));
+drag(action(6), action(4));
+if (bag[2] || bag[5]?.[0] !== 'rolle_heil' || bar[4]?.join() !== 'item,rolle_heil' || bar[6]?.join() !== 'spell,heal') {
+  throw new Error('Moving bag items and swapping shortcuts should keep both actions');
+}
+slot(3).click();
+if (me.gear.weapon !== 'schwert' || bag[3]?.[0] !== 'axt' || me.maxHp !== 205) {
+  throw new Error('Equipping should swap gear and update health limits');
+}
+key('KeyC');
+const weapon = () => [...document.querySelectorAll('#character button')].find(el => el.textContent.includes('Schwert'));
+drag(weapon(), slot(3));
+if (saved().gear.weapon !== 'axt' || bag[3]?.[0] !== 'schwert' || me.maxHp !== 155) {
+  throw new Error('Dropping worn gear on a matching item should swap and save it');
+}
+return 'inventory ok';
