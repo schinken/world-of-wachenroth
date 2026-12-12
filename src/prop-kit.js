@@ -8,8 +8,25 @@ import {hash} from './world-math.js';
 const TAU = Math.PI * 2;
 // Tiles that hold one picture rather than a repeating pattern.
 const PICTURES = [
-  T.RINGS, T.CRATE, T.TOTEM, T.TOTEM_B, T.DRUM, T.SHIELD, T.BANNER, T.SKULL, T.POST,
-  T.HAY_END, T.SIGNS, T.MARTERL, T.MILESTONE, T.OUTHOUSE, T.PENNANT, T.WHEEL, T.NAMES_A, T.NAMES_B, T.KEG,
+  T.RINGS,
+  T.CRATE,
+  T.TOTEM,
+  T.TOTEM_B,
+  T.DRUM,
+  T.SHIELD,
+  T.BANNER,
+  T.SKULL,
+  T.POST,
+  T.HAY_END,
+  T.SIGNS,
+  T.MARTERL,
+  T.MILESTONE,
+  T.OUTHOUSE,
+  T.PENNANT,
+  T.WHEEL,
+  T.NAMES_A,
+  T.NAMES_B,
+  T.KEG,
 ];
 export const WHITE = [1, 1, 1];
 // While true the kit builds the far version of a prop: fewer sides, coarser
@@ -104,7 +121,9 @@ export function put(dst, src, m) {
   const n = new THREE.Vector3();
   for (let i = 0; i < src.pos.length; i += 3) {
     p.set(src.pos[i], src.pos[i + 1], src.pos[i + 2]).applyMatrix4(m);
-    n.set(src.nor[i], src.nor[i + 1], src.nor[i + 2]).applyMatrix3(nm).normalize();
+    n.set(src.nor[i], src.nor[i + 1], src.nor[i + 2])
+      .applyMatrix3(nm)
+      .normalize();
     dst.pos.push(p.x, p.y, p.z);
     dst.nor.push(n.x, n.y, n.z);
     dst.col.push(src.col[i], src.col[i + 1], src.col[i + 2]);
@@ -172,7 +191,7 @@ export function box(b, m, w, h, d, tile, c = WHITE, glow = 0) {
       const p = new THREE.Vector3(
         nn[0] * half[0] + uu[0] * su * half[0] + vv[0] * sv * half[0],
         nn[1] * half[1] + uu[1] * su * half[1] + vv[1] * sv * half[1] + h / 2,
-        nn[2] * half[2] + uu[2] * su * half[2] + vv[2] * sv * half[2]
+        nn[2] * half[2] + uu[2] * su * half[2] + vv[2] * sv * half[2],
       ).applyMatrix4(m);
       let u = (su + 1) / 2;
       let v = (sv + 1) / 2;
@@ -243,7 +262,12 @@ export function sweep(b, path, radii, sides, tile, c = WHITE, cap = null, glow =
   radii = thin(radii);
   const pts = thin(path).map(p => new THREE.Vector3(...p));
   const n = pts.length;
-  const tan = pts.map((p, i) => pts[Math.min(i + 1, n - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize());
+  const tan = pts.map((p, i) =>
+    pts[Math.min(i + 1, n - 1)]
+      .clone()
+      .sub(pts[Math.max(i - 1, 0)])
+      .normalize(),
+  );
   // frames that turn as little as possible from one ring to the next
   const ref = Math.abs(tan[0].y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
   const nor = [new THREE.Vector3().crossVectors(tan[0], ref).normalize()];
@@ -262,12 +286,20 @@ export function sweep(b, path, radii, sides, tile, c = WHITE, cap = null, glow =
   const ring = (i, k) => {
     const a = (k / sides) * TAU;
     const bi = new THREE.Vector3().crossVectors(tan[i], nor[i]);
-    const dir = nor[i].clone().multiplyScalar(Math.cos(a)).add(bi.multiplyScalar(Math.sin(a)));
+    const dir = nor[i]
+      .clone()
+      .multiplyScalar(Math.cos(a))
+      .add(bi.multiplyScalar(Math.sin(a)));
     const i0 = Math.max(i - 1, 0);
     const i1 = Math.min(i + 1, n - 1);
     const slope = (radii[i1] - radii[i0]) / (dist[i1] - dist[i0] || 1);
     const normal = dir.clone().sub(tan[i].clone().multiplyScalar(slope)).normalize();
-    return [pts[i].clone().add(dir.multiplyScalar(radii[i])), normal, (k / sides) * around, pic ? 1 - dist[i] / total : -dist[i] / REP[tile]];
+    return [
+      pts[i].clone().add(dir.multiplyScalar(radii[i])),
+      normal,
+      (k / sides) * around,
+      pic ? 1 - dist[i] / total : -dist[i] / REP[tile],
+    ];
   };
   for (let i = 0; i + 1 < n; i++) {
     for (let k = 0; k < sides; k++) {
@@ -298,7 +330,10 @@ export function sweep(b, path, radii, sides, tile, c = WHITE, cap = null, glow =
           return [pts[i], capPic ? 0.5 : 0, capPic ? 0.5 : 0];
         }
         const a = (kk / sides) * TAU;
-        const p = pts[i].clone().add(nor[i].clone().multiplyScalar(Math.cos(a) * radii[i])).add(bi.clone().multiplyScalar(Math.sin(a) * radii[i]));
+        const p = pts[i]
+          .clone()
+          .add(nor[i].clone().multiplyScalar(Math.cos(a) * radii[i]))
+          .add(bi.clone().multiplyScalar(Math.sin(a) * radii[i]));
         return [p, (capPic ? 0.5 : 0) + Math.cos(a) * f, (capPic ? 0.5 : 0) + Math.sin(a) * f];
       });
       const order = s > 0 ? [0, 1, 2] : [0, 2, 1];
@@ -386,7 +421,11 @@ export function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 
     for (let k = 0; k < sides; k++) {
       const a0 = (k / sides) * TAU;
       const a1 = ((k + 1) / sides) * TAU;
-      const pts = [[0, 0], [Math.cos(a1) * r, Math.sin(a1) * r], [Math.cos(a0) * r, Math.sin(a0) * r]];
+      const pts = [
+        [0, 0],
+        [Math.cos(a1) * r, Math.sin(a1) * r],
+        [Math.cos(a0) * r, Math.sin(a0) * r],
+      ];
       for (const [x, z] of pts) {
         const [u, v] = uvOf(x, z);
         corner(part, new THREE.Vector3(x, y, z), up, u, v, c, cap, glow);
@@ -414,7 +453,13 @@ export function rope(b, a, e, sag, r = 0.035) {
     const t = k / n;
     path.push([a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (e[2] - a[2]) * t]);
   }
-  sweep(b, path, path.map(() => r), 4, T.ROPE);
+  sweep(
+    b,
+    path,
+    path.map(() => r),
+    4,
+    T.ROPE,
+  );
 }
 
 /**
@@ -499,9 +544,26 @@ export function crate(b, s, c = WHITE) {
  */
 export function sack(b, m, seed) {
   const s = bag();
-  const prof = [[0.02, 0], [0.3, 0.04], [0.36, 0.24], [0.3, 0.48], [0.1, 0.65], [0.15, 0.76], [0.02, 0.8]];
+  const prof = [
+    [0.02, 0],
+    [0.3, 0.04],
+    [0.36, 0.24],
+    [0.3, 0.48],
+    [0.1, 0.65],
+    [0.15, 0.76],
+    [0.02, 0.8],
+  ];
   lathe(s, new THREE.Matrix4(), prof, 7, T.BURLAP);
-  lathe(s, new THREE.Matrix4(), [[0.11, 0.61], [0.11, 0.67]], 6, T.ROPE);
+  lathe(
+    s,
+    new THREE.Matrix4(),
+    [
+      [0.11, 0.61],
+      [0.11, 0.67],
+    ],
+    6,
+    T.ROPE,
+  );
   // squash it a little and lean it
   put(b, s, m.clone().multiply(at(0, 0, 0, seed, [1.1, 0.9 + hash(seed, 1) * 0.2, 0.9], 0.08, -0.06)));
 }
@@ -530,11 +592,36 @@ export function lantern(b, m, light = '#ffd080') {
   const l = bag();
   box(l, at(0, 0.06, 0), 0.24, 0.32, 0.24, T.BRASS, tint(light), 1.6);
   box(l, new THREE.Matrix4(), 0.3, 0.07, 0.3, T.IRON);
-  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+  for (const [x, z] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
     box(l, at(x * 0.13, 0.05, z * 0.13), 0.04, 0.36, 0.04, T.IRON);
   }
-  lathe(l, at(0, 0.4, 0), [[0.2, 0], [0.04, 0.14], [0.03, 0.2]], 4, T.IRON);
-  lathe(l, at(0, 0.6, 0), [[0.04, 0], [0.05, 0.03], [0.04, 0.06]], 5, T.IRON);
+  lathe(
+    l,
+    at(0, 0.4, 0),
+    [
+      [0.2, 0],
+      [0.04, 0.14],
+      [0.03, 0.2],
+    ],
+    4,
+    T.IRON,
+  );
+  lathe(
+    l,
+    at(0, 0.6, 0),
+    [
+      [0.04, 0],
+      [0.05, 0.03],
+      [0.04, 0.06],
+    ],
+    5,
+    T.IRON,
+  );
   put(b, l, m);
 }
 
@@ -545,8 +632,41 @@ export function lantern(b, m, light = '#ffd080') {
  */
 export function barrelBucket(b, m) {
   const k = bag();
-  lathe(k, new THREE.Matrix4(), [[0.15, 0], [0.19, 0.3], [0.18, 0.3], [0.18, 0.05]], 8, T.STAVES, WHITE, T.ASH);
-  lathe(k, new THREE.Matrix4(), [[0.175, 0.2], [0.195, 0.22], [0.175, 0.24]], 8, T.IRON);
-  sweep(k, [[-0.19, 0.3, 0], [0, 0.42, 0], [0.19, 0.3, 0]], [0.01, 0.01, 0.01], 3, T.IRON);
+  lathe(
+    k,
+    new THREE.Matrix4(),
+    [
+      [0.15, 0],
+      [0.19, 0.3],
+      [0.18, 0.3],
+      [0.18, 0.05],
+    ],
+    8,
+    T.STAVES,
+    WHITE,
+    T.ASH,
+  );
+  lathe(
+    k,
+    new THREE.Matrix4(),
+    [
+      [0.175, 0.2],
+      [0.195, 0.22],
+      [0.175, 0.24],
+    ],
+    8,
+    T.IRON,
+  );
+  sweep(
+    k,
+    [
+      [-0.19, 0.3, 0],
+      [0, 0.42, 0],
+      [0.19, 0.3, 0],
+    ],
+    [0.01, 0.01, 0.01],
+    3,
+    T.IRON,
+  );
   put(b, k, m);
 }

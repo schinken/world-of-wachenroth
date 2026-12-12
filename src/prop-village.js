@@ -12,8 +12,25 @@ import * as THREE from 'three';
 import {T} from './prop-textures.js';
 import {rng} from './world-math.js';
 import {
-  WHITE, at, bag, bale, barrelBucket, beam, blob, box, crate, face, isLow, lantern, lathe,
-  log, put, rope, sack, sweep, tint,
+  WHITE,
+  at,
+  bag,
+  bale,
+  barrelBucket,
+  beam,
+  blob,
+  box,
+  crate,
+  face,
+  isLow,
+  lantern,
+  lathe,
+  log,
+  put,
+  rope,
+  sack,
+  sweep,
+  tint,
 } from './prop-kit.js';
 
 const TAU = Math.PI * 2;
@@ -130,7 +147,23 @@ function disc(b, x, y, z, r, w = 0.14) {
 function gable(b, w, d, y, rise, tile, c = WHITE) {
   const slope = Math.hypot(d / 2, rise);
   for (const s of [-1, 1]) {
-    face(b, [[-w / 2, y, (s * d) / 2], [w / 2, y, (s * d) / 2], [w / 2, y + rise, 0], [-w / 2, y + rise, 0]], [[0, 0], [w, 0], [w, slope], [0, slope]], tile, c);
+    face(
+      b,
+      [
+        [-w / 2, y, (s * d) / 2],
+        [w / 2, y, (s * d) / 2],
+        [w / 2, y + rise, 0],
+        [-w / 2, y + rise, 0],
+      ],
+      [
+        [0, 0],
+        [w, 0],
+        [w, slope],
+        [0, slope],
+      ],
+      tile,
+      c,
+    );
   }
 }
 
@@ -144,7 +177,22 @@ function gable(b, w, d, y, rise, tile, c = WHITE) {
  * @param {number} tile
  */
 function gableEnd(b, x, d, y, rise, tile) {
-  face(b, [[x, y, -d / 2], [x, y, d / 2], [x, y + rise, 0], [x, y + rise, 0]], [[0, 0], [d, 0], [d / 2, rise], [d / 2, rise]], tile);
+  face(
+    b,
+    [
+      [x, y, -d / 2],
+      [x, y, d / 2],
+      [x, y + rise, 0],
+      [x, y + rise, 0],
+    ],
+    [
+      [0, 0],
+      [d, 0],
+      [d / 2, rise],
+      [d / 2, rise],
+    ],
+    tile,
+  );
 }
 
 /**
@@ -166,7 +214,20 @@ function keg(b, a, e, r) {
  * @param {number=} s
  */
 function basket(b, m, s = 1) {
-  lathe(b, m, [[0.16 * s, 0], [0.24 * s, 0.08 * s], [0.27 * s, 0.22 * s], [0.25 * s, 0.24 * s]], 7, T.STRAW, tint('#d8a860'), T.APPLES);
+  lathe(
+    b,
+    m,
+    [
+      [0.16 * s, 0],
+      [0.24 * s, 0.08 * s],
+      [0.27 * s, 0.22 * s],
+      [0.25 * s, 0.24 * s],
+    ],
+    7,
+    T.STRAW,
+    tint('#d8a860'),
+    T.APPLES,
+  );
 }
 
 /**
@@ -191,7 +252,17 @@ function hayfork(b, m) {
   const f = bag();
   log(f, [0, 0, 0], [0, 1.5, 0], 0.03, 0.03, T.BOARD, WHITE, 5, null);
   for (const x of [-0.1, 0, 0.1]) {
-    sweep(f, [[x * 0.4, 1.45, 0], [x, 1.6, 0.02], [x, 1.9, 0.06]], [0.016, 0.014, 0.004], 3, T.IRON);
+    sweep(
+      f,
+      [
+        [x * 0.4, 1.45, 0],
+        [x, 1.6, 0.02],
+        [x, 1.9, 0.06],
+      ],
+      [0.016, 0.014, 0.004],
+      3,
+      T.IRON,
+    );
   }
   beam(f, [-0.11, 1.55, 0.02], [0.11, 1.55, 0.02], 0.04, 0.04, T.IRON);
   put(b, f, m);
@@ -240,14 +311,66 @@ function wagon(b, v, seed) {
       const [x0, y1] = arch[k];
       const [x1, y2] = arch[k + 1];
       const du = Math.hypot(x1 - x0, y2 - y1) / 1.6;
-      face(b, [[x0, y1, z0], [x0, y1, z1], [x1, y2, z1], [x1, y2, z0]], [[u, 0], [u, (z1 - z0) / 1.6], [u + du, (z1 - z0) / 1.6], [u + du, 0]], T.CANVAS);
+      face(
+        b,
+        [
+          [x0, y1, z0],
+          [x0, y1, z1],
+          [x1, y2, z1],
+          [x1, y2, z0],
+        ],
+        [
+          [u, 0],
+          [u, (z1 - z0) / 1.6],
+          [u + du, (z1 - z0) / 1.6],
+          [u + du, 0],
+        ],
+        T.CANVAS,
+      );
       // the back, drawn together; the front, open and dark inside
-      face(b, [[0, y0 + 0.25, z0 - 0.06], [x0, y1, z0], [x1, y2, z0], [x1, y2, z0]], [[0.5, 0.5], [0, 1], [1, 1], [1, 1]], T.CANVAS);
-      face(b, [[0, y0 + 0.2, z1 - 0.3], [x0, y1, z1 - 0.02], [x1, y2, z1 - 0.02], [x1, y2, z1 - 0.02]], [[0.5, 0.5], [0, 1], [1, 1], [1, 1]], T.CANVAS, tint('#3a2a1a', 0.5));
+      face(
+        b,
+        [
+          [0, y0 + 0.25, z0 - 0.06],
+          [x0, y1, z0],
+          [x1, y2, z0],
+          [x1, y2, z0],
+        ],
+        [
+          [0.5, 0.5],
+          [0, 1],
+          [1, 1],
+          [1, 1],
+        ],
+        T.CANVAS,
+      );
+      face(
+        b,
+        [
+          [0, y0 + 0.2, z1 - 0.3],
+          [x0, y1, z1 - 0.02],
+          [x1, y2, z1 - 0.02],
+          [x1, y2, z1 - 0.02],
+        ],
+        [
+          [0.5, 0.5],
+          [0, 1],
+          [1, 1],
+          [1, 1],
+        ],
+        T.CANVAS,
+        tint('#3a2a1a', 0.5),
+      );
       u += du;
     }
     for (const z of [z0 + 0.02, 0, z1 + 0.02]) {
-      sweep(b, arch.map(([x, yy]) => [x * 1.03, yy + 0.02, z]), arch.map(() => 0.045), 4, T.BOARD);
+      sweep(
+        b,
+        arch.map(([x, yy]) => [x * 1.03, yy + 0.02, z]),
+        arch.map(() => 0.045),
+        4,
+        T.BOARD,
+      );
     }
     return;
   }
@@ -291,7 +414,17 @@ function carriage(b, v) {
     disc(b, s * 0.82, 0.55, 1.15, 0.55, 0.12);
     // springs under the cabin
     for (const z of [-0.9, 0.6]) {
-      sweep(b, [[s * 0.45, 0.9, z - 0.2], [s * 0.45, 1.02, z], [s * 0.45, 0.9, z + 0.2]], [0.03, 0.03, 0.03], 4, T.IRON);
+      sweep(
+        b,
+        [
+          [s * 0.45, 0.9, z - 0.2],
+          [s * 0.45, 1.02, z],
+          [s * 0.45, 0.9, z + 0.2],
+        ],
+        [0.03, 0.03, 0.03],
+        4,
+        T.IRON,
+      );
     }
   }
   log(b, [-0.95, 0.78, -1.1], [0.95, 0.78, -1.1], 0.06, 0.06, T.IRON, WHITE, 5, null);
@@ -309,18 +442,85 @@ function carriage(b, v) {
   for (const s of [-1, 1]) {
     const x = s * 0.715;
     // a window either side of the door, and the door
-    for (const [z0, z1] of [[-1.0, -0.6], [0.1, 0.5]]) {
+    for (const [z0, z1] of [
+      [-1.0, -0.6],
+      [0.1, 0.5],
+    ]) {
       const [a, e] = s > 0 ? [z1, z0] : [z0, z1];
-      face(b, [[x, 1.6, a], [x, 1.6, e], [x, 2.1, e], [x, 2.1, a]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON, tint('#1a2030', 0.7));
+      face(
+        b,
+        [
+          [x, 1.6, a],
+          [x, 1.6, e],
+          [x, 2.1, e],
+          [x, 2.1, a],
+        ],
+        [
+          [0, 1],
+          [1, 1],
+          [1, 0],
+          [0, 0],
+        ],
+        T.IRON,
+        tint('#1a2030', 0.7),
+      );
     }
     const [a, e] = s > 0 ? [0.0, -0.5] : [-0.5, 0.0];
-    face(b, [[x * 1.01, 1.0, a], [x * 1.01, 1.0, e], [x * 1.01, 2.15, e], [x * 1.01, 2.15, a]], [[0, 1], [0.5, 1], [0.5, 0], [0, 0]], T.PLANKS, tint(v ? '#2a4a2a' : '#5a1a14', 1.2));
-    face(b, [[x * 1.02, 1.62, a - s * 0.08], [x * 1.02, 1.62, e + s * 0.08], [x * 1.02, 2.05, e + s * 0.08], [x * 1.02, 2.05, a - s * 0.08]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON, tint('#1a2030', 0.7));
+    face(
+      b,
+      [
+        [x * 1.01, 1.0, a],
+        [x * 1.01, 1.0, e],
+        [x * 1.01, 2.15, e],
+        [x * 1.01, 2.15, a],
+      ],
+      [
+        [0, 1],
+        [0.5, 1],
+        [0.5, 0],
+        [0, 0],
+      ],
+      T.PLANKS,
+      tint(v ? '#2a4a2a' : '#5a1a14', 1.2),
+    );
+    face(
+      b,
+      [
+        [x * 1.02, 1.62, a - s * 0.08],
+        [x * 1.02, 1.62, e + s * 0.08],
+        [x * 1.02, 2.05, e + s * 0.08],
+        [x * 1.02, 2.05, a - s * 0.08],
+      ],
+      [
+        [0, 1],
+        [1, 1],
+        [1, 0],
+        [0, 0],
+      ],
+      T.IRON,
+      tint('#1a2030', 0.7),
+    );
     box(b, at(x * 1.04, 1.4, -0.4), 0.04, 0.04, 0.12, T.BRASS, trim);
     lantern(b, at(s * 0.8, 1.95, 0.62, 0, 0.7), '#ffc860');
   }
   // the back window and the driver's bench in front
-  face(b, [[0.35, 1.65, -1.155], [-0.35, 1.65, -1.155], [-0.35, 2.05, -1.155], [0.35, 2.05, -1.155]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON, tint('#1a2030', 0.7));
+  face(
+    b,
+    [
+      [0.35, 1.65, -1.155],
+      [-0.35, 1.65, -1.155],
+      [-0.35, 2.05, -1.155],
+      [0.35, 2.05, -1.155],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+    T.IRON,
+    tint('#1a2030', 0.7),
+  );
   box(b, at(0, 1.0, 0.95), 1.1, 0.75, 0.5, T.PLANKS, paint);
   box(b, at(0, 1.75, 0.95), 1.2, 0.1, 0.55, T.BOARD);
   box(b, at(0, 1.85, 0.72), 1.2, 0.3, 0.06, T.BOARD);
@@ -348,7 +548,7 @@ function brokenCart(b, seed) {
   const c = bag();
   box(c, at(0, 0, 0), 1.5, 0.1, 2.4, T.PLANKS);
   for (const s of [-1, 1]) {
-    box(c, at((s * 0.71), 0.1, 0), 0.08, 0.4, 2.4, T.PLANKS);
+    box(c, at(s * 0.71, 0.1, 0), 0.08, 0.4, 2.4, T.PLANKS);
   }
   box(c, at(0, 0.1, -1.16), 1.5, 0.4, 0.08, T.PLANKS);
   disc(c, 0.9, -0.2, -0.2, 0.62);
@@ -381,8 +581,8 @@ function handcart(b, v, seed) {
   const y = 0.55;
   box(b, at(0, y, 0), 0.95, 0.07, 1.4, T.PLANKS);
   for (const s of [-1, 1]) {
-    box(b, at((s * 0.45), y + 0.07, 0), 0.05, 0.3, 1.4, T.BOARD);
-    box(b, at(0, y + 0.07, (s * 0.68)), 0.95, 0.3, 0.05, T.BOARD);
+    box(b, at(s * 0.45, y + 0.07, 0), 0.05, 0.3, 1.4, T.BOARD);
+    box(b, at(0, y + 0.07, s * 0.68), 0.95, 0.3, 0.05, T.BOARD);
     disc(b, s * 0.56, 0.42, 0.15, 0.42, 0.1);
     // handles reaching forward, legs at the back
     beam(b, [s * 0.32, y - 0.02, 0.6], [s * 0.3, 0.85, 1.75], 0.06, 0.06, T.BOARD);
@@ -399,7 +599,19 @@ function handcart(b, v, seed) {
       break;
     case 1:
       for (let k = 0; k < 4; k++) {
-        lathe(b, at(-0.2 + (k % 2) * 0.4, top, -0.4 + k * 0.28, r()), [[0.02, 0], [0.2, 0.04], [0.26, 0.13], [0.2, 0.24], [0.05, 0.27]], 7, T.PUMPKIN);
+        lathe(
+          b,
+          at(-0.2 + (k % 2) * 0.4, top, -0.4 + k * 0.28, r()),
+          [
+            [0.02, 0],
+            [0.2, 0.04],
+            [0.26, 0.13],
+            [0.2, 0.24],
+            [0.05, 0.27],
+          ],
+          7,
+          T.PUMPKIN,
+        );
       }
       break;
     case 2:
@@ -411,7 +623,21 @@ function handcart(b, v, seed) {
       for (let k = 0; k < 3; k++) {
         const x = -0.22 + (k % 2) * 0.44;
         const z = -0.35 + k * 0.33;
-        lathe(b, at(x, top, z), [[0.14, 0], [0.15, 0.4], [0.07, 0.5], [0.06, 0.58], [0.08, 0.6]], 7, T.IRON, tint('#c8ccd0', 1.4), T.IRON);
+        lathe(
+          b,
+          at(x, top, z),
+          [
+            [0.14, 0],
+            [0.15, 0.4],
+            [0.07, 0.5],
+            [0.06, 0.58],
+            [0.08, 0.6],
+          ],
+          7,
+          T.IRON,
+          tint('#c8ccd0', 1.4),
+          T.IRON,
+        );
       }
   }
 }
@@ -423,14 +649,44 @@ function handcart(b, v, seed) {
  */
 function wheelbarrow(b, v) {
   const y = 0.38;
-  const tray = [[-0.3, 0.45], [0.3, 0.45], [0.42, -0.5], [-0.42, -0.5]];
+  const tray = [
+    [-0.3, 0.45],
+    [0.3, 0.45],
+    [0.42, -0.5],
+    [-0.42, -0.5],
+  ];
   // bottom, sides flaring out to a rim
-  face(b, tray.map(([x, z]) => [x, y, z]), [[0, 0], [0.6, 0], [0.84, 0.95], [0, 0.95]], T.PLANKS);
+  face(
+    b,
+    tray.map(([x, z]) => [x, y, z]),
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.84, 0.95],
+      [0, 0.95],
+    ],
+    T.PLANKS,
+  );
   for (let k = 0; k < 4; k++) {
     const [x0, z0] = tray[k];
     const [x1, z1] = tray[(k + 1) % 4];
     const f = 1.35;
-    face(b, [[x0, y, z0], [x1, y, z1], [x1 * f, y + 0.32, z1 * 1.15], [x0 * f, y + 0.32, z0 * 1.15]], [[0, 0], [1, 0], [1, 0.3], [0, 0.3]], T.PLANKS);
+    face(
+      b,
+      [
+        [x0, y, z0],
+        [x1, y, z1],
+        [x1 * f, y + 0.32, z1 * 1.15],
+        [x0 * f, y + 0.32, z0 * 1.15],
+      ],
+      [
+        [0, 0],
+        [1, 0],
+        [1, 0.3],
+        [0, 0.3],
+      ],
+      T.PLANKS,
+    );
   }
   disc(b, 0, 0.22, 0.72, 0.22, 0.09);
   for (const s of [-1, 1]) {
@@ -439,7 +695,16 @@ function wheelbarrow(b, v) {
   }
   if (v) {
     for (let k = 0; k < 5; k++) {
-      log(b, [-0.25 + k * 0.12, y + 0.12 + (k % 2) * 0.12, -0.5], [-0.25 + k * 0.12, y + 0.1 + (k % 2) * 0.12, 0.45], 0.07, 0.07, T.BARK, WHITE, 5);
+      log(
+        b,
+        [-0.25 + k * 0.12, y + 0.12 + (k % 2) * 0.12, -0.5],
+        [-0.25 + k * 0.12, y + 0.1 + (k % 2) * 0.12, 0.45],
+        0.07,
+        0.07,
+        T.BARK,
+        WHITE,
+        5,
+      );
     }
   } else {
     blob(b, at(0, y + 0.08, 0, 0, [0.34, 0.12, 0.45]), 0, 0.04, 3, T.STRAW);
@@ -495,7 +760,21 @@ function baleStack(b, v, seed) {
  */
 function grain(b, v, seed) {
   const r = rng(seed);
-  lathe(b, new THREE.Matrix4(), [[0.02, 0], [0.3, 0.04], [0.36, 0.3], [0.32, 0.5], [0.38, 0.58]], 7, T.BURLAP, WHITE, T.GRAIN);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.02, 0],
+      [0.3, 0.04],
+      [0.36, 0.3],
+      [0.32, 0.5],
+      [0.38, 0.58],
+    ],
+    7,
+    T.BURLAP,
+    WHITE,
+    T.GRAIN,
+  );
   blob(b, at(0, 0.58, 0, 0, [0.3, 0.1, 0.3]), 0, 0.02, seed, T.GRAIN);
   blob(b, at(0.75, 0, 0.3, 0, [0.55, 0.28, 0.5]), 1, 0.04, seed + 1, T.GRAIN);
   box(b, at(0.7, 0.2, 0.45, 0.6, 1, 0.3), 0.18, 0.08, 0.26, T.BOARD);
@@ -547,13 +826,27 @@ function barrelStack(b, v) {
 function crateStack(b, v, seed) {
   const r = rng(seed);
   const s = 0.8;
-  const base = v ? [[-0.85, 0], [0, 0], [0.85, 0]] : [[-0.42, 0], [0.42, 0]];
+  const base = v
+    ? [
+        [-0.85, 0],
+        [0, 0],
+        [0.85, 0],
+      ]
+    : [
+        [-0.42, 0],
+        [0.42, 0],
+      ];
   for (const [x, z] of base) {
     const c = bag();
     crate(c, s, tint('#ffffff', 0.85 + r() * 0.3));
     put(b, c, at(x, 0, z + (r() - 0.5) * 0.1, (r() - 0.5) * 0.15));
   }
-  const top = v ? [[-0.42, 0], [0.42, 0]] : [[0, 0]];
+  const top = v
+    ? [
+        [-0.42, 0],
+        [0.42, 0],
+      ]
+    : [[0, 0]];
   for (const [x, z] of top) {
     const c = bag();
     crate(c, s);
@@ -564,12 +857,49 @@ function crateStack(b, v, seed) {
   const hd = s / 2 + 0.06;
   const y = 2 * s + 0.03;
   const c = tint(['#ffffff', '#c8d0a0', '#b8c0d8'][v]);
-  face(b, [[-hw, y, -hd], [hw, y, -hd], [hw, y, hd], [-hw, y, hd]], [[0, 0], [hw, 0], [hw, hd], [0, hd]], T.CANVAS, c);
-  for (const [ax, az, bx, bz] of [[-hw, hd, hw, hd], [hw, -hd, -hw, -hd], [hw, hd, hw, -hd], [-hw, -hd, -hw, hd]]) {
+  face(
+    b,
+    [
+      [-hw, y, -hd],
+      [hw, y, -hd],
+      [hw, y, hd],
+      [-hw, y, hd],
+    ],
+    [
+      [0, 0],
+      [hw, 0],
+      [hw, hd],
+      [0, hd],
+    ],
+    T.CANVAS,
+    c,
+  );
+  for (const [ax, az, bx, bz] of [
+    [-hw, hd, hw, hd],
+    [hw, -hd, -hw, -hd],
+    [hw, hd, hw, -hd],
+    [-hw, -hd, -hw, hd],
+  ]) {
     const ox = Math.sign(ax + bx) * 0.08;
     const oz = Math.sign(az + bz) * 0.08;
     const drop = 0.45 + r() * 0.2;
-    face(b, [[ax, y, az], [bx, y, bz], [bx + ox, y - drop, bz + oz], [ax + ox, y - drop * 0.8, az + oz]], [[0, 0], [1, 0], [1, 0.4], [0, 0.4]], T.CANVAS, c);
+    face(
+      b,
+      [
+        [ax, y, az],
+        [bx, y, bz],
+        [bx + ox, y - drop, bz + oz],
+        [ax + ox, y - drop * 0.8, az + oz],
+      ],
+      [
+        [0, 0],
+        [1, 0],
+        [1, 0.4],
+        [0, 0.4],
+      ],
+      T.CANVAS,
+      c,
+    );
   }
   rope(b, [-hw, y + 0.02, 0], [hw, y + 0.02, 0], 0, 0.025);
   rope(b, [0, y + 0.02, -hd], [0, y + 0.02, hd], 0, 0.025);
@@ -608,9 +938,35 @@ function firewood(b, v) {
   box(b, at(0, h + 0.2, 0.02, 0, 1, 0.2), len + 0.4, 0.06, 0.9, T.GREY_WOOD);
   // the block and axe
   const cx = len / 2 - 0.4;
-  lathe(b, at(cx, 0, 1.0), [[0.3, -0.1], [0.28, 0.5]], 7, T.BARK, WHITE, T.RINGS);
+  lathe(
+    b,
+    at(cx, 0, 1.0),
+    [
+      [0.3, -0.1],
+      [0.28, 0.5],
+    ],
+    7,
+    T.BARK,
+    WHITE,
+    T.RINGS,
+  );
   log(b, [cx - 0.05, 0.5, 1.0], [cx - 0.3, 1.05, 1.1], 0.035, 0.03, T.BOARD, WHITE, 5, null);
-  face(b, [[cx, 0.45, 1.0], [cx + 0.18, 0.57, 1.0], [cx - 0.02, 0.77, 1.0], [cx - 0.15, 0.65, 1.0]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON);
+  face(
+    b,
+    [
+      [cx, 0.45, 1.0],
+      [cx + 0.18, 0.57, 1.0],
+      [cx - 0.02, 0.77, 1.0],
+      [cx - 0.15, 0.65, 1.0],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+    T.IRON,
+  );
   for (let k = 0; k < 3; k++) {
     log(b, [cx + 0.5 + k * 0.15, 0.08, 0.8 + k * 0.2], [cx + 0.2 + k * 0.1, 0.08, 1.2 + k * 0.15], 0.08, 0.08, T.BARK, WHITE, 5);
   }
@@ -633,7 +989,22 @@ function trough(b, v) {
     box(b, at(0, y, (s * (d - t)) / 2), len, h, t, tile);
     box(b, at((s * (len - t)) / 2, y, 0), t, h, d, tile);
   }
-  face(b, [[-len / 2 + t, y + h - 0.08, -d / 2 + t], [len / 2 - t, y + h - 0.08, -d / 2 + t], [len / 2 - t, y + h - 0.08, d / 2 - t], [-len / 2 + t, y + h - 0.08, d / 2 - t]], [[0, 0], [1.2, 0], [1.2, 0.3], [0, 0.3]], T.WATER);
+  face(
+    b,
+    [
+      [-len / 2 + t, y + h - 0.08, -d / 2 + t],
+      [len / 2 - t, y + h - 0.08, -d / 2 + t],
+      [len / 2 - t, y + h - 0.08, d / 2 - t],
+      [-len / 2 + t, y + h - 0.08, d / 2 - t],
+    ],
+    [
+      [0, 0],
+      [1.2, 0],
+      [1.2, 0.3],
+      [0, 0.3],
+    ],
+    T.WATER,
+  );
   if (!v) {
     for (const s of [-1, 1]) {
       beam(b, [s * 0.7, 0, -0.35], [s * 0.7, y, 0], 0.08, 0.08, T.BOARD);
@@ -649,8 +1020,28 @@ function trough(b, v) {
  */
 function pump(b) {
   box(b, at(0, 0, 0), 0.32, 1.55, 0.32, T.BOARD, tint('#8aa070'));
-  lathe(b, at(0, 1.55, 0, Math.PI / 4), [[0.25, 0], [0.25, 0.06], [0.02, 0.3]], 4, T.ROOF_RED);
-  sweep(b, [[0, 1.0, 0.15], [0, 1.0, 0.45], [0, 0.88, 0.55]], [0.05, 0.05, 0.04], 5, T.IRON);
+  lathe(
+    b,
+    at(0, 1.55, 0, Math.PI / 4),
+    [
+      [0.25, 0],
+      [0.25, 0.06],
+      [0.02, 0.3],
+    ],
+    4,
+    T.ROOF_RED,
+  );
+  sweep(
+    b,
+    [
+      [0, 1.0, 0.15],
+      [0, 1.0, 0.45],
+      [0, 0.88, 0.55],
+    ],
+    [0.05, 0.05, 0.04],
+    5,
+    T.IRON,
+  );
   beam(b, [0, 1.35, 0.17], [0, 1.25, -0.9], 0.06, 0.08, T.IRON);
   log(b, [0, 1.25, -0.9], [0, 1.0, -1.05], 0.035, 0.035, T.BOARD, WHITE, 5, null);
   const t = bag();
@@ -665,7 +1056,17 @@ function pump(b) {
  * @param {number} v
  */
 function streetLamp(b, v) {
-  lathe(b, new THREE.Matrix4(), [[0.28, -0.2], [0.26, 0.35], [0.14, 0.45]], 6, T.SANDSTONE);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.28, -0.2],
+      [0.26, 0.35],
+      [0.14, 0.45],
+    ],
+    6,
+    T.SANDSTONE,
+  );
   if (v === 0) {
     log(b, [0, 0.3, 0], [0, 2.7, 0], 0.09, 0.08, T.BOARD, tint('#6a4a30'), 6, null);
     box(b, at(0, 2.65, 0), 0.24, 0.08, 0.24, T.IRON);
@@ -674,15 +1075,61 @@ function streetLamp(b, v) {
   }
   const h = 3.9;
   log(b, [0, 0.3, 0], [0, h, 0], 0.09, 0.07, T.IRON, tint('#4a4c50'), 6, null);
-  sweep(b, [[0, h, 0], [0, h + 0.3, 0]], [0.08, 0.002], 5, T.BRASS);
+  sweep(
+    b,
+    [
+      [0, h, 0],
+      [0, h + 0.3, 0],
+    ],
+    [0.08, 0.002],
+    5,
+    T.BRASS,
+  );
   // the arm with a scroll under it
-  sweep(b, [[0, h - 0.3, 0], [0.45, h - 0.2, 0], [0.9, h - 0.25, 0], [1.0, h - 0.35, 0]], [0.04, 0.035, 0.03, 0.03], 4, T.IRON);
-  sweep(b, [[0, h - 0.9, 0], [0.25, h - 0.6, 0], [0.5, h - 0.35, 0], [0.55, h - 0.22, 0]], [0.03, 0.025, 0.025, 0.02], 4, T.IRON);
+  sweep(
+    b,
+    [
+      [0, h - 0.3, 0],
+      [0.45, h - 0.2, 0],
+      [0.9, h - 0.25, 0],
+      [1.0, h - 0.35, 0],
+    ],
+    [0.04, 0.035, 0.03, 0.03],
+    4,
+    T.IRON,
+  );
+  sweep(
+    b,
+    [
+      [0, h - 0.9, 0],
+      [0.25, h - 0.6, 0],
+      [0.5, h - 0.35, 0],
+      [0.55, h - 0.22, 0],
+    ],
+    [0.03, 0.025, 0.025, 0.02],
+    4,
+    T.IRON,
+  );
   lantern(b, at(1.0, h - 0.95, 0, 0, 1.2), '#ffc860');
   // the pennant on the other side
   beam(b, [0, h - 0.15, 0], [-0.75, h - 0.15, 0], 0.05, 0.05, T.IRON);
   const top = h - 0.18;
-  face(b, [[-0.72, top - 1.35, 0], [-0.12, top - 1.45, 0], [-0.12, top, 0], [-0.72, top, 0]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.PENNANT);
+  face(
+    b,
+    [
+      [-0.72, top - 1.35, 0],
+      [-0.12, top - 1.45, 0],
+      [-0.12, top, 0],
+      [-0.72, top, 0],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+    T.PENNANT,
+  );
 }
 
 /**
@@ -695,7 +1142,17 @@ function shopSign(b, v) {
   const h = 3.0;
   log(b, [0, -0.2, 0], [0, h, 0], 0.1, 0.09, T.BOARD, tint('#7a5432'), 6, null);
   beam(b, [-0.05, h - 0.15, 0], [1.25, h - 0.15, 0], 0.1, 0.1, T.BOARD, tint('#7a5432'));
-  sweep(b, [[0, h - 0.8, 0], [0.4, h - 0.45, 0], [0.8, h - 0.22, 0]], [0.03, 0.03, 0.025], 4, T.IRON);
+  sweep(
+    b,
+    [
+      [0, h - 0.8, 0],
+      [0.4, h - 0.45, 0],
+      [0.8, h - 0.22, 0],
+    ],
+    [0.03, 0.03, 0.025],
+    4,
+    T.IRON,
+  );
   // the picture board, hanging on two rings
   const k = ICONS[v];
   const u0 = (k % 2) * 0.5;
@@ -708,8 +1165,32 @@ function shopSign(b, v) {
   for (const s of [-1, 1]) {
     const z = s * 0.03;
     const [a, e] = s > 0 ? [x0, x1] : [x1, x0];
-    face(b, [[a, y0, z], [e, y0, z], [e, y1, z], [a, y1, z]], [[u0, v0 + 0.5], [u0 + 0.5, v0 + 0.5], [u0 + 0.5, v0], [u0, v0]], T.SIGNS);
-    sweep(b, [[s > 0 ? x0 + 0.08 : x1 - 0.08, y1, 0], [s > 0 ? x0 + 0.08 : x1 - 0.08, h - 0.2, 0]], [0.02, 0.02], 3, T.IRON);
+    face(
+      b,
+      [
+        [a, y0, z],
+        [e, y0, z],
+        [e, y1, z],
+        [a, y1, z],
+      ],
+      [
+        [u0, v0 + 0.5],
+        [u0 + 0.5, v0 + 0.5],
+        [u0 + 0.5, v0],
+        [u0, v0],
+      ],
+      T.SIGNS,
+    );
+    sweep(
+      b,
+      [
+        [s > 0 ? x0 + 0.08 : x1 - 0.08, y1, 0],
+        [s > 0 ? x0 + 0.08 : x1 - 0.08, h - 0.2, 0],
+      ],
+      [0.02, 0.02],
+      3,
+      T.IRON,
+    );
   }
   // the name across the post
   const tile = v < 4 ? T.NAMES_A : T.NAMES_B;
@@ -719,8 +1200,38 @@ function shopSign(b, v) {
   const ny0 = 1.75;
   const ny1 = ny0 + w / 4.3;
   box(b, at(0, ny0 - 0.02, 0.12), w + 0.06, ny1 - ny0 + 0.04, 0.06, T.BOARD, tint('#3a2a1a'));
-  face(b, [[-w / 2, ny0, 0.155], [w / 2, ny0, 0.155], [w / 2, ny1, 0.155], [-w / 2, ny1, 0.155]], [[0, n1], [1, n1], [1, n0], [0, n0]], tile);
-  face(b, [[w / 2, ny0, 0.085], [-w / 2, ny0, 0.085], [-w / 2, ny1, 0.085], [w / 2, ny1, 0.085]], [[0, n1], [1, n1], [1, n0], [0, n0]], tile);
+  face(
+    b,
+    [
+      [-w / 2, ny0, 0.155],
+      [w / 2, ny0, 0.155],
+      [w / 2, ny1, 0.155],
+      [-w / 2, ny1, 0.155],
+    ],
+    [
+      [0, n1],
+      [1, n1],
+      [1, n0],
+      [0, n0],
+    ],
+    tile,
+  );
+  face(
+    b,
+    [
+      [w / 2, ny0, 0.085],
+      [-w / 2, ny0, 0.085],
+      [-w / 2, ny1, 0.085],
+      [w / 2, ny1, 0.085],
+    ],
+    [
+      [0, n1],
+      [1, n1],
+      [1, n0],
+      [0, n0],
+    ],
+    tile,
+  );
 }
 
 /**
@@ -741,13 +1252,43 @@ function flowerBox(b, v, seed) {
       const s = 0.8 + r() * 0.5;
       const x = (k - 1) * 0.42;
       const z = (r() - 0.5) * 0.2;
-      lathe(b, at(x, 0, z, 0, s), [[0.11, 0], [0.16, 0.24], [0.18, 0.26], [0.18, 0.3]], 7, T.STONE, tint('#d86a3a', 1.3));
+      lathe(
+        b,
+        at(x, 0, z, 0, s),
+        [
+          [0.11, 0],
+          [0.16, 0.24],
+          [0.18, 0.26],
+          [0.18, 0.3],
+        ],
+        7,
+        T.STONE,
+        tint('#d86a3a', 1.3),
+      );
       blob(b, at(x, 0.3 * s, z, r(), [0.2 * s, 0.14 * s, 0.2 * s]), 0, 0.03, seed + k, T.FLOWERS);
     }
     return;
   }
-  lathe(b, new THREE.Matrix4(), [[0.34, 0], [0.4, 0.42]], 8, T.STAVES);
-  lathe(b, new THREE.Matrix4(), [[0.38, 0.3], [0.41, 0.34]], 8, T.IRON);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.34, 0],
+      [0.4, 0.42],
+    ],
+    8,
+    T.STAVES,
+  );
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.38, 0.3],
+      [0.41, 0.34],
+    ],
+    8,
+    T.IRON,
+  );
   blob(b, at(0, 0.42, 0, 0, [0.42, 0.22, 0.42]), 1, 0.05, seed, T.FLOWERS);
 }
 
@@ -767,7 +1308,18 @@ function bench(b, v) {
     return;
   }
   for (const s of [-1, 1]) {
-    lathe(b, at(s * 0.65, 0, 0), [[0.2, -0.05], [0.18, 0.32]], 6, T.BARK, WHITE, T.RINGS);
+    lathe(
+      b,
+      at(s * 0.65, 0, 0),
+      [
+        [0.2, -0.05],
+        [0.18, 0.32],
+      ],
+      6,
+      T.BARK,
+      WHITE,
+      T.RINGS,
+    );
   }
   const p = bag();
   log(p, [-0.95, 0, 0], [0.95, 0, 0], 0.22, 0.22, T.BARK, WHITE, 6);
@@ -792,9 +1344,32 @@ function picnic(b, seed) {
     box(b, at(0, 0.42, s * 0.7), 1.9, 0.06, 0.3, T.PLANKS);
     beam(b, [-0.7, 0.3, s * 0.68], [0.7, 0.3, s * 0.68], 0.06, 0.06, T.BOARD);
   }
-  lathe(b, at(-0.3, 0.81, 0.1), [[0.1, 0], [0.13, 0.12], [0.08, 0.26], [0.09, 0.3]], 6, T.STONE, tint('#c88a5a', 1.3));
+  lathe(
+    b,
+    at(-0.3, 0.81, 0.1),
+    [
+      [0.1, 0],
+      [0.13, 0.12],
+      [0.08, 0.26],
+      [0.09, 0.3],
+    ],
+    6,
+    T.STONE,
+    tint('#c88a5a', 1.3),
+  );
   for (let k = 0; k < 3; k++) {
-    lathe(b, at(0.1 + k * 0.3, 0.81, (r() - 0.5) * 0.4), [[0.05, 0], [0.055, 0.14]], 5, T.STAVES, WHITE, T.LINEN);
+    lathe(
+      b,
+      at(0.1 + k * 0.3, 0.81, (r() - 0.5) * 0.4),
+      [
+        [0.05, 0],
+        [0.055, 0.14],
+      ],
+      5,
+      T.STAVES,
+      WHITE,
+      T.LINEN,
+    );
   }
   basket(b, at(0.5, 0.81, -0.2, 0, 0.8));
 }
@@ -825,10 +1400,38 @@ function laundry(b, v, seed) {
     const y = 1.86 - 0.12 * 4 * t * (1 - t) - 0.02;
     const c = tint(colors[(r() * colors.length) | 0]);
     const sway = (r() - 0.5) * 0.15;
-    face(b, [[x, y - h, z + sway], [x + w, y - h, z + sway], [x + w, y, z], [x, y, z]], [[0, h], [w, h], [w, 0], [0, 0]], T.LINEN, c);
+    face(
+      b,
+      [
+        [x, y - h, z + sway],
+        [x + w, y - h, z + sway],
+        [x + w, y, z],
+        [x, y, z],
+      ],
+      [
+        [0, h],
+        [w, h],
+        [w, 0],
+        [0, 0],
+      ],
+      T.LINEN,
+      c,
+    );
     x += w + 0.1 + r() * 0.2;
   }
-  lathe(b, at(hw - 0.7, 0, 0.6), [[0.25, 0], [0.32, 0.25], [0.3, 0.28]], 7, T.STRAW, tint('#d8a860'), T.LINEN);
+  lathe(
+    b,
+    at(hw - 0.7, 0, 0.6),
+    [
+      [0.25, 0],
+      [0.32, 0.25],
+      [0.3, 0.28],
+    ],
+    7,
+    T.STRAW,
+    tint('#d8a860'),
+    T.LINEN,
+  );
 }
 
 /**
@@ -845,8 +1448,37 @@ function beehives(b) {
   }
   box(b, at(0, 1.5, 0, 0, 1, 0.25), 2.4, 0.06, 1.1, T.ROOF_RED);
   for (const x of [-0.6, 0, 0.6]) {
-    lathe(b, at(x, 0.52, 0), [[0.27, 0], [0.29, 0.14], [0.26, 0.3], [0.16, 0.45], [0.02, 0.5]], 7, T.ROPE, tint('#f0c070', 1.2));
-    face(b, [[x - 0.07, 0.53, 0.29], [x + 0.07, 0.53, 0.29], [x + 0.05, 0.62, 0.28], [x - 0.05, 0.62, 0.28]], [[0, 0], [1, 0], [1, 1], [0, 1]], T.IRON, tint('#000000'));
+    lathe(
+      b,
+      at(x, 0.52, 0),
+      [
+        [0.27, 0],
+        [0.29, 0.14],
+        [0.26, 0.3],
+        [0.16, 0.45],
+        [0.02, 0.5],
+      ],
+      7,
+      T.ROPE,
+      tint('#f0c070', 1.2),
+    );
+    face(
+      b,
+      [
+        [x - 0.07, 0.53, 0.29],
+        [x + 0.07, 0.53, 0.29],
+        [x + 0.05, 0.62, 0.28],
+        [x - 0.05, 0.62, 0.28],
+      ],
+      [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ],
+      T.IRON,
+      tint('#000000'),
+    );
   }
 }
 
@@ -864,11 +1496,42 @@ function scarecrow(b, v, seed) {
   box(b, at(0, 0.95, 0), 0.5, 0.7, 0.26, T.LINEN, shirt);
   for (const s of [-1, 1]) {
     log(b, [s * 0.22, 1.56, 0], [s * 0.7, 1.58, 0], 0.11, 0.09, T.LINEN, shirt, 6, null);
-    sweep(b, [[s * 0.7, 1.58, 0], [s * 0.88, 1.5, 0]], [0.08, 0.02], 5, T.STRAW);
+    sweep(
+      b,
+      [
+        [s * 0.7, 1.58, 0],
+        [s * 0.88, 1.5, 0],
+      ],
+      [0.08, 0.02],
+      5,
+      T.STRAW,
+    );
   }
-  sweep(b, [[0, 0.98, 0], [0.05, 0.6, 0.02]], [0.2, 0.06], 6, T.STRAW);
+  sweep(
+    b,
+    [
+      [0, 0.98, 0],
+      [0.05, 0.6, 0.02],
+    ],
+    [0.2, 0.06],
+    6,
+    T.STRAW,
+  );
   blob(b, at(0, 1.92, 0, 0, [0.2, 0.22, 0.19]), 1, 0.03, seed, T.BURLAP);
-  lathe(b, at(0, 2.04, 0, 0, 1, 0.12), [[0.4, 0], [0.38, 0.04], [0.17, 0.05], [0.16, 0.22], [0.02, 0.24]], 8, T.STRAW, tint('#b89050'));
+  lathe(
+    b,
+    at(0, 2.04, 0, 0, 1, 0.12),
+    [
+      [0.4, 0],
+      [0.38, 0.04],
+      [0.17, 0.05],
+      [0.16, 0.22],
+      [0.02, 0.24],
+    ],
+    8,
+    T.STRAW,
+    tint('#b89050'),
+  );
   for (const s of [-1, 1]) {
     box(b, at(s * 0.07, 1.95, 0.19), 0.06, 0.06, 0.02, T.IRON, tint('#000000'));
   }
@@ -935,7 +1598,22 @@ function gate(b, v) {
 function milestone(b) {
   box(b, at(0, -0.1, 0), 0.5, 0.75, 0.26, T.SANDSTONE);
   log(b, [0, 0.65, -0.13], [0, 0.65, 0.13], 0.25, 0.25, T.SANDSTONE, WHITE, 8, T.SANDSTONE);
-  face(b, [[-0.23, 0.05, 0.135], [0.23, 0.05, 0.135], [0.23, 0.82, 0.135], [-0.23, 0.82, 0.135]], [[0.05, 0.95], [0.95, 0.95], [0.95, 0.05], [0.05, 0.05]], T.MILESTONE);
+  face(
+    b,
+    [
+      [-0.23, 0.05, 0.135],
+      [0.23, 0.05, 0.135],
+      [0.23, 0.82, 0.135],
+      [-0.23, 0.82, 0.135],
+    ],
+    [
+      [0.05, 0.95],
+      [0.95, 0.95],
+      [0.95, 0.05],
+      [0.05, 0.05],
+    ],
+    T.MILESTONE,
+  );
 }
 
 /**
@@ -966,7 +1644,17 @@ function wayCross(b, seed) {
   gable(roof, 1.6, 0.7, 0, 0.3, T.IRON, tint('#8a9098', 1.2));
   put(b, roof, at(0, 3.2, 0));
   for (const s of [-1, 1]) {
-    lathe(b, at(s * 0.25, 0.55, 0.15), [[0.08, 0], [0.1, 0.14]], 6, T.STONE, tint('#d86a3a', 1.3));
+    lathe(
+      b,
+      at(s * 0.25, 0.55, 0.15),
+      [
+        [0.08, 0],
+        [0.1, 0.14],
+      ],
+      6,
+      T.STONE,
+      tint('#d86a3a', 1.3),
+    );
     blob(b, at(s * 0.25, 0.7, 0.15, r(), [0.12, 0.1, 0.12]), 0, 0.02, seed + s, T.FLOWERS);
   }
 }
@@ -978,9 +1666,35 @@ function wayCross(b, seed) {
  */
 function marterl(b) {
   box(b, at(0, -0.2, 0), 0.6, 0.35, 0.6, T.SANDSTONE);
-  lathe(b, at(0, 0.1, 0, Math.PI / 4), [[0.24, 0], [0.2, 0.1], [0.18, 1.25], [0.24, 1.35]], 4, T.SANDSTONE);
+  lathe(
+    b,
+    at(0, 0.1, 0, Math.PI / 4),
+    [
+      [0.24, 0],
+      [0.2, 0.1],
+      [0.18, 1.25],
+      [0.24, 1.35],
+    ],
+    4,
+    T.SANDSTONE,
+  );
   box(b, at(0, 1.42, 0), 0.6, 0.75, 0.42, T.SANDSTONE);
-  face(b, [[-0.25, 1.48, 0.215], [0.25, 1.48, 0.215], [0.25, 2.1, 0.215], [-0.25, 2.1, 0.215]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.MARTERL);
+  face(
+    b,
+    [
+      [-0.25, 1.48, 0.215],
+      [0.25, 1.48, 0.215],
+      [0.25, 2.1, 0.215],
+      [-0.25, 2.1, 0.215],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+    T.MARTERL,
+  );
   const roof = bag();
   gable(roof, 0.55, 0.72, 0, 0.3, T.ROOF_RED);
   gableEnd(roof, 0.28, 0.72, 0, 0.3, T.SANDSTONE);
@@ -988,7 +1702,17 @@ function marterl(b) {
   put(b, roof, at(0, 2.17, 0, Math.PI / 2));
   box(b, at(0, 2.45, 0), 0.04, 0.4, 0.04, T.IRON);
   box(b, at(0, 2.7, 0), 0.22, 0.04, 0.04, T.IRON);
-  lathe(b, at(0.15, 0.15, 0.32), [[0.08, 0], [0.1, 0.14]], 6, T.STONE, tint('#d86a3a', 1.3));
+  lathe(
+    b,
+    at(0.15, 0.15, 0.32),
+    [
+      [0.08, 0],
+      [0.1, 0.14],
+    ],
+    6,
+    T.STONE,
+    tint('#d86a3a', 1.3),
+  );
   blob(b, at(0.15, 0.3, 0.32, 0, [0.12, 0.1, 0.12]), 0, 0.02, 3, T.FLOWERS);
 }
 
@@ -1025,11 +1749,31 @@ function ladder(b) {
  * @param {!Object} b
  */
 function anvil(b) {
-  lathe(b, new THREE.Matrix4(), [[0.38, -0.1], [0.33, 0.55]], 7, T.BARK, WHITE, T.RINGS);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.38, -0.1],
+      [0.33, 0.55],
+    ],
+    7,
+    T.BARK,
+    WHITE,
+    T.RINGS,
+  );
   box(b, at(0, 0.55, 0), 0.36, 0.08, 0.3, T.IRON);
   box(b, at(0, 0.63, 0), 0.18, 0.14, 0.16, T.IRON);
   box(b, at(0.03, 0.77, 0), 0.5, 0.14, 0.2, T.IRON);
-  sweep(b, [[0.28, 0.84, 0], [0.5, 0.82, 0]], [0.08, 0.01], 5, T.IRON);
+  sweep(
+    b,
+    [
+      [0.28, 0.84, 0],
+      [0.5, 0.82, 0],
+    ],
+    [0.08, 0.01],
+    5,
+    T.IRON,
+  );
   log(b, [-0.15, 0.93, 0.06], [-0.05, 0.93, 0.4], 0.025, 0.025, T.BOARD, WHITE, 4, null);
   box(b, at(-0.15, 0.91, 0.04, 0, 1, Math.PI / 2), 0.08, 0.16, 0.08, T.IRON);
   barrelBucket(b, at(0.65, 0, 0.3, 0, 1.4));
@@ -1047,7 +1791,17 @@ function grindstone(b) {
   }
   log(b, [-0.08, 0.7, 0], [0.08, 0.7, 0], 0.42, 0.42, T.STONE, WHITE, 10, T.STONE);
   log(b, [-0.35, 0.7, 0], [0.35, 0.7, 0], 0.03, 0.03, T.IRON, WHITE, 4, null);
-  sweep(b, [[0.35, 0.7, 0], [0.38, 0.7, 0.2], [0.48, 0.7, 0.2]], [0.025, 0.025, 0.025], 4, T.IRON);
+  sweep(
+    b,
+    [
+      [0.35, 0.7, 0],
+      [0.38, 0.7, 0.2],
+      [0.48, 0.7, 0.2],
+    ],
+    [0.025, 0.025, 0.025],
+    4,
+    T.IRON,
+  );
   box(b, at(0, 0.05, 0.05), 0.4, 0.22, 0.6, T.PLANKS);
 }
 
@@ -1066,7 +1820,23 @@ function coop(b) {
   for (const s of [-1, 1]) {
     gableEnd(b, s * 0.65, 0.95, 1.48, 0.38, T.PLANKS);
   }
-  face(b, [[-0.15, 0.62, 0.48], [0.15, 0.62, 0.48], [0.15, 0.95, 0.48], [-0.15, 0.95, 0.48]], [[0, 0], [1, 0], [1, 1], [0, 1]], T.IRON, tint('#000000'));
+  face(
+    b,
+    [
+      [-0.15, 0.62, 0.48],
+      [0.15, 0.62, 0.48],
+      [0.15, 0.95, 0.48],
+      [-0.15, 0.95, 0.48],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    T.IRON,
+    tint('#000000'),
+  );
   beam(b, [0, 0.62, 0.5], [0, 0, 1.4], 0.32, 0.04, T.BOARD);
   for (let k = 1; k < 4; k++) {
     const t = k / 4;
@@ -1084,8 +1854,35 @@ function doghouse(b) {
   gable(roof, 1.1, 0.95, 0, 0.35, T.ROOF_RED);
   gableEnd(roof, 0.48, 0.75, 0, 0.3, T.PLANKS);
   put(b, roof, at(0, 0.6, 0, Math.PI / 2));
-  face(b, [[-0.18, 0.02, 0.48], [0.18, 0.02, 0.48], [0.14, 0.45, 0.48], [-0.14, 0.45, 0.48]], [[0, 0], [1, 0], [1, 1], [0, 1]], T.IRON, tint('#000000'));
-  lathe(b, at(0.5, 0, 0.75), [[0.12, 0], [0.16, 0.08]], 6, T.IRON, tint('#a04030'), T.MEAT);
+  face(
+    b,
+    [
+      [-0.18, 0.02, 0.48],
+      [0.18, 0.02, 0.48],
+      [0.14, 0.45, 0.48],
+      [-0.14, 0.45, 0.48],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    T.IRON,
+    tint('#000000'),
+  );
+  lathe(
+    b,
+    at(0.5, 0, 0.75),
+    [
+      [0.12, 0],
+      [0.16, 0.08],
+    ],
+    6,
+    T.IRON,
+    tint('#a04030'),
+    T.MEAT,
+  );
 }
 
 /**
@@ -1094,7 +1891,22 @@ function doghouse(b) {
  */
 function outhouse(b) {
   box(b, at(0, 0, 0), 1.0, 2.1, 1.0, T.GREY_WOOD);
-  face(b, [[-0.4, 0.05, 0.505], [0.4, 0.05, 0.505], [0.4, 1.9, 0.505], [-0.4, 1.9, 0.505]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.OUTHOUSE);
+  face(
+    b,
+    [
+      [-0.4, 0.05, 0.505],
+      [0.4, 0.05, 0.505],
+      [0.4, 1.9, 0.505],
+      [-0.4, 1.9, 0.505],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+    T.OUTHOUSE,
+  );
   box(b, at(0, 2.08, 0.05, 0, 1, 0.2), 1.3, 0.06, 1.4, T.GREY_WOOD);
 }
 
@@ -1131,12 +1943,39 @@ function pumpkins(b, v, seed) {
     const s = 0.7 + r() * 0.8;
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
-    lathe(b, at(x, 0, z, r(), [s, s * (0.75 + r() * 0.2), s]), [[0.02, 0], [0.22, 0.03], [0.3, 0.13], [0.25, 0.25], [0.04, 0.29]], 7, T.PUMPKIN);
+    lathe(
+      b,
+      at(x, 0, z, r(), [s, s * (0.75 + r() * 0.2), s]),
+      [
+        [0.02, 0],
+        [0.22, 0.03],
+        [0.3, 0.13],
+        [0.25, 0.25],
+        [0.04, 0.29],
+      ],
+      7,
+      T.PUMPKIN,
+    );
     log(b, [x, 0.27 * s, z], [x + 0.03, 0.36 * s, z + 0.02], 0.03, 0.02, T.MOSS, WHITE, 4, null);
     const la = r() * TAU;
     const lx = x + Math.cos(la) * 0.35 * s;
     const lz = z + Math.sin(la) * 0.35 * s;
-    face(b, [[lx - 0.25, 0.04, lz - 0.25], [lx + 0.25, 0.05, lz - 0.25], [lx + 0.25, 0.08, lz + 0.25], [lx - 0.25, 0.06, lz + 0.25]], [[0, 0], [0.6, 0], [0.6, 0.6], [0, 0.6]], T.LEAVES);
+    face(
+      b,
+      [
+        [lx - 0.25, 0.04, lz - 0.25],
+        [lx + 0.25, 0.05, lz - 0.25],
+        [lx + 0.25, 0.08, lz + 0.25],
+        [lx - 0.25, 0.06, lz + 0.25],
+      ],
+      [
+        [0, 0],
+        [0.6, 0],
+        [0.6, 0.6],
+        [0, 0.6],
+      ],
+      T.LEAVES,
+    );
   }
 }
 
@@ -1149,8 +1988,28 @@ function pumpkins(b, v, seed) {
 function maypole(b, seed) {
   const r = rng(seed);
   const h = 20;
-  lathe(b, new THREE.Matrix4(), [[0.6, -0.2], [0.55, 0.5], [0.28, 0.6]], 8, T.SANDSTONE);
-  lathe(b, new THREE.Matrix4(), [[0.24, 0.3], [0.2, h * 0.5], [0.1, h]], 8, T.PALE);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.6, -0.2],
+      [0.55, 0.5],
+      [0.28, 0.6],
+    ],
+    8,
+    T.SANDSTONE,
+  );
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.24, 0.3],
+      [0.2, h * 0.5],
+      [0.1, h],
+    ],
+    8,
+    T.PALE,
+  );
   // spiral stripes of white and blue paint up the lower half
   for (let k = 0; k < 2; k++) {
     const path = [];
@@ -1160,7 +2019,14 @@ function maypole(b, seed) {
       const rad = 0.24 - (0.04 * y) / (h * 0.5) + 0.005;
       path.push([Math.cos(a) * rad, y, Math.sin(a) * rad]);
     }
-    sweep(b, path, path.map(() => 0.05), 4, T.LINEN, tint(k ? '#3a6ab0' : '#ffffff'));
+    sweep(
+      b,
+      path,
+      path.map(() => 0.05),
+      4,
+      T.LINEN,
+      tint(k ? '#3a6ab0' : '#ffffff'),
+    );
   }
   // guild signs on short arms, both sides, going up
   for (let k = 0; k < 4; k++) {
@@ -1175,7 +2041,22 @@ function maypole(b, seed) {
     const x1 = s * 0.95;
     for (const z of [0.03, -0.03]) {
       const [a, e] = z * s > 0 ? [x0, x1] : [x1, x0];
-      face(b, [[a, y - 0.6, z], [e, y - 0.6, z], [e, y - 0.05, z], [a, y - 0.05, z]], [[u0, v0 + 0.5], [u0 + 0.5, v0 + 0.5], [u0 + 0.5, v0], [u0, v0]], T.SIGNS);
+      face(
+        b,
+        [
+          [a, y - 0.6, z],
+          [e, y - 0.6, z],
+          [e, y - 0.05, z],
+          [a, y - 0.05, z],
+        ],
+        [
+          [u0, v0 + 0.5],
+          [u0 + 0.5, v0 + 0.5],
+          [u0 + 0.5, v0],
+          [u0, v0],
+        ],
+        T.SIGNS,
+      );
     }
   }
   // the wreath with ribbons hanging from it
@@ -1185,7 +2066,13 @@ function maypole(b, seed) {
     const a = (k / 10) * TAU;
     ring.push([Math.cos(a) * 1.0, wy, Math.sin(a) * 1.0]);
   }
-  sweep(b, ring, ring.map(() => 0.14), 5, T.LEAVES);
+  sweep(
+    b,
+    ring,
+    ring.map(() => 0.14),
+    5,
+    T.LEAVES,
+  );
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * TAU + 0.4;
     log(b, [0, wy + 0.9, 0], [Math.cos(a), wy, Math.sin(a)], 0.02, 0.02, T.ROPE, WHITE, 3, null);
@@ -1196,7 +2083,23 @@ function maypole(b, seed) {
     const z = Math.sin(a);
     const c = tint(k % 2 ? '#3a6ab0' : '#ffffff');
     const len = 2 + r() * 1.5;
-    face(b, [[x * 0.98, wy, z * 0.98], [x * 1.02 + 0.08 * z, wy, z * 1.02 - 0.08 * x], [x * 1.05 + 0.08 * z, wy - len, z * 1.05 - 0.08 * x], [x * 1.01, wy - len, z * 1.01]], [[0, 0], [0.2, 0], [0.2, 1], [0, 1]], T.LINEN, c);
+    face(
+      b,
+      [
+        [x * 0.98, wy, z * 0.98],
+        [x * 1.02 + 0.08 * z, wy, z * 1.02 - 0.08 * x],
+        [x * 1.05 + 0.08 * z, wy - len, z * 1.05 - 0.08 * x],
+        [x * 1.01, wy - len, z * 1.01],
+      ],
+      [
+        [0, 0],
+        [0.2, 0],
+        [0.2, 1],
+        [0, 1],
+      ],
+      T.LINEN,
+      c,
+    );
   }
   // the crown: a young birch, its leaves still on
   blob(b, at(0, h + 0.8, 0, 0, [0.9, 1.6, 0.9]), 1, 0.25, seed, T.LEAVES, tint('#a8d080'));

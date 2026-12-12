@@ -340,7 +340,11 @@ export function dress(r, {along, built, claim, facing, free, nearestRoad, place,
     ['beehives', 1, 0, {r: 0.9, half: 0.6, solid: true}, '', 1],
   ];
   // Room the long ones need along their local x.
-  const HALF = [['firewood', 1.4], ['laundry', 2.2], ['wagon', 2.2]];
+  const HALF = [
+    ['firewood', 1.4],
+    ['laundry', 2.2],
+    ['wagon', 2.2],
+  ];
 
   /**
    * One pick from a weighted table.
@@ -372,7 +376,13 @@ export function dress(r, {along, built, claim, facing, free, nearestRoad, place,
       const D = b.door;
       for (const w of wallsOf(b)) {
         // the front wall belongs to the door
-        if (w.len < 3 || (D && Math.abs(w.nrm[0] - D.nrm[0]) < 0.2 && Math.abs(w.nrm[1] - D.nrm[1]) < 0.2 && Math.hypot(...by(w, 0, 0).map((v, i) => v - D.A[i])) < D.len + 1)) {
+        if (
+          w.len < 3 ||
+          (D &&
+            Math.abs(w.nrm[0] - D.nrm[0]) < 0.2 &&
+            Math.abs(w.nrm[1] - D.nrm[1]) < 0.2 &&
+            Math.hypot(...by(w, 0, 0).map((v, i) => v - D.A[i])) < D.len + 1)
+        ) {
           continue;
         }
         for (let k = Math.floor(w.len / 6); k >= 0; k--) {
@@ -585,7 +595,10 @@ export function dress(r, {along, built, claim, facing, free, nearestRoad, place,
     const links = new Map();
     for (let i = 0; i + 3 < MAP.edges.length; i += 4) {
       const [a, b] = [MAP.edges[i], MAP.edges[i + 1]];
-      for (const [p, q] of [[a, b], [b, a]]) {
+      for (const [p, q] of [
+        [a, b],
+        [b, a],
+      ]) {
         if (!links.has(p)) {
           links.set(p, []);
         }
@@ -633,7 +646,10 @@ export function dress(r, {along, built, claim, facing, free, nearestRoad, place,
         const dx = road.p[i + 2] - road.p[i];
         const dy = road.p[i + 3] - road.p[i + 1];
         const len = Math.hypot(dx, dy);
-        const spot = (s, side, off) => [road.p[i] + (dx * s) / len - (dy / len) * side * off, road.p[i + 1] + (dy * s) / len + (dx / len) * side * off];
+        const spot = (s, side, off) => [
+          road.p[i] + (dx * s) / len - (dy / len) * side * off,
+          road.p[i + 1] + (dy * s) / len + (dx / len) * side * off,
+        ];
         for (let s = 0; s < len; s += 2) {
           walked += 2;
           const side = r() < 0.5 ? 1 : -1;
@@ -681,7 +697,13 @@ export function dress(r, {along, built, claim, facing, free, nearestRoad, place,
    */
   function pond(r) {
     const [px, py] = POI.pond;
-    const wants = [['bench', 1, {r: 0.4, half: 0.8, solid: true}], ['barrelStack', 1, {r: 0.6, half: 0.8, solid: true}], ['crateStack', 0, {r: 0.6, half: 0.5, solid: true}], ['handcart', 3, {r: 1.0, solid: true}], ['bench', 0, {r: 0.35, half: 0.75, solid: true}]];
+    const wants = [
+      ['bench', 1, {r: 0.4, half: 0.8, solid: true}],
+      ['barrelStack', 1, {r: 0.6, half: 0.8, solid: true}],
+      ['crateStack', 0, {r: 0.6, half: 0.5, solid: true}],
+      ['handcart', 3, {r: 1.0, solid: true}],
+      ['bench', 0, {r: 0.35, half: 0.75, solid: true}],
+    ];
     let i = 0;
     for (let d = 10; d < 40 && i < wants.length; d += 2.5) {
       for (let k = 0; k < 16 && i < wants.length; k++) {

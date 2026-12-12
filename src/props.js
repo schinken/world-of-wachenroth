@@ -13,8 +13,26 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {
-  WHITE, at, bag, bale, barrelBucket, beam, blob, box, crate, face, isLow, lantern, lathe,
-  log, put, rope, sack, sweep, tint, withDetail,
+  WHITE,
+  at,
+  bag,
+  bale,
+  barrelBucket,
+  beam,
+  blob,
+  box,
+  crate,
+  face,
+  isLow,
+  lantern,
+  lathe,
+  log,
+  put,
+  rope,
+  sack,
+  sweep,
+  tint,
+  withDetail,
 } from './prop-kit.js';
 import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
 import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, lampAt, pip, rng} from './world.js';
@@ -86,11 +104,9 @@ function fireMat() {
   fireMaterial.userData.time = time;
   fireMaterial.onBeforeCompile = shader => {
     shader.uniforms.time = time;
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'attribute vec4 foot;\nuniform float time;\nvoid main() {')
-      .replace(
-        '#include <begin_vertex>',
-        `vec3 rel = position - foot.xyz;
+    shader.vertexShader = shader.vertexShader.replace('void main() {', 'attribute vec4 foot;\nuniform float time;\nvoid main() {').replace(
+      '#include <begin_vertex>',
+      `vec3 rel = position - foot.xyz;
         // a calm fire: it breathes, it does not shoot up
         float t = time * 5.0 + foot.w;
         float flick = 0.92 + 0.1 * sin(t) * sin(t * 1.7 + 1.3);
@@ -98,8 +114,8 @@ function fireMat() {
         rel.xz *= 1.05 - 0.1 * flick;
         rel.x += sin(t * 0.7) * 0.06 * rel.y;
         rel.z += cos(t * 0.6) * 0.05 * rel.y;
-        vec3 transformed = foot.xyz + rel;`
-      );
+        vec3 transformed = foot.xyz + rel;`,
+    );
   };
   return fireMaterial;
 }
@@ -153,7 +169,7 @@ export function material() {
         propScale = length(batchingMatrix[1].xyz);
         #endif
         vColor.rgb *= 0.55 + 0.45 * clamp(tileGlow.z * propScale / 1.4, 0.0, 1.0);
-        #include <beginnormal_vertex>`
+        #include <beginnormal_vertex>`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', 'flat varying vec2 vTile;\nvoid main() {')
@@ -165,7 +181,7 @@ export function material() {
         vec2 dy = dFdy(vMapUv) * ${CELL - 2 * PAD}.0;
         float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 4.0);
         vec2 st = (cellXY * ${CELL}.0 + ${PAD}.0 + fract(vMapUv) * ${CELL - 2 * PAD}.0) / ${GRID * CELL}.0;
-        diffuseColor *= textureLod(map, st, lod);`
+        diffuseColor *= textureLod(map, st, lod);`,
       )
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vTile.y;');
   };
@@ -259,12 +275,45 @@ function meshOf(b) {
  */
 function barrel(b, r, h) {
   const m = new THREE.Matrix4();
-  lathe(b, m, [[r * 0.82, 0], [r * 0.95, h * 0.25], [r, h * 0.5], [r * 0.95, h * 0.75], [r * 0.82, h]], 10, T.STAVES);
+  lathe(
+    b,
+    m,
+    [
+      [r * 0.82, 0],
+      [r * 0.95, h * 0.25],
+      [r, h * 0.5],
+      [r * 0.95, h * 0.75],
+      [r * 0.82, h],
+    ],
+    10,
+    T.STAVES,
+  );
   for (const t of [0.1, 0.32, 0.68, 0.9]) {
     const rr = r * (t < 0.2 || t > 0.8 ? 0.86 : 0.98) + 0.012;
-    lathe(b, m, [[rr, h * t - 0.04], [rr, h * t + 0.04]], 8, T.IRON);
+    lathe(
+      b,
+      m,
+      [
+        [rr, h * t - 0.04],
+        [rr, h * t + 0.04],
+      ],
+      8,
+      T.IRON,
+    );
   }
-  lathe(b, m, [[r * 0.82, h], [r * 0.76, h], [r * 0.76, h - 0.03]], 10, T.STAVES, WHITE, T.PLANKS);
+  lathe(
+    b,
+    m,
+    [
+      [r * 0.82, h],
+      [r * 0.76, h],
+      [r * 0.76, h - 0.03],
+    ],
+    10,
+    T.STAVES,
+    WHITE,
+    T.PLANKS,
+  );
 }
 
 /**
@@ -280,7 +329,13 @@ function wheel(b, m, r) {
     const a = (k / 10) * TAU;
     rim.push([0, Math.cos(a) * r, Math.sin(a) * r]);
   }
-  sweep(w, rim, rim.map(() => 0.07), 4, T.BOARD);
+  sweep(
+    w,
+    rim,
+    rim.map(() => 0.07),
+    4,
+    T.BOARD,
+  );
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * TAU;
     beam(w, [0, 0, 0], [0, Math.cos(a) * r, Math.sin(a) * r], 0.06, 0.06, T.BOARD);
@@ -469,10 +524,32 @@ function jitter(b, amount, seed) {
 function brazierParts(b, f) {
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * TAU;
-    sweep(b, [[Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5], [Math.cos(a) * 0.36, 0.55, Math.sin(a) * 0.36], [Math.cos(a) * 0.22, 1.0, Math.sin(a) * 0.22]], [0.05, 0.045, 0.04], 5, T.IRON);
+    sweep(
+      b,
+      [
+        [Math.cos(a) * 0.5, 0, Math.sin(a) * 0.5],
+        [Math.cos(a) * 0.36, 0.55, Math.sin(a) * 0.36],
+        [Math.cos(a) * 0.22, 1.0, Math.sin(a) * 0.22],
+      ],
+      [0.05, 0.045, 0.04],
+      5,
+      T.IRON,
+    );
   }
   const m = new THREE.Matrix4();
-  lathe(b, m, [[0.12, 0.9], [0.3, 0.96], [0.48, 1.12], [0.55, 1.3], [0.5, 1.32]], 10, T.IRON);
+  lathe(
+    b,
+    m,
+    [
+      [0.12, 0.9],
+      [0.3, 0.96],
+      [0.48, 1.12],
+      [0.55, 1.3],
+      [0.5, 1.32],
+    ],
+    10,
+    T.IRON,
+  );
   blob(b, at(0, 1.24, 0, 0, [0.44, 0.12, 0.44]), 1, 0.04, 5, T.ASH, WHITE, 0.6);
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * TAU;
@@ -494,7 +571,16 @@ function brazierParts(b, f) {
 function signpost(b, ways, seed) {
   const r = rng(seed);
   log(b, [0, -0.3, 0], [0.04, 3.1, 0.02], 0.13, 0.1);
-  sweep(b, [[0.04, 3.1, 0.02], [0.04, 3.45, 0.02]], [0.1, 0.001], 6, T.BOARD);
+  sweep(
+    b,
+    [
+      [0.04, 3.1, 0.02],
+      [0.04, 3.45, 0.02],
+    ],
+    [0.1, 0.001],
+    6,
+    T.BOARD,
+  );
   ways.slice(0, 4).forEach((a, k) => {
     const y = 2.55 - k * 0.42;
     const len = 1.1 + r() * 0.25;
@@ -503,10 +589,70 @@ function signpost(b, ways, seed) {
     const h = 0.32;
     const d = 0.05;
     box(s, at(len / 2, -h / 2, 0), len, h, d, T.SIGN);
-    face(s, [[len, -h / 2, d / 2], [len + 0.22, 0, d / 2], [len + 0.22, 0, -d / 2], [len, -h / 2, -d / 2]], [[0, 0], [0.2, 0], [0.2, 0.1], [0, 0.1]], T.BOARD);
-    face(s, [[len, h / 2, -d / 2], [len + 0.22, 0, -d / 2], [len + 0.22, 0, d / 2], [len, h / 2, d / 2]], [[0, 0], [0.2, 0], [0.2, 0.1], [0, 0.1]], T.BOARD);
-    face(s, [[len, -h / 2, d / 2], [len, h / 2, d / 2], [len + 0.22, 0, d / 2], [len + 0.22, 0, d / 2]], [[0, 0.9], [0, 0.1], [0.2, 0.5], [0.2, 0.5]], T.SIGN);
-    face(s, [[len, h / 2, -d / 2], [len, -h / 2, -d / 2], [len + 0.22, 0, -d / 2], [len + 0.22, 0, -d / 2]], [[0, 0.1], [0, 0.9], [0.2, 0.5], [0.2, 0.5]], T.SIGN);
+    face(
+      s,
+      [
+        [len, -h / 2, d / 2],
+        [len + 0.22, 0, d / 2],
+        [len + 0.22, 0, -d / 2],
+        [len, -h / 2, -d / 2],
+      ],
+      [
+        [0, 0],
+        [0.2, 0],
+        [0.2, 0.1],
+        [0, 0.1],
+      ],
+      T.BOARD,
+    );
+    face(
+      s,
+      [
+        [len, h / 2, -d / 2],
+        [len + 0.22, 0, -d / 2],
+        [len + 0.22, 0, d / 2],
+        [len, h / 2, d / 2],
+      ],
+      [
+        [0, 0],
+        [0.2, 0],
+        [0.2, 0.1],
+        [0, 0.1],
+      ],
+      T.BOARD,
+    );
+    face(
+      s,
+      [
+        [len, -h / 2, d / 2],
+        [len, h / 2, d / 2],
+        [len + 0.22, 0, d / 2],
+        [len + 0.22, 0, d / 2],
+      ],
+      [
+        [0, 0.9],
+        [0, 0.1],
+        [0.2, 0.5],
+        [0.2, 0.5],
+      ],
+      T.SIGN,
+    );
+    face(
+      s,
+      [
+        [len, h / 2, -d / 2],
+        [len, -h / 2, -d / 2],
+        [len + 0.22, 0, -d / 2],
+        [len + 0.22, 0, -d / 2],
+      ],
+      [
+        [0, 0.1],
+        [0, 0.9],
+        [0.2, 0.5],
+        [0.2, 0.5],
+      ],
+      T.SIGN,
+    );
     // in the map, angle a points along (cos a, sin a) = scene (x, z)
     put(b, s, at(0.12 * Math.cos(a), y, 0.12 * Math.sin(a), -a, 1, 0, (r() - 0.5) * 0.12));
     rope(b, [Math.cos(a) * 0.08, y + 0.05, Math.sin(a) * 0.08], [Math.cos(a) * 0.2, y + 0.05, Math.sin(a) * 0.2], 0.02, 0.03);
@@ -523,7 +669,22 @@ function skull(b, m) {
   const s = bag();
   blob(s, at(0, 0, 0, 0, [0.42, 0.42, 0.5]), 1, 0.05, 3, T.BONE);
   // the face, with its sockets
-  face(s, [[-0.36, 0.32, 0.44], [0.36, 0.32, 0.44], [0.3, -0.3, 0.52], [-0.3, -0.3, 0.52]], [[0, 0], [1, 0], [1, 1], [0, 1]], T.SKULL);
+  face(
+    s,
+    [
+      [-0.36, 0.32, 0.44],
+      [0.36, 0.32, 0.44],
+      [0.3, -0.3, 0.52],
+      [-0.3, -0.3, 0.52],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ],
+    T.SKULL,
+  );
   blob(s, at(0, -0.15, 0.55, 0, [0.26, 0.22, 0.4]), 1, 0.03, 4, T.BONE);
   for (const side of [-1, 1]) {
     const path = [];
@@ -554,7 +715,13 @@ function skeleton(b, seed, size) {
     const t = k / 6;
     spine.push([0, 0.15 * size + Math.sin(t * Math.PI) * 0.6 * size, -len / 2 + t * len]);
   }
-  sweep(b, spine, spine.map((_, k) => (0.22 - Math.abs(k - 3) * 0.025) * size), 6, T.BONE);
+  sweep(
+    b,
+    spine,
+    spine.map((_, k) => (0.22 - Math.abs(k - 3) * 0.025) * size),
+    6,
+    T.BONE,
+  );
   for (let k = 0; k <= 6; k++) {
     blob(b, at(spine[k][0], spine[k][1] + 0.12 * size, spine[k][2], 0, [0.3 * size, 0.25 * size, 0.18 * size]), 0, 0.03, seed + k, T.BONE);
   }
@@ -622,7 +789,16 @@ function lashing(b, p, r, h = 0.16) {
   if (isLow()) {
     return;
   }
-  lathe(b, at(...p), [[r + 0.03, -h / 2], [r + 0.03, h / 2]], 7, T.ROPE);
+  lathe(
+    b,
+    at(...p),
+    [
+      [r + 0.03, -h / 2],
+      [r + 0.03, h / 2],
+    ],
+    7,
+    T.ROPE,
+  );
 }
 
 /**
@@ -636,7 +812,12 @@ function watchtower(b, seed) {
   const r = rng(seed);
   const P = 5.6;
   const top = P + 2.5;
-  const legs = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const legs = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ];
   const foot = 1.9;
   const head = 1.45;
   const legAt = (i, y) => {
@@ -660,20 +841,59 @@ function watchtower(b, seed) {
     log(b, [-half - 0.3, P - 0.25, z], [half + 0.3, P - 0.25, z], 0.13, 0.13, T.BARK, WHITE, 6);
   }
   for (let x = -half; x < half; x += 0.36) {
-    box(b, at(x + 0.18, P - 0.12, 0, (r() - 0.5) * 0.03), 0.33, 0.12, half * 2 + (r() - 0.5) * 0.2, T.BOARD, tint('#ffffff', 0.85 + r() * 0.3));
+    box(
+      b,
+      at(x + 0.18, P - 0.12, 0, (r() - 0.5) * 0.03),
+      0.33,
+      0.12,
+      half * 2 + (r() - 0.5) * 0.2,
+      T.BOARD,
+      tint('#ffffff', 0.85 + r() * 0.3),
+    );
   }
   const hutTop = seed % 2 === 0;
   for (let side = 0; side < 4; side++) {
-    const c0 = [[-half, half], [half, half], [half, -half], [-half, -half]][side];
-    const c1 = [[half, half], [half, -half], [-half, -half], [-half, half]][side];
+    const c0 = [
+      [-half, half],
+      [half, half],
+      [half, -half],
+      [-half, -half],
+    ][side];
+    const c1 = [
+      [half, half],
+      [half, -half],
+      [-half, -half],
+      [-half, half],
+    ][side];
     if (hutTop) {
       // hide panels between the legs, a gap at the front for the ladder
-      const parts = side === 0 ? [[0, 0.38], [0.62, 1]] : [[0, 1]];
+      const parts =
+        side === 0
+          ? [
+              [0, 0.38],
+              [0.62, 1],
+            ]
+          : [[0, 1]];
       for (const [t0, t1] of parts) {
         const p = t => [c0[0] + (c1[0] - c0[0]) * t, c0[1] + (c1[1] - c0[1]) * t];
         const [a0, a1] = [p(t0), p(t1)];
-        const w = (Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / REP[T.HIDE_PAINT]);
-        face(b, [[a0[0], P - 0.05, a0[1]], [a1[0], P - 0.05, a1[1]], [a1[0], P + 1.15, a1[1]], [a0[0], P + 1.15, a0[1]]], [[0, 0.75], [w, 0.75], [w, 0.3], [0, 0.3]], T.HIDE_PAINT);
+        const w = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / REP[T.HIDE_PAINT];
+        face(
+          b,
+          [
+            [a0[0], P - 0.05, a0[1]],
+            [a1[0], P - 0.05, a1[1]],
+            [a1[0], P + 1.15, a1[1]],
+            [a0[0], P + 1.15, a0[1]],
+          ],
+          [
+            [0, 0.75],
+            [w, 0.75],
+            [w, 0.3],
+            [0, 0.3],
+          ],
+          T.HIDE_PAINT,
+        );
       }
       log(b, [c0[0], P + 1.15, c0[1]], [c1[0], P + 1.15, c1[1]], 0.08, 0.08, T.PALE, WHITE, 5);
       continue;
@@ -683,7 +903,12 @@ function watchtower(b, seed) {
       if (side === 0 && Math.abs(t) < 0.5) {
         continue;
       }
-      const ca = [[t, half], [half, -t], [-t, -half], [-half, t]][side];
+      const ca = [
+        [t, half],
+        [half, -t],
+        [-t, -half],
+        [-half, t],
+      ][side];
       const h = 1.05 + r() * 0.35;
       stake(b, [ca[0], P - 0.1, ca[1]], [ca[0] * 1.06, P + h, ca[1] * 1.06], 0.08);
     }
@@ -698,13 +923,49 @@ function watchtower(b, seed) {
     const p0 = eave[i].map((v, k) => (k === 1 ? v - 0.35 : v * over));
     const p1 = eave[(i + 1) % 4].map((v, k) => (k === 1 ? v - 0.35 : v * over));
     const mid = [(p0[0] + p1[0]) * 0.52, top + 0.75, (p0[2] + p1[2]) * 0.52];
-    face(b, [p0, p1, mid, mid], [[0, 0], [1.6, 0], [0.8, -0.7], [0.8, -0.7]], hutTop ? T.RED_HIDE : T.HIDE_PAINT);
-    face(b, [p0, mid, apex, apex], [[0, 0], [0.8, -0.7], [0.4, -1.4], [0.4, -1.4]], roof);
-    face(b, [mid, p1, apex, apex], [[0.8, -0.7], [1.6, 0], [0.4, -1.4], [0.4, -1.4]], roof);
+    face(
+      b,
+      [p0, p1, mid, mid],
+      [
+        [0, 0],
+        [1.6, 0],
+        [0.8, -0.7],
+        [0.8, -0.7],
+      ],
+      hutTop ? T.RED_HIDE : T.HIDE_PAINT,
+    );
+    face(
+      b,
+      [p0, mid, apex, apex],
+      [
+        [0, 0],
+        [0.8, -0.7],
+        [0.4, -1.4],
+        [0.4, -1.4],
+      ],
+      roof,
+    );
+    face(
+      b,
+      [mid, p1, apex, apex],
+      [
+        [0.8, -0.7],
+        [1.6, 0],
+        [0.4, -1.4],
+        [0.4, -1.4],
+      ],
+      roof,
+    );
     // a rafter along the hip, out past the eave, with a horn on its end
     const out = [p0[0] * 1.12, p0[1] - 0.1, p0[2] * 1.12];
     log(b, [apex[0], apex[1] - 0.15, apex[2]], out, 0.09, 0.08, T.PALE, WHITE, 5);
-    sweep(b, [out, [out[0] * 1.08, out[1] + 0.3, out[2] * 1.08], [out[0] * 1.1, out[1] + 0.65, out[2] * 1.1]], [0.08, 0.05, 0.003], 5, T.TUSK);
+    sweep(
+      b,
+      [out, [out[0] * 1.08, out[1] + 0.3, out[2] * 1.08], [out[0] * 1.1, out[1] + 0.65, out[2] * 1.1]],
+      [0.08, 0.05, 0.003],
+      5,
+      T.TUSK,
+    );
     if (hutTop) {
       const lx = p0[0] * 0.92;
       const lz2 = p0[2] * 0.92;
@@ -737,7 +998,19 @@ function watchtower(b, seed) {
  */
 function shieldAt(b, m, r) {
   const s = bag();
-  lathe(s, at(0, 0, 0, 0, 1, Math.PI / 2), [[r, 0], [r, 0.05], [r * 0.9, 0.07]], 12, T.IRON, WHITE, T.SHIELD);
+  lathe(
+    s,
+    at(0, 0, 0, 0, 1, Math.PI / 2),
+    [
+      [r, 0],
+      [r, 0.05],
+      [r * 0.9, 0.07],
+    ],
+    12,
+    T.IRON,
+    WHITE,
+    T.SHIELD,
+  );
   put(b, s, m);
 }
 
@@ -765,8 +1038,13 @@ function cloth(b, p, w, h, seed) {
       face(
         b,
         [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)],
-        [[i / nx, (j + 1) / ny], [(i + 1) / nx, (j + 1) / ny], [(i + 1) / nx, j / ny], [i / nx, j / ny]],
-        T.BANNER
+        [
+          [i / nx, (j + 1) / ny],
+          [(i + 1) / nx, (j + 1) / ny],
+          [(i + 1) / nx, j / ny],
+          [i / nx, j / ny],
+        ],
+        T.BANNER,
       );
     }
   }
@@ -802,7 +1080,18 @@ function tepee(b, seed) {
   const r = rng(seed);
   const R = 2.5;
   const Hh = 5;
-  lathe(b, new THREE.Matrix4(), [[R, 0], [R * 0.72, Hh * 0.3], [R * 0.36, Hh * 0.65], [0.25, Hh * 0.95]], 9, T.HIDE_PAINT);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [R, 0],
+      [R * 0.72, Hh * 0.3],
+      [R * 0.36, Hh * 0.65],
+      [0.25, Hh * 0.95],
+    ],
+    9,
+    T.HIDE_PAINT,
+  );
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * TAU + 0.3;
     const p0 = [Math.cos(a) * R * 1.02, -0.2, Math.sin(a) * R * 1.02];
@@ -812,8 +1101,39 @@ function tepee(b, seed) {
   lashing(b, [0, Hh * 0.95, 0], 0.27, 0.2);
   // the door: a dark opening and its flap pinned back
   const dz = R * 0.98;
-  face(b, [[-0.6, 0.01, dz + 0.02], [0.6, 0.01, dz + 0.02], [0.05, 1.9, dz * 0.62 + 0.02], [-0.05, 1.9, dz * 0.62 + 0.02]], [[0, 0], [0.4, 0], [0.4, 0.5], [0, 0.5]], T.LEATHER, tint('#3a2418', 0.5));
-  face(b, [[0.6, 0.01, dz + 0.02], [1.3, 0.05, dz * 0.92], [0.1, 1.9, dz * 0.64 + 0.03], [0.1, 1.9, dz * 0.64 + 0.03]], [[0, 0], [0.6, 0], [0.3, -0.8], [0.3, -0.8]], T.HIDE_DARK);
+  face(
+    b,
+    [
+      [-0.6, 0.01, dz + 0.02],
+      [0.6, 0.01, dz + 0.02],
+      [0.05, 1.9, dz * 0.62 + 0.02],
+      [-0.05, 1.9, dz * 0.62 + 0.02],
+    ],
+    [
+      [0, 0],
+      [0.4, 0],
+      [0.4, 0.5],
+      [0, 0.5],
+    ],
+    T.LEATHER,
+    tint('#3a2418', 0.5),
+  );
+  face(
+    b,
+    [
+      [0.6, 0.01, dz + 0.02],
+      [1.3, 0.05, dz * 0.92],
+      [0.1, 1.9, dz * 0.64 + 0.03],
+      [0.1, 1.9, dz * 0.64 + 0.03],
+    ],
+    [
+      [0, 0],
+      [0.6, 0],
+      [0.3, -0.8],
+      [0.3, -0.8],
+    ],
+    T.HIDE_DARK,
+  );
   // pegs round the foot
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * TAU;
@@ -828,21 +1148,76 @@ function tepee(b, seed) {
  */
 function hut(b) {
   const R = 3;
-  lathe(b, new THREE.Matrix4(), [[R, -0.2], [R * 1.02, 1.0], [R, 1.7]], 12, T.RED_WOOD);
-  lathe(b, new THREE.Matrix4(), [[R + 0.25, 1.55], [R * 0.95, 2.4], [R * 0.75, 3.2], [R * 0.4, 3.9], [0.3, 4.15]], 12, T.HIDE, WHITE, T.HIDE_DARK);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [R, -0.2],
+      [R * 1.02, 1.0],
+      [R, 1.7],
+    ],
+    12,
+    T.RED_WOOD,
+  );
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [R + 0.25, 1.55],
+      [R * 0.95, 2.4],
+      [R * 0.75, 3.2],
+      [R * 0.4, 3.9],
+      [0.3, 4.15],
+    ],
+    12,
+    T.HIDE,
+    WHITE,
+    T.HIDE_DARK,
+  );
   // ribs bent up over the dome, their ends crossing above it like horns
-  const dome = [[R + 0.3, 1.5], [R * 0.98, 2.4], [R * 0.78, 3.2], [R * 0.42, 3.95], [0, 4.3]];
+  const dome = [
+    [R + 0.3, 1.5],
+    [R * 0.98, 2.4],
+    [R * 0.78, 3.2],
+    [R * 0.42, 3.95],
+    [0, 4.3],
+  ];
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * TAU + 0.25;
     const c = Math.cos(a);
     const s = Math.sin(a);
     const path = dome.map(([rr, y]) => [c * (rr + 0.1), y + 0.08, s * (rr + 0.1)]);
     path.push([-c * 0.35, 4.9, -s * 0.35], [-c * 0.8, 5.5, -s * 0.8]);
-    sweep(b, path, path.map((_, j) => (j < 5 ? 0.11 : j === 5 ? 0.08 : 0.01)), 5, k % 2 ? T.TUSK : T.PALE);
+    sweep(
+      b,
+      path,
+      path.map((_, j) => (j < 5 ? 0.11 : j === 5 ? 0.08 : 0.01)),
+      5,
+      k % 2 ? T.TUSK : T.PALE,
+    );
   }
-  sweep(b, [[0, 4.1, 0], [0, 5.4, 0]], [0.14, 0.002], 6, T.IRON);
+  sweep(
+    b,
+    [
+      [0, 4.1, 0],
+      [0, 5.4, 0],
+    ],
+    [0.14, 0.002],
+    6,
+    T.IRON,
+  );
   // a log band around the foot of the roof
-  lathe(b, new THREE.Matrix4(), [[R + 0.12, 1.5], [R + 0.22, 1.62], [R + 0.12, 1.74]], 12, T.BARK);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [R + 0.12, 1.5],
+      [R + 0.22, 1.62],
+      [R + 0.12, 1.74],
+    ],
+    12,
+    T.BARK,
+  );
   // door
   box(b, at(0, 0, R - 0.05), 1.3, 2.0, 0.3, T.LEATHER, tint('#ffffff', 0.4));
   box(b, at(0, 1.95, R + 0.05), 1.7, 0.22, 0.3, T.BARK);
@@ -853,13 +1228,34 @@ function hut(b) {
       const t = j / 6;
       path.push([s * (1.0 + t * 0.4 - t * t * 0.7), -0.2 + t * 2.6, R + 0.35 + t * 0.6 - t * t * 0.5]);
     }
-    sweep(b, path, path.map((_, j) => 0.16 * (1 - j / 7)), 7, T.BONE);
+    sweep(
+      b,
+      path,
+      path.map((_, j) => 0.16 * (1 - j / 7)),
+      7,
+      T.BONE,
+    );
   }
   // an awning of hide on two poles over the door
   for (const s of [-1, 1]) {
     log(b, [s * 1.0, -0.2, R + 1.6], [s * 1.0, 2.35, R + 1.6], 0.07, 0.06);
   }
-  face(b, [[-1.2, 2.25, R + 1.7], [1.2, 2.25, R + 1.7], [1.2, 2.7, R - 0.1], [-1.2, 2.7, R - 0.1]], [[0, 0], [1, 0], [1, 0.8], [0, 0.8]], T.HIDE_DARK);
+  face(
+    b,
+    [
+      [-1.2, 2.25, R + 1.7],
+      [1.2, 2.25, R + 1.7],
+      [1.2, 2.7, R - 0.1],
+      [-1.2, 2.7, R - 0.1],
+    ],
+    [
+      [0, 0],
+      [1, 0],
+      [1, 0.8],
+      [0, 0.8],
+    ],
+    T.HIDE_DARK,
+  );
   skull(b, at(0, 2.45, R + 0.2, 0, 0.35, -0.2));
 }
 
@@ -876,7 +1272,20 @@ function totem(b, seed) {
   faces.forEach((t, k) => {
     const rad = 0.42 - k * 0.04;
     const h = 1.35 - k * 0.1;
-    lathe(b, at(0, y, 0, (r() - 0.5) * 0.3), [[rad * 1.08, 0], [rad, 0.08], [rad, h - 0.08], [rad * 1.1, h]], 10, t, WHITE, T.RINGS);
+    lathe(
+      b,
+      at(0, y, 0, (r() - 0.5) * 0.3),
+      [
+        [rad * 1.08, 0],
+        [rad, 0.08],
+        [rad, h - 0.08],
+        [rad * 1.1, h],
+      ],
+      10,
+      t,
+      WHITE,
+      T.RINGS,
+    );
     y += h;
   });
   // wings: fans of long feathers, red and pale, spread out to the sides
@@ -886,15 +1295,50 @@ function totem(b, seed) {
       const ang = s * (Math.PI / 2 - 0.05 - k * 0.2);
       const m = at(s * 0.32, y - 0.35 - k * 0.07, -0.05 - k * 0.02, 0, 1, 0, -ang);
       const f = bag();
-      face(f, [[-0.12, 0, 0], [0.12, 0, 0], [0.16, len * 0.8, 0], [0, len, 0]], [[0, 1], [1, 1], [1, 0.2], [0.5, 0]], k % 2 ? T.RED_WOOD : T.PALE);
+      face(
+        f,
+        [
+          [-0.12, 0, 0],
+          [0.12, 0, 0],
+          [0.16, len * 0.8, 0],
+          [0, len, 0],
+        ],
+        [
+          [0, 1],
+          [1, 1],
+          [1, 0.2],
+          [0.5, 0],
+        ],
+        k % 2 ? T.RED_WOOD : T.PALE,
+      );
       put(b, f, m);
     }
   }
   // a beaked head with horns on top
   blob(b, at(0, y + 0.3, 0, 0, [0.42, 0.4, 0.45]), 1, 0.04, seed, T.RED_WOOD);
-  sweep(b, [[0, y + 0.3, 0.3], [0, y + 0.2, 0.85]], [0.17, 0.01], 6, T.BRASS);
+  sweep(
+    b,
+    [
+      [0, y + 0.3, 0.3],
+      [0, y + 0.2, 0.85],
+    ],
+    [0.17, 0.01],
+    6,
+    T.BRASS,
+  );
   for (const s of [-1, 1]) {
-    sweep(b, [[s * 0.3, y + 0.45, 0], [s * 0.8, y + 0.55, 0], [s * 1.1, y + 0.9, 0], [s * 1.15, y + 1.3, 0]], [0.12, 0.09, 0.05, 0.004], 6, T.TUSK);
+    sweep(
+      b,
+      [
+        [s * 0.3, y + 0.45, 0],
+        [s * 0.8, y + 0.55, 0],
+        [s * 1.1, y + 0.9, 0],
+        [s * 1.15, y + 1.3, 0],
+      ],
+      [0.12, 0.09, 0.05, 0.004],
+      6,
+      T.TUSK,
+    );
   }
   for (let k = 0; k < 7; k++) {
     const a = (k / 7) * TAU;
@@ -909,10 +1353,37 @@ function totem(b, seed) {
 function drum(b) {
   const y0 = 0.45;
   const R = 0.8;
-  const prof = [[R * 0.9, y0], [R, y0 + 0.4], [R * 1.04, y0 + 0.65], [R, y0 + 0.9], [R * 0.92, y0 + 1.25]];
+  const prof = [
+    [R * 0.9, y0],
+    [R, y0 + 0.4],
+    [R * 1.04, y0 + 0.65],
+    [R, y0 + 0.9],
+    [R * 0.92, y0 + 1.25],
+  ];
   lathe(b, new THREE.Matrix4(), prof, 12, T.RED_WOOD);
-  lathe(b, at(0, y0 + 1.25, 0), [[R * 0.98, -0.1], [R * 0.98, 0.02], [R * 0.93, 0.03]], 12, T.IRON, WHITE, T.DRUM);
-  lathe(b, at(0, y0, 0), [[R * 0.96, -0.06], [R * 0.96, 0.08]], 12, T.IRON);
+  lathe(
+    b,
+    at(0, y0 + 1.25, 0),
+    [
+      [R * 0.98, -0.1],
+      [R * 0.98, 0.02],
+      [R * 0.93, 0.03],
+    ],
+    12,
+    T.IRON,
+    WHITE,
+    T.DRUM,
+  );
+  lathe(
+    b,
+    at(0, y0, 0),
+    [
+      [R * 0.96, -0.06],
+      [R * 0.96, 0.08],
+    ],
+    12,
+    T.IRON,
+  );
   for (let k = 0; k < 12; k++) {
     const a0 = (k / 12) * TAU;
     const a1 = ((k + 0.5) / 12) * TAU;
@@ -926,7 +1397,16 @@ function drum(b) {
     log(b, [Math.cos(a) * 0.9, -0.1, Math.sin(a) * 0.9], [Math.cos(a) * 0.6, y0 + 0.3, Math.sin(a) * 0.6], 0.08, 0.07);
   }
   for (const s of [-1, 1]) {
-    sweep(b, [[s * 0.4, 0, R + 0.4], [s * 0.3, 1.1, R + 0.05]], [0.04, 0.035], 5, T.BONE);
+    sweep(
+      b,
+      [
+        [s * 0.4, 0, R + 0.4],
+        [s * 0.3, 1.1, R + 0.05],
+      ],
+      [0.04, 0.035],
+      5,
+      T.BONE,
+    );
     blob(b, at(s * 0.3, 1.15, R + 0.05, 0, 0.11), 0, 0.02, 3 + s, T.LEATHER);
   }
 }
@@ -941,14 +1421,36 @@ function drum(b) {
  */
 function campfire(b, f, seed, seats) {
   const r = rng(seed);
-  lathe(b, new THREE.Matrix4(), [[1.05, -0.05], [0.9, 0.04], [0.01, 0.06]], 12, T.ASH, WHITE, null, 0.25);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [1.05, -0.05],
+      [0.9, 0.04],
+      [0.01, 0.06],
+    ],
+    12,
+    T.ASH,
+    WHITE,
+    null,
+    0.25,
+  );
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU + r() * 0.2;
     blob(b, at(Math.cos(a) * 1.05, 0.08, Math.sin(a) * 1.05, r() * 7, [0.24, 0.17, 0.2]), -1, 0.06, seed + k, T.STONE);
   }
   for (let k = 0; k < 5; k++) {
     const a = (k / 5) * TAU + r();
-    log(b, [Math.cos(a) * 0.65, 0.02, Math.sin(a) * 0.65], [Math.cos(a) * 0.08, 0.75, Math.sin(a) * 0.08], 0.09, 0.07, T.BARK, tint('#b09080'), 6);
+    log(
+      b,
+      [Math.cos(a) * 0.65, 0.02, Math.sin(a) * 0.65],
+      [Math.cos(a) * 0.08, 0.75, Math.sin(a) * 0.08],
+      0.09,
+      0.07,
+      T.BARK,
+      tint('#b09080'),
+      6,
+    );
   }
   blob(b, at(0, 0.12, 0, 0, [0.4, 0.12, 0.4]), 1, 0.05, seed, T.ASH, WHITE, 1.2);
   flame(f, 0, 0.05, 0, 1.2, 1.2);
@@ -966,7 +1468,21 @@ function campfire(b, f, seed, seats) {
     blob(b, at(0.55, 1.2, 0.05, 0, [0.15, 0.1, 0.1]), 0, 0.02, seed + 1, T.MEAT);
   } else {
     rope(b, [0, 1.25, 0], [0, 0.95, 0], 0, 0.02);
-    lathe(b, at(0, 0.5, 0), [[0.2, 0], [0.34, 0.12], [0.36, 0.3], [0.3, 0.45], [0.32, 0.48]], 10, T.IRON, WHITE, T.MEAT);
+    lathe(
+      b,
+      at(0, 0.5, 0),
+      [
+        [0.2, 0],
+        [0.34, 0.12],
+        [0.36, 0.3],
+        [0.3, 0.45],
+        [0.32, 0.48],
+      ],
+      10,
+      T.IRON,
+      WHITE,
+      T.MEAT,
+    );
   }
   if (!seats) {
     return;
@@ -1030,8 +1546,18 @@ function axeHead(b, p, s) {
   for (let k = 0; k < n; k++) {
     const t0 = k / n;
     const t1 = (k + 1) / n;
-    const back = (t) => [p[0] + s * 0.12, p[1] + (t - 0.5) * s * 0.35, p[2]];
-    face(b, [back(t0), edge[k], edge[k + 1], back(t1)], [[0.1, t0], [0.9, t0], [0.9, t1], [0.1, t1]], T.IRON);
+    const back = t => [p[0] + s * 0.12, p[1] + (t - 0.5) * s * 0.35, p[2]];
+    face(
+      b,
+      [back(t0), edge[k], edge[k + 1], back(t1)],
+      [
+        [0.1, t0],
+        [0.9, t0],
+        [0.9, t1],
+        [0.1, t1],
+      ],
+      T.IRON,
+    );
   }
   box(b, at(p[0] + 0.04, p[1] - s * 0.22, p[2]), 0.12, s * 0.44, 0.1, T.IRON);
 }
@@ -1046,7 +1572,20 @@ function dummy(b, seed) {
   beam(b, [-0.6, 0.06, 0], [0.6, 0.06, 0], 0.14, 0.14, T.BOARD);
   beam(b, [0, 0.06, -0.6], [0, 0.06, 0.6], 0.14, 0.14, T.BOARD);
   log(b, [0, 0, 0], [0, 2.1, 0], 0.07, 0.06, T.BOARD);
-  lathe(b, at(0, 0.75, 0), [[0.05, 0], [0.3, 0.08], [0.36, 0.4], [0.34, 0.75], [0.2, 0.9], [0.08, 0.95]], 9, T.BURLAP);
+  lathe(
+    b,
+    at(0, 0.75, 0),
+    [
+      [0.05, 0],
+      [0.3, 0.08],
+      [0.36, 0.4],
+      [0.34, 0.75],
+      [0.2, 0.9],
+      [0.08, 0.95],
+    ],
+    9,
+    T.BURLAP,
+  );
   log(b, [-0.75, 1.5, 0], [0.75, 1.5, 0.05], 0.05, 0.05, T.BOARD);
   for (const s of [-1, 1]) {
     blob(b, at(s * 0.78, 1.5, 0, r(), [0.16, 0.13, 0.13]), 0, 0.05, seed + s, T.STRAW);
@@ -1072,11 +1611,31 @@ function torch(b, f, seed) {
   const lean = (r() - 0.5) * 0.12;
   log(b, [0, -0.3, 0], [lean, h, 0], 0.09, 0.07);
   lashing(b, [lean * 0.4, h * 0.4, 0], 0.08);
-  lathe(b, at(lean, h - 0.05, 0), [[0.07, 0], [0.18, 0.1], [0.24, 0.32], [0.22, 0.34]], 6, T.IRON);
+  lathe(
+    b,
+    at(lean, h - 0.05, 0),
+    [
+      [0.07, 0],
+      [0.18, 0.1],
+      [0.24, 0.32],
+      [0.22, 0.34],
+    ],
+    6,
+    T.IRON,
+  );
   blob(b, at(lean, h + 0.22, 0, 0, [0.17, 0.1, 0.17]), 0, 0.03, seed, T.ASH, WHITE, 1);
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * TAU;
-    sweep(b, [[lean + Math.cos(a) * 0.22, h + 0.3, Math.sin(a) * 0.22], [lean + Math.cos(a) * 0.3, h + 0.6, Math.sin(a) * 0.3]], [0.03, 0.002], 4, T.IRON);
+    sweep(
+      b,
+      [
+        [lean + Math.cos(a) * 0.22, h + 0.3, Math.sin(a) * 0.22],
+        [lean + Math.cos(a) * 0.3, h + 0.6, Math.sin(a) * 0.3],
+      ],
+      [0.03, 0.002],
+      4,
+      T.IRON,
+    );
   }
   flame(f, lean, h + 0.2, 0, 0.55, 0.9);
 }
@@ -1098,9 +1657,33 @@ function tiki(b, f, seed) {
   box(b, at(0, h - 1.2, 0.07), 0.5, 0.75, 0.08, T.TOTEM_B);
   box(b, at(0, h - 1.38, 0.07), 0.3, 0.2, 0.1, T.RED_WOOD);
   for (const s of [-1, 1]) {
-    sweep(b, [[s * 0.25, h - 0.55, 0.06], [s * 0.45, h - 0.2, 0.0], [s * 0.5, h + 0.05, -0.05]], [0.06, 0.04, 0.002], 4, T.CLOTH, tint(s > 0 ? '#2a8a8a' : '#ffffff'));
+    sweep(
+      b,
+      [
+        [s * 0.25, h - 0.55, 0.06],
+        [s * 0.45, h - 0.2, 0.0],
+        [s * 0.5, h + 0.05, -0.05],
+      ],
+      [0.06, 0.04, 0.002],
+      4,
+      T.CLOTH,
+      tint(s > 0 ? '#2a8a8a' : '#ffffff'),
+    );
   }
-  lathe(b, at(0, h, 0), [[0.05, 0], [0.15, 0.08], [0.17, 0.2]], 6, T.STRAW, WHITE, T.ASH, 0);
+  lathe(
+    b,
+    at(0, h, 0),
+    [
+      [0.05, 0],
+      [0.15, 0.08],
+      [0.17, 0.2],
+    ],
+    6,
+    T.STRAW,
+    WHITE,
+    T.ASH,
+    0,
+  );
   flame(f, 0, h + 0.15, 0, 0.45, 0.8);
 }
 
@@ -1114,9 +1697,30 @@ function lanternPost(b, seed, spooky = false) {
   const h = 3.2;
   if (spooky) {
     // a dark iron lamp post with a cold purple light
-    lathe(b, new THREE.Matrix4(), [[0.18, -0.2], [0.16, 0.3], [0.07, 0.45], [0.06, h - 0.9], [0.09, h - 0.8]], 6, T.IRON);
+    lathe(
+      b,
+      new THREE.Matrix4(),
+      [
+        [0.18, -0.2],
+        [0.16, 0.3],
+        [0.07, 0.45],
+        [0.06, h - 0.9],
+        [0.09, h - 0.8],
+      ],
+      6,
+      T.IRON,
+    );
     lantern(b, at(0, h - 0.8, 0, 0.4), '#c070ff');
-    sweep(b, [[0, h - 0.18, 0], [0, h + 0.25, 0]], [0.04, 0.002], 4, T.IRON);
+    sweep(
+      b,
+      [
+        [0, h - 0.18, 0],
+        [0, h + 0.25, 0],
+      ],
+      [0.04, 0.002],
+      4,
+      T.IRON,
+    );
     return;
   }
   log(b, [0, -0.3, 0], [0.08, h, 0], 0.1, 0.08);
@@ -1134,15 +1738,54 @@ function lanternPost(b, seed, spooky = false) {
  * @param {!Object} b
  */
 function well(b) {
-  lathe(b, new THREE.Matrix4(), [[1.15, -0.2], [1.2, 0.5], [1.12, 0.85], [1.0, 0.95], [0.85, 0.9], [0.85, 0.55]], 14, T.MASONRY);
-  lathe(b, new THREE.Matrix4(), [[0.86, 0.5], [0.86, 0.55]], 14, T.STONE, tint('#3a6a8a', 0.6), T.STONE);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [1.15, -0.2],
+      [1.2, 0.5],
+      [1.12, 0.85],
+      [1.0, 0.95],
+      [0.85, 0.9],
+      [0.85, 0.55],
+    ],
+    14,
+    T.MASONRY,
+  );
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [0.86, 0.5],
+      [0.86, 0.55],
+    ],
+    14,
+    T.STONE,
+    tint('#3a6a8a', 0.6),
+    T.STONE,
+  );
   for (const s of [-1, 1]) {
     log(b, [s * 1.0, 0.3, 0], [s * 0.98, 2.6, 0], 0.11, 0.1, T.BARK, WHITE, 6);
   }
   log(b, [-1.25, 2.1, 0], [1.25, 2.1, 0], 0.08, 0.08, T.BOARD, WHITE, 6);
   for (const s of [-1, 1]) {
     // roof boards
-    face(b, [[-1.45, 2.55, s * 1.05], [1.45, 2.55, s * 1.05], [1.45, 3.25, 0], [-1.45, 3.25, 0]], [[0, 0], [2.4, 0], [2.4, 1], [0, 1]], T.GREY_WOOD);
+    face(
+      b,
+      [
+        [-1.45, 2.55, s * 1.05],
+        [1.45, 2.55, s * 1.05],
+        [1.45, 3.25, 0],
+        [-1.45, 3.25, 0],
+      ],
+      [
+        [0, 0],
+        [2.4, 0],
+        [2.4, 1],
+        [0, 1],
+      ],
+      T.GREY_WOOD,
+    );
   }
   log(b, [-1.5, 3.25, 0], [1.5, 3.25, 0], 0.07, 0.07, T.BARK, WHITE, 5);
   beam(b, [1.1, 2.1, 0], [1.1, 1.75, 0.0], 0.05, 0.05, T.BOARD);
@@ -1162,24 +1805,74 @@ function stall(b, seed) {
   const stripes = r() < 0.5 ? T.AWNING : T.AWNING_BLUE;
   const w = 3;
   const d = 2;
-  for (const [x, z, h] of [[-w / 2, d / 2, 2.4], [w / 2, d / 2, 2.4], [-w / 2, -d / 2, 2.9], [w / 2, -d / 2, 2.9]]) {
+  for (const [x, z, h] of [
+    [-w / 2, d / 2, 2.4],
+    [w / 2, d / 2, 2.4],
+    [-w / 2, -d / 2, 2.9],
+    [w / 2, -d / 2, 2.9],
+  ]) {
     log(b, [x, -0.2, z], [x, h + 0.1, z], 0.08, 0.07, T.BOARD, WHITE, 6);
   }
   // the awning slopes from back to front and over the counter
   const back = [-d / 2 - 0.1, 3.0];
   const front = [d / 2 + 0.7, 2.25];
-  face(b, [[-w / 2 - 0.2, front[1], front[0]], [w / 2 + 0.2, front[1], front[0]], [w / 2 + 0.2, back[1], back[0]], [-w / 2 - 0.2, back[1], back[0]]], [[0, 0], [w / REP[stripes] + 0.2, 0], [w / REP[stripes] + 0.2, 1], [0, 1]], stripes);
+  face(
+    b,
+    [
+      [-w / 2 - 0.2, front[1], front[0]],
+      [w / 2 + 0.2, front[1], front[0]],
+      [w / 2 + 0.2, back[1], back[0]],
+      [-w / 2 - 0.2, back[1], back[0]],
+    ],
+    [
+      [0, 0],
+      [w / REP[stripes] + 0.2, 0],
+      [w / REP[stripes] + 0.2, 1],
+      [0, 1],
+    ],
+    stripes,
+  );
   for (let k = 0; k < 8; k++) {
     const x0 = -w / 2 - 0.2 + ((w + 0.4) * k) / 8;
     const x1 = x0 + (w + 0.4) / 8;
     const u0 = (x0 + w / 2 + 0.2) / REP[stripes];
     const u1 = (x1 + w / 2 + 0.2) / REP[stripes];
-    face(b, [[x0, front[1] - 0.3, front[0]], [x1, front[1] - 0.3, front[0]], [x1, front[1], front[0]], [x0, front[1], front[0]]], [[u0, 0.2], [u1, 0.2], [u1, 0], [u0, 0]], stripes);
-    face(b, [[x0, front[1] - 0.3, front[0]], [(x0 + x1) / 2, front[1] - 0.45, front[0]], [x1, front[1] - 0.3, front[0]], [x1, front[1] - 0.3, front[0]]], [[u0, 0.2], [(u0 + u1) / 2, 0.3], [u1, 0.2], [u1, 0.2]], stripes);
+    face(
+      b,
+      [
+        [x0, front[1] - 0.3, front[0]],
+        [x1, front[1] - 0.3, front[0]],
+        [x1, front[1], front[0]],
+        [x0, front[1], front[0]],
+      ],
+      [
+        [u0, 0.2],
+        [u1, 0.2],
+        [u1, 0],
+        [u0, 0],
+      ],
+      stripes,
+    );
+    face(
+      b,
+      [
+        [x0, front[1] - 0.3, front[0]],
+        [(x0 + x1) / 2, front[1] - 0.45, front[0]],
+        [x1, front[1] - 0.3, front[0]],
+        [x1, front[1] - 0.3, front[0]],
+      ],
+      [
+        [u0, 0.2],
+        [(u0 + u1) / 2, 0.3],
+        [u1, 0.2],
+        [u1, 0.2],
+      ],
+      stripes,
+    );
   }
   log(b, [-w / 2 - 0.2, front[1], front[0]], [w / 2 + 0.2, front[1], front[0]], 0.05, 0.05, T.BOARD, WHITE, 5);
   for (const s of [-1, 1]) {
-    beam(b, [s * w / 2, 2.35, d / 2], [s * w / 2, front[1], front[0]], 0.06, 0.06, T.BOARD);
+    beam(b, [(s * w) / 2, 2.35, d / 2], [(s * w) / 2, front[1], front[0]], 0.06, 0.06, T.BOARD);
   }
   // the counter and the goods on it
   box(b, at(0, 0, d / 2 - 0.35), w - 0.1, 0.95, 0.7, T.PLANKS);
@@ -1191,7 +1884,19 @@ function stall(b, seed) {
     const pick = (k + seed) % 4;
     if (pick === 0) {
       // a basket of fruit
-      lathe(b, at(x, top, z), [[0.18, 0], [0.28, 0.16], [0.3, 0.2]], 9, T.STRAW, WHITE, T.STRAW);
+      lathe(
+        b,
+        at(x, top, z),
+        [
+          [0.18, 0],
+          [0.28, 0.16],
+          [0.3, 0.2],
+        ],
+        9,
+        T.STRAW,
+        WHITE,
+        T.STRAW,
+      );
       const fruit = [tint('#e03a20'), tint('#f0a020'), tint('#8ac030')][(r() * 3) | 0];
       for (let j = 0; j < 5; j++) {
         blob(b, at(x + (r() - 0.5) * 0.3, top + 0.24 + r() * 0.06, z + (r() - 0.5) * 0.25, 0, 0.09), 0, 0.01, seed + j, T.BONE, fruit);
@@ -1201,7 +1906,20 @@ function stall(b, seed) {
     } else if (pick === 2) {
       sack(b, at(x, top, z, r(), 0.6), seed + k);
     } else {
-      lathe(b, at(x, top, z), [[0.1, 0], [0.18, 0.1], [0.16, 0.24], [0.08, 0.3], [0.09, 0.36]], 8, T.STAVES, tint('#c08050'));
+      lathe(
+        b,
+        at(x, top, z),
+        [
+          [0.1, 0],
+          [0.18, 0.1],
+          [0.16, 0.24],
+          [0.08, 0.3],
+          [0.09, 0.36],
+        ],
+        8,
+        T.STAVES,
+        tint('#c08050'),
+      );
     }
   }
   // hams hanging from the front beam
@@ -1232,7 +1950,18 @@ function mushrooms(b, seed) {
     const z = Math.sin(a) * d;
     const lean = (r() - 0.5) * 0.3;
     log(b, [x, -0.05, z], [x + lean * 0.3 * s, 0.4 * s, z], 0.06 * s, 0.05 * s, T.BONE, WHITE, 6, null);
-    lathe(b, at(x + lean * 0.3 * s, 0.36 * s, z, 0, s, lean, 0), [[0.05, -0.02], [0.24, 0.03], [0.18, 0.14], [0.01, 0.18]], 7, T.MUSHROOM);
+    lathe(
+      b,
+      at(x + lean * 0.3 * s, 0.36 * s, z, 0, s, lean, 0),
+      [
+        [0.05, -0.02],
+        [0.24, 0.03],
+        [0.18, 0.14],
+        [0.01, 0.18],
+      ],
+      7,
+      T.MUSHROOM,
+    );
   }
 }
 
@@ -1287,7 +2016,21 @@ function bramble(b, seed, size) {
 function spikyHut(b, seed) {
   const r = rng(seed);
   const R = 2.6;
-  lathe(b, new THREE.Matrix4(), [[R, -0.2], [R * 1.02, 0.6], [R * 0.85, 1.6], [R * 0.5, 2.5], [0.2, 2.9]], 11, T.HIDE_DARK, WHITE, T.FUR);
+  lathe(
+    b,
+    new THREE.Matrix4(),
+    [
+      [R, -0.2],
+      [R * 1.02, 0.6],
+      [R * 0.85, 1.6],
+      [R * 0.5, 2.5],
+      [0.2, 2.9],
+    ],
+    11,
+    T.HIDE_DARK,
+    WHITE,
+    T.FUR,
+  );
   for (let k = 0; k < 16; k++) {
     const a = r() * TAU;
     const e = 0.2 + r() * 1.1;
@@ -1299,9 +2042,35 @@ function spikyHut(b, seed) {
     sweep(b, [p, mid, tip], [0.12, 0.07, 0.003], 5, k % 3 ? T.BONE : T.BARK, k % 3 ? tint('#e8dcc0') : tint('#c8b080'));
   }
   // a dark hole of a door with tusks
-  face(b, [[-0.6, 0, R + 0.05], [0.6, 0, R + 0.05], [0.4, 1.4, R * 0.85], [-0.4, 1.4, R * 0.85]], [[0, 0], [0.5, 0], [0.5, 0.6], [0, 0.6]], T.LEATHER, tint('#ffffff', 0.25));
+  face(
+    b,
+    [
+      [-0.6, 0, R + 0.05],
+      [0.6, 0, R + 0.05],
+      [0.4, 1.4, R * 0.85],
+      [-0.4, 1.4, R * 0.85],
+    ],
+    [
+      [0, 0],
+      [0.5, 0],
+      [0.5, 0.6],
+      [0, 0.6],
+    ],
+    T.LEATHER,
+    tint('#ffffff', 0.25),
+  );
   for (const s of [-1, 1]) {
-    sweep(b, [[s * 0.8, -0.1, R + 0.2], [s * 0.85, 1.0, R + 0.6], [s * 0.55, 1.7, R + 0.55]], [0.13, 0.09, 0.004], 6, T.BONE);
+    sweep(
+      b,
+      [
+        [s * 0.8, -0.1, R + 0.2],
+        [s * 0.85, 1.0, R + 0.6],
+        [s * 0.55, 1.7, R + 0.55],
+      ],
+      [0.13, 0.09, 0.004],
+      6,
+      T.BONE,
+    );
   }
 }
 
@@ -1331,13 +2100,31 @@ function thornWall(b, len, seed) {
       const p = path[k];
       const a = r() * TAU;
       const l = 0.35 + r() * 0.3;
-      sweep(b, [p, [p[0] + Math.cos(a) * l, p[1] + (r() - 0.2) * l, p[2] + Math.sin(a) * l]], [radii[k] * 0.55, 0.003], 3, T.TUSK, tint('#e0d0b0'));
+      sweep(
+        b,
+        [p, [p[0] + Math.cos(a) * l, p[1] + (r() - 0.2) * l, p[2] + Math.sin(a) * l]],
+        [radii[k] * 0.55, 0.003],
+        3,
+        T.TUSK,
+        tint('#e0d0b0'),
+      );
     }
   }
   // a few big thorns reaching up out of the tangle
   for (let k = 0; k < 4; k++) {
     const x = -len / 2 + ((k + 0.5) / 4) * len;
-    sweep(b, [[x, 0.5, 0], [x + (r() - 0.5) * 0.4, 1.8, (r() - 0.5) * 0.6], [x + (r() - 0.5) * 0.8, 2.8 + r(), (r() - 0.5) * 0.8]], [0.16, 0.09, 0.004], 5, T.BARK, vine);
+    sweep(
+      b,
+      [
+        [x, 0.5, 0],
+        [x + (r() - 0.5) * 0.4, 1.8, (r() - 0.5) * 0.6],
+        [x + (r() - 0.5) * 0.8, 2.8 + r(), (r() - 0.5) * 0.8],
+      ],
+      [0.16, 0.09, 0.004],
+      5,
+      T.BARK,
+      vine,
+    );
   }
 }
 
@@ -1360,9 +2147,35 @@ function woodpile(b, seed) {
   }
   // the chopping block with an axe in it
   const cx = 1.1;
-  lathe(b, at(cx, 0, 0.3), [[0.32, -0.1], [0.3, 0.55]], 8, T.BARK, WHITE, T.RINGS);
+  lathe(
+    b,
+    at(cx, 0, 0.3),
+    [
+      [0.32, -0.1],
+      [0.3, 0.55],
+    ],
+    8,
+    T.BARK,
+    WHITE,
+    T.RINGS,
+  );
   log(b, [cx - 0.05, 0.55, 0.3], [cx - 0.35, 1.2, 0.35], 0.035, 0.03, T.LEATHER, WHITE, 5, null);
-  face(b, [[cx, 0.5, 0.3], [cx + 0.18, 0.62, 0.3], [cx - 0.02, 0.82, 0.3], [cx - 0.15, 0.7, 0.3]], [[0, 1], [1, 1], [1, 0], [0, 0]], T.IRON);
+  face(
+    b,
+    [
+      [cx, 0.5, 0.3],
+      [cx + 0.18, 0.62, 0.3],
+      [cx - 0.02, 0.82, 0.3],
+      [cx - 0.15, 0.7, 0.3],
+    ],
+    [
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ],
+    T.IRON,
+  );
 }
 
 /**
@@ -1379,11 +2192,21 @@ function boat(b) {
     const w = 0.72 * Math.pow(Math.sin(Math.PI * Math.min(Math.max(t, 0.02), 0.98)), 0.7);
     const a = (j / nr) * Math.PI;
     const sheer = 0.55 + 0.25 * Math.pow(2 * Math.abs(t - 0.5), 2);
-    return [-Math.cos(a) * w, sheer - Math.sin(a) * 0.5 * (0.4 + 0.6 * w / 0.72), z];
+    return [-Math.cos(a) * w, sheer - Math.sin(a) * 0.5 * (0.4 + (0.6 * w) / 0.72), z];
   };
   for (let i = 0; i < ns; i++) {
     for (let j = 0; j < nr; j++) {
-      face(b, [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)], [[(i / ns) * 3, (j / nr) * 1], [((i + 1) / ns) * 3, (j / nr) * 1], [((i + 1) / ns) * 3, ((j + 1) / nr) * 1], [(i / ns) * 3, ((j + 1) / nr) * 1]], T.GREY_WOOD);
+      face(
+        b,
+        [pt(i, j), pt(i + 1, j), pt(i + 1, j + 1), pt(i, j + 1)],
+        [
+          [(i / ns) * 3, (j / nr) * 1],
+          [((i + 1) / ns) * 3, (j / nr) * 1],
+          [((i + 1) / ns) * 3, ((j + 1) / nr) * 1],
+          [(i / ns) * 3, ((j + 1) / nr) * 1],
+        ],
+        T.GREY_WOOD,
+      );
     }
   }
   // gunwales
@@ -1392,7 +2215,13 @@ function boat(b) {
     for (let i = 0; i <= ns; i++) {
       path.push(pt(i, j));
     }
-    sweep(b, path, path.map(() => 0.04), 4, T.BOARD);
+    sweep(
+      b,
+      path,
+      path.map(() => 0.04),
+      4,
+      T.BOARD,
+    );
   }
   for (const z of [-0.6, 0.5]) {
     box(b, at(0, 0.4, z), 1.25, 0.05, 0.28, T.BOARD);
@@ -1417,7 +2246,10 @@ function roost(b, seed) {
   for (let i = 0; i < 4; i++) {
     log(b, legAt(i, -0.3), legAt(i, top + 0.4), 0.24, 0.18);
     const j = (i + 1) % 4;
-    for (const [y0, y1] of [[0.8, 5], [5, top - 0.4]]) {
+    for (const [y0, y1] of [
+      [0.8, 5],
+      [5, top - 0.4],
+    ]) {
       log(b, legAt(i, y0), legAt(j, y1), 0.09, 0.09, T.BARK, WHITE, 5);
       log(b, legAt(j, y0), legAt(i, y1), 0.09, 0.09, T.BARK, WHITE, 5);
       lashing(b, legAt(i, y1), 0.2);
@@ -1441,11 +2273,30 @@ function roost(b, seed) {
     const path = [];
     for (let j = 0; j <= 5; j++) {
       const t = j / 5;
-      path.push([Math.cos(a) * f * 1.2 * (1 - t * t * 0.85), top + Math.sin(t * Math.PI * 0.5) * 5, Math.sin(a) * f * 1.2 * (1 - t * t * 0.85)]);
+      path.push([
+        Math.cos(a) * f * 1.2 * (1 - t * t * 0.85),
+        top + Math.sin(t * Math.PI * 0.5) * 5,
+        Math.sin(a) * f * 1.2 * (1 - t * t * 0.85),
+      ]);
     }
-    sweep(b, path, path.map((_, j) => 0.18 - j * 0.024), 6, T.BONE);
+    sweep(
+      b,
+      path,
+      path.map((_, j) => 0.18 - j * 0.024),
+      6,
+      T.BONE,
+    );
   }
-  sweep(b, [[0, top + 4.8, 0], [0, top + 6.2, 0]], [0.16, 0.002], 6, T.IRON);
+  sweep(
+    b,
+    [
+      [0, top + 4.8, 0],
+      [0, top + 6.2, 0],
+    ],
+    [0.16, 0.002],
+    6,
+    T.IRON,
+  );
   cloth(b, [0, top - 0.3, f + 0.05], 1.4, 2.6, 2);
   // a trough of food at the foot and hay bales
   box(b, at(3.5, 0, 0, 0.2), 0.8, 0.5, 2.2, T.PLANKS);
@@ -1471,7 +2322,16 @@ function roost(b, seed) {
 function fencePost(b, seed) {
   const r = rng(seed);
   log(b, [0, -0.3, 0], [(r() - 0.5) * 0.08, 1.15 + r() * 0.2, (r() - 0.5) * 0.08], 0.13, 0.11, T.PALE, WHITE, 5, null);
-  sweep(b, [[0, 1.2, 0], [0, 1.4, 0]], [0.11, 0.02], 5, T.PALE);
+  sweep(
+    b,
+    [
+      [0, 1.2, 0],
+      [0, 1.4, 0],
+    ],
+    [0.11, 0.02],
+    5,
+    T.PALE,
+  );
 }
 
 /**
@@ -1482,16 +2342,48 @@ function fencePost(b, seed) {
 function stump(b, seed) {
   const r = rng(seed);
   if (r() < 0.5) {
-    lathe(b, new THREE.Matrix4(), [[0.55, -0.1], [0.42, 0.15], [0.36, 0.5], [0.35, 0.6]], 8, T.BARK, WHITE, T.RINGS);
+    lathe(
+      b,
+      new THREE.Matrix4(),
+      [
+        [0.55, -0.1],
+        [0.42, 0.15],
+        [0.36, 0.5],
+        [0.35, 0.6],
+      ],
+      8,
+      T.BARK,
+      WHITE,
+      T.RINGS,
+    );
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * TAU + r();
-      sweep(b, [[Math.cos(a) * 0.3, 0.25, Math.sin(a) * 0.3], [Math.cos(a) * 0.8, -0.05, Math.sin(a) * 0.8]], [0.12, 0.03], 5, T.BARK);
+      sweep(
+        b,
+        [
+          [Math.cos(a) * 0.3, 0.25, Math.sin(a) * 0.3],
+          [Math.cos(a) * 0.8, -0.05, Math.sin(a) * 0.8],
+        ],
+        [0.12, 0.03],
+        5,
+        T.BARK,
+      );
     }
     return;
   }
   const len = 2.5 + r() * 2;
   log(b, [-len / 2, 0.25, 0], [len / 2, 0.2, 0.1], 0.3, 0.24, T.BARK, WHITE, 8);
-  sweep(b, [[0.3, 0.4, 0], [0.6, 0.9, 0.3], [0.7, 1.1, 0.5]], [0.08, 0.05, 0.01], 5, T.BARK);
+  sweep(
+    b,
+    [
+      [0.3, 0.4, 0],
+      [0.6, 0.9, 0.3],
+      [0.7, 1.1, 0.5],
+    ],
+    [0.08, 0.05, 0.01],
+    5,
+    T.BARK,
+  );
   blob(b, at(-0.4, 0.5, 0, 0, [0.5, 0.1, 0.25]), 0, 0.04, seed, T.MOSS);
 }
 
@@ -1505,7 +2397,14 @@ function pebbles(b, seed) {
   const n = 2 + Math.floor(r() * 3);
   for (let k = 0; k < n; k++) {
     const s = 0.08 + r() * 0.22;
-    blob(b, at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.75, s]), -1, s * 0.15, seed + k, r() < 0.5 ? T.STONE : T.ROCK);
+    blob(
+      b,
+      at((r() - 0.5) * 1.4, s * 0.2, (r() - 0.5) * 1.4, r() * 7, [s * 1.2, s * 0.75, s]),
+      -1,
+      s * 0.15,
+      seed + k,
+      r() < 0.5 ? T.STONE : T.ROCK,
+    );
   }
 }
 
@@ -1528,7 +2427,7 @@ function bones(b, seed) {
     blob(b, at(...p1, 0, 0.08), 0, 0.02, seed + k + 9, T.BONE);
   }
   if (r() < 0.6) {
-    skull(b, at((r() - 0.5), 0.15, (r() - 0.5), r() * 7, 0.35, -0.3));
+    skull(b, at(r() - 0.5, 0.15, r() - 0.5, r() * 7, 0.35, -0.3));
   }
 }
 
@@ -1628,10 +2527,33 @@ function buildTemplate(name, v, b, f, seed) {
       bale(b, new THREE.Matrix4());
       break;
     case 'boulder':
-      boulder(b, seed, [[1.1, 0.9, 0.85], [1, 1, 1], [1.15, 0.85, 0.75], [0.85, 0.9, 0.95], [1.05, 0.95, 0.9], [1.2, 0.95, 0.8]][v]);
+      boulder(
+        b,
+        seed,
+        [
+          [1.1, 0.9, 0.85],
+          [1, 1, 1],
+          [1.15, 0.85, 0.75],
+          [0.85, 0.9, 0.95],
+          [1.05, 0.95, 0.9],
+          [1.2, 0.95, 0.8],
+        ][v],
+      );
       break;
     case 'rock':
-      boulder(b, seed, [[1.1, 0.9, 0.85], [1, 1, 1], [1.15, 0.85, 0.75], [0.85, 0.9, 0.95], [1.05, 0.95, 0.9], [1.2, 0.95, 0.8]][v], 0);
+      boulder(
+        b,
+        seed,
+        [
+          [1.1, 0.9, 0.85],
+          [1, 1, 1],
+          [1.15, 0.85, 0.75],
+          [0.85, 0.9, 0.95],
+          [1.05, 0.95, 0.9],
+          [1.2, 0.95, 0.8],
+        ][v],
+        0,
+      );
       break;
     case 'spire':
       spire(b, seed, 1);
@@ -1794,7 +2716,10 @@ const CLUTTER = [
   ...VILLAGE_CLUTTER,
 ];
 // Ground below a prop's origin, in its own space: rocks are sunk a little.
-const SUNK = [['rock', 0.25], ['boulder', 0.25]];
+const SUNK = [
+  ['rock', 0.25],
+  ['boulder', 0.25],
+];
 
 /**
  * Builds a piece on the spot, in world space, in both versions, into the
@@ -2241,7 +3166,15 @@ function bridge(b, d, seed) {
       const s = -span / 2 - 0.3 + (k / 10) * (span + 0.6);
       path.push(pos(s, side * (wide / 2 - 0.4), deck(d, s) - 0.32));
     }
-    sweep(b, path, path.map(() => 0.2), 7, T.BARK, WHITE, T.RINGS);
+    sweep(
+      b,
+      path,
+      path.map(() => 0.2),
+      7,
+      T.BARK,
+      WHITE,
+      T.RINGS,
+    );
   }
   // posts and rope rails
   const steps = Math.max(2, Math.round(span / 2.2));
@@ -2348,7 +3281,15 @@ function dock() {
     const r = rng(77);
     for (let s = -span / 2 + 0.2; s < span / 2; s += 0.42) {
       const p = pos(s, (r() - 0.5) * 0.1, z - 0.12);
-      box(b, at(p[0], p[1], p[2], turn + (r() - 0.5) * 0.05), 2.2 + (r() - 0.5) * 0.2, 0.12, 0.38, T.GREY_WOOD, tint('#ffffff', 0.8 + r() * 0.35));
+      box(
+        b,
+        at(p[0], p[1], p[2], turn + (r() - 0.5) * 0.05),
+        2.2 + (r() - 0.5) * 0.2,
+        0.12,
+        0.38,
+        T.GREY_WOOD,
+        tint('#ffffff', 0.8 + r() * 0.35),
+      );
     }
     for (const side of [-1, 1]) {
       log(b, pos(-span / 2, side * 0.8, z - 0.25), pos(span / 2, side * 0.8, z - 0.25), 0.14, 0.14, T.BARK);
@@ -2361,7 +3302,13 @@ function dock() {
     // a mooring post with a coil of rope, and the boat's line
     log(b, [end[0], lo - 1, end[2]], [end[0], z + 1.1, end[2]], 0.16, 0.14);
     lashing(b, [end[0], z + 0.6, end[2]], 0.16, 0.25);
-    rope(b, [end[0], z + 0.6, end[2]], [boatAt[0] + ux * 1.6, Math.max(water, groundAt(boatAt[0], boatAt[2])) + 0.5, boatAt[2] + uy * 1.6], 0.4, 0.025);
+    rope(
+      b,
+      [end[0], z + 0.6, end[2]],
+      [boatAt[0] + ux * 1.6, Math.max(water, groundAt(boatAt[0], boatAt[2])) + 0.5, boatAt[2] + uy * 1.6],
+      0.4,
+      0.025,
+    );
     // a fishing rod leaning on the last post
     log(b, pos(span / 2 - 0.6, -0.9, z), pos(span / 2 + 1.6, -1.3, z + 2.2), 0.02, 0.012, T.BOARD, WHITE, 4, null);
   });
@@ -2433,7 +3380,12 @@ function gates() {
       }
       place('watchtower', k % 2, tx, ty, facing(-nx * side, -ny * side));
       claim(tx, ty, 3);
-      for (const [lx, ly] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      for (const [lx, ly] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ]) {
         const a = facing(-nx * side, -ny * side);
         // the legs, turned like the tower
         const px = lx * Math.cos(a) + ly * Math.sin(a);
@@ -2725,7 +3677,13 @@ function market() {
     const len = Math.hypot(t[0] - x, t[1] - y) || 1;
     // along the road: the line runs parallel to it
     const [ax, ay] = [-(t[1] - y) / len, (t[0] - x) / len];
-    if (lines < 2 && stalls >= 2 && free(x, y, 1, 0.3) && free(x + ax * 6, y + ay * 6, 0.5, 0.3) && free(x - ax * 6, y - ay * 6, 0.5, 0.3)) {
+    if (
+      lines < 2 &&
+      stalls >= 2 &&
+      free(x, y, 1, 0.3) &&
+      free(x + ax * 6, y + ay * 6, 0.5, 0.3) &&
+      free(x - ax * 6, y - ay * 6, 0.5, 0.3)
+    ) {
       place('bannerLine', 1, x, y, along(ax, ay));
       for (let s = -6; s <= 6; s += 2) {
         claim(x + ax * s, y + ay * s, 0.6);
@@ -2825,7 +3783,10 @@ function signposts() {
   const links = new Map();
   for (let i = 0; i + 3 < MAP.edges.length; i += 4) {
     const [a, b] = [MAP.edges[i], MAP.edges[i + 1]];
-    for (const [p, q] of [[a, b], [b, a]]) {
+    for (const [p, q] of [
+      [a, b],
+      [b, a],
+    ]) {
       if (!links.has(p)) {
         links.set(p, []);
       }
@@ -3132,7 +4093,12 @@ function roostTower() {
         const t = nearestRoad(x, y);
         place('roost', 0, x, y, facing(t[0] - x, t[1] - y));
         claim(x, y, 5);
-        for (const [lx, ly] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+        for (const [lx, ly] of [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ]) {
           const ang = facing(t[0] - x, t[1] - y);
           fileTrunk(x + (lx * Math.cos(ang) + ly * Math.sin(ang)) * 2.6, y + (-lx * Math.sin(ang) + ly * Math.cos(ang)) * 2.6, 0.35);
         }
@@ -3213,12 +4179,31 @@ export function banner(x, y) {
  */
 function bannerParts(b) {
   log(b, [0, -0.3, 0], [0, 6.2, 0], 0.11, 0.08);
-  sweep(b, [[0, 6.2, 0], [0, 6.9, 0]], [0.09, 0.002], 5, T.IRON);
+  sweep(
+    b,
+    [
+      [0, 6.2, 0],
+      [0, 6.9, 0],
+    ],
+    [0.09, 0.002],
+    5,
+    T.IRON,
+  );
   log(b, [-1.0, 5.6, 0.05], [1.0, 5.6, 0.05], 0.07, 0.07, T.BARK, WHITE, 6);
   lashing(b, [0, 5.6, 0], 0.11, 0.25);
   lashing(b, [0, 1.2, 0], 0.11);
   for (const s of [-1, 1]) {
-    sweep(b, [[s * 0.95, 5.6, 0.05], [s * 1.2, 5.85, 0.05], [s * 1.25, 6.25, 0]], [0.08, 0.05, 0.003], 5, T.BONE);
+    sweep(
+      b,
+      [
+        [s * 0.95, 5.6, 0.05],
+        [s * 1.2, 5.85, 0.05],
+        [s * 1.25, 6.25, 0],
+      ],
+      [0.08, 0.05, 0.003],
+      5,
+      T.BONE,
+    );
   }
   cloth(b, [0, 5.55, 0.12], 1.5, 3, 0);
   for (const s of [-1, 1]) {
@@ -3344,11 +4329,11 @@ function finish(group) {
   BATCH.frustumCulled = false;
   BATCH.castShadow = true;
   BATCH.receiveShadow = true;
-  BATCH.onBeforeRender = function(renderer, scene, camera, geometry, mat, g) {
+  BATCH.onBeforeRender = function (renderer, scene, camera, geometry, mat, g) {
     update(camera);
     THREE.BatchedMesh.prototype.onBeforeRender.call(this, renderer, scene, camera, geometry, mat, g);
   };
-  BATCH.onBeforeShadow = function(renderer, object, camera, shadowCamera, geometry, mat, g) {
+  BATCH.onBeforeShadow = function (renderer, object, camera, shadowCamera, geometry, mat, g) {
     update(camera);
     THREE.BatchedMesh.prototype.onBeforeShadow.call(this, renderer, object, camera, shadowCamera, geometry, mat, g);
   };
@@ -3382,7 +4367,11 @@ export function build(scene) {
   survey();
   findBridges();
   const givers = NPCS.map(d => freeSpot(...(d.at || POI[d.poi]), 1.5));
-  npcSpots = givers.flatMap(([x, y]) => [[x, y, 3.5], [x + 2.5, y + 1, 1.5], [x - 2.5, y - 1.5, 1.5]]);
+  npcSpots = givers.flatMap(([x, y]) => [
+    [x, y, 3.5],
+    [x + 2.5, y + 1, 1.5],
+    [x - 2.5, y - 1.5, 1.5],
+  ]);
   // kept clear for others: a villager on the main road, the sword in the rock
   npcSpots.push([1462, 948, 4], [1600, 150, 6]);
   BRIDGES.forEach((d, i) => {
@@ -3419,8 +4408,35 @@ export const STATS = {};
 
 // Prop helpers also available to preview tools.
 export {
-  WHITE, along, at, bag, bale, barrelBucket, beam, blob, box, built, claim, crate, face, facing, free, isLow, lantern, lathe,
-  log, nearestRoad, onSpot, place, pointsIn, put, roadGap, rope, sack, sweep, tint,
+  WHITE,
+  along,
+  at,
+  bag,
+  bale,
+  barrelBucket,
+  beam,
+  blob,
+  box,
+  built,
+  claim,
+  crate,
+  face,
+  facing,
+  free,
+  isLow,
+  lantern,
+  lathe,
+  log,
+  nearestRoad,
+  onSpot,
+  place,
+  pointsIn,
+  put,
+  roadGap,
+  rope,
+  sack,
+  sweep,
+  tint,
 };
 // Where each kind of prop stands, for finding them again.
 export const SPOTS = {};
@@ -3439,7 +4455,13 @@ export function lineup(scene, low = false) {
   for (const [name, n] of KINDS) {
     const t = template(name, 0, low);
     const k = name === 'spire' ? 10 : 1;
-    const size = Math.max(2, ...template(name, 0).b.pos.filter((_, i) => i % 3 === 0).map(Math.abs)) * k;
+    const size =
+      Math.max(
+        2,
+        ...template(name, 0)
+          .b.pos.filter((_, i) => i % 3 === 0)
+          .map(Math.abs),
+      ) * k;
     x += size + 1;
     const m = at(x, 0, 0, 0, k);
     put(b, t.b, m);
@@ -3477,7 +4499,16 @@ function spikeRow(b, len, seed) {
   }
   // bone spikes jutting out at the foot
   for (let x = -len / 2 + 0.6; x < len / 2; x += 1.4 + r()) {
-    sweep(b, [[x, 0.6, 0.15], [x + (r() - 0.5) * 0.3, 1.1, 1.0 + r() * 0.3]], [0.09, 0.004], 5, T.TUSK);
+    sweep(
+      b,
+      [
+        [x, 0.6, 0.15],
+        [x + (r() - 0.5) * 0.3, 1.1, 1.0 + r() * 0.3],
+      ],
+      [0.09, 0.004],
+      5,
+      T.TUSK,
+    );
   }
 }
 
@@ -3494,7 +4525,22 @@ function hideWall(b, len, seed) {
   const hides = [T.HIDE, T.HIDE_DARK, T.HIDE];
   for (let k = 0; k <= n; k++) {
     const x = -len / 2 + (k / n) * len;
-    lathe(b, at(x, -0.2, 0, Math.PI / 2 + (r() - 0.5) * 0.3), [[0.3, 0], [0.27, 0.3], [0.27, 2.55], [0.29, 2.7], [0.16, 2.95], [0.04, 3.1]], 8, T.POST, WHITE, null);
+    lathe(
+      b,
+      at(x, -0.2, 0, Math.PI / 2 + (r() - 0.5) * 0.3),
+      [
+        [0.3, 0],
+        [0.27, 0.3],
+        [0.27, 2.55],
+        [0.29, 2.7],
+        [0.16, 2.95],
+        [0.04, 3.1],
+      ],
+      8,
+      T.POST,
+      WHITE,
+      null,
+    );
     if (k === n) {
       continue;
     }
@@ -3505,14 +4551,24 @@ function hideWall(b, len, seed) {
       const u = i / cols;
       const xx = x + 0.25 + (x1 - x - 0.5) * u;
       const top = 2.2 - Math.sin(u * Math.PI) * 0.3;
-      const y = top - j * (top + 0.05) / 2;
+      const y = top - (j * (top + 0.05)) / 2;
       return [xx, y, 0.06 + Math.sin(u * Math.PI) * 0.08 * j + Math.sin(u * 7 + j) * 0.03];
     };
     const tile = hides[k % 3];
     for (let i = 0; i < cols; i++) {
       for (let j = 0; j < 2; j++) {
         const w = (x1 - x) / REP[tile];
-        face(b, [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)], [[(i / cols) * w, (j + 1) / 2], [((i + 1) / cols) * w, (j + 1) / 2], [((i + 1) / cols) * w, j / 2], [(i / cols) * w, j / 2]], tile);
+        face(
+          b,
+          [pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j), pt(i, j)],
+          [
+            [(i / cols) * w, (j + 1) / 2],
+            [((i + 1) / cols) * w, (j + 1) / 2],
+            [((i + 1) / cols) * w, j / 2],
+            [(i / cols) * w, j / 2],
+          ],
+          tile,
+        );
       }
     }
     rope(b, [x + 0.2, 2.3, 0.05], [x1 - 0.2, 2.3, 0.05], 0.35, 0.03);
@@ -3550,8 +4606,8 @@ function tusks(b, gap) {
  */
 function bannerLine(b, len) {
   for (const s of [-1, 1]) {
-    stake(b, [s * len / 2, -0.3, 0], [s * len / 2, 5.4, 0], 0.13);
-    lashing(b, [s * len / 2, 4.6, 0], 0.13);
+    stake(b, [(s * len) / 2, -0.3, 0], [(s * len) / 2, 5.4, 0], 0.13);
+    lashing(b, [(s * len) / 2, 4.6, 0], 0.13);
   }
   rope(b, [-len / 2, 4.6, 0], [len / 2, 4.6, 0], 0.9, 0.035);
   const n = Math.max(1, Math.round(len / 4));
@@ -3610,7 +4666,14 @@ function smokeMesh(feet) {
   for (const [x, y, z] of feet) {
     for (let k = 0; k < 7; k++) {
       const phase = k / 7 + hash(Math.round(x), Math.round(z)) * 0.1;
-      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      for (const [u, v] of [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+        [1, 1],
+        [0, 1],
+      ]) {
         pos.push(x, y, z);
         uv.push(u, v);
         foot.push(x, y, z, phase);
@@ -3645,15 +4708,47 @@ function pavilion(b, seed) {
   const R = 2.4 + r() * 0.5;
   const h = 2.9;
   log(b, [0, -0.3, 0], [0, h + 0.7, 0], 0.11, 0.09, T.PALE);
-  lathe(b, at(0, h, 0), [[R, -0.35], [R * 0.85, -0.1], [R * 0.5, 0.35], [0.15, 0.6], [0.05, 0.7]], 10, T.RED_HIDE);
+  lathe(
+    b,
+    at(0, h, 0),
+    [
+      [R, -0.35],
+      [R * 0.85, -0.1],
+      [R * 0.5, 0.35],
+      [0.15, 0.6],
+      [0.05, 0.7],
+    ],
+    10,
+    T.RED_HIDE,
+  );
   for (let k = 0; k < 10; k++) {
     const a = (k / 10) * TAU;
     const c = Math.cos(a);
     const s2 = Math.sin(a);
     // a rib along the canopy, out past its edge into a spike
-    sweep(b, [[c * 0.15, h + 0.62, s2 * 0.15], [c * R * 0.5, h + 0.4, s2 * R * 0.5], [c * R * 0.86, h - 0.1, s2 * R * 0.86], [c * (R + 0.45), h - 0.32, s2 * (R + 0.45)]], [0.05, 0.05, 0.045, 0.004], 4, k % 2 ? T.TUSK : T.PALE);
+    sweep(
+      b,
+      [
+        [c * 0.15, h + 0.62, s2 * 0.15],
+        [c * R * 0.5, h + 0.4, s2 * R * 0.5],
+        [c * R * 0.86, h - 0.1, s2 * R * 0.86],
+        [c * (R + 0.45), h - 0.32, s2 * (R + 0.45)],
+      ],
+      [0.05, 0.05, 0.045, 0.004],
+      4,
+      k % 2 ? T.TUSK : T.PALE,
+    );
   }
-  sweep(b, [[0, h + 0.65, 0], [0, h + 1.4, 0]], [0.08, 0.003], 5, T.TUSK);
+  sweep(
+    b,
+    [
+      [0, h + 0.65, 0],
+      [0, h + 1.4, 0],
+    ],
+    [0.08, 0.003],
+    5,
+    T.TUSK,
+  );
   // ropes down to pegs
   for (let k = 0; k < 3; k++) {
     const a = (k / 3) * TAU + 0.3;
@@ -3673,13 +4768,35 @@ function grave(b, v) {
   const stone = tint('#f0f0ff', 1.35);
   if (v === 0) {
     box(b, at(0, -0.2, 0), 0.7, 1.1, 0.18, T.STONE, stone);
-    lathe(b, at(0, 0.9, 0, 0, [1, 1, 0.26], Math.PI / 2), [[0.35, -0.35], [0.35, 0.35]], 8, T.STONE, stone, null);
+    lathe(
+      b,
+      at(0, 0.9, 0, 0, [1, 1, 0.26], Math.PI / 2),
+      [
+        [0.35, -0.35],
+        [0.35, 0.35],
+      ],
+      8,
+      T.STONE,
+      stone,
+      null,
+    );
   } else if (v === 1) {
     box(b, at(0, -0.2, 0), 0.16, 1.5, 0.14, T.STONE, stone);
     box(b, at(0, 0.85, 0), 0.7, 0.16, 0.14, T.STONE, stone);
   } else {
     box(b, at(0, -0.1, 0), 0.6, 0.3, 0.6, T.STONE, stone);
-    lathe(b, at(0, 0.2, 0), [[0.24, 0], [0.2, 1.0], [0.01, 1.3]], 4, T.STONE, stone);
+    lathe(
+      b,
+      at(0, 0.2, 0),
+      [
+        [0.24, 0],
+        [0.2, 1.0],
+        [0.01, 1.3],
+      ],
+      4,
+      T.STONE,
+      stone,
+    );
   }
   // the mound of the grave in front
   blob(b, at(0, -0.15, 0.9, 0, [0.45, 0.25, 0.85]), 0, 0.03, v, T.MOSS);

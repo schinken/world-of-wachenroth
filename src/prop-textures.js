@@ -99,8 +99,8 @@ export const NAMES = [
 
 // Metres one repeat of a tile covers, by tile number.
 export const REP = [
-  1.2, 1.6, 1.2, 1, 0.8, 2, 2.4, 1.6, 2.4, 0.4, 1, 2.5, 2.5, 0.8, 1, 1.2, 1, 1, 1.2, 1, 1, 1, 1, 1, 0.5, 1, 1, 1.2,
-  0.5, 2, 2, 2.4, 2, 1, 6, 1.5, 1, 1, 1.2, 1.6, 1,
+  1.2, 1.6, 1.2, 1, 0.8, 2, 2.4, 1.6, 2.4, 0.4, 1, 2.5, 2.5, 0.8, 1, 1.2, 1, 1, 1.2, 1, 1, 1, 1, 1, 0.5, 1, 1, 1.2, 0.5, 2, 2, 2.4, 2, 1, 6,
+  1.5, 1, 1, 1.2, 1.6, 1,
   // the village tiles from CANVAS on
   1.6, 1, 1, 0.6, 0.8, 1, 0.6, 1, 1, 1, 1.4, 2, 1, 1, 1, 1.6, 1.5, 1, 1.6, 1, 1, 0.8, 1,
 ];
@@ -564,13 +564,13 @@ function cloth(g, base, dark, light) {
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
   for (let k = 0; k < 4; k++) {
-    const grad = g.createLinearGradient(k * S / 4, 0, (k + 1) * S / 4, 0);
+    const grad = g.createLinearGradient((k * S) / 4, 0, ((k + 1) * S) / 4, 0);
     grad.addColorStop(0, dark);
     grad.addColorStop(0.45, light);
     grad.addColorStop(1, dark);
     g.globalAlpha = 0.35;
     g.fillStyle = grad;
-    g.fillRect(k * S / 4, 0, S / 4, S);
+    g.fillRect((k * S) / 4, 0, S / 4, S);
   }
   g.globalAlpha = 0.12;
   g.fillStyle = '#000';
@@ -1229,7 +1229,10 @@ function post(g) {
     g.fillRect(0, y + 26, S, 3);
   }
   g.lineCap = 'round';
-  for (const [w, col] of [[22, 'rgba(240,226,196,0.9)'], [13, '#2a160a']]) {
+  for (const [w, col] of [
+    [22, 'rgba(240,226,196,0.9)'],
+    [13, '#2a160a'],
+  ]) {
     g.strokeStyle = col;
     g.lineWidth = w;
     g.beginPath();
@@ -1642,7 +1645,11 @@ function milestone(g) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.font = 'bold 30px Georgia, serif';
-  for (const [text, y, size] of [['WACHEN-', 60, 30], ['ROTH', 96, 30], ['← 1 St.', 150, 34]]) {
+  for (const [text, y, size] of [
+    ['WACHEN-', 60, 30],
+    ['ROTH', 96, 30],
+    ['← 1 St.', 150, 34],
+  ]) {
     g.font = `bold ${size}px Georgia, serif`;
     g.fillStyle = 'rgba(255,240,210,0.6)';
     g.fillText(text, S / 2 + 1.5, y + 1.5);
@@ -2101,10 +2108,18 @@ export function flameSprite() {
     g.bezierCurveTo(x - w, 160, x - w * 0.3, top + 70, x, top);
     g.fill();
   };
-  for (const [x, w, top] of [[40, 26, 70], [88, 24, 60], [64, 46, 10]]) {
+  for (const [x, w, top] of [
+    [40, 26, 70],
+    [88, 24, 60],
+    [64, 46, 10],
+  ]) {
     tongue(x, w, top, 'rgba(210,50,10,0.75)', 7);
   }
-  for (const [x, w, top] of [[44, 18, 100], [84, 16, 95], [64, 36, 45]]) {
+  for (const [x, w, top] of [
+    [44, 18, 100],
+    [84, 16, 95],
+    [64, 36, 45],
+  ]) {
     tongue(x, w, top, 'rgba(255,130,20,0.95)', 5);
   }
   tongue(64, 26, 100, 'rgba(255,205,70,1)', 4);
