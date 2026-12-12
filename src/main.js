@@ -670,6 +670,11 @@ function goHome(stone) {
   hud.log('Du bist daheim im Grünen Baum.', 'system');
 }
 
+// Refresh an open bag without toggling it or losing the slot click handler.
+function redrawBag() {
+  hud.bag(me.bag, me.copper, true, useSlot);
+}
+
 /**
  * Uses the first of an item in the bag, as a click on it would.
  * @param {string} id
@@ -708,7 +713,7 @@ function putDown(what, where) {
     }
     useSlot(what.slot);
   }
-  hud.bag(me.bag, me.copper, true, useSlot);
+  redrawBag();
   character(true);
   save();
 }
@@ -744,7 +749,7 @@ function discard(i) {
           }
           me.bag[at] = null;
           hud.log(`Weggeworfen: ${name}.`, 'system');
-          hud.bag(me.bag, me.copper, true, useSlot);
+          redrawBag();
           save();
         },
       },
@@ -1412,7 +1417,7 @@ function talk(npc) {
     L.take(me.bag, q.goal.what);
     sfx.play('gathered');
     progressed(q);
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
     save();
     hud.dialog({title: q.title, text: (q.thanks && q.thanks[npc.id]) || 'Danke!', buttons: [{label: 'Gern geschehen', act: () => talk(npc)}]});
     return;
@@ -1509,7 +1514,7 @@ function takeLoot(m, i) {
   } else if (looting === m) {
     plunder(m);
   }
-  hud.bag(me.bag, me.copper, true, useSlot);
+  redrawBag();
   save();
 }
 
@@ -1534,7 +1539,7 @@ function trade(npc) {
   }
   const redraw = () => {
     hud.vendor({name: npc.name, bag: me.bag, copper: me.copper, stock: stock(), level: me.level}, sellSlot, sellAllJunk, buy);
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
     save();
   };
   const buy = id => {
@@ -1599,7 +1604,7 @@ function brewing(npc) {
     net.send({t: 'bought', copper: price, items: 0});
     sfx.play('gathered');
     hud.log(`${npc.name} braut dir einen [${L.ITEMS[id].name}].`, 'xp');
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
     redraw();
     save();
   };
@@ -1618,7 +1623,7 @@ function give(id) {
     return false;
   }
   hud.log(`Du erhältst [${L.ITEMS[id].name}].`, 'xp');
-  hud.bag(me.bag, me.copper, true, useSlot);
+  redrawBag();
   return true;
 }
 
@@ -1665,7 +1670,7 @@ function useSlot(i) {
       hud.warn(kind === 'quest' ? 'Das gehört zu einer Quest' : 'Das kauft dir ein Händler ab', true);
       return;
   }
-  hud.bag(me.bag, me.copper, true, useSlot);
+  redrawBag();
   if (kind !== 'potion') {
     character(true);
   }
@@ -1719,7 +1724,7 @@ function character(redraw = false) {
       if (!showGearChange(unequip(me, where))) {
         return;
       }
-      hud.bag(me.bag, me.copper, true, useSlot);
+      redrawBag();
       character(true);
       save();
     },
@@ -1778,7 +1783,7 @@ function take(npc, q) {
   if (q.goal.kind === 'deliver') {
     q.goal.to.forEach(() => L.stow(me.bag, q.goal.what));
     hud.log(`Du erhältst ${q.goal.to.length}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
   }
   refresh();
   hud.dialog(null);
@@ -1800,11 +1805,11 @@ function handIn(npc, q) {
   // the quest's things go back to who asked for them
   if (q.goal.kind === 'collect' && L.ITEMS[q.goal.what]?.kind === 'quest') {
     L.take(me.bag, q.goal.what, Math.min(q.goal.n, L.count(me.bag, q.goal.what)));
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
   }
   if (q.goal.with) {
     L.take(me.bag, q.goal.with, L.count(me.bag, q.goal.with));
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
   }
   gainXp(q.xp);
   if (q.copper) {
@@ -1812,7 +1817,7 @@ function handIn(npc, q) {
     net.send({t: 'loot', copper: q.copper, items: []});
     hud.log(`Du erhältst ${L.moneyText(q.copper)}.`, 'xp');
     sfx.play('clink');
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
   }
   if (q.sword) {
     give('schwert');
@@ -2181,7 +2186,7 @@ function collect(it) {
   const tool = takes(it.what);
   if (tool) {
     L.take(me.bag, tool);
-    hud.bag(me.bag, me.copper, true, useSlot);
+    redrawBag();
   }
   for (const q of Q.credit(me.log, it.what)) {
     progressed(q);
