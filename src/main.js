@@ -11,13 +11,14 @@ import {beastStats, beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {FURY, advanceBoss, pickDenSpot, spawnBeast} from './game/beasts.js';
+import {FURY, advanceBeast, pickDenSpot, spawnBeast} from './game/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
   GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
   nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
+import {walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -326,7 +327,7 @@ function moveCritters(dt) {
     }
     if (c.flee > 0) {
       c.flee -= dt;
-      walk(c, c.tx, c.ty, c.den.kind === 'crow' ? 7 : c.den.kind === 'frog' ? 2.5 : 6, dt);
+      walkTowards(c, c.tx, c.ty, c.den.kind === 'crow' ? 7 : c.den.kind === 'frog' ? 2.5 : 6, dt);
     } else if ((c.wait -= dt) <= 0) {
       if (Math.hypot(c.tx - c.x, c.ty - c.y) < 0.3) {
         const a = Math.random() * TAU;
@@ -335,7 +336,7 @@ function moveCritters(dt) {
         c.ty = c.den.y + Math.cos(a) * far;
         c.wait = 2 + Math.random() * 6;
       } else {
-        walk(c, c.tx, c.ty, c.den.kind === 'frog' ? 0.8 : 1.2, dt);
+        walkTowards(c, c.tx, c.ty, c.den.kind === 'frog' ? 0.8 : 1.2, dt);
       }
     }
     c.model.root.position.set(c.x, groundAt(c.x, c.y), c.y);
@@ -369,7 +370,7 @@ function moveRunners(dt) {
     const d = distTo(h);
     h.speed = 0;
     if (h.flee > 0) {
-      walk(h, h.tx, h.ty, r.speed, dt);
+      walkTowards(h, h.tx, h.ty, r.speed, dt);
       if ((h.flee -= dt) <= 0) {
         h.puff = r.puff;
       }
@@ -391,7 +392,7 @@ function moveRunners(dt) {
         [h.tx, h.ty] = [h.hx + Math.sin(a) * 4, h.hy + Math.cos(a) * 4];
         h.wait = 2 + Math.random() * 4;
       } else {
-        walk(h, h.tx, h.ty, 1.2, dt);
+        walkTowards(h, h.tx, h.ty, 1.2, dt);
       }
     }
     if (world.blocked(h.x, h.y, 0.5)) {
@@ -1112,8 +1113,6 @@ function spellHit(m, dmg, spell) {
   sfx.play('crit');
   hitMe(m, dmg);
 }
-
-const beastEvents = {howl, spellHit};
 
 /**
  * A beast falls: experience, quest credit, and back to its den later.
@@ -2030,83 +2029,28 @@ function collect(it) {
   save();
 }
 
-/**
- * The beasts: graze, notice the hero, chase, bite, give up and go home.
- * @param {number} dt
- */
+const beastEvents = {
+  spawn,
+  howl,
+  spellHit,
+  bite: hitMe,
+  deselect(m) {
+    if (me.target === m) {
+      select(null);
+    }
+  },
+  aggro(m) {
+    sfx.play(`${voiceOf(m.kind)}-aggro`, m.x, m.y);
+    hud.log(`${m.name} greift dich an!`, 'combat');
+  },
+};
+
 function moveBeasts(dt) {
   for (const m of mobs) {
-    m.speed = 0;
-    // a quest's beasts are away while the quest is not under way
-    if (m.den?.quest && !(m.den.quest in me.log.active)) {
-      if (!m.asleep) {
-        Object.assign(m, {asleep: true, dead: true, state: 'dead', deadFor: 99, loot: null});
-        m.model.root.visible = false;
-        if (me.target === m) {
-          select(null);
-        }
-      }
-      continue;
-    }
+    const d = advanceBeast(m, me, dt, beastEvents);
     if (m.asleep) {
-      m.asleep = false;
-      spawn(m);
-    }
-    const d = distTo(m);
-    if (m.dead) {
-      m.deadFor += dt;
-      m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
-      m.model.root.visible = m.deadFor < 10 || !!m.loot;
-      if (m.deadFor > m.respawn) {
-        if (me.target === m) {
-          select(null);
-        }
-        spawn(m);
-      }
-    } else if (m.state === 'idle') {
-      m.wait -= dt;
-      if (m.wait <= 0) {
-        const step = Math.hypot(m.tx - m.x, m.ty - m.y);
-        if (step < 0.5) {
-          const a = Math.random() * TAU;
-          m.tx = m.hx + Math.cos(a) * Math.random() * m.roam;
-          m.ty = m.hy + Math.sin(a) * Math.random() * m.roam;
-          m.wait = 2 + Math.random() * 5;
-        } else {
-          walk(m, m.tx, m.ty, 1.6, dt);
-        }
-      }
-      // a quest's beasts go for the hero however high he is
-      if (!me.dead && d < m.aggro && (me.level <= m.level + 4 || m.den.quest)) {
-        m.state = 'fight';
-        sfx.play(`${voiceOf(m.kind)}-aggro`, m.x, m.y);
-        hud.log(`${m.name} greift dich an!`, 'combat');
-      }
-    } else if (m.state === 'fight') {
-      me.calm = Math.min(me.calm, 0);
-      if (me.dead || Math.hypot(m.x - m.hx, m.y - m.hy) > 55) {
-        m.state = 'home';
-      } else if (m.boss && advanceBoss(m, dt, d, beastEvents)) {
-        // howling
-      } else if (d > reach(m) - 0.4) {
-        walk(m, me.x, me.y, m.run, dt);
-        m.swing = Math.max(m.swing, 0.6);
-      } else {
-        m.face = Math.atan2(me.x - m.x, me.y - m.y);
-        m.swing -= dt;
-        if (m.swing <= 0) {
-          m.swing = 2;
-          hitMe(m);
-        }
-      }
-    } else if (m.state === 'home') {
-      [m.hp, m.casting, m.howl, m.frost] = [m.maxHp, 0, undefined, undefined];
-      walk(m, m.hx, m.hy, 11, dt);
-      if (Math.hypot(m.x - m.hx, m.y - m.hy) < 1) {
-        m.state = 'idle';
-        m.tx = m.x;
-        m.ty = m.y;
-      }
+      m.model.root.visible = false;
+      continue;
     }
     drawBeast(m, d, dt);
   }
@@ -2122,7 +2066,6 @@ function followBeasts(dt) {
     if (m.dead) {
       m.speed = 0;
       m.deadFor += dt;
-      m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
     }
     drawBeast(m, distTo(m), dt);
   }
@@ -2135,6 +2078,9 @@ function followBeasts(dt) {
  * @param {number} dt
  */
 function drawBeast(m, d, dt) {
+  if (m.dead) {
+    m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
+  }
   if (m.out || !seen(m.model, m.x, m.y, d)) {
     return;
   }
@@ -2142,28 +2088,6 @@ function drawBeast(m, d, dt) {
   m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
   m.model.root.rotation.y = m.face;
   animate(m.model, dt, m.speed);
-}
-
-/**
- * Walks a beast towards a point.
- * @param {!Object} m
- * @param {number} x
- * @param {number} y
- * @param {number} speed
- * @param {number} dt
- */
-function walk(m, x, y, speed, dt) {
-  const dx = x - m.x;
-  const dy = y - m.y;
-  const d = Math.hypot(dx, dy);
-  if (d < 0.05) {
-    return;
-  }
-  const s = Math.min(d, speed * dt);
-  m.x += (dx / d) * s;
-  m.y += (dy / d) * s;
-  m.face = Math.atan2(dx, dy);
-  m.speed = speed;
 }
 
 /**
