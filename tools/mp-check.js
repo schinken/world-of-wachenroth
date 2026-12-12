@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import {chromium} from 'playwright-core';
+import {DENS, ITEM_DENS} from '../src/data/spawns.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const WS = 7791;
@@ -285,8 +286,16 @@ console.log('ok: gathering');
 stopServer();
 await a.waitForFunction(() => !wow.net.online(), null, {timeout: 5000});
 await wait(300);
-const off = await a.evaluate(() => [wow.mobs.length, wow.mobs.some(m => m.id), wow.items.length, wow.net.players.size]);
-assert.deepEqual(off, [162, false, 180, 0], 'own beasts and items are back');
+const off = await a.evaluate(() => ({
+  mobs: wow.mobs.map(m => m.kind),
+  items: wow.items.map(i => i.what),
+  serverIds: [...wow.mobs, ...wow.items].some(o => o.id),
+  players: wow.net.players.size,
+}));
+assert.equal(off.serverIds, false, 'no server beasts or items left');
+assert.equal(off.players, 0);
+assert.deepEqual(off.mobs, DENS.flatMap(d => Array(d.n).fill(d.kind)), 'own beasts are back');
+assert.deepEqual(off.items, ITEM_DENS.flatMap(d => Array(d.n).fill(d.what)), 'own items are back');
 assert.ok((await a.textContent('#chat')).includes('Verbindung zum Server verloren'));
 console.log('ok: falls back to offline');
 

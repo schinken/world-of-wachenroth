@@ -32,6 +32,14 @@ Rules we agreed on while building quests. Check a new quest against all of them.
    Ebrachtalhalle, Gasthof Linsner). Our own names for things borrowed from other games
    (Stammtischstein, not Ruhestein).
 
+## Adding a new kind of beast or gathering spot
+
+- Define its rules in `src/data/beasts.js` or `src/data/gatherables.js`.
+- Add its model factory under the same key in `src/rendering/beast-models.js`
+  or `src/rendering/gatherable-models.js`.
+- Give it a place in `DENS` or `ITEM_DENS` in `src/data/spawns.js`. The quest
+  goal uses the same key for kills or gathering. For a drop, use the item key.
+
 ## Online
 
 8. **New things to gather or beasts go to the server too:** append them to server/spawns.json by
@@ -42,9 +50,8 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 ## Checks
 
 10. Add the quest to QUESTS.md (tools/check.js fails without it) and to the play-through in
-    tools/check.js. Rules 1–3 for a new kind of quest get a
-    line in tools/quests-test.js. Update the counts in tools/mp-check.js. Look at the spot in a
-    screenshot (`node tools/shot.js --page "index.html?hour=13"`).
+    tools/check.js. Cover rules 1–3 for a new kind of quest in tools/quests-test.js.
+    Look at the spot in a screenshot (`node tools/shot.js --page "index.html?hour=13"`).
 
 ## Ideas not built yet
 
