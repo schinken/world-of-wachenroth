@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {drinkPotion} from '../src/game/inventory.js';
+import {createPlayer} from '../src/game/player.js';
+import {advanceCombatTimers} from '../src/game/recovery.js';
+
+const hero = createPlayer();
+hero.hp = 10;
+hero.bag[0] = ['heiltrank', 2];
+hero.bag[1] = ['manatrank', 1];
+hero.dead = true;
+assert.equal(drinkPotion(hero, 'heiltrank').error, 'unavailable');
+hero.dead = false;
+drinkPotion(hero, 'heiltrank');
+assert.equal(hero.hp, 52);
+assert.equal(hero.bag[0][1], 1);
+assert.equal(hero.potionCd, 60);
+advanceCombatTimers(hero, 59);
+assert.equal(drinkPotion(hero, 'manatrank').error, 'unavailable');
+assert.deepEqual(hero.bag[1], ['manatrank', 1]);
+advanceCombatTimers(hero, 1);
+hero.mana = hero.maxMana - 1;
+drinkPotion(hero, 'manatrank');
+assert.equal(hero.mana, hero.maxMana);
+assert.equal(hero.bag[1], null);
+advanceCombatTimers(hero, 60);
+assert.equal(drinkPotion(hero, 'manatrank').error, 'missing');
+assert.equal(hero.potionCd, 0);
+console.log('potions ok');

@@ -11,6 +11,7 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
+import {POTION_COOLDOWN, drinkPotion} from './game/inventory.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -1162,33 +1163,6 @@ function takeSpell(id, from = '') {
 /** Blitzschlag: lightning from afar, after standing still for a moment. */
 const bolt = () => castSpell('bolt');
 
-/**
- * Drinks the first potion of a kind in the bag.
- * @param {string} id 'heiltrank' or 'manatrank'
- */
-function drink(id) {
-  if (me.dead || me.potionCd > 0) {
-    hud.warn('Noch nicht bereit', true);
-    return;
-  }
-  if (!L.take(me.bag, id)) {
-    hud.warn(`Du hast keinen ${L.ITEMS[id].name}`, true);
-    return;
-  }
-  const it = L.ITEMS[id];
-  me.potionCd = 60;
-  if (it.heal) {
-    me.hp = Math.min(me.maxHp, me.hp + me.maxHp * it.heal);
-  }
-  if (it.mana) {
-    me.mana = Math.min(me.maxMana, me.mana + me.maxMana * it.mana);
-  }
-  sfx.play('gathered');
-  hud.log(`Du trinkst einen ${it.name}.`, 'combat');
-  hud.bag(me.bag, me.copper, true, useSlot);
-  save();
-}
-
 /** Verband: heals 40 % over six seconds. */
 function bandage() {
   if (me.dead || me.bandageCd > 0) {
@@ -1670,15 +1644,16 @@ function give(id) {
  * @param {number} i
  */
 function useSlot(i) {
-  const s = me.bag[i];
-  if (!s || me.dead) {
+  const id = me.bag[i]?.[0];
+  if (!id || me.dead) {
     return;
   }
   if (selling && !document.getElementById('vendor').hidden) {
     selling(i);
     return;
   }
-  switch (L.kindOf(s[0])) {
+  const kind = L.kindOf(id);
+  switch (kind) {
     case 'gear': {
       const why = L.equip(me.bag, me.gear, i, me.level);
       if (why) {
@@ -1687,23 +1662,32 @@ function useSlot(i) {
       }
       sfx.play('open');
       wear();
-      hud.log(`Angelegt: [${L.ITEMS[s[0]].name}].`, 'system');
+      hud.log(`Angelegt: [${L.ITEMS[id].name}].`, 'system');
       break;
     }
-    case 'potion':
-      drink(s[0]);
-      return;
+    case 'potion': {
+      const {error, item} = drinkPotion(me, id);
+      if (error) {
+        hud.warn(error === 'unavailable' ? 'Noch nicht bereit' : `Du hast keinen ${L.ITEMS[id].name}`, true);
+        return;
+      }
+      sfx.play('gathered');
+      hud.log(`Du trinkst einen ${item.name}.`, 'combat');
+      break;
+    }
     case 'scroll':
       if (!learn(i)) {
         return;
       }
       break;
     default:
-      hud.warn(L.kindOf(s[0]) === 'quest' ? 'Das gehört zu einer Quest' : 'Das kauft dir ein Händler ab', true);
+      hud.warn(kind === 'quest' ? 'Das gehört zu einer Quest' : 'Das kauft dir ein Händler ab', true);
       return;
   }
   hud.bag(me.bag, me.copper, true, useSlot);
-  character(true);
+  if (kind !== 'potion') {
+    character(true);
+  }
   save();
 }
 
@@ -2404,7 +2388,7 @@ function slotState([kind, id], t, hasTarget, away) {
   }
   const it = L.ITEMS[id];
   const n = L.count(me.bag, id);
-  return {item: id, icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: 60, ok: n > 0, count: n};
+  return {item: id, icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: POTION_COOLDOWN, ok: n > 0, count: n};
 }
 
 /**

@@ -1,6 +1,7 @@
 // Plays the whole quest chain without graphics. Run: node tools/check.js
 import assert from 'node:assert/strict';
 import './player-check.js';
+import './inventory-check.js';
 import './trade-check.js';
 import fs from 'node:fs';
 import {BEASTS, beastStats} from '../src/data/beasts.js';
