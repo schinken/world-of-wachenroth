@@ -28,6 +28,7 @@ import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt a
 import * as Q from './quests.js';
 import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
+import {createEffects} from './rendering/effects.js';
 import {itemModel} from './rendering/gatherable-models.js';
 import {createLighting} from './rendering/lighting.js';
 import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
@@ -1173,9 +1174,7 @@ function release(id, t) {
  */
 function zap(sp, t) {
   me.auto = me.target === t;
-  flashT = 0.25;
-  flashAt = t;
-  flash.material.color.set(sp.id === 'flame' ? '#ff9a3a' : '#cfeaff');
+  effects.zap(sp.id, t);
   sfx.play('bolt', t.x, t.y);
   hurt(t, Math.round(roll(spellPower()) * sp.hit + 4), true, true);
 }
@@ -1255,47 +1254,6 @@ function drink(id) {
   save();
 }
 
-// The lightning: three jagged strands from the hero's hand to what it
-// strikes, drawn anew every frame for a quarter of a second.
-// ponytail: only the caster sees it; the others see the number.
-const STRANDS = 3;
-const JAGS = 8;
-const flash = new THREE.LineSegments(
-  new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(STRANDS * JAGS * 6), 3)),
-  new THREE.LineBasicMaterial({color: '#cfeaff', fog: false})
-);
-flash.frustumCulled = false;
-flash.visible = false;
-scene.add(flash);
-let flashT = 0;
-let flashAt = null;
-
-/**
- * Draws the lightning while it lasts.
- * @param {number} dt
- */
-function drawFlash(dt) {
-  flashT -= dt;
-  flash.visible = flashT > 0;
-  if (!flash.visible) {
-    return;
-  }
-  const a = new THREE.Vector3(me.x, groundAt(me.x, me.y) + me.lift + 2.3, me.y);
-  const b = new THREE.Vector3(flashAt.x, groundAt(flashAt.x, flashAt.y) + flashAt.model.height * 0.6, flashAt.y);
-  const p = flash.geometry.attributes.position;
-  const jag = k => (k % JAGS ? (Math.random() - 0.5) * 1.2 : 0);
-  for (let s = 0, i = 0; s < STRANDS; s++) {
-    let from = a;
-    for (let k = 1; k <= JAGS; k++) {
-      const to = a.clone().lerp(b, k / JAGS).add(new THREE.Vector3(jag(k), jag(k), jag(k)));
-      p.setXYZ(i++, from.x, from.y, from.z);
-      p.setXYZ(i++, to.x, to.y, to.z);
-      from = to;
-    }
-  }
-  p.needsUpdate = true;
-}
-
 /** Verband: heals 40 % over six seconds. */
 function bandage() {
   if (me.dead || me.bandageCd > 0) {
@@ -1355,38 +1313,16 @@ function hurt(m, dmg, special = false, spell = false) {
 const FURY = {howlEvery: 12, howlCast: 2.5, howlR: 12, howlHit: 1.8, frostEvery: 8, frostNear: 8, frostFar: 35};
 const SPELL_NAMES = {heulen: 'Heulen des Grauen Fürsten', frost: 'Frostbiss des Grauen Fürsten'};
 
-// The ring on the ground while he howls: out of it, or be hit.
-const howlRing = new THREE.Mesh(
-  new THREE.RingGeometry(FURY.howlR - 0.6, FURY.howlR, 48),
-  // drawn over leaves and bushes: the Fürst lives deep in the wood
-  new THREE.MeshBasicMaterial({color: '#7ab8ff', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide}),
-);
-howlRing.renderOrder = 10;
-howlRing.rotation.x = -Math.PI / 2;
-howlRing.visible = false;
-howlRing.name = 'howlRing';
-scene.add(howlRing);
-
 /**
  * The Fürst starts to howl: a ring round him and a warning.
  * @param {!Object} m
  * @param {number} secs
  */
 function howl(m, secs) {
-  // assign, not replace: freezeHidden keeps its own flag in userData
-  Object.assign(howlRing.userData, {m, until: performance.now() + secs * 1000});
+  effects.howl(m, secs);
   sfx.play('wolf-aggro', m.x, m.y);
   if (distTo(m) < 60) {
     hud.warn(`${m.name} holt Luft zum Heulen: raus aus dem Kreis!`, true);
-  }
-}
-
-/** Keeps the howl's ring under the Fürst while it lasts. */
-function drawHowl() {
-  const {m, until} = howlRing.userData;
-  howlRing.visible = !!m && !m.dead && performance.now() < until;
-  if (howlRing.visible) {
-    howlRing.position.set(m.x, groundAt(m.x, m.y) + 0.15, m.y);
   }
 }
 
@@ -1507,7 +1443,7 @@ function gainXp(n) {
       setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
     }
     hud.log(`Glückwunsch, du hast Stufe ${me.level} erreicht!`, 'quest');
-    glow = 1.2;
+    effects.levelUp();
   }
   save();
 }
@@ -2273,86 +2209,7 @@ function load() {
 // ------------------------------------------------------------------- loop
 
 let running = false;
-let glow = 0;
-const ring = new THREE.Mesh(
-  new THREE.TorusGeometry(1, 0.08, 4, 24),
-  new THREE.MeshBasicMaterial({color: '#ffd24a', transparent: true})
-);
-ring.rotation.x = Math.PI / 2;
-scene.add(ring);
-
-// Golden glints over every corpse that still has loot, as in the old days:
-// each rises a little and twinkles out, then starts again elsewhere on it.
-const GLINTS = 12;
-const LOOT_SHOWN = 8;
-const glints = (() => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 14);
-  grad.addColorStop(0, 'rgba(255,255,240,1)');
-  grad.addColorStop(1, 'rgba(255,220,120,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
-  // the four rays of a star
-  g.fillStyle = 'rgba(255,240,190,0.9)';
-  g.beginPath();
-  g.moveTo(32, 0);
-  g.lineTo(35, 29);
-  g.lineTo(64, 32);
-  g.lineTo(35, 35);
-  g.lineTo(32, 64);
-  g.lineTo(29, 35);
-  g.lineTo(0, 32);
-  g.lineTo(29, 29);
-  g.fill();
-  const n = GLINTS * LOOT_SHOWN;
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-  const mat = new THREE.PointsMaterial({
-    map: new THREE.CanvasTexture(c),
-    size: 0.45,
-    vertexColors: true,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-  });
-  const p = new THREE.Points(geo, mat);
-  p.frustumCulled = false;
-  p.userData.seeds = Array.from({length: n}, () => [Math.random(), Math.random() * TAU, Math.random()]);
-  scene.add(p);
-  return p;
-})();
-
-/**
- * Sparkles the corpses near the hero that still have loot.
- * @param {number} now
- */
-function sparkle(now) {
-  const near = mobs.filter(m => m.dead && m.loot && m.model.root.visible && distTo(m) < 60).slice(0, LOOT_SHOWN);
-  const pos = glints.geometry.attributes.position;
-  const col = glints.geometry.attributes.color;
-  const seeds = glints.userData.seeds;
-  for (let i = 0; i < seeds.length; i++) {
-    const m = near[Math.floor(i / GLINTS)];
-    const [phase, a, r] = seeds[i];
-    const t = (now / 1400 + phase) % 1;
-    if (!m) {
-      col.setXYZ(i, 0, 0, 0);
-      continue;
-    }
-    const spread = m.model.height * 0.5 + 0.3;
-    const d = spread * Math.sqrt(r);
-    // a new spot each round, so it never looks like a ring
-    const turn = a + Math.floor(now / 1400 + phase) * 2.4;
-    pos.setXYZ(i, m.x + Math.cos(turn) * d, groundAt(m.x, m.y) + 0.15 + t * 0.9, m.y + Math.sin(turn) * d);
-    const glow = Math.sin(t * Math.PI) ** 2;
-    col.setXYZ(i, glow, glow * 0.85, glow * 0.45);
-  }
-  pos.needsUpdate = true;
-  col.needsUpdate = true;
-}
+const effects = createEffects(scene, FURY.howlR);
 
 /**
  * Walks, jumps and bumps into things.
@@ -2843,7 +2700,6 @@ function frame(now) {
     moveCritters(dt);
     moveRunners(dt);
     // Zul'mok's brew shows the ghosts: where they are, the world turns violet
-    drawHowl();
     document.body.classList.toggle('spirit', 'gebraeu' in log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
     guildChat(dt);
     for (const it of items) {
@@ -2873,7 +2729,6 @@ function frame(now) {
       hud.loot(null);
       looting = null;
     }
-    sparkle(performance.now());
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
     if (me.mount) {
       // on its seat: sitting, he is 0.45 above his feet (actors.js act())
@@ -2883,16 +2738,7 @@ function frame(now) {
     me.model.root.rotation.y = me.face;
     // sitting, the legs keep still
     animate(me.model, dt, me.mount ? 0 : me.speed);
-    for (const f of flames) {
-      f.scale.set(1, 0.8 + Math.random() * 0.5, 1);
-      f.rotation.y += dt * 3;
-    }
-    glow = Math.max(0, glow - dt);
-    drawFlash(dt);
-    ring.visible = glow > 0;
-    ring.position.set(me.x, groundAt(me.x, me.y) + 0.3 + (1.2 - glow) * 2, me.y);
-    ring.scale.setScalar(1 + (1.2 - glow) * 2);
-    ring.material.opacity = glow;
+    effects.update(dt, me, mobs, flames);
     // the village sounds warmer than the woods and fields around it
     music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
     worksYard.update(dt);
