@@ -422,7 +422,16 @@ export function update(dt, me, camera) {
   if (now - sent >= 100) {
     sent = now;
     const r = n => Math.round(n * 100) / 100;
-    send({t: 'move', x: r(me.x), y: r(me.y), z: r(me.lift), face: r(me.face), speed: r(me.speed), dead: me.dead, mount: vehicles.VEHICLES.indexOf(me.mount) + 1});
+    send({
+      t: 'move',
+      x: r(me.x),
+      y: r(me.y),
+      z: r(me.lift),
+      face: r(me.face),
+      speed: r(me.speed),
+      dead: me.dead,
+      mount: vehicles.VEHICLES.indexOf(me.mount) + 1,
+    });
   }
   Object.assign(mine, {x: me.x, y: me.y, z: me.lift});
   bubble(mine, me.lift + 3, dt, camera, true);

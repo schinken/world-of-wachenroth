@@ -236,7 +236,11 @@ function spellTip(box, sp, hint = '') {
   if (sp.mana) {
     add(box, 'p', `${sp.mana} Mana`);
   }
-  const lines = [sp.cast ? `${sp.cast} s Zauberzeit` : sp.mana ? 'Sofort' : '', sp.range ? `${sp.range} m Reichweite` : '', sp.cd ? `${rest(sp.cd)} Abklingzeit` : ''];
+  const lines = [
+    sp.cast ? `${sp.cast} s Zauberzeit` : sp.mana ? 'Sofort' : '',
+    sp.range ? `${sp.range} m Reichweite` : '',
+    sp.cd ? `${rest(sp.cd)} Abklingzeit` : '',
+  ];
   for (const line of lines.filter(Boolean)) {
     add(box, 'p', line);
   }
@@ -796,7 +800,11 @@ export function questLog(active, done, redraw = false) {
 function money(to, copper) {
   const box = add(to, 'span', '', 'money');
   const {g, s, c} = coins(copper);
-  for (const [n, cls] of [[g, 'gold'], [s, 'silver'], [c, 'copper']]) {
+  for (const [n, cls] of [
+    [g, 'gold'],
+    [s, 'silver'],
+    [c, 'copper'],
+  ]) {
     if (n || cls === 'copper' || box.childElementCount) {
       add(box, 'span', `${n}`, cls);
     }
@@ -1120,7 +1128,12 @@ try {
 export const fpsCap = () => fps;
 
 const SCALE_KEY = 'wow-render-scale';
-const SCALES = [[0, 'Automatisch'], [0.75, '75 %'], [1, '100 %'], [1.5, '150 %']];
+const SCALES = [
+  [0, 'Automatisch'],
+  [0.75, '75 %'],
+  [1, '100 %'],
+  [1.5, '150 %'],
+];
 let scale = 0;
 try {
   const saved = Number(localStorage.getItem(SCALE_KEY));
@@ -1144,7 +1157,11 @@ function drawSettings(el) {
   add(el, 'p', 'Weniger Bilder pro Sekunde schonen Akku und Lüfter, gerade am Laptop.');
   const row = add(el, 'div', 'Bilder pro Sekunde', 'key');
   const choices = add(row, 'span');
-  for (const [n, text] of [[30, '30'], [60, '60'], [0, 'unbegrenzt']]) {
+  for (const [n, text] of [
+    [30, '30'],
+    [60, '60'],
+    [0, 'unbegrenzt'],
+  ]) {
     add(choices, 'button', text, n === fps ? 'on' : '').onclick = () => {
       fps = n;
       try {
@@ -1238,7 +1255,7 @@ addEventListener(
     drawSettings($('settings'));
     keyLabels();
   },
-  true
+  true,
 );
 // a clicked button does not keep the keyboard, so Space still jumps; one
 // that can be dragged must not be held, or it never starts to move

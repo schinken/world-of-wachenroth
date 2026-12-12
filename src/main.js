@@ -14,8 +14,18 @@ import {TIPS} from './data/tips.js';
 import {FURY, advanceBeast, pickDenSpot, spawnBeast} from './game/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
-  GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
-  nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
+  GLOBAL_COOLDOWN,
+  HEAVY,
+  distance,
+  hitBeast,
+  hitPlayer,
+  isEnemy,
+  meleeDamage,
+  nearestTarget,
+  reach,
+  revive,
+  startAutoSwing,
+  startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {dismountPlayer, mountPlayer, movePlayer, movementInput, walkTowards} from './game/movement.js';
@@ -166,7 +176,16 @@ function showGear() {
 
 const flames = [];
 // Around a quest giver: where their banner and brazier may stand.
-const BESIDE = [[2.5, 1], [-2.5, -1.5], [1, 2.5], [-1.5, 2.5], [2.5, -1.5], [-2.5, 1], [1, -2.5], [-1, -2.5]];
+const BESIDE = [
+  [2.5, 1],
+  [-2.5, -1.5],
+  [1, 2.5],
+  [-1.5, 2.5],
+  [2.5, -1.5],
+  [-2.5, 1],
+  [1, -2.5],
+  [-1, -2.5],
+];
 
 /**
  * A free spot beside a quest giver, off the road, not taken yet.
@@ -402,7 +421,10 @@ function moveRunners(dt) {
       Object.assign(h, {x, y, tx: x, ty: y});
       const side = Math.random() < 0.5 ? r.slip : -r.slip;
       for (const a of r.slip ? [h.face + side, h.face - side] : []) {
-        if (!world.blocked(x + Math.sin(a) * 1.5, y + Math.cos(a) * 1.5, 0.5) && Math.hypot(x + Math.sin(a) * 8 - h.hx, y + Math.cos(a) * 8 - h.hy) < r.leash) {
+        if (
+          !world.blocked(x + Math.sin(a) * 1.5, y + Math.cos(a) * 1.5, 0.5) &&
+          Math.hypot(x + Math.sin(a) * 8 - h.hx, y + Math.cos(a) * 8 - h.hy) < r.leash
+        ) {
           [h.tx, h.ty] = [x + Math.sin(a) * 8, y + Math.cos(a) * 8];
           break;
         }
@@ -536,7 +558,15 @@ addEventListener('keydown', e => {
       hud.bag(me.bag, me.copper, false, useSlot);
       break;
     case 'who':
-      hud.who(net.online() ? [me, ...net.players.values()].map(p => ({name: p.name, level: p.level, guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild})) : null);
+      hud.who(
+        net.online()
+          ? [me, ...net.players.values()].map(p => ({
+              name: p.name,
+              level: p.level,
+              guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild,
+            }))
+          : null,
+      );
       break;
     case 'interact':
       interactNearest();
@@ -889,7 +919,7 @@ function select(o) {
     hud.log(
       `Kampf: Rechtsklick auf den Gegner oder ${k('attack')}, dann läuft dein Held hin und schlägt von selbst zu. ` +
         `${k('bolt')}: Blitzschlag aus der Ferne. ${k('heavy')}: Wuchtschlag, wenn du ${HEAVY.rage} Wut hast. ${k('bandage')}: Verband.`,
-      'quest'
+      'quest',
     );
   }
 }
@@ -1163,7 +1193,10 @@ function onLevelUp(level) {
   }
   hud.banner(`Stufe ${level}`, 'Du bist stärker geworden!');
   if (inGuild()) {
-    setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
+    setTimeout(
+      () => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]),
+      1500 + Math.random() * 2000,
+    );
   }
   hud.log(`Glückwunsch, du hast Stufe ${level} erreicht!`, 'quest');
   effects.levelUp();
@@ -1257,7 +1290,10 @@ function talk(npc) {
   }
   const o = Q.offers(me.log, npc.id);
   // a trader also offers to deal, whatever else they say
-  const extra = [...(npc.vendor ? [{label: 'Handeln', act: () => trade(npc)}] : []), ...(npc.brewer ? [{label: 'Tränke brauen', act: () => brewing(npc)}] : [])];
+  const extra = [
+    ...(npc.vendor ? [{label: 'Handeln', act: () => trade(npc)}] : []),
+    ...(npc.brewer ? [{label: 'Tränke brauen', act: () => brewing(npc)}] : []),
+  ];
   const dialog = d => hud.dialog({...d, buttons: [...d.buttons, ...extra]});
   if (o.ready.length) {
     const q = o.ready[0];
@@ -1298,11 +1334,15 @@ function plunder(m) {
   }
   dismount();
   looting = m;
-  hud.loot(m.loot, i => takeLoot(m, i), () => {
-    for (let i = m.loot.items.length - 1; m.loot && i >= -1; i--) {
-      takeLoot(m, i);
-    }
-  });
+  hud.loot(
+    m.loot,
+    i => takeLoot(m, i),
+    () => {
+      for (let i = m.loot.items.length - 1; m.loot && i >= -1; i--) {
+        takeLoot(m, i);
+      }
+    },
+  );
 }
 let looting = null;
 
@@ -1506,7 +1546,12 @@ function learn(id) {
     return false;
   }
   sfx.play('quest-done');
-  hud.banner(sp.name, slot < 0 ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.' : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${slot + 1}`))}`);
+  hud.banner(
+    sp.name,
+    slot < 0
+      ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.'
+      : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${slot + 1}`))}`,
+  );
   hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
   return true;
 }
@@ -1541,7 +1586,7 @@ function character(redraw = false) {
       character(true);
       save();
     },
-    redraw
+    redraw,
   );
 }
 
@@ -1554,9 +1599,15 @@ function spellbook() {
   hud.spellbook(
     [
       ...SP.SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: key('skill', sk.id)})),
-      ...SP.SPELLS.map(sp => ({...sp, kind: 'spell', known: me.spells.includes(sp.id), key: key('spell', sp.id), from: Object.values(L.ITEMS).find(it => it.spell === sp.id)})),
+      ...SP.SPELLS.map(sp => ({
+        ...sp,
+        kind: 'spell',
+        known: me.spells.includes(sp.id),
+        key: key('spell', sp.id),
+        from: Object.values(L.ITEMS).find(it => it.spell === sp.id),
+      })),
     ],
-    (kind, id) => (kind === 'skill' ? useSkill(id) : castSpell(id))
+    (kind, id) => (kind === 'skill' ? useSkill(id) : castSpell(id)),
   );
 }
 
@@ -1655,7 +1706,10 @@ function handIn(npc, q) {
 // The maypole on the square is gone, stolen, until the hero has brought it
 // home: till then only its foot is left.
 const [poleX, poleY] = SPOTS.maypole[0];
-const poleFoot = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.6, 0.7, 8), new THREE.MeshLambertMaterial({color: '#b8a888', flatShading: true}));
+const poleFoot = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.34, 0.6, 0.7, 8),
+  new THREE.MeshLambertMaterial({color: '#b8a888', flatShading: true}),
+);
 poleFoot.position.set(poleX, groundAt(poleX, poleY) + 0.35, poleY);
 poleFoot.name = 'poleFoot';
 poleFoot.castShadow = true;
@@ -1697,7 +1751,11 @@ function underWay() {
  * @param {boolean=} redraw
  */
 function questLog(active = underWay(), redraw = false) {
-  hud.questLog(active, me.log.done.map(id => Q.quest(id).title), redraw);
+  hud.questLog(
+    active,
+    me.log.done.map(id => Q.quest(id).title),
+    redraw,
+  );
 }
 
 /**
@@ -1999,7 +2057,16 @@ function slotState([kind, id], t, hasTarget, away) {
   }
   const it = L.ITEMS[id];
   const n = L.count(me.bag, id);
-  return {item: id, icon: it.icon, name: it.name, text: 'Aus dem Rucksack', left: it.kind === 'potion' ? me.potionCd : 0, total: POTION_COOLDOWN, ok: n > 0, count: n};
+  return {
+    item: id,
+    icon: it.icon,
+    name: it.name,
+    text: 'Aus dem Rucksack',
+    left: it.kind === 'potion' ? me.potionCd : 0,
+    total: POTION_COOLDOWN,
+    ok: n > 0,
+    count: n,
+  };
 }
 
 /**
@@ -2007,7 +2074,17 @@ function slotState([kind, id], t, hasTarget, away) {
  * @param {number} now
  */
 function drawHud(now) {
-  hud.frame('unit', {name: me.name, guild: inGuild() ? Q.GUILD.name : '', level: me.level, hp: me.hp, maxHp: me.maxHp, rage: me.rage, mana: me.mana, maxMana: me.maxMana, icon: '🪓'});
+  hud.frame('unit', {
+    name: me.name,
+    guild: inGuild() ? Q.GUILD.name : '',
+    level: me.level,
+    hp: me.hp,
+    maxHp: me.maxHp,
+    rage: me.rage,
+    mana: me.mana,
+    maxMana: me.maxMana,
+    icon: '🪓',
+  });
   const t = me.target;
   hud.frame(
     'target',
@@ -2019,7 +2096,7 @@ function drawHud(now) {
       hostile: !t.poi && !t.player,
       elite: t.elite,
       icon: t.player ? '🧌' : t.poi ? '🧑' : beastType(t.kind).icon,
-    }
+    },
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
   const hasTarget = isEnemy(t);
@@ -2053,16 +2130,14 @@ function drawHud(now) {
     it.model.rotation.y += it.what === 'maibaum' ? 0 : 0.01;
     it.model.position.y = groundAt(it.x, it.y) + (it.what === 'carp' ? 0.1 + Math.sin(now / 300) * 0.1 : 0);
   }
-  hud.minimap(
-    me.x,
-    me.y,
-    me.face,
-    [
-      // quest things wherever they are; herbs only near enough, in their colour
-      ...items
-        .filter(it => it.model.visible && (L.ITEMS[it.what]?.kind !== 'herb' || distTo(it) < HERB_SEEN))
-        .map(it => ({x: it.x, y: it.y, mark: L.ITEMS[it.what]?.kind === 'herb' ? it.what : 'item'})), ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(me.log, n.id)})), ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'}))]
-  );
+  hud.minimap(me.x, me.y, me.face, [
+    // quest things wherever they are; herbs only near enough, in their colour
+    ...items
+      .filter(it => it.model.visible && (L.ITEMS[it.what]?.kind !== 'herb' || distTo(it) < HERB_SEEN))
+      .map(it => ({x: it.x, y: it.y, mark: L.ITEMS[it.what]?.kind === 'herb' ? it.what : 'item'})),
+    ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(me.log, n.id)})),
+    ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'})),
+  ]);
 }
 
 let last;
@@ -2147,7 +2222,9 @@ function frame(now) {
         continue;
       }
       if (d < 12) {
-        n.face += Math.atan2(Math.sin(Math.atan2(me.x - n.x, me.y - n.y) - n.face), Math.cos(Math.atan2(me.x - n.x, me.y - n.y) - n.face)) * Math.min(1, dt * 4);
+        n.face +=
+          Math.atan2(Math.sin(Math.atan2(me.x - n.x, me.y - n.y) - n.face), Math.cos(Math.atan2(me.x - n.x, me.y - n.y) - n.face)) *
+          Math.min(1, dt * 4);
       }
       n.model.root.position.set(n.x, groundAt(n.x, n.y), n.y);
       n.model.root.rotation.y = n.face;
@@ -2657,11 +2734,13 @@ if (saveGame) {
  * alone, and says how many play on the server.
  */
 function nameButton() {
-  document.getElementById('play').textContent = `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
+  document.getElementById('play').textContent =
+    `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
   document.getElementById('chatKey').hidden = !reachable;
   document.getElementById('password').hidden = !reachable;
   document.getElementById('passwordHint').hidden = !reachable;
-  document.getElementById('online').textContent = playing === null ? '' : playing ? `${playing} Spieler online` : 'Gerade ist niemand online';
+  document.getElementById('online').textContent =
+    playing === null ? '' : playing ? `${playing} Spieler online` : 'Gerade ist niemand online';
 }
 nameButton();
 
@@ -2712,18 +2791,43 @@ placeCamera();
 requestAnimationFrame(frame);
 
 // for testing from the console
-window.wow = {renderer, scene, camera, me, mobs, npcs, items, critters, view, get log() {
-  return me.log;
-}, get bag() {
-  return me.bag;
-}, get copper() {
-  return me.copper;
-}, set copper(v) {
-  me.copper = v;
-}, get gear() {
-  return me.gear;
-}, get spells() {
-  return me.spells;
-}, get bar() {
-  return me.bar;
-}, start, Q, gainXp, net, DENS, ITEM_DENS, inDen, moveRunners};
+window.wow = {
+  renderer,
+  scene,
+  camera,
+  me,
+  mobs,
+  npcs,
+  items,
+  critters,
+  view,
+  get log() {
+    return me.log;
+  },
+  get bag() {
+    return me.bag;
+  },
+  get copper() {
+    return me.copper;
+  },
+  set copper(v) {
+    me.copper = v;
+  },
+  get gear() {
+    return me.gear;
+  },
+  get spells() {
+    return me.spells;
+  },
+  get bar() {
+    return me.bar;
+  },
+  start,
+  Q,
+  gainXp,
+  net,
+  DENS,
+  ITEM_DENS,
+  inDen,
+  moveRunners,
+};

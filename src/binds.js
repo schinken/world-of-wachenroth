@@ -114,7 +114,18 @@ export function reset() {
   save();
 }
 
-const NAMES = {Space: 'Leertaste', Control: 'Strg', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', NumLock: 'Num Lock', NumpadDivide: 'Num /', Minus: '-', Equal: '='};
+const NAMES = {
+  Space: 'Leertaste',
+  Control: 'Strg',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  NumLock: 'Num Lock',
+  NumpadDivide: 'Num /',
+  Minus: '-',
+  Equal: '=',
+};
 
 /**
  * What is written on a key.

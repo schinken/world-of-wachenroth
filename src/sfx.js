@@ -57,15 +57,59 @@ export function surface(o) {
 
 // Every one-shot sound, for tools/sfx.js.
 export const SOUNDS = [
-  'step-grass', 'step-stone', 'step-wood', 'step-water', 'jump', 'land',
-  'swing', 'hit', 'crit', 'miss', 'hurt', 'die', 'bandage', 'gathered',
-  'bolt', 'levelup', 'quest-take', 'quest-done', 'guild', 'open', 'close', 'chat', 'error', 'mumble',
-  'boar-snort', 'boar-grunt', 'boar-aggro', 'boar-bite', 'boar-die',
-  'keiler-snort', 'keiler-grunt', 'keiler-aggro', 'keiler-bite', 'keiler-die',
-  'maggot-aggro', 'maggot-bite', 'maggot-die',
-  'buck-aggro', 'buck-bite', 'buck-die',
-  'wolf-aggro', 'wolf-bite', 'wolf-die', 'wolf-howl',
-  'crow', 'sheep', 'frog', 'deer', 'hen', 'bird', 'chuff', 'clink', 'chop',
+  'step-grass',
+  'step-stone',
+  'step-wood',
+  'step-water',
+  'jump',
+  'land',
+  'swing',
+  'hit',
+  'crit',
+  'miss',
+  'hurt',
+  'die',
+  'bandage',
+  'gathered',
+  'bolt',
+  'levelup',
+  'quest-take',
+  'quest-done',
+  'guild',
+  'open',
+  'close',
+  'chat',
+  'error',
+  'mumble',
+  'boar-snort',
+  'boar-grunt',
+  'boar-aggro',
+  'boar-bite',
+  'boar-die',
+  'keiler-snort',
+  'keiler-grunt',
+  'keiler-aggro',
+  'keiler-bite',
+  'keiler-die',
+  'maggot-aggro',
+  'maggot-bite',
+  'maggot-die',
+  'buck-aggro',
+  'buck-bite',
+  'buck-die',
+  'wolf-aggro',
+  'wolf-bite',
+  'wolf-die',
+  'wolf-howl',
+  'crow',
+  'sheep',
+  'frog',
+  'deer',
+  'hen',
+  'bird',
+  'chuff',
+  'clink',
+  'chop',
 ];
 // The long beds, for tools/sfx.js.
 export const BEDS = ['wind', 'water', 'fire', 'murmur', 'wash', 'steam', 'cast'];
@@ -84,13 +128,42 @@ export function ambientSound(name) {
 // fight sits a little above the quiet music and the world a little below.
 const TRIM = {
   // steps stay well under everything: the user found them far too loud
-  'step-grass': 0.4, 'step-water': 0.4, 'step-stone': 0.2, 'step-wood': 0.2, 'land': 0.35, 'miss': 1.4, 'hit': 0.75, 'crit': 0.6, 'hurt': 0.6, 'die': 0.6,
-  'levelup': 0.65, 'guild': 0.3, 'open': 0.7, 'close': 0.7, 'mumble': 0.4,
-  'boar-snort': 2.5, 'keiler-snort': 2.5, 'boar-grunt': 0.8, 'keiler-grunt': 0.6, 'keiler-bite': 0.8, 'keiler-die': 0.8,
-  'wolf-aggro': 0.55, 'wolf-bite': 0.7,
-  'crow': 0.7, 'sheep': 0.7, 'hen': 0.7, 'deer': 0.4, 'clink': 0.5,
+  'step-grass': 0.4,
+  'step-water': 0.4,
+  'step-stone': 0.2,
+  'step-wood': 0.2,
+  land: 0.35,
+  miss: 1.4,
+  hit: 0.75,
+  crit: 0.6,
+  hurt: 0.6,
+  die: 0.6,
+  levelup: 0.65,
+  guild: 0.3,
+  open: 0.7,
+  close: 0.7,
+  mumble: 0.4,
+  'boar-snort': 2.5,
+  'keiler-snort': 2.5,
+  'boar-grunt': 0.8,
+  'keiler-grunt': 0.6,
+  'keiler-bite': 0.8,
+  'keiler-die': 0.8,
+  'wolf-aggro': 0.55,
+  'wolf-bite': 0.7,
+  crow: 0.7,
+  sheep: 0.7,
+  hen: 0.7,
+  deer: 0.4,
+  clink: 0.5,
   // the beds, at full loudness
-  'wind': 0.28, 'water': 0.5, 'fire': 0.5, 'murmur': 0.75, 'wash': 0.25, 'steam': 0.25, 'cast': 0.28,
+  wind: 0.28,
+  water: 0.5,
+  fire: 0.5,
+  murmur: 0.75,
+  wash: 0.25,
+  steam: 0.25,
+  cast: 0.28,
 };
 
 // How far a sound carries, in metres: [far, near].
@@ -391,7 +464,7 @@ function sound(name, d, t) {
       mumble(d, t);
       return;
     case 'crow':
-      for (let i = 0, n = 2 + (Math.random() * 2) | 0; i < n; i++) {
+      for (let i = 0, n = (2 + Math.random() * 2) | 0; i < n; i++) {
         caw(d, t + i * 0.32);
       }
       return;
@@ -713,7 +786,7 @@ function buzz(d, t) {
  */
 function mumble(d, t) {
   const pitch = 150 + Math.random() * 110;
-  for (let i = 0, n = 3 + (Math.random() * 3) | 0; i < n; i++) {
+  for (let i = 0, n = (3 + Math.random() * 3) | 0; i < n; i++) {
     const f = pitch * vary(0.12);
     grunt(d, t + i * 0.09, f, f * 0.92, 0.07, [500 + Math.random() * 400, 1200 + Math.random() * 700], 0.5);
   }
@@ -1008,7 +1081,7 @@ function cluck(d, t) {
  */
 function song(d, t) {
   const base = 2600 + Math.random() * 1600;
-  for (let i = 0, n = 3 + (Math.random() * 4) | 0; i < n; i++) {
+  for (let i = 0, n = (3 + Math.random() * 4) | 0; i < n; i++) {
     const f = base * vary(0.15);
     tone('sine', d, t + i * 0.11, f, f * (Math.random() < 0.5 ? 1.3 : 0.75), 0.005, 0.07, 0.14);
   }
@@ -1080,7 +1153,11 @@ function bedSound(name, d) {
     }
     case 'water':
       // babbling: bands of noise jumping about quickly
-      for (const [f, q, rate, depth, g] of [[1600, 1.5, 3.3, 600, 0.35], [700, 2, 5.9, 250, 0.3], [3200, 3, 7.7, 900, 0.12]]) {
+      for (const [f, q, rate, depth, g] of [
+        [1600, 1.5, 3.3, 600, 0.35],
+        [700, 2, 5.9, 250, 0.3],
+        [3200, 3, 7.7, 900, 0.12],
+      ]) {
         const b = filter(sway(d, g, rate * 0.7, g * 0.6), 'bandpass', f, q);
         wobble(b.frequency, rate, depth);
         loop(NOISE, b);
@@ -1093,7 +1170,11 @@ function bedSound(name, d) {
     case 'murmur': {
       // many voices far apart: formants of noise, chopped into syllables
       const talk = sway(sway(d, 0.4, 3.1, 0.25), 0.7, 4.3, 0.3);
-      for (const [f, q] of [[480, 4], [1150, 5], [2300, 6]]) {
+      for (const [f, q] of [
+        [480, 4],
+        [1150, 5],
+        [2300, 6],
+      ]) {
         loop(NOISE, filter(talk, 'bandpass', f, q));
       }
       return;

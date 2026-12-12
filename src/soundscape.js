@@ -17,7 +17,12 @@ import {POI, PONDS, RIVERS, groundAt, inHouse, inWater, soil} from './world.js';
 // The village, where the wind is softer: this far round the church.
 const VILLAGE = 380;
 // Fires by kind of prop and how loud each crackles.
-const FIRES = [['campfire', 1], ['brazier', 0.7], ['torch', 0.25], ['tiki', 0.25]];
+const FIRES = [
+  ['campfire', 1],
+  ['brazier', 0.7],
+  ['torch', 0.25],
+  ['tiki', 0.25],
+];
 
 // Seconds to the next call of each grazing beast, critter, hen or machine.
 const next = new WeakMap();
@@ -309,7 +314,10 @@ function beds(me, mobs, dt) {
   const inside = inHouse(me.x, me.y);
   const town = Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < VILLAGE;
   sfx.bed('wind', inside ? 0.15 : town ? 0.45 : 0.9);
-  for (const [name, pts] of [['water', WATER], ['fire', FIRE]]) {
+  for (const [name, pts] of [
+    ['water', WATER],
+    ['fire', FIRE],
+  ]) {
     const [x, y, loud] = nearest(pts, me.x, me.y);
     sfx.bed(name, inside ? loud * 0.4 : loud, x, y);
   }
