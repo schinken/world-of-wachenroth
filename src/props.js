@@ -19,7 +19,8 @@ import {
 import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
 import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, lampAt, pip, rng} from './world.js';
 import {NPCS} from './quests.js';
-import {VILLAGE_CLUTTER, VILLAGE_KINDS, dress, villageProp} from './prop-village.js';
+import {VILLAGE_CLUTTER, VILLAGE_KINDS, villageProp} from './prop-village.js';
+import {dress} from './prop-village-placement.js';
 
 const TAU = Math.PI * 2;
 
@@ -3401,7 +3402,7 @@ export function build(scene) {
   roostTower();
   signposts();
   lanterns(r);
-  dress(rng(23));
+  dress(rng(23), {along, built, claim, facing, free, nearestRoad, place, pointsIn});
   cemetery(r);
   yards(r);
   fences(r);
@@ -3416,7 +3417,7 @@ export function build(scene) {
 
 export const STATS = {};
 
-// The kit and the placing, for prop-village.js.
+// Prop helpers also available to preview tools.
 export {
   WHITE, along, at, bag, bale, barrelBucket, beam, blob, box, built, claim, crate, face, facing, free, isLow, lantern, lathe,
   log, nearestRoad, onSpot, place, pointsIn, put, roadGap, rope, sack, sweep, tint,
