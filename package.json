@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --format=esm --outfile=_site/game.js && node tools/stamp.js",
-    "check": "node tools/check.js",
+    "check": "node tools/check.js && node tools/check-imports.js",
     "serve": "python3 -m http.server 8790"
   },
   "devDependencies": {
