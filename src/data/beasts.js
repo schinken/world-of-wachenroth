@@ -35,6 +35,10 @@ export function beastType(kind) {
   return Object.hasOwn(BEASTS, kind) ? BEASTS[kind] : BEASTS.boar;
 }
 
+export function denLevels(den) {
+  return den.levels ?? beastType(den.kind).levels ?? [6, 6];
+}
+
 export function beastStats(kind, level) {
   const {
     name, hp = 1, bite = 1, elite = false, boss = false,

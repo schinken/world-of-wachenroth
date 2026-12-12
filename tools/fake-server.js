@@ -6,20 +6,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {WebSocketServer} from 'ws';
+import {beastStats, denLevels} from '../src/data/beasts.js';
 
 const port = Number(process.argv[2]) || 7788;
 const spawns = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../server/spawns.json'), 'utf8'));
 // BUILD=99 in the environment plays a server newer than the game
 const build = Number(process.env.BUILD) || 0;
-const LEVELS = {boar: 2, wolf: 4, keiler: 6, maggot: 2, buck: 5};
 
 let next = 1;
 const players = new Map(); // id -> {ws, ...player object}
 // three beasts per den on its first spots
 const mobs = spawns.dens.flatMap(d =>
   d.spots.slice(0, 3).map(([x, y]) => {
-    const level = LEVELS[d.kind];
-    const maxHp = Math.round((40 + 22 * level) * (d.kind === 'keiler' ? 3.5 : 1));
+    const [low, high] = denLevels(d);
+    const level = Math.floor((low + high) / 2);
+    const {maxHp} = beastStats(d.kind, level);
     return {id: next++, kind: d.kind, level, maxHp, hp: maxHp, x, y, face: 0, state: 'idle', tag: 0};
   })
 );

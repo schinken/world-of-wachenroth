@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
-import {beastStats, beastType} from './data/beasts.js';
+import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import * as daylight from './daylight.js';
@@ -351,7 +351,7 @@ function inDen(den) {
  */
 function spawn(m) {
   const [x, y] = inDen(m.den);
-  const [low, high] = m.den.levels ?? beastType(m.kind).levels ?? [6, 6];
+  const [low, high] = denLevels(m.den);
   m.level = low + Math.floor(Math.random() * (high - low + 1));
   Object.assign(m, beastStats(m.kind, m.level));
   Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
