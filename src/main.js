@@ -18,7 +18,7 @@ import {
   nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
-import {movementInput, walkTowards} from './game/movement.js';
+import {movePlayer, movementInput, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -49,7 +49,7 @@ import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
 
-const {POI, W, H, clamp} = world;
+const {POI, clamp} = world;
 const TAU = Math.PI * 2;
 const FRAME_PAUSE = 250;
 
@@ -910,8 +910,6 @@ function targetNearest() {
   }
 }
 
-// How fast A and D turn: half a turn a second, as in the old game.
-const TURN = Math.PI;
 const distTo = o => distance(me, o);
 const voiceOf = kind => beastType(kind).voice ?? kind;
 
@@ -1879,77 +1877,11 @@ function save() {
 let running = false;
 const effects = createEffects(scene, FURY.howlR);
 
-/**
- * Walks, jumps and bumps into things.
- * @param {number} dt
- */
 function moveHero(dt) {
-  if (me.dead) {
-    me.speed = 0;
-    return;
+  const input = movementInput(keys, buttons, binds.code);
+  if (movePlayer(me, input, view, world, dt) === 'blocked') {
+    hud.warn('Kein Weg zum Ziel', true);
   }
-  const {orbit, steer, turn, side, forward, back, sprint, jump} = movementInput(keys, buttons, binds.code);
-  if (steer) {
-    me.heading = view.yaw;
-    me.face = me.heading;
-  }
-  if (turn) {
-    me.heading += TURN * turn * dt;
-    me.face = me.heading;
-    // the camera turns along, unless the left button holds it
-    if (!orbit) {
-      view.yaw += TURN * turn * dt;
-    }
-  }
-  const ahead = (forward || me.autorun) - back;
-  const fx = Math.sin(me.heading);
-  const fy = Math.cos(me.heading);
-  let dx = fx * ahead - fy * side;
-  let dy = fy * ahead + fx * side;
-  let len = Math.hypot(dx, dy);
-  const t = me.target;
-  const far = t && distTo(t);
-  if (len > 0) {
-    // his own steps: he stops running after the beast
-    me.chase = false;
-  } else if (me.chase && me.auto && t && !t.dead && far > reach(t) - 0.8) {
-    [dx, dy, len] = [t.x - me.x, t.y - me.y, far];
-    me.heading = Math.atan2(dx, dy);
-  }
-  me.speed = 0;
-  if (len > 0) {
-    me.cast = null;
-    // Shift sprints, but only forwards
-    const speed = me.walk && !me.mount ? 2.5 : ahead < 0 && !side ? 4.5 : me.mount ? 15 : ahead > 0 && sprint ? 12 : 8;
-    dx /= len;
-    dy /= len;
-    me.face = ahead < 0 && !side ? me.heading : Math.atan2(dx, dy);
-    // on the move the camera swings back behind the hero, unless the left button holds it
-    if (!orbit) {
-      view.yaw += Math.atan2(Math.sin(me.heading - view.yaw), Math.cos(me.heading - view.yaw)) * Math.min(1, dt * 3);
-    }
-    // ponytail: a ridden machine is one circle as wide as it is, so its nose
-    // pokes into walls; push out each of its circles if that shows
-    [me.x, me.y] = world.pushOut(me.x + dx * speed * dt, me.y + dy * speed * dt, me.mount ? me.mount.m.wid / 2 : 0.6, me.lift);
-    me.x = clamp(me.x, 15, W - 15);
-    me.y = clamp(me.y, 15, H - 15);
-    me.speed = speed;
-    if (me.chase) {
-      // a wall or a fence in the way: he does not run against it for ever
-      me.stuck = far - distTo(t) < speed * dt * 0.2 ? me.stuck + dt : 0;
-      if (me.stuck > 1) {
-        me.chase = false;
-        hud.warn('Kein Weg zum Ziel', true);
-      }
-    }
-  } else if (me.target && me.auto && !me.target.dead) {
-    me.face = Math.atan2(me.target.x - me.x, me.target.y - me.y);
-  }
-  if (jump && me.lift === 0 && !me.mount) {
-    me.climb = 7;
-  }
-  me.lift = Math.max(0, me.lift + me.climb * dt);
-  me.climb = me.lift > 0 ? me.climb - 20 * dt : 0;
 }
 
 /**
