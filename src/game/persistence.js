@@ -2,7 +2,7 @@ import {TIPS} from '../data/tips.js';
 import {ITEMS, bagFrom, count, gearFrom} from '../loot.js';
 import {cleanLog} from '../quests.js';
 import {barFrom, spellsFrom} from '../spells.js';
-import {createPlayer} from './player.js';
+import {createPlayer, updatePools} from './player.js';
 
 // The browser and the server use the same hero format. Keep transient
 // fields (including the model, target and mount) out of both saves.
@@ -43,6 +43,7 @@ export function playerFromSave(saved, name) {
   if (player.log.done.includes('schwert') && player.gear.weapon !== 'schwert' && !count(player.bag, 'schwert')) {
     player.gear.weapon = 'schwert';
   }
+  updatePools(player, {refill: true});
   return player;
 }
 

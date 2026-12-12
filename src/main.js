@@ -12,7 +12,7 @@ import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
-import {createPlayer} from './game/player.js';
+import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -131,24 +131,6 @@ const me = createPlayer();
 me.model = makeOrc();
 scene.add(me.model.root);
 
-/** @return {!Object} What gear and buffs give together. */
-function stats() {
-  const s = L.gearStats(me.gear);
-  for (const id of Object.keys(me.buffs)) {
-    const sp = SP.spell(id);
-    s.str += sp.str || 0;
-    s.armor += sp.armor || 0;
-  }
-  return s;
-}
-const maxHp = level => 80 + 25 * level + 10 * stats().sta;
-const maxMana = level => 40 + 12 * level + 15 * stats().int;
-// The weapon's power and Stärke make the axe's blows; Intelligenz the spells.
-const weapon = () => {
-  const s = stats();
-  return [8 + 3 * me.level, 12 + 4 * me.level].map(v => Math.round(v * s.power + s.str));
-};
-const spellPower = () => [6 + 3 * me.level, 10 + 4 * me.level].map(v => Math.round(v * (1 + 0.04 * stats().int)));
 /** Tells the server what the hero wears. */
 function look() {
   net.send({t: 'look', gear: L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean)});
@@ -157,6 +139,7 @@ function look() {
 let worn = '';
 /** Shows on the hero what they wear, here and to the others. */
 function wear() {
+  updatePools(me);
   const ids = L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean);
   if (ids.join() === worn) {
     return;
@@ -166,14 +149,6 @@ function wear() {
   look();
 }
 
-/** Health and mana as high as level and gear make them, no higher. */
-function fitPools() {
-  wear();
-  me.maxHp = maxHp(me.level);
-  me.maxMana = maxMana(me.level);
-  me.hp = Math.min(me.hp, me.maxHp);
-  me.mana = Math.min(me.mana, me.maxMana);
-}
 const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
 // ------------------------------------------------------------ villagers
@@ -823,7 +798,7 @@ function toBag(what, i) {
   } else if (!L.unequip(me.bag, me.gear, what.where)) {
     bagFull();
   }
-  fitPools();
+  wear();
 }
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
@@ -1028,7 +1003,7 @@ function heavyBlow() {
   me.auto = true;
   sfx.play('swing');
   strike(me.model);
-  hurt(t, Math.round(roll(weapon()) * 1.6 + 6), true);
+  hurt(t, Math.round(roll(weaponDamage(me)) * 1.6 + 6), true);
 }
 
 /**
@@ -1133,7 +1108,7 @@ function zap(sp, t) {
   me.auto = me.target === t;
   effects.zap(sp.id, t);
   sfx.play('bolt', t.x, t.y);
-  hurt(t, Math.round(roll(spellPower()) * sp.hit + 4), true, true);
+  hurt(t, Math.round(roll(spellDamage(me)) * sp.hit + 4), true, true);
 }
 
 /**
@@ -1148,7 +1123,7 @@ function chainLightning(sp, t) {
     .filter(m => m !== t && !m.dead && Math.hypot(m.x - t.x, m.y - t.y) < 10)
     .sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y));
   near.slice(0, sp.jumps).forEach((m, k) => {
-    setTimeout(() => !m.dead && hurt(m, Math.round(roll(spellPower()) * sp.hit * (0.7 - 0.15 * k) + 2), true, true), 200 * (k + 1));
+    setTimeout(() => !m.dead && hurt(m, Math.round(roll(spellDamage(me)) * sp.hit * (0.7 - 0.15 * k) + 2), true, true), 200 * (k + 1));
   });
 }
 
@@ -1173,7 +1148,7 @@ function takeSpell(id, from = '') {
   }
   if (sp.buff) {
     me.buffs[id] = sp.buff;
-    fitPools();
+    updatePools(me);
   }
   sfx.play(sp.armor ? 'crit' : 'bandage');
   if (from) {
@@ -1385,9 +1360,7 @@ function gainXp(n) {
     me.xp -= Q.xpToLevel(me.level);
     me.level++;
     net.send({t: 'level', level: me.level});
-    fitPools();
-    me.hp = me.maxHp;
-    me.mana = me.maxMana;
+    updatePools(me, {refill: true});
     sfx.play('levelup');
     if (me.level === 3) {
       tip('spells');
@@ -1411,7 +1384,7 @@ function gainXp(n) {
  * @param {number=} dmg Rolled here offline, by the server online.
  */
 function hitMe(m, dmg = roll(m.hit)) {
-  dmg = Math.max(1, Math.round(dmg * (1 - L.armorCut(stats().armor, m.level))));
+  dmg = Math.max(1, Math.round(dmg * (1 - L.armorCut(playerStats(me).armor, m.level))));
   me.hp -= dmg;
   me.rage = Math.min(100, me.rage + 5);
   me.calm = 0;
@@ -1732,7 +1705,7 @@ function useSlot(i) {
         return;
       }
       sfx.play('open');
-      fitPools();
+      wear();
       hud.log(`Angelegt: [${L.ITEMS[s[0]].name}].`, 'system');
       break;
     }
@@ -1784,9 +1757,9 @@ function learn(i) {
  * @param {boolean=} redraw Only if it is open.
  */
 function character(redraw = false) {
-  const s = stats();
-  const dmg = weapon();
-  const magic = spellPower();
+  const s = playerStats(me);
+  const dmg = weaponDamage(me, s);
+  const magic = spellDamage(me, s);
   hud.character(
     {
       name: me.name,
@@ -1806,7 +1779,7 @@ function character(redraw = false) {
         bagFull();
         return;
       }
-      fitPools();
+      wear();
       hud.bag(me.bag, me.copper, true, useSlot);
       character(true);
       save();
@@ -2228,7 +2201,7 @@ function fightHero(dt) {
     }
     if ((me.buffs[id] -= dt) <= 0) {
       delete me.buffs[id];
-      fitPools();
+      updatePools(me);
     }
   }
   me.calm += dt;
@@ -2252,7 +2225,7 @@ function fightHero(dt) {
     me.rage = Math.min(100, me.rage + 9);
     sfx.play('swing');
     strike(me.model);
-    hurt(t, roll(weapon()));
+    hurt(t, roll(weaponDamage(me)));
   }
   if (me.cast) {
     me.cast.t += dt;
@@ -3110,9 +3083,7 @@ function start(fresh, kept = null) {
     view.pitch = 0.35;
   }
   me.heading = me.face;
-  fitPools();
-  me.hp = me.maxHp;
-  me.mana = me.maxMana;
+  wear();
   document.getElementById('title').hidden = true;
   document.getElementById('hud').hidden = false;
   running = true;

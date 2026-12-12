@@ -1,7 +1,7 @@
 // Hero state and saves, without a renderer or a server.
 import assert from 'node:assert/strict';
 import {heroSave, playerFromSave} from '../src/game/persistence.js';
-import {createPlayer} from '../src/game/player.js';
+import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from '../src/game/player.js';
 
 const first = createPlayer();
 const next = createPlayer();
@@ -53,4 +53,18 @@ assert.equal(stale.copper, 0);
 assert.deepEqual(stale.spells, ['bolt', 'heal']);
 assert.deepEqual(stale.bar.slice(0, 2), [['spell', 'heal'], null]);
 assert.deepEqual(stale.tips, {off: true, seen: ['start']});
-console.log('player state and saves ok');
+// Level 8, plus the old quest reward and two temporary buffs.
+const fighter = playerFromSave(reward, 'Arni');
+assert.deepEqual([fighter.hp, fighter.mana], [330, 211]);
+fighter.buffs = {might: 30, stone: 10};
+assert.equal(playerStats(fighter).armor, 60);
+assert.deepEqual(weaponDamage(fighter), [59, 77]);
+assert.deepEqual(spellDamage(fighter), [36, 50]);
+fighter.gear.weapon = 'axt';
+updatePools(fighter);
+assert.deepEqual([fighter.hp, fighter.mana], [280, 136], 'removing gear clamps both pools');
+fighter.gear.weapon = 'schwert';
+updatePools(fighter);
+assert.deepEqual([fighter.hp, fighter.mana], [280, 136], 'equipping gear does not heal');
+assert.deepEqual([fighter.maxHp, fighter.maxMana], [330, 211]);
+console.log('player state, stats and saves ok');
