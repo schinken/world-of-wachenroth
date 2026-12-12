@@ -121,7 +121,7 @@ Die Leiste merkt sich der Server.
 ```sh
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
-npm run check        # prüft u. a. Helden, Inventar, Handel, Spielstände, Quests und zyklische Importe
+npm run check        # prüft u. a. Kampf, Inventar, Handel, Spielstände, Quests und zyklische Importe
 npm run build        # bündelt alles nach _site/
 ```
 
@@ -133,6 +133,8 @@ das Skript einen eigenen Testserver.
 ```sh
 node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
 node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
+node tools/shot.js --js "$(cat tools/combat-test.js)" --out shots/combat.png
+node tools/shot.js --js "$(cat tools/fight-test.js)" --out shots/fight.png
 env -u MP_SERVER node tools/mp-check.js
 ```
 
@@ -145,12 +147,14 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Händlerfenster |
+| `src/main.js` | Spielschleife, Eingaben, Gegnerverhalten, Beute, Händlerfenster und Servernachrichten |
 | `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
+| `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
+| `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
 | `src/game/inventory.js` | Ausrüstung wechseln, Tränke trinken und Zauber aus Schriftrollen lernen |
 | `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände |
 | `src/game/progression.js` | Erfahrungspunkte und Stufenaufstiege |
-| `src/game/recovery.js` | Abklingzeiten, Zaubereffekte und Erholung |
+| `src/game/recovery.js` | Abklingzeiten, Verbände, laufende Zaubereffekte und Erholung |
 | `src/game/trade.js` | Kauf, Verkauf, Rucksackerweiterungen und Tränke brauen |
 | `src/data/tips.js` | Tipps für den Einstieg |
 | `src/quests.js` | Leute im Dorf und ihre Quests |
