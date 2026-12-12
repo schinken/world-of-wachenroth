@@ -121,7 +121,7 @@ Die Leiste merkt sich der Server.
 ```sh
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
-npm run check        # spielt alle Quests durch, prüft Beute, Tasten, Klang
+npm run check        # prüft Quests, Beute, Tasten, Klang und zyklische Importe
 npm run build        # bündelt alles nach _site/
 ```
 
@@ -134,15 +134,17 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Handel, Kamera |
+| `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Handel |
 | `src/quests.js` | Leute im Dorf und ihre Quests |
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
-| `src/rendering/` | Modelle der Gegner und Sammelobjekte |
+| `src/rendering/` | Kamera, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
 | `src/spells.js` | Zauber |
 | `src/hud.js` | Fenster, Leisten, Minikarte, Tipps |
 | `src/world.js`, `src/houses.js`, `src/props.js`, `src/trees.js` | Land, Häuser, Kram, Bäume |
+| `src/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
+| `src/prop-village.js`, `src/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
 | `src/actors.js` | Ork, Dorfleute, Tiere |
 | `server/src/` | der Server: Welt, Tiere, Datenbank |
 | `map.js` | die Karte, geteilt mit [Grand Theft Wachenroth](https://github.com/schinken/grand-theft-wachenroth) |
