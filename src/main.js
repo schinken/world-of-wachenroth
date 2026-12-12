@@ -11,6 +11,7 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
+import {GLOBAL_COOLDOWN, HEAVY, distance, isEnemy, meleeDamage, nearestTarget, reach, roll, startAutoSwing, startHeavyBlow} from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
@@ -152,8 +153,6 @@ function showGear() {
   dress(me.model, ids);
   look(ids);
 }
-
-const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
 
 // ------------------------------------------------------------ villagers
 
@@ -913,7 +912,7 @@ function select(o) {
     const k = id => binds.label(binds.code(id));
     hud.log(
       `Kampf: Rechtsklick auf den Gegner oder ${k('attack')}, dann läuft dein Held hin und schlägt von selbst zu. ` +
-        `${k('bolt')}: Blitzschlag aus der Ferne. ${k('heavy')}: Wuchtschlag, wenn du 20 Wut hast. ${k('bandage')}: Verband.`,
+        `${k('bolt')}: Blitzschlag aus der Ferne. ${k('heavy')}: Wuchtschlag, wenn du ${HEAVY.rage} Wut hast. ${k('bandage')}: Verband.`,
       'quest'
     );
   }
@@ -923,32 +922,15 @@ let taught = false;
 
 /** Targets the nearest living beast in front, as Tab does. */
 function targetNearest() {
-  let best = null;
-  let score = Infinity;
-  for (const m of mobs) {
-    const d = Math.hypot(m.x - me.x, m.y - me.y);
-    if (m.dead || m.out || d > 40 || m === me.target) {
-      continue;
-    }
-    const ahead = Math.cos(Math.atan2(m.x - me.x, m.y - me.y) - view.yaw);
-    const s = d * (2 - ahead);
-    if (s < score) {
-      score = s;
-      best = m;
-    }
-  }
+  const best = nearestTarget(me, mobs, view.yaw);
   if (best) {
     select(best);
   }
 }
 
-// How far the axe reaches (about the five yards of the old game), and the
-// lightning.
-const reach = m => 3.6 + m.size;
 // How fast A and D turn: half a turn a second, as in the old game.
 const TURN = Math.PI;
-const BOLT_RANGE = 30;
-const distTo = o => Math.hypot(o.x - me.x, o.y - me.y);
+const distTo = o => distance(me, o);
 const voiceOf = kind => beastType(kind).voice ?? kind;
 
 /**
@@ -956,10 +938,10 @@ const voiceOf = kind => beastType(kind).voice ?? kind;
  * swings whenever it is in reach, until told otherwise.
  */
 function attack() {
-  if (!me.target || me.target.poi || me.target.dead) {
+  if (!isEnemy(me.target)) {
     targetNearest();
   }
-  if (!me.target || me.target.poi || me.target.dead) {
+  if (!isEnemy(me.target)) {
     hud.warn('Kein Ziel', true);
     return;
   }
@@ -969,34 +951,30 @@ function attack() {
   me.stuck = 0;
 }
 
-/** Wuchtschlag: a heavy blow for 20 rage. */
+const COMBAT_ERRORS = {
+  target: 'Kein Ziel',
+  cooldown: 'Noch nicht bereit',
+  rage: 'Nicht genug Wut',
+  range: 'Zu weit entfernt',
+};
+
 function heavyBlow() {
-  const t = me.target;
-  if (me.dead || !t || t.poi || t.dead) {
-    hud.warn('Kein Ziel', true);
-    return;
-  }
-  if (me.gcd > 0 || me.strikeCd > 0) {
-    hud.warn('Noch nicht bereit', true);
-    return;
-  }
-  if (me.rage < 20) {
-    hud.warn('Nicht genug Wut', true);
-    return;
-  }
-  if (distTo(t) > reach(t)) {
-    hud.warn('Zu weit entfernt', true);
-    attack();
+  const error = startHeavyBlow(me);
+  if (error) {
+    hud.warn(COMBAT_ERRORS[error], true);
+    if (error === 'range') {
+      attack();
+    }
     return;
   }
   dismount();
-  me.rage -= 20;
-  me.gcd = 1.5;
-  me.strikeCd = 4;
-  me.auto = true;
+  swing(true);
+}
+
+function swing(heavy = false) {
   sfx.play('swing');
   strike(me.model);
-  hurt(t, Math.round(roll(weaponDamage(me)) * 1.6 + 6), true);
+  hurt(me.target, meleeDamage(me, heavy), heavy);
 }
 
 /**
@@ -1027,7 +1005,7 @@ function castSpell(id) {
       return;
     }
   } else if (sp.range) {
-    if (!me.target || me.target.poi || me.target.dead) {
+    if (!isEnemy(me.target)) {
       targetNearest();
     }
     t = me.target;
@@ -1066,7 +1044,7 @@ function release(id, t) {
     return;
   }
   me.mana -= sp.mana;
-  me.gcd = 1.5;
+  me.gcd = GLOBAL_COOLDOWN;
   me.cds[id] = sp.cd;
   tip('mana');
   if (sp.friendly && t) {
@@ -1358,7 +1336,7 @@ function hitMe(m, dmg = roll(m.hit)) {
   }
   // hits back by himself, as long as he is not riding away
   if (!me.auto && !me.mount) {
-    if (!me.target || me.target.poi || me.target.dead) {
+    if (!isEnemy(me.target)) {
       select(m);
     }
     me.auto = me.target === m;
@@ -2134,13 +2112,8 @@ function fightHero(dt) {
   if (me.dead) {
     return;
   }
-  const t = me.target;
-  if (me.auto && t && !t.dead && me.swing <= 0 && distTo(t) <= reach(t)) {
-    me.swing = 2.2;
-    me.rage = Math.min(100, me.rage + 9);
-    sfx.play('swing');
-    strike(me.model);
-    hurt(t, roll(weaponDamage(me)));
+  if (startAutoSwing(me)) {
+    swing();
   }
   if (me.cast) {
     me.cast.t += dt;
@@ -2346,7 +2319,7 @@ function slotState([kind, id], t, hasTarget, away) {
       case 'attack':
         return {...sk, left: 0, total: 1, ok: hasTarget, active: me.auto, far};
       case 'heavy':
-        return {...sk, left: Math.max(me.gcd, me.strikeCd), total: 4, ok: hasTarget && me.rage >= 20, far};
+        return {...sk, left: Math.max(me.gcd, me.strikeCd), total: HEAVY.cooldown, ok: hasTarget && me.rage >= HEAVY.rage, far};
       case 'heim':
         return {...sk, left: me.cds.heim || 0, total: sk.cd, ok: !me.dead, active: !!me.cast?.home};
       default:
@@ -2359,7 +2332,7 @@ function slotState([kind, id], t, hasTarget, away) {
     return {
       ...sp,
       left: Math.max(me.gcd, me.cds[id] || 0),
-      total: sp.cd || 1.5,
+      total: sp.cd || GLOBAL_COOLDOWN,
       ok: me.mana >= sp.mana && (!sp.range || sp.friendly || hasTarget),
       far: !!sp.range && !!on && on !== me && distTo(on) > sp.range,
       mana: me.mana < sp.mana,
@@ -2390,7 +2363,7 @@ function drawHud(now) {
     }
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
-  const hasTarget = t && !t.poi && !t.dead;
+  const hasTarget = isEnemy(t);
   const away = hasTarget ? distTo(t) : 0;
   hud.actions(me.bar.map(slot => slot && slotState(slot, t, hasTarget, away)));
   hud.freeSlots(me.bag.filter(s => !s).length);

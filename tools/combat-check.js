@@ -1,0 +1,33 @@
+// Combat rules without a scene, sound or a server.
+import assert from 'node:assert/strict';
+import {meleeDamage, nearestTarget, startAutoSwing, startHeavyBlow} from '../src/game/combat.js';
+import {createPlayer} from '../src/game/player.js';
+
+const fighter = createPlayer();
+const boar = {x: 0, y: 5, size: 0.4, level: 1};
+const behind = {...boar, y: -3};
+const beasts = [behind, boar, {...boar, y: 1, dead: true}, {...boar, y: 2, out: true}];
+assert.equal(nearestTarget(fighter, beasts, 0), boar);
+assert.equal(nearestTarget(fighter, beasts, Math.PI), behind);
+assert.equal(nearestTarget(fighter, [{...boar, y: 41}], 0), null);
+assert.equal(startHeavyBlow(fighter), 'target');
+fighter.target = boar;
+assert.equal(nearestTarget(fighter, beasts, 0), behind);
+assert.equal(startHeavyBlow(fighter), 'rage');
+fighter.rage = 20;
+assert.equal(startHeavyBlow(fighter), 'range');
+assert.deepEqual([fighter.rage, fighter.gcd, fighter.strikeCd], [20, 0, 0]);
+fighter.y = 1;
+assert.equal(startHeavyBlow(fighter), null, 'the edge of melee range counts');
+assert.deepEqual([fighter.rage, fighter.gcd, fighter.strikeCd], [0, 1.5, 4]);
+assert.equal(startHeavyBlow(fighter), 'cooldown');
+assert.equal(startAutoSwing(fighter), true, 'auto attacks have a separate timer');
+assert.deepEqual([fighter.rage, fighter.swing], [9, 2.2]);
+assert.equal(startAutoSwing(fighter), false);
+fighter.swing = 0;
+fighter.rage = 98;
+assert.equal(startAutoSwing(fighter), true);
+assert.equal(fighter.rage, 100);
+assert.equal(meleeDamage(fighter, false, () => 0), 11);
+assert.equal(meleeDamage(fighter, true, () => 0.999), 32);
+console.log('targeting and melee ok');
