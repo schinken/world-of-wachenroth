@@ -1,7 +1,8 @@
 // Combat rules without a scene, sound or a server.
 import assert from 'node:assert/strict';
-import {meleeDamage, nearestTarget, startAutoSwing, startHeavyBlow} from '../src/game/combat.js';
+import {hitBeast, hitPlayer, meleeDamage, nearestTarget, revive, startAutoSwing, startHeavyBlow} from '../src/game/combat.js';
 import {createPlayer} from '../src/game/player.js';
+import {advanceCombatTimers, startBandage} from '../src/game/recovery.js';
 
 const fighter = createPlayer();
 const boar = {x: 0, y: 5, size: 0.4, level: 1};
@@ -31,3 +32,33 @@ assert.equal(fighter.rage, 100);
 assert.equal(meleeDamage(fighter, false, () => 0), 11);
 assert.equal(meleeDamage(fighter, true, () => 0.999), 32);
 console.log('targeting and melee ok');
+
+const local = {...boar, hp: 100, state: 'idle'};
+const online = {...local, id: 1};
+assert.equal(hitBeast(fighter, {...local, state: 'home'}, 20), null);
+assert.equal(hitBeast(fighter, {...local, dead: true}, 20), null);
+assert.equal(fighter.calm, 99);
+assert.deepEqual(hitBeast(fighter, online, 20, () => 0.09), {amount: 40, crit: true});
+assert.equal(online.hp, 100, 'wait for server confirmation');
+assert.equal(fighter.calm, 0);
+assert.deepEqual(hitBeast(fighter, local, 20, () => 0.1), {amount: 20, crit: false});
+assert.deepEqual([local.hp, local.state], [80, 'fight']);
+
+const defender = createPlayer();
+defender.buffs.stone = 10;
+defender.cast = {spell: 'bolt'};
+assert.equal(hitPlayer(defender, boar, 20), 10);
+assert.deepEqual([defender.hp, defender.rage, defender.calm, defender.cast], [95, 5, 0, null]);
+defender.cast = {item: {}};
+assert.equal(hitPlayer(defender, boar, 1), 1);
+assert.equal(defender.cast, null);
+hitPlayer(defender, boar, 500);
+assert.deepEqual([defender.dead, defender.hp], [true, 0]);
+assert.equal(startBandage(defender), false);
+revive(defender);
+assert.deepEqual([defender.dead, defender.hp, defender.rage], [false, 63, 0]);
+assert.ok(startBandage(defender));
+advanceCombatTimers(defender, 3);
+assert.deepEqual([defender.hp, defender.heal, defender.bandageCd], [84, 21, 37]);
+assert.equal(startBandage(defender), false);
+console.log('hits, revival and bandages ok');

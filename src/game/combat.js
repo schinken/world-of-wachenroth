@@ -1,4 +1,5 @@
-import {weaponDamage} from './player.js';
+import {armorCut} from '../loot.js';
+import {playerStats, weaponDamage} from './player.js';
 
 export const GLOBAL_COOLDOWN = 1.5;
 export const HEAVY = {rage: 20, cooldown: 4};
@@ -61,4 +62,40 @@ export function startAutoSwing(player) {
 export function meleeDamage(player, heavy, random = Math.random) {
   const damage = roll(weaponDamage(player), random);
   return heavy ? Math.round(damage * 1.6 + 6) : damage;
+}
+
+// The server confirms damage to its own beasts. Only offline beasts lose
+// health here, and both modes use the same critical hit roll.
+export function hitBeast(player, beast, damage, random = Math.random) {
+  if (beast.dead || beast.state === 'home') {
+    return null;
+  }
+  const crit = random() < 0.1;
+  const amount = crit ? damage * 2 : damage;
+  player.calm = 0;
+  if (!beast.id) {
+    beast.hp -= amount;
+    beast.state = 'fight';
+  }
+  return {amount, crit};
+}
+
+// Both offline rolls and server hits are reduced by the hero's armour.
+export function hitPlayer(player, beast, damage = roll(beast.hit)) {
+  const reduction = armorCut(playerStats(player).armor, beast.level);
+  const amount = Math.max(1, Math.round(damage * (1 - reduction)));
+  player.hp = Math.max(0, player.hp - amount);
+  player.rage = Math.min(100, player.rage + 5);
+  player.calm = 0;
+  player.cast = null;
+  if (player.hp === 0) {
+    player.dead = true;
+  }
+  return amount;
+}
+
+export function revive(player) {
+  player.dead = false;
+  player.hp = Math.round(player.maxHp * 0.6);
+  player.rage = 0;
 }

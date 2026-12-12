@@ -11,12 +11,15 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {GLOBAL_COOLDOWN, HEAVY, distance, isEnemy, meleeDamage, nearestTarget, reach, roll, startAutoSwing, startHeavyBlow} from './game/combat.js';
+import {
+  GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
+  nearestTarget, reach, revive, roll, startAutoSwing, startHeavyBlow,
+} from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
-import {advanceCombatTimers} from './game/recovery.js';
+import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -1132,13 +1135,11 @@ const bolt = () => castSpell('bolt');
 
 /** Verband: heals 40 % over six seconds. */
 function bandage() {
-  if (me.dead || me.bandageCd > 0) {
+  if (!startBandage(me)) {
     hud.warn('Noch nicht bereit', true);
     return;
   }
   dismount();
-  me.bandageCd = 40;
-  me.heal = me.maxHp * 0.4;
   sfx.play('bandage');
   hud.log('Du legst einen Verband an.', 'combat');
 }
@@ -1153,15 +1154,14 @@ let hitAt = -1e9; // when the last hit went to the server
  * @param {boolean=} spell From afar: the server lets it reach farther.
  */
 function hurt(m, dmg, special = false, spell = false) {
-  if (m.dead || m.state === 'home') {
+  const hit = hitBeast(me, m, dmg);
+  if (!hit) {
     sfx.play('miss', m.x, m.y);
     hud.warn('Ausgewichen');
     return;
   }
-  const crit = Math.random() < 0.1;
+  const {amount: n, crit} = hit;
   sfx.play(crit || special ? 'crit' : 'hit', m.x, m.y);
-  const n = crit ? dmg * 2 : dmg;
-  me.calm = 0;
   if (m.id) {
     // The server's beast: the number shows when the server took the hit. It
     // takes one hit per 0.7 s, so a blow right after a swing waits a little.
@@ -1171,8 +1171,6 @@ function hurt(m, dmg, special = false, spell = false) {
     setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit, spell}), wait);
     return;
   }
-  m.hp -= n;
-  m.state = 'fight';
   const at = screenAt(m.x, m.y, m.model.height);
   if (at) {
     hud.float(at[0], at[1], crit ? `${n}!` : `${n}`, crit || special ? 'crit' : 'hit');
@@ -1323,17 +1321,10 @@ function onLevelUp(level) {
 /**
  * A beast hits the hero.
  * @param {!Object} m
- * @param {number=} dmg Rolled here offline, by the server online.
+ * @param {number=} damage Rolled here offline, by the server online.
  */
-function hitMe(m, dmg = roll(m.hit)) {
-  dmg = Math.max(1, Math.round(dmg * (1 - L.armorCut(playerStats(me).armor, m.level))));
-  me.hp -= dmg;
-  me.rage = Math.min(100, me.rage + 5);
-  me.calm = 0;
-  // a bite spoils gathering, not a spell
-  if (me.cast && !me.cast.bolt) {
-    me.cast = null;
-  }
+function hitMe(m, damage) {
+  const dmg = hitPlayer(me, m, damage);
   // hits back by himself, as long as he is not riding away
   if (!me.auto && !me.mount) {
     if (!isEnemy(me.target)) {
@@ -1348,9 +1339,7 @@ function hitMe(m, dmg = roll(m.hit)) {
   if (at) {
     hud.float(at[0], at[1], `-${dmg}`, 'hurt');
   }
-  if (me.hp <= 0) {
-    me.hp = 0;
-    me.dead = true;
+  if (me.dead) {
     dismount();
     sfx.play('die');
     me.auto = false;
@@ -1367,9 +1356,7 @@ function hitMe(m, dmg = roll(m.hit)) {
 document.querySelector('#dead button').onclick = () => {
   // back at the churchyard, a bit shaky
   [me.x, me.y] = world.freeSpot(...POI.cemetery, 0.7);
-  me.dead = false;
-  me.hp = Math.round(me.maxHp * 0.6);
-  me.rage = 0;
+  revive(me);
   me.model.fallen = 0;
   hud.dead(false);
   hud.log('Du erwachst am Friedhof.', 'system');
@@ -2323,7 +2310,7 @@ function slotState([kind, id], t, hasTarget, away) {
       case 'heim':
         return {...sk, left: me.cds.heim || 0, total: sk.cd, ok: !me.dead, active: !!me.cast?.home};
       default:
-        return {...sk, left: me.bandageCd, total: 40, ok: me.hp < me.maxHp};
+        return {...sk, left: me.bandageCd, total: BANDAGE.cooldown, ok: me.hp < me.maxHp};
     }
   }
   if (kind === 'spell') {

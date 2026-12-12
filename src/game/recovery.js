@@ -1,6 +1,17 @@
 import {spell} from '../spells.js';
 import {updatePools} from './player.js';
 
+export const BANDAGE = {cooldown: 40, duration: 6, fraction: 0.4};
+
+export function startBandage(player) {
+  if (player.dead || player.bandageCd > 0) {
+    return false;
+  }
+  player.bandageCd = BANDAGE.cooldown;
+  player.heal = player.maxHp * BANDAGE.fraction;
+  return true;
+}
+
 // Cooldowns and buffs keep ticking while dead. Healing and mana recovery stop.
 export function advanceCombatTimers(player, dt) {
   player.swing -= dt;
@@ -29,7 +40,7 @@ export function advanceCombatTimers(player, dt) {
 
 function recover(player, dt) {
   if (player.heal > 0) {
-    const h = Math.min(player.heal, player.maxHp * 0.4 * (dt / 6));
+    const h = Math.min(player.heal, player.maxHp * BANDAGE.fraction * (dt / BANDAGE.duration));
     player.heal -= h;
     player.hp = Math.min(player.maxHp, player.hp + h);
   }
