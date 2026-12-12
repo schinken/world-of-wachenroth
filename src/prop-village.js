@@ -5,7 +5,7 @@
  * boxes, benches, laundry, beehives, scarecrows, gates, milestones, wayside
  * crosses and shrines, a maypole, coops, dog houses and outhouses.
  *
- * Built from the kit in props.js, out of the same atlas, and placed by
+ * Built from the kit in prop-kit.js, out of the same atlas, and placed by
  * dress(): at house fronts, in yards, on the square, at farms, on fields and
  * by the ways.
  */
@@ -15,9 +15,10 @@ import {MAP} from '../map.js';
 import {T} from './prop-textures.js';
 import {POI, fileTrunk, groundAt, pip, rng} from './world.js';
 import {
-  WHITE, along, at, bag, bale, barrelBucket, beam, blob, box, built, claim, crate, face, facing, free, isLow,
-  lantern, lathe, log, nearestRoad, place, pointsIn, put, rope, sack, sweep, tint,
-} from './props.js';
+  WHITE, at, bag, bale, barrelBucket, beam, blob, box, crate, face, isLow, lantern, lathe,
+  log, put, rope, sack, sweep, tint,
+} from './prop-kit.js';
+import {along, built, claim, facing, free, nearestRoad, place, pointsIn} from './props.js';
 
 const TAU = Math.PI * 2;
 
