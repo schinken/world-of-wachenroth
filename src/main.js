@@ -11,6 +11,7 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
+import {beginSpell, releaseSpell} from './game/casting.js';
 import {
   GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
   nearestTarget, reach, revive, roll, startAutoSwing, startHeavyBlow,
@@ -955,6 +956,9 @@ function attack() {
 }
 
 const COMBAT_ERRORS = {
+  unknown: 'Diesen Zauber kennst du noch nicht',
+  mana: 'Nicht genug Mana',
+  lost: 'Ziel verloren',
   target: 'Kein Ziel',
   cooldown: 'Noch nicht bereit',
   rage: 'Nicht genug Wut',
@@ -980,75 +984,26 @@ function swing(heavy = false) {
   hurt(me.target, meleeDamage(me, heavy), heavy);
 }
 
-/**
- * Casts a spell the hero knows: checks mana, cooldown, target and range,
- * then casts it, at once or after its cast time.
- * @param {string} id
- */
 function castSpell(id) {
-  const sp = SP.spell(id);
-  if (!me.spells.includes(id)) {
-    hud.warn('Diesen Zauber kennst du noch nicht', true);
+  const {error, target} = beginSpell(me, id, targetNearest);
+  if (error) {
+    hud.warn(COMBAT_ERRORS[error], true);
     return;
-  }
-  if (me.dead || me.gcd > 0 || (me.cds[id] || 0) > 0 || me.cast) {
-    hud.warn('Noch nicht bereit', true);
-    return;
-  }
-  if (me.mana < sp.mana) {
-    hud.warn('Nicht genug Mana', true);
-    return;
-  }
-  let t = null;
-  if (sp.friendly) {
-    // another player in the target and near enough, else the hero
-    t = me.target && me.target.player && !me.target.dead && distTo(me.target) <= sp.range ? me.target : null;
-    if (me.target && me.target.player && !t) {
-      hud.warn('Zu weit entfernt', true);
-      return;
-    }
-  } else if (sp.range) {
-    if (!isEnemy(me.target)) {
-      targetNearest();
-    }
-    t = me.target;
-    if (!t || t.poi || t.dead) {
-      hud.warn('Kein Ziel', true);
-      return;
-    }
-    if (distTo(t) > sp.range) {
-      hud.warn('Zu weit entfernt', true);
-      return;
-    }
-    me.face = Math.atan2(t.x - me.x, t.y - me.y);
   }
   dismount();
-  me.chase = false;
-  if (sp.cast) {
-    me.cast = {spell: id, at: t, t: 0, total: sp.cast, label: sp.name};
-    return;
+  if (!me.cast) {
+    release(id, target);
   }
-  release(id, t);
 }
 
-/**
- * A spell takes effect: mana and cooldown are spent now.
- * @param {string} id
- * @param {?Object} t Its target, for those that need one.
- */
+/** Resolve instant and timed spells at the moment they take effect. */
 function release(id, t) {
   const sp = SP.spell(id);
-  if (t && (t.dead || distTo(t) > sp.range + 5 || (t.player && !net.players.has(t.id)))) {
-    hud.warn('Ziel verloren', true);
+  const error = releaseSpell(me, sp, t, net.players);
+  if (error) {
+    hud.warn(COMBAT_ERRORS[error], true);
     return;
   }
-  if (me.mana < sp.mana) {
-    hud.warn('Nicht genug Mana', true);
-    return;
-  }
-  me.mana -= sp.mana;
-  me.gcd = GLOBAL_COOLDOWN;
-  me.cds[id] = sp.cd;
   tip('mana');
   if (sp.friendly && t) {
     // the other player's game heals or strengthens them; the server carries it
@@ -1129,9 +1084,6 @@ function takeSpell(id, from = '') {
     hud.log(`${from} wirkt ${sp.name} auf dich.`, 'combat');
   }
 }
-
-/** Blitzschlag: lightning from afar, after standing still for a moment. */
-const bolt = () => castSpell('bolt');
 
 /** Verband: heals 40 % over six seconds. */
 function bandage() {

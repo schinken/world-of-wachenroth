@@ -1,5 +1,7 @@
 // Combat rules without a scene, sound or a server.
 import assert from 'node:assert/strict';
+import {beginSpell, releaseSpell} from '../src/game/casting.js';
+import {spell} from '../src/spells.js';
 import {hitBeast, hitPlayer, meleeDamage, nearestTarget, revive, startAutoSwing, startHeavyBlow} from '../src/game/combat.js';
 import {createPlayer} from '../src/game/player.js';
 import {advanceCombatTimers, startBandage} from '../src/game/recovery.js';
@@ -62,3 +64,40 @@ advanceCombatTimers(defender, 3);
 assert.deepEqual([defender.hp, defender.heal, defender.bandageCd], [84, 21, 37]);
 assert.equal(startBandage(defender), false);
 console.log('hits, revival and bandages ok');
+
+const caster = createPlayer();
+const bolt = spell('bolt');
+const enemy = {...boar, x: 30, y: 0};
+const selectEnemy = () => { caster.target = enemy; };
+assert.equal(beginSpell(caster, 'heal', selectEnemy).error, 'unknown');
+caster.mana = 14;
+assert.equal(beginSpell(caster, 'bolt', selectEnemy).error, 'mana');
+assert.equal(caster.target, null, 'a failed mana check should not change selection');
+caster.mana = 15;
+assert.equal(beginSpell(caster, 'bolt').error, 'target');
+assert.equal(beginSpell(caster, 'bolt', selectEnemy).target, enemy);
+assert.equal(caster.face, Math.PI / 2);
+assert.equal(caster.cast.at, enemy);
+assert.equal(caster.mana, 15);
+assert.equal(beginSpell(caster, 'bolt', selectEnemy).error, 'cooldown');
+caster.cast = null;
+enemy.x = 35.1;
+assert.equal(releaseSpell(caster, bolt, enemy), 'lost');
+assert.deepEqual([caster.mana, caster.gcd, caster.cds.bolt], [15, 0, undefined]);
+enemy.x = 35;
+assert.equal(releaseSpell(caster, bolt, enemy), null);
+assert.deepEqual([caster.mana, caster.gcd, caster.cds.bolt], [0, 1.5, 6]);
+
+const healer = createPlayer();
+healer.spells.push('heal');
+const ally = {player: true, poi: 'player', id: 2, x: 41, y: 0};
+healer.target = ally;
+assert.equal(beginSpell(healer, 'heal').error, 'range', 'do not redirect a distant ally’s heal to self');
+ally.x = 40;
+assert.equal(beginSpell(healer, 'heal').target, ally);
+assert.equal(releaseSpell(healer, spell('heal'), ally, new Map()), 'lost');
+assert.equal(healer.mana, healer.maxMana);
+healer.cast = null;
+healer.target = enemy;
+assert.equal(beginSpell(healer, 'heal').target, null, 'targeting a beast heals self');
+console.log('spell costs and targeting ok');
