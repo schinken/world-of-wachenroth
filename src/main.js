@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, dress, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, shimmer, strike} from './actors.js';
+import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {beastStats, beastType} from './data/beasts.js';
@@ -27,6 +27,7 @@ import * as SP from './spells.js';
 import * as net from './net.js';
 import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
+import {beastModel} from './rendering/beast-models.js';
 import {itemModel} from './rendering/gatherable-models.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
@@ -368,59 +369,6 @@ function label(m) {
   m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
 }
 
-/**
- * A buck: the deer of the woods, a head taller.
- * @return {!Object}
- */
-function makeBuck() {
-  const model = makeCritter('deer');
-  model.root.scale.setScalar(1.2);
-  model.height *= 1.2;
-  return model;
-}
-
-/**
- * A raccoon, half as big again as a real one, up to the orc's knee.
- * @return {!Object}
- */
-function makeRaccoon() {
-  const model = makeCritter('raccoon');
-  model.root.scale.setScalar(1.5);
-  model.height *= 1.5;
-  return model;
-}
-
-// The thieves: black clothes and caps.
-const THIEF = {shirt: '#2a2a30', vest: '#16161a', pants: '#1a1a22', hat: '#141414', beard: '#3a2a1a', hair: '#2a1a10'};
-// The lads from Höchstadt, dressed for their Kerwa; and the ghosts, pale.
-const LAD = {shirt: '#f2f2ee', vest: '#2a5a8a', pants: '#5a4020', hat: '#2a3a2a', hair: '#8a6a3a'};
-const GHOST = {shirt: '#d8e8f0', vest: '#a8c0d0', pants: '#b0c4d0', hat: '#c0d0dc', beard: '#e8f0f4', hair: '#e8f0f4', skin: '#d0e4f0'};
-
-/**
- * A ghost: a villager of old, pale and half there.
- * @return {!Object}
- */
-function makeGhost() {
-  const model = makeVillager(GHOST);
-  // the villagers of a look share their paint: the ghosts get their own
-  makeGhost.paint ||= Object.assign(model.mesh.material.clone(), {transparent: true, opacity: 0.55, emissiveIntensity: 0.7});
-  model.mesh.material = makeGhost.paint;
-  model.mesh.castShadow = false;
-  return model;
-}
-
-/**
- * The Wolpertinger: a hare as big as a calf, with antlers, wings and fangs.
- * @return {!Object}
- */
-function makeWolpertinger() {
-  const model = makeCritter('wolpertinger');
-  model.root.scale.setScalar(6);
-  // its plate goes 1.8 times as high, as for every elite
-  model.height = 1.5;
-  return model;
-}
-
 const SPIRITS = DENS.find(d => d.kind === 'geist');
 // The quests that have beasts of their own (a den's `quest`).
 const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
@@ -431,25 +379,12 @@ function phase() {
 }
 
 /**
- * A wolf of the pack in the north: a head bigger, the Fürst much bigger.
- * @param {string} kind
- * @return {!Object}
- */
-function makePackWolf(kind) {
-  const model = makeWolf();
-  const k = kind === 'fuerst' ? 2.2 : 1.5;
-  model.root.scale.setScalar(k);
-  model.height *= k;
-  return model;
-}
-
-/**
  * A new beast in the scene, with its name plate, not yet placed.
  * @param {string} kind
  * @return {!Object}
  */
 function beast(kind) {
-  const model = kind === 'wolf' ? makeWolf() : kind === 'alpha' || kind === 'fuerst' ? makePackWolf(kind) : kind === 'dieb' ? makeVillager(THIEF) : kind === 'bursche' ? makeVillager(LAD) : kind === 'geist' ? makeGhost() : kind === 'wolpertinger' ? makeWolpertinger() : kind === 'waschbaer' ? makeRaccoon() : kind === 'maggot' ? makeMaggot() : kind === 'buck' ? makeBuck() : makeBoar(kind === 'keiler');
+  const model = beastModel(kind);
   const m = {kind, model, face: Math.random() * TAU, speed: 0};
   m.plate = hud.plate('', 'hostile');
   model.root.userData.owner = m;
