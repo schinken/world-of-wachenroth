@@ -1111,7 +1111,7 @@ function populate() {
   parkTrain('tractor:2', 'hay', POI.muehle[0] + 6, POI.muehle[1] + 6, 0);
   park('trailer:empty', POI.farmyard[0] + 12, POI.farmyard[1] + 8, 1);
   // the Bulldog the lads from Höchstadt stole the maypole with, broken down
-  // on the meadow where they are stuck (their den in main.js)
+  // on the meadow where they are stuck (their den in data/spawns.js)
   parkTrain('tractor:1', 'empty', 2182, 1210, 0.3);
   // the Schwallclub's Bulldog, for the Christmas trees after Epiphany
   parkTrain('tractor:0', 'empty', POI.club[0] + 4, POI.club[1] + 12, 0);

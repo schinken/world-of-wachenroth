@@ -38,7 +38,7 @@ start (path from `SPAWNS`). Format:
   lies.
 
 The committed file is a sample made from `DENS` and `ITEM_DENS` in
-`src/main.js` with random spots inside each den, not checked against the map.
+`src/data/spawns.js` with random spots inside each den, not checked against the map.
 `tools/export-spawns.js` replaces it with spots that are really free.
 
 ## Run it

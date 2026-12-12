@@ -5,7 +5,7 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 ## Where to go and what is there
 
 1. **Who a quest sends you to is there.** Beasts or people of a quest stand at their spot while
-   you, or anyone online, has the quest (a den with `quest` in `DENS`, main.js; the server wakes
+   you, or anyone online, has the quest (a den with `quest` in `DENS`, `src/data/spawns.js`; the server wakes
    them from the players' `phase` messages).
 2. **The spot tells its story.** Put things from the quest's text where it happens, so the place
    is recognisable from afar: the lads from Höchstadt camp by the broken-down tractor and the
