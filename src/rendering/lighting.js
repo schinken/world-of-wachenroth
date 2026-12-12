@@ -108,7 +108,8 @@ export function createLighting(scene, renderer, camera) {
     }
     const due = now + FRAME_SLACK >= nextShadow;
     if (
-      !due && !shadow.needsUpdate &&
+      !due &&
+      !shadow.needsUpdate &&
       lastShadowTarget.distanceToSquared(shadeAt) < SHADOW_JUMP_SQUARED &&
       lastShadowEye.distanceToSquared(camera.position) < SHADOW_JUMP_SQUARED
     ) {

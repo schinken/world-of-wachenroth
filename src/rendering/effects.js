@@ -12,7 +12,7 @@ export function createEffects(scene, howlRadius) {
   const JAGS = 8;
   const flash = new THREE.LineSegments(
     new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(STRANDS * JAGS * 6), 3)),
-    new THREE.LineBasicMaterial({color: '#cfeaff', fog: false})
+    new THREE.LineBasicMaterial({color: '#cfeaff', fog: false}),
   );
   flash.frustumCulled = false;
   flash.visible = false;
@@ -44,7 +44,10 @@ export function createEffects(scene, howlRadius) {
     for (let s = 0, i = 0; s < STRANDS; s++) {
       let from = a;
       for (let k = 1; k <= JAGS; k++) {
-        const to = a.clone().lerp(b, k / JAGS).add(new THREE.Vector3(jag(k), jag(k), jag(k)));
+        const to = a
+          .clone()
+          .lerp(b, k / JAGS)
+          .add(new THREE.Vector3(jag(k), jag(k), jag(k)));
         p.setXYZ(i++, from.x, from.y, from.z);
         p.setXYZ(i++, to.x, to.y, to.z);
         from = to;
@@ -57,7 +60,14 @@ export function createEffects(scene, howlRadius) {
   const howlRing = new THREE.Mesh(
     new THREE.RingGeometry(howlRadius - 0.6, howlRadius, 48),
     // drawn over leaves and bushes: the Fürst lives deep in the wood
-    new THREE.MeshBasicMaterial({color: '#7ab8ff', transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, side: THREE.DoubleSide}),
+    new THREE.MeshBasicMaterial({
+      color: '#7ab8ff',
+      transparent: true,
+      opacity: 0.6,
+      depthTest: false,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
   );
   howlRing.renderOrder = 10;
   howlRing.rotation.x = -Math.PI / 2;
@@ -79,10 +89,7 @@ export function createEffects(scene, howlRadius) {
   }
 
   let glow = 0;
-  const ring = new THREE.Mesh(
-    new THREE.TorusGeometry(1, 0.08, 4, 24),
-    new THREE.MeshBasicMaterial({color: '#ffd24a', transparent: true})
-  );
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1, 0.08, 4, 24), new THREE.MeshBasicMaterial({color: '#ffd24a', transparent: true}));
   ring.rotation.x = Math.PI / 2;
   scene.add(ring);
 

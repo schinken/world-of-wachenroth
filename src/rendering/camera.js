@@ -18,7 +18,7 @@ export function createCamera() {
     const pos = new THREE.Vector3(
       head.x - Math.sin(view.yaw) * back,
       head.y + Math.sin(view.pitch) * view.dist,
-      head.z - Math.cos(view.yaw) * back
+      head.z - Math.cos(view.yaw) * back,
     );
     // pull the camera in front of walls and roofs; the title's fly-over
     // circles high above them

@@ -11,16 +11,7 @@ import {MAP} from '../map.js';
 import {lumpy, tone} from './mesh.js';
 import {cellKey, clamp, hash, rng} from './world-math.js';
 import * as paint from './paint.js';
-import {
-  GROUND_MAIN,
-  GROUND_PARS,
-  SKY_FRAGMENT,
-  SKY_VERTEX,
-  TERRAIN_PARS,
-  TERRAIN_VERTEX,
-  WATER_FRAGMENT,
-  WATER_VERTEX,
-} from './shaders.js';
+import {GROUND_MAIN, GROUND_PARS, SKY_FRAGMENT, SKY_VERTEX, TERRAIN_PARS, TERRAIN_VERTEX, WATER_FRAGMENT, WATER_VERTEX} from './shaders.js';
 
 export {cellKey, clamp, hash, rng, tone};
 export const W = MAP.w;
@@ -145,9 +136,7 @@ export function groundAt(x, y) {
   const h10 = HEIGHTS[k + 1];
   const h01 = HEIGHTS[k + NX + 1];
   const h11 = HEIGHTS[k + NX + 2];
-  return fu + fv < 1
-    ? h00 + (h10 - h00) * fu + (h01 - h00) * fv
-    : h11 + (h01 - h11) * (1 - fu) + (h10 - h11) * (1 - fv);
+  return fu + fv < 1 ? h00 + (h10 - h00) * fu + (h01 - h00) * fv : h11 + (h01 - h11) * (1 - fu) + (h10 - h11) * (1 - fv);
 }
 
 // ---------------------------------------------------------------- geometry
@@ -162,10 +151,7 @@ export function groundAt(x, y) {
 export function pip(x, y, p) {
   let inside = false;
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
-    if (
-      p[i + 1] > y !== p[j + 1] > y &&
-      x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]
-    ) {
+    if (p[i + 1] > y !== p[j + 1] > y && x < ((p[j] - p[i]) * (y - p[i + 1])) / (p[j + 1] - p[i + 1]) + p[i]) {
       inside = !inside;
     }
   }
@@ -347,7 +333,10 @@ export function fileTrunk(x, y, r, low = false) {
  */
 export function unfileTrunk(t) {
   const k = cellKey(Math.floor(t[0] / CELL), Math.floor(t[1] / CELL));
-  TRUNKS.set(k, TRUNKS.get(k).filter(o => o !== t));
+  TRUNKS.set(
+    k,
+    TRUNKS.get(k).filter(o => o !== t),
+  );
 }
 
 /**
@@ -609,11 +598,13 @@ const WALK_IN = ['townhall', 'butcher', 'bakery', 'inn', 'hq', 'church', 'adler'
  * level: flat to 3 m around the walls, back to the lie of the land over 8 m.
  */
 function levelFloors() {
-  const flats = WALK_IN.map(name => POI[name] && buildingAt(...POI[name])).filter(Boolean).map(b => {
-    const xs = b.p.filter((_, i) => i % 2 === 0);
-    const ys = b.p.filter((_, i) => i % 2 === 1);
-    return {p: b.p, xs, ys, z: xs.reduce((sum, x, i) => sum + groundAt(x, ys[i]), 0) / xs.length};
-  });
+  const flats = WALK_IN.map(name => POI[name] && buildingAt(...POI[name]))
+    .filter(Boolean)
+    .map(b => {
+      const xs = b.p.filter((_, i) => i % 2 === 0);
+      const ys = b.p.filter((_, i) => i % 2 === 1);
+      return {p: b.p, xs, ys, z: xs.reduce((sum, x, i) => sum + groundAt(x, ys[i]), 0) / xs.length};
+    });
   // the ramps first, then the flats again: a neighbour's ramp may cross one
   for (const flatOnly of [false, true]) {
     for (const {p, xs, ys, z} of flats) {
@@ -1055,8 +1046,8 @@ const CENTRE = [1480, 992];
 // aerial photo: the church's forecourt, the junction, the yard north of the
 // Rathaus and the wide pavement east along the Hauptstraße.
 const SQUARE = [
-  1410, 996, 1452, 994, 1478, 994, 1487, 985, 1488, 967, 1521, 966, 1522, 987, 1580, 985,
-  1580, 997, 1530, 999, 1505, 1002, 1490, 1005, 1470, 1009, 1410, 1009,
+  1410, 996, 1452, 994, 1478, 994, 1487, 985, 1488, 967, 1521, 966, 1522, 987, 1580, 985, 1580, 997, 1530, 999, 1505, 1002, 1490, 1005,
+  1470, 1009, 1410, 1009,
 ];
 // How far out from the centre lanes are still cobbled, in metres: fully
 // up to the first, earth beyond the second.
@@ -1088,7 +1079,10 @@ function orient(ways) {
       const p = pts[todo.pop()];
       // a way leaving where this one ends should start there; one arriving
       // where this one starts should end there
-      for (const [at, startHere] of [[key(p, p.length - 2), true], [key(p, 0), false]]) {
+      for (const [at, startHere] of [
+        [key(p, p.length - 2), true],
+        [key(p, 0), false],
+      ]) {
         for (const n of ends.get(at) || []) {
           if (pts[n]) {
             continue;
@@ -1219,24 +1213,38 @@ function splatMaps() {
   c.height = SH;
   const g = c.getContext('2d', {willReadFrequently: true});
   const isWay = r => !WATERWAYS.includes(r.t);
-  const dirt = soften(layer(g, g => {
-    roads(g, r => isWay(r) && r.t !== 'rail', r => (SMALL_WAYS.includes(r.t) ? r.w * 0.9 + 0.4 : r.w + 1.2));
-    roads(g, r => r.t === 'rail', () => 3.5);
-    g.fill(outline(SQUARE));
-  }), 1);
+  const dirt = soften(
+    layer(g, g => {
+      roads(
+        g,
+        r => isWay(r) && r.t !== 'rail',
+        r => (SMALL_WAYS.includes(r.t) ? r.w * 0.9 + 0.4 : r.w + 1.2),
+      );
+      roads(
+        g,
+        r => r.t === 'rail',
+        () => 3.5,
+      );
+      g.fill(outline(SQUARE));
+    }),
+    1,
+  );
   const way = wayField();
-  const yard = soften(layer(g, g => {
-    g.drawImage(solid(YARDS), 0, 0, YARDS.width, YARDS.height);
-    g.lineWidth = 5;
-    for (const b of MAP.buildings) {
-      const p = outline(b.p);
-      g.stroke(p);
-      g.fill(p);
-    }
-    for (const a of MAP.areas.filter(a => ['dump', 'yard'].includes(a.k))) {
-      g.fill(outline(a.p));
-    }
-  }), 2);
+  const yard = soften(
+    layer(g, g => {
+      g.drawImage(solid(YARDS), 0, 0, YARDS.width, YARDS.height);
+      g.lineWidth = 5;
+      for (const b of MAP.buildings) {
+        const p = outline(b.p);
+        g.stroke(p);
+        g.fill(p);
+      }
+      for (const a of MAP.areas.filter(a => ['dump', 'yard'].includes(a.k))) {
+        g.fill(outline(a.p));
+      }
+    }),
+    2,
+  );
   const crop = layer(g, g => {
     for (const img of FIELDS) {
       g.drawImage(solid(img), 0, 0, img.width * 2, img.height * 2);
@@ -1256,21 +1264,36 @@ function splatMaps() {
       g.fill(outline(a.p));
     }
   });
-  const bank = soften(layer(g, g => {
-    roads(g, r => r.t === 'river' || r.t === 'stream', r => (r.w > 4 ? r.w + 11 : r.w + 7));
-    roads(g, r => r.t === 'ditch' || r.t === 'drain', r => r.w + 1.6);
-    g.lineWidth = 7;
-    for (const a of WATER) {
-      g.stroke(outline(a.p));
-      g.fill(outline(a.p));
-    }
-  }), 2);
+  const bank = soften(
+    layer(g, g => {
+      roads(
+        g,
+        r => r.t === 'river' || r.t === 'stream',
+        r => (r.w > 4 ? r.w + 11 : r.w + 7),
+      );
+      roads(
+        g,
+        r => r.t === 'ditch' || r.t === 'drain',
+        r => r.w + 1.6,
+      );
+      g.lineWidth = 7;
+      for (const a of WATER) {
+        g.stroke(outline(a.p));
+        g.fill(outline(a.p));
+      }
+    }),
+    2,
+  );
   // a field is one crop on one parcel; a strip of grass runs between fields
   const field = i => farm[i] * 8 + Math.round(kind[i] / 40);
   const edge = i => {
     const c = field(i);
-    return c !== field(Math.max(0, i - 1)) || c !== field(Math.min(SW * SH - 1, i + 1)) ||
-      c !== field(Math.max(0, i - SW)) || c !== field(Math.min(SW * SH - 1, i + SW));
+    return (
+      c !== field(Math.max(0, i - 1)) ||
+      c !== field(Math.min(SW * SH - 1, i + 1)) ||
+      c !== field(Math.max(0, i - SW)) ||
+      c !== field(Math.min(SW * SH - 1, i + SW))
+    );
   };
   const a = new Uint8Array(SW * SH * 4);
   const b = new Uint8Array(SW * SH * 4);
@@ -1291,7 +1314,10 @@ function splatMaps() {
     b[i * 4 + 1] = hash(farm[i], Math.round(kind[i] / 40)) * 255;
   }
   // the town square, soft at its edges, in the tint's alpha
-  const square = soften(layer(g, g => g.fill(outline(SQUARE))), 1);
+  const square = soften(
+    layer(g, g => g.fill(outline(SQUARE))),
+    1,
+  );
   const tint = tintMap(g, square);
   SOIL = {a, b};
   return [data(a), data(b), tint];
@@ -1590,7 +1616,7 @@ function terrain() {
       .replace('#include <map_fragment>', `vec3 terrainNormal;\n${GROUND_MAIN}`)
       .replace(
         '#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\nnormal = normalize(mat3(viewMatrix) * terrainNormal);'
+        '#include <normal_fragment_begin>\nnormal = normalize(mat3(viewMatrix) * terrainNormal);',
       );
   };
   const mesh = new THREE.Mesh(geo, mat);
@@ -1799,7 +1825,7 @@ export function sky(haze) {
       uniforms: SKY_UNIFORMS,
       vertexShader: SKY_VERTEX,
       fragmentShader: SKY_FRAGMENT,
-    })
+    }),
   );
   // counted with the land by tools/count.js
   dome.userData.part = 'world';

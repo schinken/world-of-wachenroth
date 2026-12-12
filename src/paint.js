@@ -284,7 +284,7 @@ function cracks(g, r, count, len, color, width) {
     for (let s = 0; s < steps; s++) {
       a += (r() - 0.5) * 1.4;
       const [px, py] = pts[pts.length - 1];
-      pts.push([px + Math.cos(a) * len / steps, py + Math.sin(a) * len / steps]);
+      pts.push([px + (Math.cos(a) * len) / steps, py + (Math.sin(a) * len) / steps]);
     }
     g.lineWidth = width * (0.6 + r() * 0.8);
     tiled(pts[0][0], pts[0][1], len, (x, y) => {

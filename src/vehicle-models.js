@@ -68,7 +68,9 @@ function put(dst, src, m) {
   const n = new THREE.Vector3();
   for (let i = 0; i < src.pos.length; i += 3) {
     p.set(src.pos[i], src.pos[i + 1], src.pos[i + 2]).applyMatrix4(m);
-    n.set(src.nor[i], src.nor[i + 1], src.nor[i + 2]).applyMatrix3(nm).normalize();
+    n.set(src.nor[i], src.nor[i + 1], src.nor[i + 2])
+      .applyMatrix3(nm)
+      .normalize();
     dst.pos.push(p.x, p.y, p.z);
     dst.nor.push(n.x, n.y, n.z);
     dst.col.push(src.col[i], src.col[i + 1], src.col[i + 2]);
@@ -128,11 +130,16 @@ function box(b, m, w, h, d, tile, c = WHITE, glow = 0) {
     }
     const n = new THREE.Vector3(...nn).applyMatrix3(nm).normalize();
     const pts = [];
-    for (const [su, sv] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    for (const [su, sv] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
       const p = new THREE.Vector3(
         nn[0] * half[0] + uu[0] * su * half[0] + vv[0] * sv * half[0],
         nn[1] * half[1] + uu[1] * su * half[1] + vv[1] * sv * half[1] + h / 2,
-        nn[2] * half[2] + uu[2] * su * half[2] + vv[2] * sv * half[2]
+        nn[2] * half[2] + uu[2] * su * half[2] + vv[2] * sv * half[2],
       ).applyMatrix4(m);
       let u = (su + 1) / 2;
       let v = (sv + 1) / 2;
@@ -237,7 +244,12 @@ function tube(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
   }
   const pts = path.map(p => new THREE.Vector3(...p));
   const n = pts.length;
-  const tan = pts.map((p, i) => pts[Math.min(i + 1, n - 1)].clone().sub(pts[Math.max(i - 1, 0)]).normalize());
+  const tan = pts.map((p, i) =>
+    pts[Math.min(i + 1, n - 1)]
+      .clone()
+      .sub(pts[Math.max(i - 1, 0)])
+      .normalize(),
+  );
   const ref = Math.abs(tan[0].y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
   const nor = [new THREE.Vector3().crossVectors(tan[0], ref).normalize()];
   for (let i = 1; i < n; i++) {
@@ -253,7 +265,10 @@ function tube(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
   const ring = (i, k) => {
     const a = (k / sides) * TAU;
     const bi = new THREE.Vector3().crossVectors(tan[i], nor[i]);
-    const dir = nor[i].clone().multiplyScalar(Math.cos(a)).add(bi.multiplyScalar(Math.sin(a)));
+    const dir = nor[i]
+      .clone()
+      .multiplyScalar(Math.cos(a))
+      .add(bi.multiplyScalar(Math.sin(a)));
     const i0 = Math.max(i - 1, 0);
     const i1 = Math.min(i + 1, n - 1);
     const slope = (radii[i1] - radii[i0]) / (dist[i1] - dist[i0] || 1);
@@ -271,7 +286,10 @@ function tube(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
   if (cap === null) {
     return;
   }
-  for (const [i, s] of [[0, -1], [n - 1, 1]]) {
+  for (const [i, s] of [
+    [0, -1],
+    [n - 1, 1],
+  ]) {
     if (radii[i] < 0.001) {
       continue;
     }
@@ -285,7 +303,10 @@ function tube(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
           return [pts[i], pic ? 0.5 : 0, pic ? 0.5 : 0];
         }
         const a = (kk / sides) * TAU;
-        const p = pts[i].clone().add(nor[i].clone().multiplyScalar(Math.cos(a) * radii[i])).add(bi.clone().multiplyScalar(Math.sin(a) * radii[i]));
+        const p = pts[i]
+          .clone()
+          .add(nor[i].clone().multiplyScalar(Math.cos(a) * radii[i]))
+          .add(bi.clone().multiplyScalar(Math.sin(a) * radii[i]));
         return [p, (pic ? 0.5 : 0) + Math.cos(a) * f, (pic ? 0.5 : 0) + Math.sin(a) * f * s];
       });
       for (const j of s > 0 ? [0, 1, 2] : [0, 2, 1]) {
@@ -362,7 +383,10 @@ function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 0, capB
       }
     }
   }
-  for (const [i, t, s] of [[n - 1, cap, 1], [0, capBottom, -1]]) {
+  for (const [i, t, s] of [
+    [n - 1, cap, 1],
+    [0, capBottom, -1],
+  ]) {
     if (t === null) {
       continue;
     }
@@ -373,7 +397,11 @@ function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 0, capB
     for (let k = 0; k < sides; k++) {
       const a0 = (k / sides) * TAU;
       const a1 = ((k + 1) / sides) * TAU;
-      const pts = [[0, 0], [Math.cos(a1) * r, Math.sin(a1) * r], [Math.cos(a0) * r, Math.sin(a0) * r]];
+      const pts = [
+        [0, 0],
+        [Math.cos(a1) * r, Math.sin(a1) * r],
+        [Math.cos(a0) * r, Math.sin(a0) * r],
+      ];
       for (const [x, z] of s > 0 ? pts : [pts[0], pts[2], pts[1]]) {
         const [u, v] = uvOf(x, z);
         corner(part, new THREE.Vector3(x, y, z), up, u, v, c, t, glow);
@@ -416,7 +444,10 @@ function blob(b, m, detail, lump, seed, tile, c = WHITE) {
   for (let i = 0; i < p2.count; i += 3) {
     // the texture laid on from the side the triangle faces most
     const a = new THREE.Vector3().fromBufferAttribute(p2, i);
-    const f = new THREE.Vector3().fromBufferAttribute(p2, i + 1).sub(a).cross(new THREE.Vector3().fromBufferAttribute(p2, i + 2).sub(a));
+    const f = new THREE.Vector3()
+      .fromBufferAttribute(p2, i + 1)
+      .sub(a)
+      .cross(new THREE.Vector3().fromBufferAttribute(p2, i + 2).sub(a));
     const ax = Math.abs(f.x) > Math.abs(f.y) && Math.abs(f.x) > Math.abs(f.z) ? 0 : Math.abs(f.y) > Math.abs(f.z) ? 1 : 2;
     for (let k = 0; k < 3; k++) {
       pv.fromBufferAttribute(p2, i + k);
@@ -461,7 +492,12 @@ function mergeCorners(geo) {
 function face(b, p, tile, c = WHITE, glow = 0) {
   const v = p.map(q => new THREE.Vector3(...q));
   const n = new THREE.Vector3().crossVectors(v[1].clone().sub(v[0]), v[2].clone().sub(v[0])).normalize();
-  const uv = [[0, 1], [1, 1], [1, 0], [0, 0]];
+  const uv = [
+    [0, 1],
+    [1, 1],
+    [1, 0],
+    [0, 0],
+  ];
   for (const k of [0, 1, 2, 0, 2, 3]) {
     corner(b, v[k], n, uv[k][0], uv[k][1], c, tile, glow);
   }
@@ -489,7 +525,10 @@ export function material() {
   MATERIAL.onBeforeCompile = shader => {
     shader.vertexShader = shader.vertexShader
       .replace('void main() {', 'attribute vec3 tileGlow;\nflat varying vec2 vTile;\nvoid main() {\nvTile = tileGlow.xy;')
-      .replace('#include <beginnormal_vertex>', 'vColor.rgb *= 0.6 + 0.4 * clamp(tileGlow.z / 0.9, 0.0, 1.0);\n#include <beginnormal_vertex>');
+      .replace(
+        '#include <beginnormal_vertex>',
+        'vColor.rgb *= 0.6 + 0.4 * clamp(tileGlow.z / 0.9, 0.0, 1.0);\n#include <beginnormal_vertex>',
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace('void main() {', 'flat varying vec2 vTile;\nvoid main() {')
       .replace(
@@ -500,7 +539,7 @@ export function material() {
         vec2 dy = dFdy(vMapUv) * ${CELL - 2 * PAD}.0;
         float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 4.0);
         vec2 st = (cellXY * ${CELL}.0 + ${PAD}.0 + fract(vMapUv) * ${CELL - 2 * PAD}.0) / ${GRID * CELL}.0;
-        diffuseColor *= textureLod(map, st, lod);`
+        diffuseColor *= textureLod(map, st, lod);`,
       )
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vTile.y;');
   };
@@ -586,13 +625,46 @@ const SHINE = [1.5, 1.35, 1.1];
  * @param {number=} tile
  */
 function stack(b, x, y, z, h, r, tile = T.SOOT) {
-  lathe(b, at(x, y, z), [[r * 1.15, 0], [r, 0.12], [r, h * 0.8], [r * 1.9, h * 0.96], [r * 1.7, h]], 8, tile, WHITE, T.SOOT);
-  lathe(b, at(x, y + h * 0.3, z), [[r * 1.12, 0], [r * 1.12, 0.08]], 8, T.BRASS, SHINE);
+  lathe(
+    b,
+    at(x, y, z),
+    [
+      [r * 1.15, 0],
+      [r, 0.12],
+      [r, h * 0.8],
+      [r * 1.9, h * 0.96],
+      [r * 1.7, h],
+    ],
+    8,
+    tile,
+    WHITE,
+    T.SOOT,
+  );
+  lathe(
+    b,
+    at(x, y + h * 0.3, z),
+    [
+      [r * 1.12, 0],
+      [r * 1.12, 0.08],
+    ],
+    8,
+    T.BRASS,
+    SHINE,
+  );
   if (!LOW) {
     // the crown's points
     for (let k = 0; k < 6; k++) {
       const a = (k / 6) * TAU;
-      tube(b, [[x + Math.cos(a) * r * 1.75, y + h, z + Math.sin(a) * r * 1.75], [x + Math.cos(a) * r * 1.95, y + h + r * 0.8, z + Math.sin(a) * r * 1.95]], [r * 0.25, 0], 4, T.SOOT);
+      tube(
+        b,
+        [
+          [x + Math.cos(a) * r * 1.75, y + h, z + Math.sin(a) * r * 1.75],
+          [x + Math.cos(a) * r * 1.95, y + h + r * 0.8, z + Math.sin(a) * r * 1.95],
+        ],
+        [r * 0.25, 0],
+        4,
+        T.SOOT,
+      );
     }
   }
 }
@@ -609,9 +681,32 @@ function stack(b, x, y, z, h, r, tile = T.SOOT) {
  * @param {!Array<number>} c
  */
 function boilerUp(b, x, y, z, r, h, tile, c) {
-  lathe(b, at(x, y, z), [[r, 0], [r, h], [r * 0.85, h + r * 0.35], [r * 0.45, h + r * 0.6], [0.001, h + r * 0.66]], 10, tile, c);
+  lathe(
+    b,
+    at(x, y, z),
+    [
+      [r, 0],
+      [r, h],
+      [r * 0.85, h + r * 0.35],
+      [r * 0.45, h + r * 0.6],
+      [0.001, h + r * 0.66],
+    ],
+    10,
+    tile,
+    c,
+  );
   for (const f of [0.15, 0.55, 0.92]) {
-    lathe(b, at(x, y + h * f, z), [[r * 1.04, 0], [r * 1.04, 0.09]], 8, T.BRASS, SHINE);
+    lathe(
+      b,
+      at(x, y + h * f, z),
+      [
+        [r * 1.04, 0],
+        [r * 1.04, 0.09],
+      ],
+      8,
+      T.BRASS,
+      SHINE,
+    );
   }
 }
 
@@ -624,8 +719,31 @@ function boilerUp(b, x, y, z, r, h, tile, c) {
  * @param {number} r
  */
 function headLamp(b, x, y, z, r) {
-  tube(b, [[x - r * 1.2, y, z], [x, y, z]], [r * 0.7, r], 8, T.BRASS, WHITE, null);
-  tube(b, [[x, y, z], [x + 0.02, y, z]], [r, r], 8, T.BRASS, WHITE, T.LAMP, 0.9);
+  tube(
+    b,
+    [
+      [x - r * 1.2, y, z],
+      [x, y, z],
+    ],
+    [r * 0.7, r],
+    8,
+    T.BRASS,
+    WHITE,
+    null,
+  );
+  tube(
+    b,
+    [
+      [x, y, z],
+      [x + 0.02, y, z],
+    ],
+    [r, r],
+    8,
+    T.BRASS,
+    WHITE,
+    T.LAMP,
+    0.9,
+  );
 }
 
 /**
@@ -650,11 +768,27 @@ function fender(b, x, z, r, w, c, from = 0.25, to = Math.PI - 0.15) {
   for (let k = 0; k < n; k++) {
     const [x0, y0] = pts[k];
     const [x1, y1] = pts[k + 1];
-    face(b, [[x0, y0, z - w / 2], [x1, y1, z - w / 2], [x1, y1, z + w / 2], [x0, y0, z + w / 2]], T.PAINT, c);
+    face(
+      b,
+      [
+        [x0, y0, z - w / 2],
+        [x1, y1, z - w / 2],
+        [x1, y1, z + w / 2],
+        [x0, y0, z + w / 2],
+      ],
+      T.PAINT,
+      c,
+    );
   }
   // a brass edge along the outside
   if (!LOW) {
-    tube(b, pts.map(([px, py]) => [px, py + 0.01, z + Math.sign(z || 1) * w / 2]), pts.map(() => 0.03), 4, T.BRASS);
+    tube(
+      b,
+      pts.map(([px, py]) => [px, py + 0.01, z + (Math.sign(z || 1) * w) / 2]),
+      pts.map(() => 0.03),
+      4,
+      T.BRASS,
+    );
   }
 }
 
@@ -683,7 +817,18 @@ function seat(b, x, y, z, w) {
  */
 function steering(b, x, y, z, h) {
   bar(b, [x, y, z], [x - 0.2, y + h, z], 0.03, T.IRON, IRON);
-  tube(b, [[x - 0.26, y + h - 0.03, z], [x - 0.14, y + h + 0.03, z]], [0.2, 0.2], 10, T.BRASS, WHITE, null);
+  tube(
+    b,
+    [
+      [x - 0.26, y + h - 0.03, z],
+      [x - 0.14, y + h + 0.03, z],
+    ],
+    [0.2, 0.2],
+    10,
+    T.BRASS,
+    WHITE,
+    null,
+  );
 }
 
 /**
@@ -716,7 +861,12 @@ function frame(b, x0, x1, y, half) {
 function plaque(b, x, y, z, w, h, tile) {
   const s = Math.sign(z) || 1;
   const zz = z + s * 0.012;
-  const p = [[x - w / 2, y, zz], [x + w / 2, y, zz], [x + w / 2, y + h, zz], [x - w / 2, y + h, zz]];
+  const p = [
+    [x - w / 2, y, zz],
+    [x + w / 2, y, zz],
+    [x + w / 2, y + h, zz],
+    [x - w / 2, y + h, zz],
+  ];
   // seen from outside the picture reads left to right
   face(b, s > 0 ? p : [p[1], p[0], p[3], p[2]], tile);
 }
@@ -732,7 +882,16 @@ function plaque(b, x, y, z, w, h, tile) {
  */
 function board(b, x, y, w, h, tile) {
   box(b, at(x - 0.04, y - 0.02, 0), 0.06, h + 0.04, w + 0.04, T.PLANKS);
-  face(b, [[x, y, w / 2], [x, y, -w / 2], [x, y + h, -w / 2], [x, y + h, w / 2]], tile);
+  face(
+    b,
+    [
+      [x, y, w / 2],
+      [x, y, -w / 2],
+      [x, y + h, -w / 2],
+      [x, y + h, w / 2],
+    ],
+    tile,
+  );
   for (const s of [-1, 1]) {
     bar(b, [x - 0.05, y - 0.3, s * w * 0.35], [x - 0.05, y + 0.05, s * w * 0.35], 0.03, T.IRON, IRON, 4);
   }
@@ -755,7 +914,18 @@ function wheelBag(r, w, color, type) {
   const c = tint(color);
   const sides = r > 0.7 ? 14 : 10;
   const band = type === 'cleat' ? T.CLEATS : type === 'fly' ? T.IRON : T.TREAD;
-  tube(b, [[0, 0, -w / 2], [0, 0, w / 2]], [r, r], sides, band, type === 'fly' ? c : WHITE, T.WHEEL);
+  tube(
+    b,
+    [
+      [0, 0, -w / 2],
+      [0, 0, w / 2],
+    ],
+    [r, r],
+    sides,
+    band,
+    type === 'fly' ? c : WHITE,
+    T.WHEEL,
+  );
   // recolour the faces: the band stays as painted, the picture is tinted
   for (let i = 0; i < b.tile.length / 2; i++) {
     if (b.tile[2 * i] === T.WHEEL) {
@@ -771,7 +941,18 @@ function wheelBag(r, w, color, type) {
   }
   const hub = Math.max(0.08, r * 0.2);
   for (const s of [-1, 1]) {
-    tube(b, [[0, 0, (s * w) / 2], [0, 0, s * (w / 2 + hub * 0.8)]], [hub, hub * 0.55], 6, T.BRASS, WHITE, T.COG);
+    tube(
+      b,
+      [
+        [0, 0, (s * w) / 2],
+        [0, 0, s * (w / 2 + hub * 0.8)],
+      ],
+      [hub, hub * 0.55],
+      6,
+      T.BRASS,
+      WHITE,
+      T.COG,
+    );
   }
   return b;
 }
@@ -810,7 +991,18 @@ function buggy(color, seed) {
   const r = rng(seed);
   frame(b, -1.35, 1.35, 0.36, 0.42);
   // the tub, side on: a long nose, the dip of the seat, the boiler deck
-  const outline = [[-1.45, 0.52], [1.3, 0.52], [1.62, 0.66], [1.62, 0.86], [1.4, 1.0], [0.45, 1.06], [0.3, 0.92], [-0.62, 0.92], [-0.7, 1.0], [-1.45, 1.0]];
+  const outline = [
+    [-1.45, 0.52],
+    [1.3, 0.52],
+    [1.62, 0.66],
+    [1.62, 0.86],
+    [1.4, 1.0],
+    [0.45, 1.06],
+    [0.3, 0.92],
+    [-0.62, 0.92],
+    [-0.7, 1.0],
+    [-1.45, 1.0],
+  ];
   prism(b, at(0, 0, 0), outline, 1.24, T.PAINT, c, T.PAINT, c);
   // a brass band along the sides and a strip down the nose
   for (const s of [-1, 1]) {
@@ -818,7 +1010,19 @@ function buggy(color, seed) {
   }
   box(b, at(1.0, 1.04, 0), 0.9, 0.04, 0.12, T.BRASS);
   // a riveted ram on the nose
-  prism(b, at(1.62, 0, 0), [[0, 0.5], [0.15, 0.55], [0.17, 0.76], [0, 0.82]], 1.0, T.IRON, IRON);
+  prism(
+    b,
+    at(1.62, 0, 0),
+    [
+      [0, 0.5],
+      [0.15, 0.55],
+      [0.17, 0.76],
+      [0, 0.82],
+    ],
+    1.0,
+    T.IRON,
+    IRON,
+  );
   for (const z of [-0.42, 0.42]) {
     headLamp(b, 1.62, 1.0, z, 0.13);
   }
@@ -827,12 +1031,37 @@ function buggy(color, seed) {
   boilerUp(b, -1.05, 1.0, 0, 0.36, 0.62, T.PAINT, c);
   stack(b, -1.05, 1.86, 0, 0.75, 0.1);
   // a little firebox door glowing at the back
-  face(b, [[-1.46, 0.6, 0.26], [-1.46, 0.6, -0.26], [-1.46, 0.88, -0.26], [-1.46, 0.88, 0.26]], T.GRILLE, WHITE, 0.8);
+  face(
+    b,
+    [
+      [-1.46, 0.6, 0.26],
+      [-1.46, 0.6, -0.26],
+      [-1.46, 0.88, -0.26],
+      [-1.46, 0.88, 0.26],
+    ],
+    T.GRILLE,
+    WHITE,
+    0.8,
+  );
   // brass pipes from the boiler along both sides to the front
   for (const s of [-1, 1]) {
-    tube(b, [[-1.05, 1.15, s * 0.3], [-0.8, 0.98, s * 0.66], [0.4, 0.98, s * 0.66], [1.3, 0.72, s * 0.66]], [0.045, 0.045, 0.045, 0.045], 5, T.BRASS);
+    tube(
+      b,
+      [
+        [-1.05, 1.15, s * 0.3],
+        [-0.8, 0.98, s * 0.66],
+        [0.4, 0.98, s * 0.66],
+        [1.3, 0.72, s * 0.66],
+      ],
+      [0.045, 0.045, 0.045, 0.045],
+      5,
+      T.BRASS,
+    );
   }
-  for (const [x, rr] of [[1.05, 0.42], [-0.95, 0.5]]) {
+  for (const [x, rr] of [
+    [1.05, 0.42],
+    [-0.95, 0.5],
+  ]) {
     for (const s of [-1, 1]) {
       fender(b, x, s * 0.8, rr, 0.32, c);
     }
@@ -840,14 +1069,39 @@ function buggy(color, seed) {
   // some have a folded hood behind the seat, some a spare wheel
   const extra = seed % 3;
   if (extra === 1) {
-    prism(b, at(0, 0, 0), [[-0.72, 0.95], [-0.25, 0.95], [-0.32, 1.35], [-0.5, 1.5], [-0.7, 1.42]], 1.22, T.CANVAS, tint('#5a4632'), T.CANVAS, tint('#6a5440'));
+    prism(
+      b,
+      at(0, 0, 0),
+      [
+        [-0.72, 0.95],
+        [-0.25, 0.95],
+        [-0.32, 1.35],
+        [-0.5, 1.5],
+        [-0.7, 1.42],
+      ],
+      1.22,
+      T.CANVAS,
+      tint('#5a4632'),
+      T.CANVAS,
+      tint('#6a5440'),
+    );
   } else if (extra === 2 && !LOW) {
     put(b, wheelBag(0.42, 0.16, '#e8c870', 'spoke'), at(-1.62, 0.95, 0, Math.PI / 2));
   }
   // a whistle and a pennant on the stack's side
   if (r() < 0.6) {
     bar(b, [-1.25, 1.6, 0.22], [-1.25, 2.3, 0.22], 0.02, T.IRON, IRON);
-    face(b, [[-1.25, 2.3, 0.22], [-1.25, 2.1, 0.22], [-0.85, 2.18, 0.22], [-0.85, 2.22, 0.22]], T.CANVAS, tint(r() < 0.5 ? '#c0302a' : '#e8c040'));
+    face(
+      b,
+      [
+        [-1.25, 2.3, 0.22],
+        [-1.25, 2.1, 0.22],
+        [-0.85, 2.18, 0.22],
+        [-0.85, 2.22, 0.22],
+      ],
+      T.CANVAS,
+      tint(r() < 0.5 ? '#c0302a' : '#e8c040'),
+    );
   }
   return {
     body: b,
@@ -865,7 +1119,11 @@ function buggy(color, seed) {
 }
 
 // Tractor paints: body, wheels, canopy; the first is the Lagerhaus's.
-const TRACTORS = [['#3a8a3c', '#c03020', '#d8c8a0'], ['#3a8a3c', '#c03020', '#a8b890'], ['#c8501c', '#3a3430', '#d8c8a0']];
+const TRACTORS = [
+  ['#3a8a3c', '#c03020', '#d8c8a0'],
+  ['#3a8a3c', '#c03020', '#a8b890'],
+  ['#c8501c', '#3a3430', '#d8c8a0'],
+];
 
 /**
  * A steam tractor, a "Bulldog": a boiler barrel on big wheels, the driving
@@ -879,19 +1137,73 @@ function tractor(k) {
   const c = tint(body);
   frame(b, -1.55, 1.75, 0.5, 0.38);
   // the boiler barrel and its smokebox with the round door in front
-  tube(b, [[-0.75, 1.3, 0], [1.45, 1.3, 0]], [0.52, 0.52], 12, T.PAINT, c, null);
+  tube(
+    b,
+    [
+      [-0.75, 1.3, 0],
+      [1.45, 1.3, 0],
+    ],
+    [0.52, 0.52],
+    12,
+    T.PAINT,
+    c,
+    null,
+  );
   for (const x of [-0.6, 0.35, 1.3]) {
-    tube(b, [[x, 1.3, 0], [x + 0.1, 1.3, 0]], [0.55, 0.55], 12, T.BRASS, SHINE);
+    tube(
+      b,
+      [
+        [x, 1.3, 0],
+        [x + 0.1, 1.3, 0],
+      ],
+      [0.55, 0.55],
+      12,
+      T.BRASS,
+      SHINE,
+    );
   }
-  tube(b, [[1.45, 1.3, 0], [1.9, 1.3, 0]], [0.56, 0.56], 12, T.SOOT, WHITE, T.BOILER);
+  tube(
+    b,
+    [
+      [1.45, 1.3, 0],
+      [1.9, 1.3, 0],
+    ],
+    [0.56, 0.56],
+    12,
+    T.SOOT,
+    WHITE,
+    T.BOILER,
+  );
   box(b, at(1.65, 0.5, 0), 0.5, 0.35, 0.9, T.IRON, IRON);
   stack(b, 1.68, 1.75, 0, 1.25, 0.15);
   // the cylinder on top, with a brass dome
   box(b, at(0.95, 1.72, 0), 0.8, 0.32, 0.5, T.IRON, IRON);
-  lathe(b, at(0.15, 1.75, 0), [[0.2, 0], [0.2, 0.15], [0.14, 0.28], [0.001, 0.32]], 8, T.BRASS);
+  lathe(
+    b,
+    at(0.15, 1.75, 0),
+    [
+      [0.2, 0],
+      [0.2, 0.15],
+      [0.14, 0.28],
+      [0.001, 0.32],
+    ],
+    8,
+    T.BRASS,
+  );
   // the firebox at the back, glowing through its grille
   box(b, at(-1.05, 0.45, 0), 0.65, 1.3, 0.95, T.PAINT, c);
-  face(b, [[-1.38, 0.6, 0.3], [-1.38, 0.6, -0.3], [-1.38, 1.0, -0.3], [-1.38, 1.0, 0.3]], T.GRILLE, WHITE, 0.8);
+  face(
+    b,
+    [
+      [-1.38, 0.6, 0.3],
+      [-1.38, 0.6, -0.3],
+      [-1.38, 1.0, -0.3],
+      [-1.38, 1.0, 0.3],
+    ],
+    T.GRILLE,
+    WHITE,
+    0.8,
+  );
   // the driver's footplate, seat and wheel
   box(b, at(-1.55, 0.55, 0), 0.5, 0.12, 1.2, T.PLANKS);
   seat(b, -1.2, 1.75, 0, 0.6);
@@ -903,7 +1215,22 @@ function tractor(k) {
       bar(b, [x, x < 0 ? 0.6 : 1.7, s * 0.62], [x, 3.43, s * 0.62], 0.04, T.IRON, IRON, 5);
     }
   }
-  prism(b, at(-0.2, 0, 0, Math.PI / 2), [[-0.85, 3.4], [0.85, 3.4], [0.85, 3.48], [0, 3.63], [-0.85, 3.48]], 3.3, T.CANVAS, tint(roof), T.CANVAS, tint(roof, 0.75));
+  prism(
+    b,
+    at(-0.2, 0, 0, Math.PI / 2),
+    [
+      [-0.85, 3.4],
+      [0.85, 3.4],
+      [0.85, 3.48],
+      [0, 3.63],
+      [-0.85, 3.48],
+    ],
+    3.3,
+    T.CANVAS,
+    tint(roof),
+    T.CANVAS,
+    tint(roof, 0.75),
+  );
   // great fenders over the driving wheels, a toolbox on each
   for (const s of [-1, 1]) {
     fender(b, -0.95, s * 0.98, 0.95, 0.5, c, 0.2, Math.PI - 0.3);
@@ -911,7 +1238,17 @@ function tractor(k) {
   }
   // the hook at the back
   bar(b, [-1.6, 0.6, 0], [-2.0, 0.6, 0], 0.05, T.IRON, IRON);
-  tube(b, [[-2.0, 0.6, -0.08], [-2.0, 0.6, 0.08]], [0.1, 0.1], 6, T.IRON, IRON);
+  tube(
+    b,
+    [
+      [-2.0, 0.6, -0.08],
+      [-2.0, 0.6, 0.08],
+    ],
+    [0.1, 0.1],
+    6,
+    T.IRON,
+    IRON,
+  );
   headLamp(b, 1.95, 1.95, -0.3, 0.12);
   // a sign of the Lagerhaus on the barrel's sides
   if (k === 0) {
@@ -956,7 +1293,17 @@ function trailer(load) {
   // the drawbar to the front hook
   bar(b, [1.2, 0.5, -0.45], [2.7, 0.6, 0], 0.05, T.IRON, IRON);
   bar(b, [1.2, 0.5, 0.45], [2.7, 0.6, 0], 0.05, T.IRON, IRON);
-  tube(b, [[2.7, 0.6, -0.06], [2.7, 0.6, 0.06]], [0.08, 0.08], 6, T.IRON, IRON);
+  tube(
+    b,
+    [
+      [2.7, 0.6, -0.06],
+      [2.7, 0.6, 0.06],
+    ],
+    [0.08, 0.08],
+    6,
+    T.IRON,
+    IRON,
+  );
   if (load === 'hay') {
     blob(b, at(0, 1.25, 0, 0, [1.95, 0.85, 1.15]), 1, 0.12, 3, T.HAY);
     blob(b, at(-0.4, 1.75, 0.1, 0.4, [1.3, 0.55, 0.85]), 1, 0.15, 4, T.HAY);
@@ -998,8 +1345,32 @@ function trailer(load) {
 function cab(b, x0, c, sign, top = null) {
   const x1 = x0 + 1.55;
   // the boiler front: a rounded nose
-  prism(b, at(0, 0, 0), [[x1 - 0.55, 0.75], [x1 + 0.05, 0.75], [x1 + 0.1, 1.5], [x1 - 0.05, 1.75], [x1 - 0.55, 1.75]], 2.0, T.PAINT, c);
-  face(b, [[x1 + 0.111, 0.85, 0.45], [x1 + 0.111, 0.85, -0.45], [x1 + 0.111, 1.3, -0.45], [x1 + 0.111, 1.3, 0.45]], T.GRILLE, WHITE, 0.6);
+  prism(
+    b,
+    at(0, 0, 0),
+    [
+      [x1 - 0.55, 0.75],
+      [x1 + 0.05, 0.75],
+      [x1 + 0.1, 1.5],
+      [x1 - 0.05, 1.75],
+      [x1 - 0.55, 1.75],
+    ],
+    2.0,
+    T.PAINT,
+    c,
+  );
+  face(
+    b,
+    [
+      [x1 + 0.111, 0.85, 0.45],
+      [x1 + 0.111, 0.85, -0.45],
+      [x1 + 0.111, 1.3, -0.45],
+      [x1 + 0.111, 1.3, 0.45],
+    ],
+    T.GRILLE,
+    WHITE,
+    0.6,
+  );
   boilerUp(b, x1 - 0.55, 1.75, 0, 0.42, 0.7, T.BRASS, WHITE);
   // walls: low doors at the sides with the plates, posts, the back wall
   for (const s of [-1, 1]) {
@@ -1011,7 +1382,23 @@ function cab(b, x0, c, sign, top = null) {
   }
   box(b, at(x0, 0.75, 0), 0.1, 1.95, 2.0, T.PAINT, c);
   // the roof, its eaves curling up a little
-  prism(b, at(x0 + 0.7, 0, 0, Math.PI / 2), [[-1.15, 2.62], [1.15, 2.62], [1.2, 2.72], [0.6, 2.82], [-0.6, 2.82], [-1.2, 2.72]], 1.95, T.IRON, IRON, T.PAINT, c.map(v => v * 0.75));
+  prism(
+    b,
+    at(x0 + 0.7, 0, 0, Math.PI / 2),
+    [
+      [-1.15, 2.62],
+      [1.15, 2.62],
+      [1.2, 2.72],
+      [0.6, 2.82],
+      [-0.6, 2.82],
+      [-1.2, 2.72],
+    ],
+    1.95,
+    T.IRON,
+    IRON,
+    T.PAINT,
+    c.map(v => v * 0.75),
+  );
   stack(b, x1 - 0.55, 2.5, 0, 1.3, 0.14);
   if (top !== null) {
     board(b, x1 - 0.02, 2.95, 1.9, 0.46, top);
@@ -1036,7 +1423,10 @@ function mixer() {
   box(b, at(-0.6, 0.75, 0), 4.6, 0.12, 1.6, T.IRON, IRON);
   cab(b, 1.35, c, T.SIGN_R, T.BOARD_R);
   // the drum's cradle: a frame at each end, a roller ring at the front
-  for (const [x, h] of [[0.9, 1.25], [-2.3, 1.95]]) {
+  for (const [x, h] of [
+    [0.9, 1.25],
+    [-2.3, 1.95],
+  ]) {
     for (const s of [-1, 1]) {
       bar(b, [x, 0.8, s * 0.7], [x, h, s * 0.45], 0.07, T.IRON, IRON, 5);
     }
@@ -1055,7 +1445,18 @@ function mixer() {
     bar(b, [-2.75 - 0.2 * t, 0.75 + 1.85 * t, 0.62], [-2.75 - 0.2 * t, 0.75 + 1.85 * t, 0.98], 0.025, T.IRON, IRON, 4);
   }
   // a water tank behind the cab
-  tube(b, [[0.95, 1.2, -0.6], [0.95, 1.2, 0.6]], [0.32, 0.32], 10, T.PAINT, c, T.IRON);
+  tube(
+    b,
+    [
+      [0.95, 1.2, -0.6],
+      [0.95, 1.2, 0.6],
+    ],
+    [0.32, 0.32],
+    10,
+    T.PAINT,
+    c,
+    T.IRON,
+  );
   for (const s of [-1, 1]) {
     fender(b, 2.25, s * 0.95, 0.62, 0.42, c);
     fender(b, -1.75, s * 0.95, 0.62, 0.42, c, 0.15, Math.PI - 0.15);
@@ -1085,7 +1486,15 @@ function mixer() {
 function drumBag() {
   const b = bag();
   const part = bag();
-  const profile = [[0.3, -2.0], [0.85, -1.45], [1.0, -0.8], [1.0, 0.35], [0.78, 1.2], [0.42, 1.85], [0.42, 2.05]];
+  const profile = [
+    [0.3, -2.0],
+    [0.85, -1.45],
+    [1.0, -0.8],
+    [1.0, 0.35],
+    [0.78, 1.2],
+    [0.42, 1.85],
+    [0.42, 2.05],
+  ];
   lathe(part, at(0, 0, 0), profile, 12, T.DRUM, WHITE, T.CONCRETE, 0, T.COG);
   // spiral blades on the outside, the way a drum's fins show
   for (let k = 0; k < 2 && !LOW; k++) {
@@ -1097,10 +1506,26 @@ function drumBag() {
       const rr = y < -0.8 ? 0.85 + ((y + 1.45) / 0.65) * 0.15 : y > 0.35 ? 1.0 - ((y - 0.35) / 0.85) * 0.22 : 1.0;
       path.push([Math.cos(a) * (rr + 0.02), y, Math.sin(a) * (rr + 0.02)]);
     }
-    tube(part, path, path.map(() => 0.05), 4, T.IRON, tint('#d8d0c0'));
+    tube(
+      part,
+      path,
+      path.map(() => 0.05),
+      4,
+      T.IRON,
+      tint('#d8d0c0'),
+    );
   }
   // the ring gear around the belly
-  lathe(part, at(0, -0.5, 0), [[1.06, 0], [1.06, 0.14]], 12, T.BRASS);
+  lathe(
+    part,
+    at(0, -0.5, 0),
+    [
+      [1.06, 0],
+      [1.06, 0.14],
+    ],
+    12,
+    T.BRASS,
+  );
   put(b, part, new THREE.Matrix4().makeRotationX(Math.PI / 2));
   return b;
 }
@@ -1123,10 +1548,32 @@ function lorry() {
     const x = -2.1 + (i % 3) * 0.75;
     const z = i < 3 ? -0.45 : 0.45;
     // a beer barrel lying across
-    tube(b, [[x, 1.25, z - 0.4], [x, 1.25, z], [x, 1.25, z + 0.4]], [0.3, 0.36, 0.3], 8, T.PLANKS, WHITE, T.PLANKS);
+    tube(
+      b,
+      [
+        [x, 1.25, z - 0.4],
+        [x, 1.25, z],
+        [x, 1.25, z + 0.4],
+      ],
+      [0.3, 0.36, 0.3],
+      8,
+      T.PLANKS,
+      WHITE,
+      T.PLANKS,
+    );
     if (!LOW) {
       for (const dz of [-0.25, 0.25]) {
-        tube(b, [[x, 1.25, z + dz - 0.03], [x, 1.25, z + dz + 0.03]], [0.35, 0.35], 8, T.IRON, IRON);
+        tube(
+          b,
+          [
+            [x, 1.25, z + dz - 0.03],
+            [x, 1.25, z + dz + 0.03],
+          ],
+          [0.35, 0.35],
+          8,
+          T.IRON,
+          IRON,
+        );
       }
     }
   }
@@ -1166,14 +1613,39 @@ function dumper() {
   const c = tint('#d8a020');
   frame(b, -1.3, 1.2, 0.45, 0.35);
   // the skip, full of gravel
-  prism(b, at(0.75, 0, 0), [[-0.55, 0.85], [0.35, 0.85], [0.95, 1.55], [-0.65, 1.6]], 1.6, T.PAINT, c, T.PAINT, tint('#b88418'));
+  prism(
+    b,
+    at(0.75, 0, 0),
+    [
+      [-0.55, 0.85],
+      [0.35, 0.85],
+      [0.95, 1.55],
+      [-0.65, 1.6],
+    ],
+    1.6,
+    T.PAINT,
+    c,
+    T.PAINT,
+    tint('#b88418'),
+  );
   blob(b, at(0.75, 1.55, 0, 0, [0.75, 0.25, 0.7]), 1, 0.15, 21, T.GRAVEL);
   box(b, at(-0.45, 0.55, 0), 0.9, 0.35, 1.1, T.PAINT, c);
   seat(b, -0.5, 0.9, 0, 0.6);
   steering(b, 0.0, 0.9, 0, 0.45);
   boilerUp(b, -1.05, 0.6, 0, 0.32, 0.7, T.IRON, IRON);
   stack(b, -1.05, 1.55, 0, 0.7, 0.09);
-  face(b, [[-1.38, 0.62, 0.18], [-1.38, 0.62, -0.18], [-1.38, 0.9, -0.18], [-1.38, 0.9, 0.18]], T.GRILLE, WHITE, 0.8);
+  face(
+    b,
+    [
+      [-1.38, 0.62, 0.18],
+      [-1.38, 0.62, -0.18],
+      [-1.38, 0.9, -0.18],
+      [-1.38, 0.9, 0.18],
+    ],
+    T.GRILLE,
+    WHITE,
+    0.8,
+  );
   plaque(b, -0.45, 0.58, 0.56, 0.5, 0.3, T.SIGN_R);
   plaque(b, -0.45, 0.58, -0.56, 0.5, 0.3, T.SIGN_R);
   return {
@@ -1200,9 +1672,36 @@ function digger() {
   const b = bag();
   const c = tint('#e0b028');
   for (const s of [-1, 1]) {
-    prism(b, at(0, 0, s * 0.62), [[-1.1, 0.05], [1.1, 0.05], [1.3, 0.3], [1.1, 0.55], [-1.1, 0.55], [-1.3, 0.3]], 0.42, T.IRON, DARK, T.CLEATS, WHITE);
+    prism(
+      b,
+      at(0, 0, s * 0.62),
+      [
+        [-1.1, 0.05],
+        [1.1, 0.05],
+        [1.3, 0.3],
+        [1.1, 0.55],
+        [-1.1, 0.55],
+        [-1.3, 0.3],
+      ],
+      0.42,
+      T.IRON,
+      DARK,
+      T.CLEATS,
+      WHITE,
+    );
     for (const x of [-0.9, 0, 0.9]) {
-      tube(b, [[x, 0.3, s * 0.85], [x, 0.3, s * 0.88]], [0.2, 0.2], 8, T.BRASS, WHITE, T.COG);
+      tube(
+        b,
+        [
+          [x, 0.3, s * 0.85],
+          [x, 0.3, s * 0.88],
+        ],
+        [0.2, 0.2],
+        8,
+        T.BRASS,
+        WHITE,
+        T.COG,
+      );
     }
   }
   box(b, at(0, 0.5, 0), 1.3, 0.25, 0.9, T.IRON, IRON);
@@ -1225,9 +1724,34 @@ function digger() {
   bar(b, boomA, elbow, 0.12, T.PAINT, c, 6);
   bar(b, elbow, wrist, 0.09, T.PAINT, c, 6);
   bar(b, [0.6, 1.1, 0.25], [1.2, 1.95, 0.25], 0.05, T.BRASS, WHITE, 6);
-  prism(b, at(0, 0, 0.25), [[wrist[0] - 0.25, 0.05], [wrist[0] + 0.2, 0.05], [wrist[0] + 0.22, 0.45], [wrist[0] - 0.02, 0.7], [wrist[0] - 0.25, 0.5]], 0.55, T.PAINT, c, T.IRON, IRON);
+  prism(
+    b,
+    at(0, 0, 0.25),
+    [
+      [wrist[0] - 0.25, 0.05],
+      [wrist[0] + 0.2, 0.05],
+      [wrist[0] + 0.22, 0.45],
+      [wrist[0] - 0.02, 0.7],
+      [wrist[0] - 0.25, 0.5],
+    ],
+    0.55,
+    T.PAINT,
+    c,
+    T.IRON,
+    IRON,
+  );
   for (let k = 0; k < 4 && !LOW; k++) {
-    tube(b, [[wrist[0] + 0.25, 0.08, 0.02 + k * 0.15], [wrist[0] + 0.45, 0.02, 0.02 + k * 0.15]], [0.04, 0.005], 4, T.IRON, IRON);
+    tube(
+      b,
+      [
+        [wrist[0] + 0.25, 0.08, 0.02 + k * 0.15],
+        [wrist[0] + 0.45, 0.02, 0.02 + k * 0.15],
+      ],
+      [0.04, 0.005],
+      4,
+      T.IRON,
+      IRON,
+    );
   }
   return {body: b, parts: [], stacks: [[-0.6, 2.9, 0.3]], len: 2.6, wid: 1.7, hook: null};
 }
@@ -1247,9 +1771,31 @@ function fireEngine() {
   plaque(b, 0.1, 0.82, 0.8, 1.0, 0.62, T.SIGN_F);
   plaque(b, 0.1, 0.82, -0.8, 1.0, 0.62, T.SIGN_F);
   // the hose reel on top
-  tube(b, [[0.55, 2.05, -0.7], [0.55, 2.05, 0.7]], [0.42, 0.42], 12, T.HOSE, WHITE, null);
+  tube(
+    b,
+    [
+      [0.55, 2.05, -0.7],
+      [0.55, 2.05, 0.7],
+    ],
+    [0.42, 0.42],
+    12,
+    T.HOSE,
+    WHITE,
+    null,
+  );
   for (const s of [-1, 1]) {
-    tube(b, [[0.55, 2.05, s * 0.7], [0.55, 2.05, s * 0.76]], [0.55, 0.55], 12, T.PAINT, c, T.WHEEL);
+    tube(
+      b,
+      [
+        [0.55, 2.05, s * 0.7],
+        [0.55, 2.05, s * 0.76],
+      ],
+      [0.55, 0.55],
+      12,
+      T.PAINT,
+      c,
+      T.WHEEL,
+    );
     bar(b, [0.3, 1.6, s * 0.72], [0.55, 2.05, s * 0.72], 0.04, T.IRON, IRON);
     bar(b, [0.8, 1.6, s * 0.72], [0.55, 2.05, s * 0.72], 0.04, T.IRON, IRON);
   }
@@ -1264,16 +1810,65 @@ function fireEngine() {
   board(b, 2.32, 1.95, 1.6, 0.4, T.BOARD_F);
   // the bell on a bracket
   bar(b, [2.3, 1.45, 0.3], [2.3, 1.85, 0.3], 0.03, T.BRASS);
-  lathe(b, at(2.3, 1.55, 0.3), [[0.2, 0], [0.18, 0.06], [0.12, 0.2], [0.09, 0.3], [0.001, 0.32]], 10, T.BRASS);
+  lathe(
+    b,
+    at(2.3, 1.55, 0.3),
+    [
+      [0.2, 0],
+      [0.18, 0.06],
+      [0.12, 0.2],
+      [0.09, 0.3],
+      [0.001, 0.32],
+    ],
+    10,
+    T.BRASS,
+  );
   // boiler and pump at the back
   box(b, at(-1.65, 0.75, 0), 1.4, 0.12, 1.7, T.PLANKS);
   boilerUp(b, -1.9, 0.85, 0, 0.45, 1.35, T.BRASS, WHITE);
   stack(b, -1.9, 2.75, 0, 0.7, 0.15, T.BRASS);
-  lathe(b, at(-1.1, 0.85, 0), [[0.2, 0], [0.2, 0.4], [0.28, 0.55], [0.3, 0.8], [0.22, 1.0], [0.1, 1.08], [0.001, 1.1]], 10, T.BRASS);
+  lathe(
+    b,
+    at(-1.1, 0.85, 0),
+    [
+      [0.2, 0],
+      [0.2, 0.4],
+      [0.28, 0.55],
+      [0.3, 0.8],
+      [0.22, 1.0],
+      [0.1, 1.08],
+      [0.001, 1.1],
+    ],
+    10,
+    T.BRASS,
+  );
   for (const s of [-1, 1]) {
-    tube(b, [[-1.1, 1.0, 0], [-1.1, 1.0, s * 0.6], [-1.3, 1.0, s * 0.85]], [0.07, 0.07, 0.07], 6, T.BRASS, WHITE, T.BRASS);
+    tube(
+      b,
+      [
+        [-1.1, 1.0, 0],
+        [-1.1, 1.0, s * 0.6],
+        [-1.3, 1.0, s * 0.85],
+      ],
+      [0.07, 0.07, 0.07],
+      6,
+      T.BRASS,
+      WHITE,
+      T.BRASS,
+    );
   }
-  face(b, [[-2.36, 0.95, 0.25], [-2.36, 0.95, -0.25], [-2.36, 1.3, -0.25], [-2.36, 1.3, 0.25]], T.GRILLE, WHITE, 0.8);
+  face(
+    b,
+    [
+      [-2.36, 0.95, 0.25],
+      [-2.36, 0.95, -0.25],
+      [-2.36, 1.3, -0.25],
+      [-2.36, 1.3, 0.25],
+    ],
+    T.GRILLE,
+    WHITE,
+    0.8,
+  );
   // the ladder along the right side
   for (const y of [1.55, 1.75]) {
     bar(b, [-1.2, y, 1.0], [2.0, y, 1.0], 0.04, T.PLANKS, tint('#d0a060'), 4);

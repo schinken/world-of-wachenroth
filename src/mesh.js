@@ -53,8 +53,14 @@ export function quad(m, a, b, c, d, ca, cb = ca, cc = ca, cd = ca) {
 export function beam(m, a, b, t, c) {
   const dir = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
   const helper = Math.abs(dir.y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
-  const s = new THREE.Vector3().crossVectors(dir, helper).normalize().multiplyScalar(t / 2);
-  const u = new THREE.Vector3().crossVectors(s, dir).normalize().multiplyScalar(t / 2);
+  const s = new THREE.Vector3()
+    .crossVectors(dir, helper)
+    .normalize()
+    .multiplyScalar(t / 2);
+  const u = new THREE.Vector3()
+    .crossVectors(s, dir)
+    .normalize()
+    .multiplyScalar(t / 2);
   const ring = [
     [s.x + u.x, s.y + u.y, s.z + u.z],
     [-s.x + u.x, -s.y + u.y, -s.z + u.z],
@@ -71,7 +77,7 @@ export function beam(m, a, b, t, c) {
       [a[0] + n[0], a[1] + n[1], a[2] + n[2]],
       [b[0] + n[0], b[1] + n[1], b[2] + n[2]],
       [b[0] + o[0], b[1] + o[1], b[2] + o[2]],
-      i % 2 ? c : dark
+      i % 2 ? c : dark,
     );
   }
 }
@@ -109,10 +115,7 @@ export function meshOf(m) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(m.pos, 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(m.col, 3));
   geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(
-    geo,
-    new THREE.MeshLambertMaterial({vertexColors: true, flatShading: true, side: THREE.DoubleSide})
-  );
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({vertexColors: true, flatShading: true, side: THREE.DoubleSide}));
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
@@ -130,7 +133,7 @@ export function lumpy(geo, amount, seed) {
   const p = geo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1000));
-    const h = (axis) => (hash(k[0] * 7 + k[1] * 13 + axis + seed, k[2] * 3 + k[1]) - 0.5) * 2 * amount;
+    const h = axis => (hash(k[0] * 7 + k[1] * 13 + axis + seed, k[2] * 3 + k[1]) - 0.5) * 2 * amount;
     p.setXYZ(i, p.getX(i) + h(1), p.getY(i) + h(2), p.getZ(i) + h(3));
   }
   return geo;

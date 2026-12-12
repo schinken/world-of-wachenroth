@@ -90,7 +90,10 @@ function swordInStone() {
   const glow = new THREE.MeshLambertMaterial({color: '#cfe8ff', emissive: '#4a7aff', emissiveIntensity: 0.8});
   const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.5, 0.04), glow);
   blade.position.y = 1.2;
-  const guard = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.1, 0.12), new THREE.MeshLambertMaterial({color: '#d8a830', emissive: '#4a3000'}));
+  const guard = new THREE.Mesh(
+    new THREE.BoxGeometry(0.6, 0.1, 0.12),
+    new THREE.MeshLambertMaterial({color: '#d8a830', emissive: '#4a3000'}),
+  );
   guard.position.y = 1.95;
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.4, 6), new THREE.MeshLambertMaterial({color: '#5a2a8a'}));
   grip.position.y = 2.2;
@@ -111,7 +114,11 @@ function logs() {
   const g = new THREE.Group();
   const bark = new THREE.MeshLambertMaterial({color: '#8a7a6a', flatShading: true});
   const cut = new THREE.MeshLambertMaterial({color: '#e8c890', flatShading: true});
-  for (const [x, y, z] of [[-0.2, 0.15, 0], [0.2, 0.15, 0.05], [0, 0.42, 0.02]]) {
+  for (const [x, y, z] of [
+    [-0.2, 0.15, 0],
+    [0.2, 0.15, 0.05],
+    [0, 0.42, 0.02],
+  ]) {
     const l = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.8, 5), [bark, cut, cut]);
     l.rotation.x = Math.PI / 2;
     l.position.set(x, y, z);
@@ -189,7 +196,10 @@ function bucket() {
   const g = new THREE.Group();
   // twice life size, to be found among the reeds
   g.scale.setScalar(2);
-  const tub = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.24, 0.5, 8), new THREE.MeshLambertMaterial({color: '#8a5a32', flatShading: true}));
+  const tub = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.24, 0.5, 8),
+    new THREE.MeshLambertMaterial({color: '#8a5a32', flatShading: true}),
+  );
   tub.position.y = 0.25;
   tub.castShadow = true;
   const water = new THREE.Mesh(new THREE.CircleGeometry(0.26, 8), new THREE.MeshLambertMaterial({color: '#4a8ad0', emissive: '#10304a'}));
@@ -249,7 +259,11 @@ function festThings() {
 function oldTree() {
   const g = new THREE.Group();
   const green = new THREE.MeshLambertMaterial({color: '#2a5a2a', flatShading: true});
-  for (const [y, r, h] of [[0.6, 0.6, 0.8], [1.05, 0.45, 0.7], [1.45, 0.28, 0.6]]) {
+  for (const [y, r, h] of [
+    [0.6, 0.6, 0.8],
+    [1.05, 0.45, 0.7],
+    [1.45, 0.28, 0.6],
+  ]) {
     const tier = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), green);
     tier.position.y = y;
     tier.castShadow = true;
@@ -257,7 +271,10 @@ function oldTree() {
   }
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.3, 6), new THREE.MeshLambertMaterial({color: '#6a4a2a'}));
   trunk.position.y = 0.15;
-  const note = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.17, 0.02), new THREE.MeshLambertMaterial({color: '#f4f0e0', emissive: '#403c30'}));
+  const note = new THREE.Mesh(
+    new THREE.BoxGeometry(0.26, 0.17, 0.02),
+    new THREE.MeshLambertMaterial({color: '#f4f0e0', emissive: '#403c30'}),
+  );
   note.position.set(0, 0.85, 0.5);
   note.rotation.x = -0.3;
   g.add(trunk, note);
@@ -279,7 +296,10 @@ function fairyLights() {
   ['#ff4a3a', '#ffd23a', '#3ad0ff', '#7aff4a'].forEach((c, i) => {
     for (let k = 0; k < 3; k++) {
       const a = ((i * 3 + k) * TAU) / 12;
-      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.8}));
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.07, 6, 4),
+        new THREE.MeshLambertMaterial({color: c, emissive: c, emissiveIntensity: 0.8}),
+      );
       bulb.position.set(Math.sin(a) * 0.35, 0.1, Math.cos(a) * 0.35);
       g.add(bulb);
     }
@@ -296,7 +316,10 @@ function speaker() {
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.1, 0.5), new THREE.MeshLambertMaterial({color: '#1a1a1e', flatShading: true}));
   box.position.y = 0.55;
   box.castShadow = true;
-  for (const [y, r] of [[0.75, 0.2], [0.3, 0.12]]) {
+  for (const [y, r] of [
+    [0.75, 0.2],
+    [0.3, 0.12],
+  ]) {
     const cone = new THREE.Mesh(new THREE.CircleGeometry(r, 12), new THREE.MeshLambertMaterial({color: '#5a5a62'}));
     cone.position.set(0, y - 0.55, 0.26);
     box.add(cone);
@@ -353,7 +376,11 @@ function gnome() {
  */
 function leaves() {
   const g = new THREE.Group();
-  for (const [x, z, s, c] of [[0, 0, 0.45, '#c87a20'], [0.25, 0.1, 0.3, '#a85a18'], [-0.2, 0.15, 0.32, '#d8a030']]) {
+  for (const [x, z, s, c] of [
+    [0, 0, 0.45, '#c87a20'],
+    [0.25, 0.1, 0.3, '#a85a18'],
+    [-0.2, 0.15, 0.32, '#d8a030'],
+  ]) {
     const m = new THREE.Mesh(new THREE.DodecahedronGeometry(s, 0), new THREE.MeshLambertMaterial({color: c, flatShading: true}));
     m.scale.y = 0.45;
     m.position.set(x, s * 0.25, z);
@@ -370,7 +397,10 @@ function mushroom() {
   const g = new THREE.Group();
   const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.22, 6), new THREE.MeshLambertMaterial({color: '#f0e8d0'}));
   stem.position.y = 0.11;
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.17, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({color: '#8a5a2a', flatShading: true}));
+  const cap = new THREE.Mesh(
+    new THREE.SphereGeometry(0.17, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2),
+    new THREE.MeshLambertMaterial({color: '#8a5a2a', flatShading: true}),
+  );
   cap.position.y = 0.2;
   cap.scale.y = 0.75;
   g.add(stem, cap);

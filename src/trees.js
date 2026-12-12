@@ -25,7 +25,24 @@ const GY0 = -200;
 const GW = Math.ceil((W + 400) / G);
 const GH = Math.ceil((H + 400) / G);
 // Land use by number, painted into the red channel of the grid.
-const LAND = ['', 'forest', 'meadow', 'farm', 'resi', 'orchard', 'park', 'scrub', 'ind', 'com', 'dump', 'pitch', 'yard', 'school', 'cem', 'play'];
+const LAND = [
+  '',
+  'forest',
+  'meadow',
+  'farm',
+  'resi',
+  'orchard',
+  'park',
+  'scrub',
+  'ind',
+  'com',
+  'dump',
+  'pitch',
+  'yard',
+  'school',
+  'cem',
+  'play',
+];
 const WATERWAYS = ['river', 'stream', 'drain', 'ditch'];
 let grid = null;
 
@@ -168,7 +185,10 @@ function wetAt(x, y) {
 // logs lie within 20 m of it), so nothing hides the logs; and where the
 // Wolpertinger lives (DENS in data/spawns.js), so it can be seen and fought;
 // and along the ride that leads there (RIDE), 12 m either side.
-const FELLED = [[783, 760, 23], [2240, 400, 32]];
+const FELLED = [
+  [783, 760, 23],
+  [2240, 400, 32],
+];
 const felled = (x, y) => FELLED.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r) || onRide(x, y, 12);
 
 /**
@@ -460,7 +480,9 @@ function fileWays() {
  * @return {boolean}
  */
 export function onRoad(x, y, margin = 0) {
-  return (WAYS.get(cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET))) || []).some(([ax, ay, bx, by, hw]) => toSegment(x, y, ax, ay, bx, by) < hw + margin);
+  return (WAYS.get(cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET))) || []).some(
+    ([ax, ay, bx, by, hw]) => toSegment(x, y, ax, ay, bx, by) < hw + margin,
+  );
 }
 
 /**
@@ -488,8 +510,20 @@ function trees(beds) {
   for (const a of MAP.areas) {
     switch (a.k) {
       case 'forest':
-        sow(a.p, 9, 0.8, r, (x, y) => woods(x, y) && free(x, y, 3) && room(x, y) && tree(beds, woodsTree(r, x, y), x, y, (12 + r() * 9) * room(x, y), r));
-        sow(a.p, 7, 0.22, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.7 ? 'bush' : 'shrub', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r));
+        sow(
+          a.p,
+          9,
+          0.8,
+          r,
+          (x, y) => woods(x, y) && free(x, y, 3) && room(x, y) && tree(beds, woodsTree(r, x, y), x, y, (12 + r() * 9) * room(x, y), r),
+        );
+        sow(
+          a.p,
+          7,
+          0.22,
+          r,
+          (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, r() < 0.7 ? 'bush' : 'shrub', x, y, 2 + r() * 2.2, 1.6 + r() * 1.6, r),
+        );
         sow(a.p, 30, 0.3, r, (x, y) => woods(x, y) && free(x, y, 1) && plant(beds, 'stump', x, y, 1.2 + r() * 0.8, 1 + r() * 0.6, r));
         sow(a.p, 34, 0.3, r, (x, y) => woods(x, y) && free(x, y, 3) && plant(beds, 'log', x, y, 4 + r() * 3, 4 + r() * 3, r));
         break;
@@ -497,14 +531,29 @@ function trees(beds) {
       case 'park':
       case 'scrub':
         sow(a.p, 32, 0.45, r, (x, y) => free(x, y, 4) && tree(beds, meadowTree(r), x, y, 8 + r() * 8, r));
-        sow(a.p, 16, 0.25, r, (x, y) => free(x, y, 2) && plant(beds, r() < 0.5 ? 'shrub' : 'bush', x, y, 1.8 + r() * 2, 1.4 + r() * 1.4, r));
+        sow(
+          a.p,
+          16,
+          0.25,
+          r,
+          (x, y) => free(x, y, 2) && plant(beds, r() < 0.5 ? 'shrub' : 'bush', x, y, 1.8 + r() * 2, 1.4 + r() * 1.4, r),
+        );
         break;
       case 'orchard':
         sow(a.p, 9, 0.6, r, (x, y) => free(x, y, 3) && tree(beds, 'apple', x, y, 5 + r() * 3, r));
         break;
       case 'farm':
         sow(a.p, 50, 0.3, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 6) && tree(beds, plainsTree(r), x, y, 7 + r() * 5, r));
-        sow(a.p, 30, 0.25, r, (x, y) => landAt(x, y) === 'farm' && free(x, y, 3) && plant(beds, 'drybush', x, y, 1.6 + r() * 1.6, 1 + r() * 1.2, r, [0.75 + r() * 0.2, 0.78, 0.42]));
+        sow(
+          a.p,
+          30,
+          0.25,
+          r,
+          (x, y) =>
+            landAt(x, y) === 'farm' &&
+            free(x, y, 3) &&
+            plant(beds, 'drybush', x, y, 1.6 + r() * 1.6, 1 + r() * 1.2, r, [0.75 + r() * 0.2, 0.78, 0.42]),
+        );
         break;
     }
   }
@@ -898,7 +947,11 @@ function rings(group, beds) {
   }
   const kinds = [...beds.keys()].filter(kind => cardReach(kind) > 0);
   const t0 = performance.now();
-  const bake = bakeImpostors(kinds, shape, kinds.map(kind => kind === 'palisade'));
+  const bake = bakeImpostors(
+    kinds,
+    shape,
+    kinds.map(kind => kind === 'palisade'),
+  );
   window.bakeMs = Math.round(performance.now() - t0);
   // the cards, all kinds in one ring: kind, when the full plant turned, and
   // whether into the full plant, and how far they reach
@@ -912,7 +965,13 @@ function rings(group, beds) {
   const [mat, depth] = impostorMaterials(bake, EYE, false);
   const geo = cardShape(true);
   geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(imp.length), 4));
-  const cards = ringSet(group, geo, mat, all.map(a => a[0]), new Float32Array(all.map(a => cardReach(a[2]) + STEP)));
+  const cards = ringSet(
+    group,
+    geo,
+    mat,
+    all.map(a => a[0]),
+    new Float32Array(all.map(a => cardReach(a[2]) + STEP)),
+  );
   cards.extra = imp;
   cards.mesh.customDepthMaterial = depth;
   // the billboards, dissolving in where the cards end
@@ -926,9 +985,15 @@ function rings(group, beds) {
   }
   for (const items of chunks.values()) {
     const o = centreOf(items[0][0], FAR_CHUNK);
-    const {mats, cols} = placements(items.map(a => a[0]), o);
+    const {mats, cols} = placements(
+      items.map(a => a[0]),
+      o,
+    );
     const geo = cardShape(false);
-    geo.setAttribute('imp', new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, kind]) => [k, cardReach(kind), 0, 0])), 4));
+    geo.setAttribute(
+      'imp',
+      new THREE.InstancedBufferAttribute(new Float32Array(items.flatMap(([, k, kind]) => [k, cardReach(kind), 0, 0])), 4),
+    );
     const mesh = new THREE.InstancedMesh(geo, board, items.length);
     mesh.instanceMatrix.array.set(mats);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(cols, 3);
@@ -1006,7 +1071,6 @@ function coverAt(x, y, p) {
   if (p < 0.12) return ['grass', 0.5 + p];
   return p < 0.15 ? ['hay', 0.5 + p] : null;
 }
-
 
 /**
  * The pond at a point, if any.

@@ -180,7 +180,11 @@ function fill(g, stops) {
  * @param {!CanvasRenderingContext2D} g
  */
 function paintPlates(g) {
-  fill(g, [[0, '#f4ede0'], [0.5, '#dcd2c0'], [1, '#bcb09c']]);
+  fill(g, [
+    [0, '#f4ede0'],
+    [0.5, '#dcd2c0'],
+    [1, '#bcb09c'],
+  ]);
   wrap(g, 11, r => {
     strokes(g, r, 120, 26, 3, 0, 0.15, ['#fffaf0', '#c8bca6', '#e8dfcc'], 0.35);
     // chips down to the dark iron
@@ -210,7 +214,12 @@ function paintPlates(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function iron(g) {
-  fill(g, [[0, '#70747e'], [0.2, '#9a9fa8'], [0.45, '#4e525c'], [1, '#2a2c32']]);
+  fill(g, [
+    [0, '#70747e'],
+    [0.2, '#9a9fa8'],
+    [0.45, '#4e525c'],
+    [1, '#2a2c32'],
+  ]);
   wrap(g, 47, r => {
     strokes(g, r, 160, 30, 1.5, 0, 0.08, ['#2a2c30', '#8a909a', '#5a5e66'], 0.3);
     dabs(g, r, 16, 4, 13, ['#7a4a2a', '#8a5a32', '#6a3a20'], 0.4);
@@ -228,7 +237,13 @@ function iron(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function brass(g) {
-  fill(g, [[0, '#a07828'], [0.3, '#ffe9a0'], [0.5, '#fff6d0'], [0.72, '#d0a048'], [1, '#8a6420']]);
+  fill(g, [
+    [0, '#a07828'],
+    [0.3, '#ffe9a0'],
+    [0.5, '#fff6d0'],
+    [0.72, '#d0a048'],
+    [1, '#8a6420'],
+  ]);
   wrap(g, 139, r => strokes(g, r, 90, 30, 2, 0, 0.1, ['#fff4c0', '#4a3010'], 0.25));
 }
 
@@ -338,7 +353,11 @@ function wheel(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function tread(g) {
-  fill(g, [[0, '#3a3a3c'], [0.5, '#56565a'], [1, '#2a2a2c']]);
+  fill(g, [
+    [0, '#3a3a3c'],
+    [0.5, '#56565a'],
+    [1, '#2a2a2c'],
+  ]);
   for (let x = 0; x < S; x += S / 8) {
     g.fillStyle = '#18181a';
     g.fillRect(x, 0, 7, S);
@@ -353,7 +372,10 @@ function tread(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function cleats(g) {
-  fill(g, [[0, '#2c2c2e'], [1, '#3e3e42']]);
+  fill(g, [
+    [0, '#2c2c2e'],
+    [1, '#3e3e42'],
+  ]);
   wrap(g, 6, r => dabs(g, r, 30, 3, 10, ['#5a4030', '#6a5a40'], 0.4));
   for (let x = -S / 4; x < S; x += S / 4) {
     g.lineWidth = 16;
@@ -449,7 +471,10 @@ function grille(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function leather(g) {
-  fill(g, [[0, '#8a4a28'], [1, '#5a2c16']]);
+  fill(g, [
+    [0, '#8a4a28'],
+    [1, '#5a2c16'],
+  ]);
   const n = 4;
   const w = S / n;
   for (let i = 0; i < n; i++) {
@@ -474,7 +499,10 @@ function leather(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function hay(g) {
-  fill(g, [[0, '#e8c860'], [1, '#b08a30']]);
+  fill(g, [
+    [0, '#e8c860'],
+    [1, '#b08a30'],
+  ]);
   wrap(g, 31, r => {
     strokes(g, r, 400, 26, 2, 0.3, 1.2, ['#fff0a0', '#c89a38', '#8a6a20', '#f0d070'], 0.6);
   });
@@ -485,7 +513,12 @@ function hay(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function soot(g) {
-  fill(g, [[0, '#2a2624'], [0.3, '#4a4440'], [0.6, '#24201e'], [1, '#141210']]);
+  fill(g, [
+    [0, '#2a2624'],
+    [0.3, '#4a4440'],
+    [0.6, '#24201e'],
+    [1, '#141210'],
+  ]);
   wrap(g, 71, r => {
     dabs(g, r, 20, 6, 16, ['#5a4a6a', '#3a3040', '#6a4a30'], 0.25);
     strokes(g, r, 60, 30, 2, Math.PI / 2, 0.2, ['#0a0808', '#6a6460'], 0.3);
@@ -526,7 +559,12 @@ function plate(g, ground, ink, lines, aspect = 1) {
   g.strokeStyle = '#e8c060';
   g.lineWidth = 5;
   g.strokeRect(16, 16, W - 32, S - 32);
-  for (const [x, y] of [[22, 22], [W - 22, 22], [22, S - 22], [W - 22, S - 22]]) {
+  for (const [x, y] of [
+    [22, 22],
+    [W - 22, 22],
+    [22, S - 22],
+    [W - 22, S - 22],
+  ]) {
     rivet(g, x, y, 5, '#d8b050');
   }
   g.textAlign = 'center';
@@ -576,7 +614,10 @@ function lamp(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function canvasCloth(g) {
-  fill(g, [[0, '#f0e8d4'], [1, '#c8bca0']]);
+  fill(g, [
+    [0, '#f0e8d4'],
+    [1, '#c8bca0'],
+  ]);
   wrap(g, 81, r => {
     strokes(g, r, 200, 20, 1, 0, 0.05, ['#a89a80', '#ffffff'], 0.25);
     strokes(g, r, 200, 20, 1, Math.PI / 2, 0.05, ['#a89a80', '#ffffff'], 0.2);
@@ -663,7 +704,10 @@ function hose(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function sacks(g) {
-  fill(g, [[0, '#d0b888'], [1, '#9a8458']]);
+  fill(g, [
+    [0, '#d0b888'],
+    [1, '#9a8458'],
+  ]);
   wrap(g, 91, r => {
     strokes(g, r, 300, 10, 1, 0, 0.1, ['#6a5430', '#f0dcb0'], 0.3);
     strokes(g, r, 300, 10, 1, Math.PI / 2, 0.1, ['#6a5430', '#f0dcb0'], 0.25);
@@ -686,7 +730,10 @@ function sacks(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function gravel(g) {
-  fill(g, [[0, '#b0a088'], [1, '#8a7a64']]);
+  fill(g, [
+    [0, '#b0a088'],
+    [1, '#8a7a64'],
+  ]);
   wrap(g, 101, r => {
     dabs(g, r, 300, 2, 6, ['#d8ccb4', '#6a5e50', '#a89878', '#c8b898', '#5a5048'], 0.8);
   });
@@ -697,7 +744,10 @@ function gravel(g) {
  * @param {!CanvasRenderingContext2D} g
  */
 function concrete(g) {
-  fill(g, [[0, '#a8a49c'], [1, '#7a766e']]);
+  fill(g, [
+    [0, '#a8a49c'],
+    [1, '#7a766e'],
+  ]);
   wrap(g, 111, r => {
     dabs(g, r, 60, 4, 14, ['#c8c4bc', '#6a665e', '#8a8680'], 0.5);
     dabs(g, r, 100, 1, 2.5, ['#4a4640', '#e0dcd4'], 0.6);

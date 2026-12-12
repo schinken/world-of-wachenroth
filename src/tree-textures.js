@@ -302,7 +302,7 @@ function firBough(g) {
  */
 function bigLeaf(g) {
   const r = rng(77);
-  const outline = (w) => {
+  const outline = w => {
     g.beginPath();
     g.moveTo(256, 500);
     g.bezierCurveTo(256 - w, 380, 256 - w * 1.05, 120, 256, 14);
@@ -378,7 +378,16 @@ function fern(g) {
       for (const side of [-1, 1]) {
         const ang = side > 0 ? -0.35 - t * 0.4 : Math.PI + 0.35 + t * 0.4;
         const lit = side < 0 ? 0.65 : 0.45;
-        leaf(g, x, y, len, 14 + (1 - t) * 8, ang + (r() - 0.5) * 0.15, ramp(pal, pass * 0.3 + lit * 0.4 + r() * 0.1, 0.1, r), pass === 2 ? ramp(pal, 0.95, 0, r) : '');
+        leaf(
+          g,
+          x,
+          y,
+          len,
+          14 + (1 - t) * 8,
+          ang + (r() - 0.5) * 0.15,
+          ramp(pal, pass * 0.3 + lit * 0.4 + r() * 0.1, 0.1, r),
+          pass === 2 ? ramp(pal, 0.95, 0, r) : '',
+        );
       }
     }
   }
@@ -926,7 +935,16 @@ function palmFrond(g) {
       const len = 210 * Math.sin(Math.min(1, (1 - t) * 1.25 + 0.1) * Math.PI * 0.6) + 20;
       for (const side of [-1, 1]) {
         const ang = side > 0 ? 0.35 + t * 0.3 : Math.PI - 0.35 - t * 0.3;
-        leaf(g, x, y, len, 13, ang + (r() - 0.5) * 0.2, ramp(pal, pass * 0.45 + (side > 0 ? 0.25 : 0.4) + r() * 0.15, 0.1, r), pass ? ramp(pal, 0.95, 0, r) : '');
+        leaf(
+          g,
+          x,
+          y,
+          len,
+          13,
+          ang + (r() - 0.5) * 0.2,
+          ramp(pal, pass * 0.45 + (side > 0 ? 0.25 : 0.4) + r() * 0.15, 0.1, r),
+          pass ? ramp(pal, 0.95, 0, r) : '',
+        );
       }
     }
   }
@@ -955,16 +973,61 @@ export function paintAtlas() {
   bark(g, 'pale', {base: '#a89880', dark: '#4e4034', light: '#e6d8bc', warm: '#b89c7a', ridges: 5, wave: 7, cracks: 16, knots: 0, seed: 3});
   bark(g, 'log', {base: '#b49c7c', dark: '#6a5442', light: '#ecdcbc', warm: '#c4a682', ridges: 3, wave: 4, cracks: 6, knots: 0, seed: 4});
   bark(g, 'palm', {base: '#8a7050', dark: '#3e2e1e', light: '#c8ac82', rings: true, knots: 0, seed: 5});
-  inCell(g, 'leaf', g => foliage(g, ['#34481a', '#4a6620', '#668a26', '#8eaa2e', '#c6bc3a', '#f0dc78'], {lobes: 11, spread: 0.23, size: 22, seed: 11, density: 1.6}));
-  inCell(g, 'lime', g => foliage(g, ['#2e5a1c', '#447a22', '#62982a', '#8cba36', '#bcd84a', '#eef08a'], {lobes: 10, spread: 0.23, size: 22, seed: 12, density: 1.6}));
-  inCell(g, 'autumn', g => foliage(g, ['#7a3014', '#a2401a', '#cc5c1e', '#e8862a', '#f6b83c', '#ffe27a'], {lobes: 10, spread: 0.23, size: 22, seed: 13, density: 1.6}));
-  inCell(g, 'steppe', g => foliage(g, ['#3e4418', '#5a6020', '#7a7c28', '#9e9632', '#c4b448', '#e8d880'], {lobes: 9, spread: 0.2, size: 22, squash: 0.5, wide: 0.5, seed: 14, density: 1.6}));
-  inCell(g, 'bush', g => foliage(g, ['#1e4a1a', '#2a5e1e', '#3c7a24', '#56962c', '#80b63a', '#b6d862'], {lobes: 8, spread: 0.24, size: 30, seed: 15, fruit: 14, fruitColor: '#b8203a'}));
+  inCell(g, 'leaf', g =>
+    foliage(g, ['#34481a', '#4a6620', '#668a26', '#8eaa2e', '#c6bc3a', '#f0dc78'], {
+      lobes: 11,
+      spread: 0.23,
+      size: 22,
+      seed: 11,
+      density: 1.6,
+    }),
+  );
+  inCell(g, 'lime', g =>
+    foliage(g, ['#2e5a1c', '#447a22', '#62982a', '#8cba36', '#bcd84a', '#eef08a'], {
+      lobes: 10,
+      spread: 0.23,
+      size: 22,
+      seed: 12,
+      density: 1.6,
+    }),
+  );
+  inCell(g, 'autumn', g =>
+    foliage(g, ['#7a3014', '#a2401a', '#cc5c1e', '#e8862a', '#f6b83c', '#ffe27a'], {
+      lobes: 10,
+      spread: 0.23,
+      size: 22,
+      seed: 13,
+      density: 1.6,
+    }),
+  );
+  inCell(g, 'steppe', g =>
+    foliage(g, ['#3e4418', '#5a6020', '#7a7c28', '#9e9632', '#c4b448', '#e8d880'], {
+      lobes: 9,
+      spread: 0.2,
+      size: 22,
+      squash: 0.5,
+      wide: 0.5,
+      seed: 14,
+      density: 1.6,
+    }),
+  );
+  inCell(g, 'bush', g =>
+    foliage(g, ['#1e4a1a', '#2a5e1e', '#3c7a24', '#56962c', '#80b63a', '#b6d862'], {
+      lobes: 8,
+      spread: 0.24,
+      size: 30,
+      seed: 15,
+      fruit: 14,
+      fruitColor: '#b8203a',
+    }),
+  );
   inCell(g, 'fir', firBough);
   inCell(g, 'palm', palmFrond);
   inCell(g, 'fern', fern);
   inCell(g, 'grass', g => grass(g, ['#3a5a18', '#5a8a22', '#82b02e', '#acc844', '#e0e480'], 21));
-  inCell(g, 'flowers', g => grass(g, ['#3a5a18', '#5a8a22', '#78a42a', '#9cc23c', '#cede6c'], 22, ['#f4f0e8', '#e8c838', '#c03a6a', '#8a5ad0']));
+  inCell(g, 'flowers', g =>
+    grass(g, ['#3a5a18', '#5a8a22', '#78a42a', '#9cc23c', '#cede6c'], 22, ['#f4f0e8', '#e8c838', '#c03a6a', '#8a5ad0']),
+  );
   inCell(g, 'hay', g => grass(g, ['#8a6a2a', '#a88838', '#c8a848', '#e2c662', '#f8e8a0'], 23, null, true));
   inCell(g, 'wood', wood);
   inCell(g, 'rope', rope);

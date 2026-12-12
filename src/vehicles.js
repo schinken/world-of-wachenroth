@@ -93,12 +93,15 @@ function makeBatch(names) {
   BATCH.castShadow = true;
   BATCH.receiveShadow = true;
   BATCH.frustumCulled = false;
-  BATCH.onBeforeRender = function(renderer, scene, camera, geometry, mat, g) {
+  BATCH.onBeforeRender = function (renderer, scene, camera, geometry, mat, g) {
     lods(camera);
     THREE.BatchedMesh.prototype.onBeforeRender.call(this, renderer, scene, camera, geometry, mat, g);
   };
   for (const [n, gs] of list) {
-    GEOS.set(n, gs.map(g => BATCH.addGeometry(g)));
+    GEOS.set(
+      n,
+      gs.map(g => BATCH.addGeometry(g)),
+    );
   }
 }
 
@@ -188,7 +191,13 @@ function pose(v) {
   if (beams) {
     // lit while the fire burns: driving, ridden or kept warm
     const lit = (v.route || v.warm) && v.m.stacks.length ? 1 : 0;
-    beams.setMatrixAt(v.beam, mPart.copy(mBody).multiply(mTmp.makeTranslation(v.m.len / 2 - 0.4 + BEAM / 2, 0.15, 0)).scale(vTmp.setScalar(lit)));
+    beams.setMatrixAt(
+      v.beam,
+      mPart
+        .copy(mBody)
+        .multiply(mTmp.makeTranslation(v.m.len / 2 - 0.4 + BEAM / 2, 0.15, 0))
+        .scale(vTmp.setScalar(lit)),
+    );
     beams.instanceMatrix.needsUpdate = true;
   }
   v.m.parts.forEach((p, i) => {
@@ -294,7 +303,10 @@ const LOOSE = ['pebbles', 'mushrooms', 'spot'];
 const FENCES = new Map();
 const LANES = new Map();
 const PROPS = new Map();
-for (const [lines, pad] of [[MAP.fences, 0.3], [MAP.hedges, 1.3]]) {
+for (const [lines, pad] of [
+  [MAP.fences, 0.3],
+  [MAP.hedges, 1.3],
+]) {
   for (const line of lines) {
     for (let i = 2; i < line.length; i += 2) {
       file(FENCES, [...line.slice(i - 2, i + 2), pad]);
@@ -410,7 +422,10 @@ function park(name, x, y, a, reach = 14) {
   const m = spec(name);
   const spots = around(x, y, reach, 1.2);
   // the heading asked for (or turned round) anywhere in reach first
-  for (const turns of [[0, Math.PI], [0.4, -0.4, Math.PI / 2, -Math.PI / 2]]) {
+  for (const turns of [
+    [0, Math.PI],
+    [0.4, -0.4, Math.PI / 2, -Math.PI / 2],
+  ]) {
     for (const [px, py] of spots) {
       for (const da of turns) {
         if (fits(px, py, a + da, m)) {
@@ -1096,7 +1111,17 @@ function populate() {
   const [wx, wy] = POI.works;
   const [dx, dy] = POI.depot;
   const mixer = make('mixer', 0, 0, 0);
-  shuttle(mixer, [[wx + 5, wy + 12], [wx + 45, wy + 14], [dx - 40, dy + 6], [dx - 5, dy + 4]], 3.2, 8);
+  shuttle(
+    mixer,
+    [
+      [wx + 5, wy + 12],
+      [wx + 45, wy + 14],
+      [dx - 40, dy + 6],
+      [dx - 5, dy + 4],
+    ],
+    3.2,
+    8,
+  );
   // nothing parks in its way
   const loop = mixer.route.loop;
   loop.forEach(([x0, y0], i) => {
@@ -1125,7 +1150,11 @@ function populate() {
   // the Schwallclub's Bulldog, for the Christmas trees after Epiphany
   parkTrain('tractor:0', 'empty', POI.club[0] + 4, POI.club[1] + 12, 0);
   // Bernhard's garage, the filling station and the car wash
-  for (const [poi, k, n] of [['garage', 6, 3], ['fuel', 2, 2], ['carwash', 4, 1]]) {
+  for (const [poi, k, n] of [
+    ['garage', 6, 3],
+    ['fuel', 2, 2],
+    ['carwash', 4, 1],
+  ]) {
     for (let i = 0; i < n; i++) {
       park(`buggy:${(k + i * 3) % CAR_COLORS.length}`, POI[poi][0] + (i - 1) * 4, POI[poi][1] + 4, (i * 2.1) % TAU, 16);
     }
@@ -1210,7 +1239,22 @@ export function update(dt) {
  * @return {!Array<!Array>} Name, x and triangles of each.
  */
 export function lineup(scene, low = false) {
-  const names = ['buggy:0', 'buggy:1', 'buggy:2', 'buggy:3', 'tractor:0', 'tractor:2', 'trailer:hay', 'trailer:sacks', 'trailer:gravel', 'mixer', 'lorry', 'dumper', 'digger', 'fire'];
+  const names = [
+    'buggy:0',
+    'buggy:1',
+    'buggy:2',
+    'buggy:3',
+    'tractor:0',
+    'tractor:2',
+    'trailer:hay',
+    'trailer:sacks',
+    'trailer:gravel',
+    'mixer',
+    'lorry',
+    'dumper',
+    'digger',
+    'fire',
+  ];
   const out = [];
   let x = 0;
   for (const n of names) {
