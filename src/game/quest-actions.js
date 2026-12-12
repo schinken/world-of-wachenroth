@@ -1,6 +1,7 @@
 // Quest actions that update both the quest log and the hero's inventory.
-import {canStow, stow, take} from '../loot.js';
-import {accept, deliver} from '../quests.js';
+import {ITEMS, canStow, count, stow, take} from '../loot.js';
+import {accept, deliver, finish} from '../quests.js';
+import {awardExperience} from './progression.js';
 
 export function acceptQuest(player, q) {
   const {kind, what, to} = q.goal;
@@ -25,4 +26,32 @@ export function deliverTo(player, npcId) {
     take(player.bag, q.goal.what);
   }
   return deliveries;
+}
+
+// Finish and grant every reward before the UI or a level-up can trigger a save.
+export function completeQuest(player, q) {
+  const {bag, log} = player;
+  const item = q.sword ? 'schwert' : null;
+  if (item && !canStow(bag, item)) {
+    return {error: 'full'};
+  }
+  if (!finish(log, q.id)) {
+    return {error: 'unavailable'};
+  }
+
+  const {kind, what, n, with: tool} = q.goal;
+  if (kind === 'collect' && ITEMS[what]?.kind === 'quest') {
+    take(bag, what, Math.min(n, count(bag, what)));
+  }
+  if (tool) {
+    take(bag, tool, count(bag, tool));
+  }
+  if (item) {
+    stow(bag, item);
+  }
+  const copper = q.copper || 0;
+  player.copper += copper;
+  const levels = [];
+  awardExperience(player, q.xp, level => levels.push(level));
+  return {xp: q.xp, levels, copper, item, guild: !!q.guild};
 }

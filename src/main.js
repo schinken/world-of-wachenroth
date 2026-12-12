@@ -22,7 +22,7 @@ import {dismountPlayer, mountPlayer, movePlayer, movementInput, walkTowards} fro
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
-import {acceptQuest, deliverTo} from './game/quest-actions.js';
+import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
 import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
@@ -1162,12 +1162,16 @@ function gainXp(n) {
   if (!n) {
     return;
   }
+  showExperience(n);
+  awardExperience(me, n, onLevelUp);
+  save();
+}
+
+function showExperience(n) {
   const at = screenAt(me.x, me.y, 3);
   if (at) {
     hud.float(at[0], at[1] - 30, `+${n} EP`, 'xp');
   }
-  awardExperience(me, n, onLevelUp);
-  save();
 }
 
 function onLevelUp(level) {
@@ -1633,41 +1637,39 @@ function take(q) {
  * @param {!Object} q
  */
 function handIn(npc, q) {
-  if (!Q.finish(me.log, q.id)) {
+  const reward = completeQuest(me, q);
+  if (reward.error === 'full') {
+    bagFull();
+    return;
+  }
+  if (reward.error) {
     return;
   }
   phase();
   sfx.play('quest-done');
   hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
-  // the quest's things go back to who asked for them
-  if (q.goal.kind === 'collect' && L.ITEMS[q.goal.what]?.kind === 'quest') {
-    L.take(me.bag, q.goal.what, Math.min(q.goal.n, L.count(me.bag, q.goal.what)));
-    redrawBag();
-  }
-  if (q.goal.with) {
-    L.take(me.bag, q.goal.with, L.count(me.bag, q.goal.with));
-    redrawBag();
-  }
-  if (q.copper) {
-    me.copper += q.copper;
-    net.send({t: 'loot', copper: q.copper, items: []});
-    hud.log(`Du erhältst ${L.moneyText(q.copper)}.`, 'xp');
+  showExperience(reward.xp);
+  reward.levels.forEach(onLevelUp);
+  save();
+  if (reward.copper) {
+    net.send({t: 'loot', copper: reward.copper, items: []});
+    hud.log(`Du erhältst ${L.moneyText(reward.copper)}.`, 'xp');
     sfx.play('clink');
-    redrawBag();
   }
-  if (q.sword) {
-    give('schwert');
-    hud.banner('Schwert der tausend Wahrheiten', 'Klick es im Rucksack an, um es anzulegen!');
+  if (reward.item) {
+    const name = L.ITEMS[reward.item].name;
+    hud.log(`Du erhältst [${name}].`, 'xp');
+    hud.banner(name, 'Klick es im Rucksack an, um es anzulegen!');
   }
-  // gainXp saves the hero. Include the other rewards in that same save.
-  gainXp(q.xp);
-  if (q.guild) {
+  redrawBag();
+  if (reward.guild) {
     joinGuild();
   } else if (inGuild() && Math.random() < 0.5) {
     guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
   }
   refresh();
-  if (Q.mark(me.log, npc.id) === 'take' || Q.mark(me.log, npc.id) === 'ready') {
+  const mark = Q.mark(me.log, npc.id);
+  if (mark === 'take' || mark === 'ready') {
     talk(npc);
   } else {
     hud.dialog(null);
