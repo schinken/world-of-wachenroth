@@ -11,7 +11,7 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
+import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
   GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
   nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
@@ -2031,28 +2031,33 @@ function fightHero(dt) {
   if (startAutoSwing(me)) {
     swing();
   }
-  if (me.cast) {
-    me.cast.t += dt;
-    if (me.cast.t >= me.cast.total) {
-      const {item: it, spell: sp, at, home} = me.cast;
-      me.cast = null;
-      if (home) {
-        goHome(home);
-      } else if (sp) {
-        release(sp, at);
-      } else if (wanted(it.what) && !it.away && it.id) {
-        // the server's: credit when it says yes
-        net.send({t: 'gather', item: it.id});
-      } else if (wanted(it.what) && !it.away) {
-        it.away = 30;
-        collect(it);
-        if (it.den?.roam) {
-          // it grows again somewhere else in its patch
-          [it.x, it.y] = inDen(it.den);
-          it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
-        }
-      }
-    }
+  const cast = advanceCast(me, dt);
+  if (!cast) {
+    return;
+  }
+  if (cast.home) {
+    goHome(cast.home);
+  } else if (cast.spell) {
+    release(cast.spell, cast.at);
+  } else {
+    finishGathering(cast.item);
+  }
+}
+
+function finishGathering(it) {
+  if (!wanted(it.what) || it.away) {
+    return;
+  }
+  if (it.id) {
+    // Online, wait for the server to confirm collection.
+    net.send({t: 'gather', item: it.id});
+    return;
+  }
+  it.away = 30;
+  collect(it);
+  if (it.den?.roam) {
+    [it.x, it.y] = inDen(it.den);
+    it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
   }
 }
 

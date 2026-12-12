@@ -1,6 +1,6 @@
 // Combat rules without a scene, sound or a server.
 import assert from 'node:assert/strict';
-import {applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from '../src/game/casting.js';
+import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from '../src/game/casting.js';
 import {spell} from '../src/spells.js';
 import {hitBeast, hitPlayer, meleeDamage, nearestTarget, revive, startAutoSwing, startHeavyBlow} from '../src/game/combat.js';
 import {createPlayer} from '../src/game/player.js';
@@ -80,7 +80,10 @@ assert.equal(caster.face, Math.PI / 2);
 assert.equal(caster.cast.at, enemy);
 assert.equal(caster.mana, 15);
 assert.equal(beginSpell(caster, 'bolt', selectEnemy).error, 'cooldown');
-caster.cast = null;
+assert.equal(advanceCast(caster, 1), null);
+caster.target = behind;
+assert.equal(advanceCast(caster, 0.5).at, enemy, 'finish on the original target');
+assert.equal(advanceCast(caster, 1), null, 'finish only once');
 enemy.x = 35.1;
 assert.equal(releaseSpell(caster, bolt, enemy), 'lost');
 assert.deepEqual([caster.mana, caster.gcd, caster.cds.bolt], [15, 0, undefined]);
@@ -97,7 +100,7 @@ ally.x = 40;
 assert.equal(beginSpell(healer, 'heal').target, ally);
 assert.equal(releaseSpell(healer, spell('heal'), ally, new Map()), 'lost');
 assert.equal(healer.mana, healer.maxMana);
-healer.cast = null;
+assert.equal(advanceCast(healer, 2.1).at, ally);
 healer.target = enemy;
 assert.equal(beginSpell(healer, 'heal').target, null, 'targeting a beast heals self');
 console.log('spell costs and targeting ok');

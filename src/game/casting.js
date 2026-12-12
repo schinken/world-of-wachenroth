@@ -2,6 +2,21 @@ import {spell} from '../spells.js';
 import {GLOBAL_COOLDOWN, distance, isEnemy, roll} from './combat.js';
 import {spellDamage, updatePools} from './player.js';
 
+// Spells, gathering and travelling home share a single interruptible timer.
+// Clear the finished cast before the caller applies its effects.
+export function advanceCast(player, dt) {
+  const cast = player.cast;
+  if (!cast) {
+    return null;
+  }
+  cast.t += dt;
+  if (cast.t < cast.total) {
+    return null;
+  }
+  player.cast = null;
+  return cast;
+}
+
 // Validate resources before changing selection. For hostile spells the caller
 // can select a nearby enemy just as Tab would. A null target means self.
 export function beginSpell(player, id, selectNearest) {
