@@ -15,6 +15,7 @@ import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
 import {advanceCombatTimers} from './game/recovery.js';
+import {sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -1561,28 +1562,13 @@ function takeLoot(m, i) {
 function trade(npc) {
   hud.dialog(null);
   trading = npc;
-  const sold = slot => {
-    const s = me.bag[slot];
-    // a quest's things stay
-    if (!s || L.kindOf(s[0]) === 'quest') {
-      return 0;
-    }
-    const paid = L.sell(me.bag, slot);
-    if (paid) {
-      me.copper += paid;
-      net.send({t: 'sold', copper: paid, items: s[1]});
-      hud.log(`Verkauft: [${L.ITEMS[s[0]].name}]${s[1] > 1 ? ` ×${s[1]}` : ''} für ${L.moneyText(paid)}.`, 'xp');
-    }
-    return paid;
-  };
   const stock = () => (L.SHOPS[npc.id] || []).filter(id => L.kindOf(id) !== 'quest' || wanted(id));
   // the bag opens with the trader, and a click in it sells
-  selling = i => sellSlot(i);
   if (document.getElementById('bag').hidden) {
     hud.bag(me.bag, me.copper, false, useSlot);
   }
   const redraw = () => {
-    hud.vendor({name: npc.name, bag: me.bag, copper: me.copper, stock: stock(), level: me.level}, sellSlot, sellJunk, buy);
+    hud.vendor({name: npc.name, bag: me.bag, copper: me.copper, stock: stock(), level: me.level}, sellSlot, sellAllJunk, buy);
     hud.bag(me.bag, me.copper, true, useSlot);
     save();
   };
@@ -1612,24 +1598,22 @@ function trade(npc) {
     tip(L.kindOf(id) === 'scroll' ? 'scroll' : L.kindOf(id) === 'gear' ? 'gear' : 'bag');
     redraw();
   };
+  const reportSales = sales => {
+    for (const {id, quantity, copper} of sales) {
+      net.send({t: 'sold', copper, items: quantity});
+      hud.log(`Verkauft: [${L.ITEMS[id].name}]${quantity > 1 ? ` ×${quantity}` : ''} für ${L.moneyText(copper)}.`, 'xp');
+    }
+    if (sales.length) {
+      sfx.play('clink');
+    }
+    redraw();
+  };
   const sellSlot = slot => {
-    if (sold(slot)) {
-      sfx.play('clink');
-    }
-    redraw();
+    const sale = sellStack(me, slot);
+    reportSales(sale ? [sale] : []);
   };
-  const sellJunk = () => {
-    let paid = 0;
-    me.bag.forEach((s, i) => {
-      if (s && L.ITEMS[s[0]].quality === 'poor') {
-        paid += sold(i);
-      }
-    });
-    if (paid) {
-      sfx.play('clink');
-    }
-    redraw();
-  };
+  const sellAllJunk = () => reportSales(sellJunk(me));
+  selling = sellSlot;
   redraw();
 }
 let trading = null;
