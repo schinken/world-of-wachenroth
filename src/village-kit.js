@@ -226,7 +226,7 @@ export function wall(m, A, B, z0, zA, zB, bayW, bayH, pick, tint = WHITE, out = 
         [P(s0, f0), P(s1, f1), P(s1, h1), P(s0, h0)],
         [uvIn(tile, 1, T(f0)), uvIn(tile, 0, T(f1)), uvIn(tile, 0, T(h1)), uvIn(tile, 1, T(h0))],
         tint,
-        [0.9, 0.9, 1, 1].map(v => v * shadeOf(nx, ny))
+        [0.9, 0.9, 1, 1].map(v => v * shadeOf(nx, ny)),
       );
     }
   }
@@ -377,7 +377,13 @@ export function flat(m, q, z, tile, hex, r, cell = 4, shade = 0.9) {
   patches(q, cell, (tris, x0, y0) => {
     const tint = vary(hex, r, 0.1);
     for (const tri of tris) {
-      poly(m, tri.map(([x, y]) => [x, zAt(x, y), y]), tri.map(([x, y]) => uvIn(tile, (x - x0) / cell, (y - y0) / cell)), tint, shade);
+      poly(
+        m,
+        tri.map(([x, y]) => [x, zAt(x, y), y]),
+        tri.map(([x, y]) => uvIn(tile, (x - x0) / cell, (y - y0) / cell)),
+        tint,
+        shade,
+      );
     }
   });
 }
@@ -459,7 +465,13 @@ export function heap(m, x, y, rad, h, hex, r, stretch = 1, a = 0) {
       const t0 = j / rings;
       const t1 = (j + 1) / rings;
       if (j === rings - 1) {
-        poly(m, [P(k, j), P(k + 1, j), P(k, rings)], [uvIn('heap', k / n, t0), uvIn('heap', (k + 1) / n, t0), uvIn('heap', (k + 0.5) / n, 1)], tint, [lo, lo, hi]);
+        poly(
+          m,
+          [P(k, j), P(k + 1, j), P(k, rings)],
+          [uvIn('heap', k / n, t0), uvIn('heap', (k + 1) / n, t0), uvIn('heap', (k + 0.5) / n, 1)],
+          tint,
+          [lo, lo, hi],
+        );
         continue;
       }
       quadT(m, P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1), 'heap', tint, [lo, lo, hi, hi], [k / n, t0, (k + 1) / n, t1]);
@@ -480,7 +492,7 @@ export function heap(m, x, y, rad, h, hex, r, stretch = 1, a = 0) {
  */
 export function sign(m, p, n, w, h, tile, t = 0.12) {
   const d = [-n[1], n[0]];
-  const c = (s, k, o) => [p[0] + d[0] * s * w / 2 + n[0] * o, p[1] + k * h / 2, p[2] + d[1] * s * w / 2 + n[1] * o];
+  const c = (s, k, o) => [p[0] + (d[0] * s * w) / 2 + n[0] * o, p[1] + (k * h) / 2, p[2] + (d[1] * s * w) / 2 + n[1] * o];
   // the front reads left to right when looking at it
   quadT(m, c(1, -1, t / 2), c(-1, -1, t / 2), c(-1, 1, t / 2), c(1, 1, t / 2), tile, WHITE, 1.05);
   quadT(m, c(-1, -1, -t / 2), c(1, -1, -t / 2), c(1, 1, -t / 2), c(-1, 1, -t / 2), 'woodDark', WHITE, 0.8);

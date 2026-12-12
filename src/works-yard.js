@@ -53,21 +53,35 @@ const KEEP = [
 // Spots kept clear: the works and the depot (quest givers, workers) and
 // where vehicles.js parks its mixers, dumper and trailer.
 const CLEAR = [
-  [1385.3, 1155.4, 6], [1514, 1164.3, 6],
-  [1397, 1157, 5], [1410, 1161, 5], [1425, 1157, 6], [1506, 1158, 5.5], [1494, 1178, 5],
+  [1385.3, 1155.4, 6],
+  [1514, 1164.3, 6],
+  [1397, 1157, 5],
+  [1410, 1161, 5],
+  [1425, 1157, 6],
+  [1506, 1158, 5.5],
+  [1494, 1178, 5],
 ];
 
 // Where the plant of village-works.js stands, so nothing lands on it:
 // gantry runways (pillars every 8 m), heaps, the bunker, belts, the pylon.
 const RUNWAYS = [
-  [1296, 1137.5, 1361, 1144], [1294, 1158, 1359, 1164.5],
-  [1365, 1150, 1500, 1164], [1362, 1176, 1497, 1190],
-  [1540, 1150, 1604, 1132], [1546, 1171, 1610, 1153],
+  [1296, 1137.5, 1361, 1144],
+  [1294, 1158, 1359, 1164.5],
+  [1365, 1150, 1500, 1164],
+  [1362, 1176, 1497, 1190],
+  [1540, 1150, 1604, 1132],
+  [1546, 1171, 1610, 1153],
 ];
 const PLANT = [
-  [1466, 1170, 5], [1478, 1172, 5], [1488, 1174, 5],
+  [1466, 1170, 5],
+  [1478, 1172, 5],
+  [1488, 1174, 5],
   [1594, 1126.5, 2.6],
-  [1432, 1166, 1], [1330, 1135, 1], [1574, 1166, 1], [1508, 1196, 1], [1300, 1240, 1],
+  [1432, 1166, 1],
+  [1330, 1135, 1],
+  [1574, 1166, 1],
+  [1508, 1196, 1],
+  [1300, 1240, 1],
 ];
 
 // Heaps of sand and gravel on the west yard (DOM: low and wide, 2 to 4 m):
@@ -85,9 +99,24 @@ const HEAPS = [
 // Concrete aprons over the busiest yards: by the long hall, round the
 // tower, west of the long hall.
 const APRONS = [
-  [[1365, 1127], [1500, 1145.5], [1496, 1182], [1361, 1164]],
-  [[1497, 1146], [1545, 1141], [1552, 1252], [1496, 1254]],
-  [[1288, 1100], [1363, 1110], [1361, 1164], [1286, 1160]],
+  [
+    [1365, 1127],
+    [1500, 1145.5],
+    [1496, 1182],
+    [1361, 1164],
+  ],
+  [
+    [1497, 1146],
+    [1545, 1141],
+    [1552, 1252],
+    [1496, 1254],
+  ],
+  [
+    [1288, 1100],
+    [1363, 1110],
+    [1361, 1164],
+    [1286, 1160],
+  ],
 ];
 const LINES = [
   [1258, 1132, 1242, 1121, 1.2],
@@ -175,7 +204,10 @@ export function build(scene) {
     const cz = groundAt(cx, cy);
     const lod = new THREE.LOD();
     lod.position.set(cx, cz, cy);
-    for (const [m, d] of [[P.near, 0], [P.far, Math.hypot(x1 - x0, y1 - y0) / 2 + 70]]) {
+    for (const [m, d] of [
+      [P.near, 0],
+      [P.far, Math.hypot(x1 - x0, y1 - y0) / 2 + 70],
+    ]) {
       const mesh = meshOf([m], mat) || new THREE.Group();
       mesh.position.set(-cx, -cz, -cy);
       lod.addLevel(mesh, d);
@@ -204,7 +236,9 @@ export function build(scene) {
   points = puffPoints();
   group.add(points);
   scene.add(group);
-  console.log(`works yard: ${Math.round(performance.now() - t0)} ms, triangles near/far ${JSON.stringify(tris)} main ${MAIN.n / 3} ground ${GROUND.n / 3} marks ${MARKS.p.length / 9}`);
+  console.log(
+    `works yard: ${Math.round(performance.now() - t0)} ms, triangles near/far ${JSON.stringify(tris)} main ${MAIN.n / 3} ground ${GROUND.n / 3} marks ${MARKS.p.length / 9}`,
+  );
 }
 
 /**
@@ -429,7 +463,12 @@ function go(x, y) {
  */
 function foot(x, y, a, L, W) {
   let z = groundAt(x, y);
-  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+  for (const [u, v] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
     z = Math.min(z, groundAt(...off(x, y, a, (u * L) / 2, (v * W) / 2)));
   }
   return z - 0.03;
@@ -528,7 +567,17 @@ function disc(m, p, e1, e2, n, tile, tint = WHITE) {
   for (let k = 0; k < n; k++) {
     const t0 = (k / n) * TAU;
     const t1 = ((k + 1) / n) * TAU;
-    poly(m, [p, on(t0), on(t1)], [uvIn(tile, 0.5, 0.5), uvIn(tile, 0.5 + Math.cos(t0) / 2, 0.5 + Math.sin(t0) / 2), uvIn(tile, 0.5 + Math.cos(t1) / 2, 0.5 + Math.sin(t1) / 2)], tint, 0.95);
+    poly(
+      m,
+      [p, on(t0), on(t1)],
+      [
+        uvIn(tile, 0.5, 0.5),
+        uvIn(tile, 0.5 + Math.cos(t0) / 2, 0.5 + Math.sin(t0) / 2),
+        uvIn(tile, 0.5 + Math.cos(t1) / 2, 0.5 + Math.sin(t1) / 2),
+      ],
+      tint,
+      0.95,
+    );
   }
 }
 
@@ -639,7 +688,13 @@ function slabStack(x, y, a, n, L, W, lattice) {
     const [px, py] = off(x, y, a, (R() - 0.5) * 0.12, (R() - 0.5) * 0.08);
     const t = lattice ? 0.07 : 0.18 + R() * 0.06;
     const top = lattice && k === n - 1 ? 'lattice' : 'conc';
-    cub(C.near, px, py, z, a + (R() - 0.5) * 0.025, L * (0.96 + R() * 0.04), W, t, {side: 'conc', top, tint, st: [0, 0, 1, 0.08], et: [0, 0, 0.5, 0.08]});
+    cub(C.near, px, py, z, a + (R() - 0.5) * 0.025, L * (0.96 + R() * 0.04), W, t, {
+      side: 'conc',
+      top,
+      tint,
+      st: [0, 0, 1, 0.08],
+      et: [0, 0, 0.5, 0.08],
+    });
     z += t;
     if (lattice) {
       // the girders stand up between the slabs
@@ -647,7 +702,12 @@ function slabStack(x, y, a, n, L, W, lattice) {
       z += 0.16;
     }
   }
-  cub(C.far, x, y, z0, a, L, W, z - z0, {side: 'stack', top: lattice ? 'lattice' : 'conc', st: [0, 0, Math.min(1, L / 2), Math.min(1, z - z0)], et: [0, 0, 0.6, Math.min(1, z - z0)]});
+  cub(C.far, x, y, z0, a, L, W, z - z0, {
+    side: 'stack',
+    top: lattice ? 'lattice' : 'conc',
+    st: [0, 0, Math.min(1, L / 2), Math.min(1, z - z0)],
+    et: [0, 0, 0.6, Math.min(1, z - z0)],
+  });
   return true;
 }
 
@@ -690,10 +750,23 @@ function aFrame(x, y, a, L) {
       const U = [len * c, 0, len * s];
       const V = [s * side * lean * h, h, -c * side * lean * h];
       const W = [-s * side * T, 0, c * side * T];
-      para(C.near, [o[0], g, o[1]], U, V, W, {side: 'conc', end: dw ? 'dwall' : 'conc', top: dw ? 'dwall' : 'conc', tint: lin('#e2ded6', 0.9 + R() * 0.12), et: [0, 0, 1, 1]});
+      para(C.near, [o[0], g, o[1]], U, V, W, {
+        side: 'conc',
+        end: dw ? 'dwall' : 'conc',
+        top: dw ? 'dwall' : 'conc',
+        tint: lin('#e2ded6', 0.9 + R() * 0.12),
+        et: [0, 0, 1, 1],
+      });
     }
     const o = off(x, y, a, -L / 2 + 0.2, side * 0.5);
-    para(C.far, [o[0], g, o[1]], [(L - 0.4) * c, 0, (L - 0.4) * s], [s * side * 0.35, 2.8, -c * side * 0.35], [-s * side * 0.8, 0, c * side * 0.8], {side: 'conc', tint: lin('#d8d4cc')});
+    para(
+      C.far,
+      [o[0], g, o[1]],
+      [(L - 0.4) * c, 0, (L - 0.4) * s],
+      [s * side * 0.35, 2.8, -c * side * 0.35],
+      [-s * side * 0.8, 0, c * side * 0.8],
+      {side: 'conc', tint: lin('#d8d4cc')},
+    );
   }
   return true;
 }
@@ -837,17 +910,37 @@ function rebar(x, y, a, L, cage) {
     for (let k = 0; k < 9; k++) {
       const v = ((k % 4) - 1.5) * 0.09 + (R() - 0.5) * 0.04;
       const h = Math.floor(k / 4) * 0.07 + 0.04;
-      rod(C.near, at3(x, y, a, -L / 2 + R() * 0.2, v, z + h), at3(x, y, a, L / 2 - R() * 0.2, v * 1.2, z + h + (R() - 0.5) * 0.05), 0.04, 0.04, 3, 'rebar');
+      rod(
+        C.near,
+        at3(x, y, a, -L / 2 + R() * 0.2, v, z + h),
+        at3(x, y, a, L / 2 - R() * 0.2, v * 1.2, z + h + (R() - 0.5) * 0.05),
+        0.04,
+        0.04,
+        3,
+        'rebar',
+      );
     }
     return true;
   }
   const H = 0.6;
-  for (const [v, h] of [[-W / 2, 0], [W / 2, 0], [-W / 2, H], [W / 2, H], [0, H], [0, 0]]) {
+  for (const [v, h] of [
+    [-W / 2, 0],
+    [W / 2, 0],
+    [-W / 2, H],
+    [W / 2, H],
+    [0, H],
+    [0, 0],
+  ]) {
     rod(C.near, at3(x, y, a, -L / 2, v, z + h), at3(x, y, a, L / 2, v, z + h), 0.04, 0.04, 3, 'rebar');
   }
   for (let u = -L / 2 + 0.15; u <= L / 2; u += 0.45) {
     const Q = (v, h) => at3(x, y, a, u, v, z + h);
-    for (const [p, q] of [[Q(-W / 2, 0), Q(W / 2, 0)], [Q(W / 2, 0), Q(W / 2, H)], [Q(W / 2, H), Q(-W / 2, H)], [Q(-W / 2, H), Q(-W / 2, 0)]]) {
+    for (const [p, q] of [
+      [Q(-W / 2, 0), Q(W / 2, 0)],
+      [Q(W / 2, 0), Q(W / 2, H)],
+      [Q(W / 2, H), Q(-W / 2, H)],
+      [Q(-W / 2, H), Q(-W / 2, 0)],
+    ]) {
       rod(C.near, p, q, 0.025, 0.025, 3, 'rebar');
     }
   }
@@ -888,16 +981,31 @@ function mould(x, y, a, L, W, H) {
     return false;
   }
   const g = foot(x, y, a, L, W);
-  const k = {side: 'rust', st: [0, 0, Math.min(1, L / 3), Math.min(1, H / 2)], et: [0, 0, Math.min(1, W / 3), Math.min(1, H / 2)], noTop: true};
+  const k = {
+    side: 'rust',
+    st: [0, 0, Math.min(1, L / 3), Math.min(1, H / 2)],
+    et: [0, 0, Math.min(1, W / 3), Math.min(1, H / 2)],
+    noTop: true,
+  };
   cub(C.near, x, y, g, a, L, W, H, k);
   // the inside, a little in, and its oily floor
   cub(C.near, x, y, g + 0.25, a, L - 0.24, W - 0.24, H - 0.25, {...k, tint: lin('#8a7a6a')});
   cub(C.near, x, y, g + 0.25, a, L - 0.24, W - 0.24, 0.01, {side: 'rust', top: 'rust', tint: lin('#5a4a3a')});
-  for (const [u, v, l, w] of [[0, W / 2 - 0.06, L, 0.12], [0, -W / 2 + 0.06, L, 0.12], [L / 2 - 0.06, 0, 0.12, W], [-L / 2 + 0.06, 0, 0.12, W]]) {
+  for (const [u, v, l, w] of [
+    [0, W / 2 - 0.06, L, 0.12],
+    [0, -W / 2 + 0.06, L, 0.12],
+    [L / 2 - 0.06, 0, 0.12, W],
+    [-L / 2 + 0.06, 0, 0.12, W],
+  ]) {
     const [px, py] = off(x, y, a, u, v);
     cub(C.near, px, py, g + H, a, l, w, 0.06, {side: 'rust', top: 'iron'});
   }
-  for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+  for (const [u, v] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
     const p = at3(x, y, a, (u * L) / 2.2, (v * W) / 2.2, g + H);
     rod(C.near, p, [p[0], p[1] + 0.25, p[2]], 0.12, 0.08, 4, 'iron');
   }
@@ -937,7 +1045,17 @@ function barrels(x, y, n) {
     if (!take(px, py, 0, 0.62, 0.62, {gap: 0.02})) {
       continue;
     }
-    drum(C.near, [px, foot(px, py, 0, 0.6, 0.6), py], 0.3, 0.3, 0.9, 10, 'barrel', lin(colors[Math.floor(R() * colors.length)]), 'barrelTop');
+    drum(
+      C.near,
+      [px, foot(px, py, 0, 0.6, 0.6), py],
+      0.3,
+      0.3,
+      0.9,
+      10,
+      'barrel',
+      lin(colors[Math.floor(R() * colors.length)]),
+      'barrelTop',
+    );
   }
 }
 
@@ -982,7 +1100,13 @@ function skip(x, y, a, hex, load) {
   const b = 1.4;
   const t = 2.05;
   for (const v of [-0.9, 0.9]) {
-    poly(C.near, [Q(-b, v, 0.1), Q(b, v, 0.1), Q(t, v, H), Q(-t, v, H)], [uvIn('corr', 0.15, 0), uvIn('corr', 0.85, 0), uvIn('corr', 1, 1), uvIn('corr', 0, 1)], tint, 0.84);
+    poly(
+      C.near,
+      [Q(-b, v, 0.1), Q(b, v, 0.1), Q(t, v, H), Q(-t, v, H)],
+      [uvIn('corr', 0.15, 0), uvIn('corr', 0.85, 0), uvIn('corr', 1, 1), uvIn('corr', 0, 1)],
+      tint,
+      0.84,
+    );
   }
   for (const u of [-1, 1]) {
     quadT(C.near, Q(u * b, -0.9, 0.1), Q(u * b, 0.9, 0.1), Q(u * t, 0.9, H), Q(u * t, -0.9, H), 'steel', tint, 0.74);
@@ -997,7 +1121,8 @@ function skip(x, y, a, hex, load) {
       rod(C.near, Q(u, v, 0.9), Q(u, v, 1.15), 0.16, 0.16, 6, 'iron');
     }
   }
-  const fill = (h, tile, k) => quadT(C.near, Q(-1.9, -0.85, H - h), Q(1.9, -0.85, H - h), Q(1.9, 0.85, H - h), Q(-1.9, 0.85, H - h), tile, k);
+  const fill = (h, tile, k) =>
+    quadT(C.near, Q(-1.9, -0.85, H - h), Q(1.9, -0.85, H - h), Q(1.9, 0.85, H - h), Q(-1.9, 0.85, H - h), tile, k);
   switch (load) {
     case 'rubble':
       fill(0.25, 'rubble', WHITE);
@@ -1009,7 +1134,15 @@ function skip(x, y, a, hex, load) {
     case 'scrap':
       fill(0.4, 'rust', WHITE);
       for (let k = 0; k < 7; k++) {
-        rod(C.near, Q((R() - 0.5) * 3.4, (R() - 0.5) * 1.4, H - 0.3), Q((R() - 0.5) * 3.4, (R() - 0.5) * 1.4, H + 0.1 + R() * 0.4), 0.05, 0.05, 3, 'rebar');
+        rod(
+          C.near,
+          Q((R() - 0.5) * 3.4, (R() - 0.5) * 1.4, H - 0.3),
+          Q((R() - 0.5) * 3.4, (R() - 0.5) * 1.4, H + 0.1 + R() * 0.4),
+          0.05,
+          0.05,
+          3,
+          'rebar',
+        );
       }
       break;
     default:
@@ -1038,7 +1171,13 @@ function formStack(x, y, a, n) {
   const tint = lin(R() < 0.7 ? YELLOW : '#c83a1c');
   for (let k = 0; k < n; k++) {
     const [px, py] = off(x, y, a, (R() - 0.5) * 0.1, (R() - 0.5) * 0.08);
-    cub(C.near, px, py, z, a + (R() - 0.5) * 0.03, 2.7, 1.35, 0.12, {side: 'formBack', top: k % 2 ? 'formBack' : 'formFace', tint, st: [0, 0, 1, 0.06], et: [0, 0, 0.5, 0.06]});
+    cub(C.near, px, py, z, a + (R() - 0.5) * 0.03, 2.7, 1.35, 0.12, {
+      side: 'formBack',
+      top: k % 2 ? 'formBack' : 'formFace',
+      tint,
+      st: [0, 0, 1, 0.06],
+      et: [0, 0, 0.5, 0.06],
+    });
     z += 0.12;
   }
   cub(C.far, x, y, z0, a, 2.7, 1.35, z - z0, {side: 'formBack', top: 'formFace', tint});
@@ -1064,7 +1203,11 @@ function formLean(x, y, a, n) {
   for (let k = 0; k < n; k++) {
     const u = (k - (n - 1) / 2) * 0.95;
     const o = off(x, y, a, u - 0.45, 0.5 - k * 0.03);
-    para(C.near, [o[0], g, o[1]], [0.9 * c, 0, 0.9 * s], [s * 0.45, 2.7, -c * 0.45], [-s * 0.12, 0, c * 0.12], {side: k % 2 ? 'formFace' : 'formBack', tint, et: [0, 0, 0.05, 1]});
+    para(C.near, [o[0], g, o[1]], [0.9 * c, 0, 0.9 * s], [s * 0.45, 2.7, -c * 0.45], [-s * 0.12, 0, c * 0.12], {
+      side: k % 2 ? 'formFace' : 'formBack',
+      tint,
+      et: [0, 0, 0.05, 1],
+    });
   }
   return true;
 }
@@ -1194,7 +1337,13 @@ function pile(m, x, y, rad, h, hex, stretch = 1, a = 0) {
     for (let k = 0; k < n; k++) {
       const s0 = (k % 4) / 4;
       if (j === rings - 1) {
-        poly(m, [P(k, j), P(k + 1, j), P(k, rings)], [uvIn('heap', s0, t0), uvIn('heap', s0 + 0.25, t0), uvIn('heap', s0 + 0.125, 1)], tint, [lo, lo, hi]);
+        poly(
+          m,
+          [P(k, j), P(k + 1, j), P(k, rings)],
+          [uvIn('heap', s0, t0), uvIn('heap', s0 + 0.25, t0), uvIn('heap', s0 + 0.125, 1)],
+          tint,
+          [lo, lo, hi],
+        );
         continue;
       }
       quadT(m, P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1), 'heap', tint, [lo, lo, hi, hi], [s0, t0, s0 + 0.25, t1]);
@@ -1216,8 +1365,18 @@ function barrow(m, x, y, a, hex) {
   const g = groundAt(x, y);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   const tint = lin(hex);
-  const b = [[-0.35, -0.25], [0.25, -0.2], [0.25, 0.2], [-0.35, 0.25]];
-  const t = [[-0.6, -0.35], [0.55, -0.3], [0.55, 0.3], [-0.6, 0.35]];
+  const b = [
+    [-0.35, -0.25],
+    [0.25, -0.2],
+    [0.25, 0.2],
+    [-0.35, 0.25],
+  ];
+  const t = [
+    [-0.6, -0.35],
+    [0.55, -0.3],
+    [0.55, 0.3],
+    [-0.6, 0.35],
+  ];
   for (let i = 0; i < 4; i++) {
     const j = (i + 1) % 4;
     quadT(m, Q(...b[i], 0.35), Q(...b[j], 0.35), Q(...t[j], 0.65), Q(...t[i], 0.65), 'steel', tint, 0.85);
@@ -1316,7 +1475,12 @@ function smokers(x, y, a) {
   const m = C.near;
   const g = groundAt(x, y);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
-  for (const [u, v] of [[-1.5, -0.9], [1.5, -0.9], [-1.5, 0.9], [1.5, 0.9]]) {
+  for (const [u, v] of [
+    [-1.5, -0.9],
+    [1.5, -0.9],
+    [-1.5, 0.9],
+    [1.5, 0.9],
+  ]) {
     rod(MAIN, Q(u, v, -0.1), Q(u, v, v < 0 ? 2.5 : 2.25), 0.1, 0.1, 4, 'steel', lin('#3a6a3a'));
     fileTrunk(...off(x, y, a, u, v), 0.12);
   }
@@ -1356,7 +1520,12 @@ function container(x, y, a, hex) {
   }
   const g = foot(x, y, a, 6, 2.4) + 0.15;
   cub(MAIN, x, y, g, a, 6.0, 2.4, 2.6, {side: 'corr', top: 'steel', tint: lin(hex), et: [0, 0, 0.5, 1]});
-  for (const [u, v] of [[-2.9, -1.1], [2.9, -1.1], [2.9, 1.1], [-2.9, 1.1]]) {
+  for (const [u, v] of [
+    [-2.9, -1.1],
+    [2.9, -1.1],
+    [2.9, 1.1],
+    [-2.9, 1.1],
+  ]) {
     const [px, py] = off(x, y, a, u, v);
     cub(MAIN, px, py, g - 0.15, a, 0.22, 0.22, 2.8, {side: 'iron'});
   }
@@ -1384,11 +1553,33 @@ function gasCage(x, y, a) {
   const g = foot(x, y, a, 1.6, 0.8);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   const grey = lin('#8a8c90');
-  for (const [u, v] of [[-0.8, -0.4], [0.8, -0.4], [0.8, 0.4], [-0.8, 0.4]]) {
+  for (const [u, v] of [
+    [-0.8, -0.4],
+    [0.8, -0.4],
+    [0.8, 0.4],
+    [-0.8, 0.4],
+  ]) {
     rod(C.near, Q(u, v, 0), Q(u, v, 1.8), 0.06, 0.06, 4, 'steel', grey);
   }
   for (const h of [0.1, 1.0, 1.8]) {
-    for (const [p, q] of [[[-0.8, 0.4], [0.8, 0.4]], [[-0.8, -0.4], [0.8, -0.4]], [[0.8, -0.4], [0.8, 0.4]], [[-0.8, -0.4], [-0.8, 0.4]]]) {
+    for (const [p, q] of [
+      [
+        [-0.8, 0.4],
+        [0.8, 0.4],
+      ],
+      [
+        [-0.8, -0.4],
+        [0.8, -0.4],
+      ],
+      [
+        [0.8, -0.4],
+        [0.8, 0.4],
+      ],
+      [
+        [-0.8, -0.4],
+        [-0.8, 0.4],
+      ],
+    ]) {
       rod(C.near, Q(...p, h), Q(...q, h), 0.04, 0.04, 3, 'steel', grey);
     }
   }
@@ -1457,7 +1648,12 @@ function loader(x, y, a) {
   cub(m, ...F(0.9, 0), g + 0.7, a, 2.2, 1.3, 0.6, {side: 'steel', tint});
   cub(m, ...F(-0.4, 0), g + 2.0, a, 1.5, 1.4, 1.5, {side: 'glass', top: 'steel'});
   cub(m, ...F(-0.4, 0), g + 3.5, a, 1.8, 1.6, 0.12, {side: 'steel', tint});
-  for (const [u, v] of [[-1.15, -0.7], [0.35, -0.7], [-1.15, 0.7], [0.35, 0.7]]) {
+  for (const [u, v] of [
+    [-1.15, -0.7],
+    [0.35, -0.7],
+    [-1.15, 0.7],
+    [0.35, 0.7],
+  ]) {
     rod(m, Q(u, v, 2.0), Q(u, v, 3.5), 0.1, 0.1, 4, 'steel', tint);
   }
   rod(m, Q(-2.6, 0.5, 2.0), Q(-2.6, 0.5, 3.1), 0.16, 0.14, 6, 'iron');
@@ -1472,7 +1668,13 @@ function loader(x, y, a) {
   quadT(m, B(0.2, -w, 0.05), B(0.2, w, 0.05), B(-0.2, w, 1.0), B(-0.2, -w, 1.0), 'steel', lin('#6a6a6a'), 0.8);
   quadT(m, B(0.2, -w, 0.05), B(1.1, -w, 0.05), B(1.1, w, 0.05), B(0.2, w, 0.05), 'steel', lin('#5a5a5a'), 0.7);
   for (const v of [-w, w]) {
-    poly(m, [B(0.2, v, 0.05), B(1.1, v, 0.05), B(0.6, v, 0.6), B(-0.2, v, 1.0)], [uvIn('steel', 0, 0), uvIn('steel', 1, 0), uvIn('steel', 0.6, 0.6), uvIn('steel', 0, 1)], tint, 0.8);
+    poly(
+      m,
+      [B(0.2, v, 0.05), B(1.1, v, 0.05), B(0.6, v, 0.6), B(-0.2, v, 1.0)],
+      [uvIn('steel', 0, 0), uvIn('steel', 1, 0), uvIn('steel', 0.6, 0.6), uvIn('steel', 0, 1)],
+      tint,
+      0.8,
+    );
   }
   quadT(m, B(0.3, -w + 0.05, 0.08), B(1.0, -w + 0.05, 0.08), B(1.0, w - 0.05, 0.25), B(0.3, w - 0.05, 0.4), 'heap', lin('#d8c088'), 0.9);
   return true;
@@ -1494,7 +1696,10 @@ function forklift(x, y, a) {
   const tint = lin('#d84a1c');
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   const F = (u, v) => off(x, y, a, u, v);
-  for (const [u, r] of [[0.55, 0.32], [-0.85, 0.28]]) {
+  for (const [u, r] of [
+    [0.55, 0.32],
+    [-0.85, 0.28],
+  ]) {
     for (const v of [-0.55, 0.55]) {
       wheel(m, Q(u, v, r), a + Math.PI / 2, r, 0.25, '#e8e8e4');
     }
@@ -1502,7 +1707,12 @@ function forklift(x, y, a) {
   cub(m, ...F(-0.1, 0), g + 0.25, a, 1.9, 1.1, 0.75, {side: 'steel', tint});
   log(m, Q(-1.15, -0.55, 0.75), Q(-1.15, 0.55, 0.75), 0.42, 10, 'steel', 'steel', lin('#3a3a3e'));
   cub(m, ...F(-0.3, 0), g + 1.0, a, 0.5, 0.5, 0.35, {side: 'dark'});
-  for (const [u, v] of [[-0.9, -0.5], [0.5, -0.5], [-0.9, 0.5], [0.5, 0.5]]) {
+  for (const [u, v] of [
+    [-0.9, -0.5],
+    [0.5, -0.5],
+    [-0.9, 0.5],
+    [0.5, 0.5],
+  ]) {
     rod(m, Q(u, v, 1.0), Q(u + (u > 0 ? 0.1 : 0), v, 2.15), 0.07, 0.07, 4, 'steel', lin('#2a2a2c'));
   }
   cub(m, ...F(-0.15, 0), g + 2.15, a, 1.6, 1.1, 0.06, {side: 'iron', top: 'mat'});
@@ -1537,7 +1747,10 @@ function siteMixer(x, y, a) {
   const g = foot(x, y, a, 2, 1.4);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   const tint = lin(ORANGE);
-  for (const [u, v] of [[-0.6, -0.5], [-0.6, 0.5]]) {
+  for (const [u, v] of [
+    [-0.6, -0.5],
+    [-0.6, 0.5],
+  ]) {
     rod(m, Q(u, v, 0), Q(0, 0, 1.05), 0.08, 0.08, 4, 'steel', tint);
   }
   rod(m, Q(0.5, 0, 0.3), Q(0, 0, 1.05), 0.08, 0.08, 4, 'steel', tint);
@@ -1553,7 +1766,13 @@ function siteMixer(x, y, a) {
   pivot.rotation.y = Math.PI / 2 - a;
   pivot.rotation.x = 0.95;
   const d = list();
-  const prof = [[0, 0.18], [0.15, 0.45], [0.5, 0.48], [0.8, 0.3], [0.95, 0.26]];
+  const prof = [
+    [0, 0.18],
+    [0.15, 0.45],
+    [0.5, 0.48],
+    [0.8, 0.3],
+    [0.95, 0.26],
+  ];
   for (let i = 0; i + 1 < prof.length; i++) {
     drum(d, [0, prof[i][0] - 0.3, 0], prof[i][1], prof[i + 1][1], prof[i + 1][0] - prof[i][0], 12, 'drum', tint, null, 2);
   }
@@ -1651,7 +1870,14 @@ function mark(tile, x, y, a, L, W, alpha = 1) {
   const U = (i, j) => [r[0] + (j / k) * (r[2] - r[0]), r[3] - (i / n) * (r[3] - r[1])];
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < k; j++) {
-      for (const [a0, b0] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) {
+      for (const [a0, b0] of [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 0],
+        [1, 1],
+        [0, 1],
+      ]) {
         MARKS.p.push(...P(i + a0, j + b0));
         MARKS.u.push(...U(i + a0, j + b0));
         MARKS.c.push(1, 1, 1, alpha);
@@ -1690,7 +1916,16 @@ function marks(map) {
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(MARKS.u, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(MARKS.c, 4));
   geo.computeVertexNormals();
-  const mat = new THREE.MeshLambertMaterial({map, transparent: true, depthWrite: false, vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8});
+  const mat = new THREE.MeshLambertMaterial({
+    map,
+    transparent: true,
+    depthWrite: false,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -4,
+    polygonOffsetUnits: -8,
+  });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
   mesh.renderOrder = 1;
@@ -1713,7 +1948,10 @@ function puffPoints() {
   }
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PUFFS.length * per * 3), 3));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  const p = new THREE.Points(geo, new THREE.PointsMaterial({map: puff(), size: 2.4, transparent: true, depthWrite: false, opacity: 0.6, vertexColors: true}));
+  const p = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({map: puff(), size: 2.4, transparent: true, depthWrite: false, opacity: 0.6, vertexColors: true}),
+  );
   p.frustumCulled = false;
   p.userData.per = per;
   return p;
@@ -1726,13 +1964,77 @@ function puffPoints() {
  * blocks between the heaps, tyre tracks and puddles, a loader.
  */
 function westYard() {
-  const yard = [[1186, 1080], [1250, 1076], [1292, 1084], [1297, 1100], [1293, 1138], [1262, 1146], [1238, 1152], [1214, 1144], [1196, 1130], [1182, 1104]];
+  const yard = [
+    [1186, 1080],
+    [1250, 1076],
+    [1292, 1084],
+    [1297, 1100],
+    [1293, 1138],
+    [1262, 1146],
+    [1238, 1152],
+    [1214, 1144],
+    [1196, 1130],
+    [1182, 1104],
+  ];
   cover(GROUND, yard, 'sandGround', '#e4dccb', R, 3, 0.05);
-  cover(GROUND, [[1290, 1086], [1339, 1083], [1366, 1090], [1363, 1110], [1288, 1100]], 'sandGround', '#d4d0c4', R, 4, 0.05);
+  cover(
+    GROUND,
+    [
+      [1290, 1086],
+      [1339, 1083],
+      [1366, 1090],
+      [1363, 1110],
+      [1288, 1100],
+    ],
+    'sandGround',
+    '#d4d0c4',
+    R,
+    4,
+    0.05,
+  );
   // under the edge of the plant's apron a little, lower than it
-  cover(GROUND, [[1361, 1163.6], [1496, 1181.6], [1494, 1195], [1477, 1196], [1477, 1189], [1468, 1191], [1467, 1194], [1447, 1192], [1373, 1182], [1374, 1178], [1369, 1177], [1368, 1181], [1352, 1179]], 'yardConc', '#cfccc4', R, 3, 0.05);
+  cover(
+    GROUND,
+    [
+      [1361, 1163.6],
+      [1496, 1181.6],
+      [1494, 1195],
+      [1477, 1196],
+      [1477, 1189],
+      [1468, 1191],
+      [1467, 1194],
+      [1447, 1192],
+      [1373, 1182],
+      [1374, 1178],
+      [1369, 1177],
+      [1368, 1181],
+      [1352, 1179],
+    ],
+    'yardConc',
+    '#cfccc4',
+    R,
+    3,
+    0.05,
+  );
   // the depot yard, from the edge of the plant's apron to the offices
-  const depot = [[1545.07, 1150], [1544.8, 1147.8], [1552.2, 1144.9], [1551.7, 1143.6], [1566.4, 1137.7], [1567.4, 1140.2], [1582.8, 1134.2], [1598, 1129], [1604.4, 1135], [1604.4, 1141.7], [1607, 1150], [1606, 1158], [1602, 1170], [1601, 1182], [1594, 1181], [1547.9, 1195]];
+  const depot = [
+    [1545.07, 1150],
+    [1544.8, 1147.8],
+    [1552.2, 1144.9],
+    [1551.7, 1143.6],
+    [1566.4, 1137.7],
+    [1567.4, 1140.2],
+    [1582.8, 1134.2],
+    [1598, 1129],
+    [1604.4, 1135],
+    [1604.4, 1141.7],
+    [1607, 1150],
+    [1606, 1158],
+    [1602, 1170],
+    [1601, 1182],
+    [1594, 1181],
+    [1547.9, 1195],
+  ];
   cover(GROUND, depot, 'yardConc', '#cfccc4', R, 3, 0.05);
   blockWall(1225, 1098, 1.3, 7, 3);
   blockWall(1251, 1110, 1.2, 6, 3);
@@ -1741,17 +2043,57 @@ function westYard() {
   loader(1226, 1139, -0.9);
   PUFFS.push({x: 1238, y: 1123, z: groundAt(1238, 1123) + 0.6, rise: 2, drift: [1, 0.5], spread: 0.6, rate: 0.2, hex: '#e0d8c0'});
   PUFFS.push({x: 1242, y: 1121, z: groundAt(1242, 1121) + 6.5, rise: -4, drift: [0.5, 0.3], spread: 0.5, rate: 0.3, hex: '#d8d0c0'});
-  tracks([[1240, 1148], [1232, 1132], [1222, 1116], [1218, 1100], [1226, 1086]], 2.1);
-  tracks([[1236, 1146], [1246, 1128], [1258, 1118], [1278, 1112], [1292, 1118]], 2.1);
-  tracks([[1205, 1135], [1220, 1128], [1240, 1130]], 2.1, 0.6);
-  for (const [x, y, s, t] of [[1228, 1123, 5, 'puddle'], [1252, 1131, 3.5, 'puddle2'], [1213, 1112, 4, 'puddle2'], [1270, 1118, 3, 'puddle']]) {
+  tracks(
+    [
+      [1240, 1148],
+      [1232, 1132],
+      [1222, 1116],
+      [1218, 1100],
+      [1226, 1086],
+    ],
+    2.1,
+  );
+  tracks(
+    [
+      [1236, 1146],
+      [1246, 1128],
+      [1258, 1118],
+      [1278, 1112],
+      [1292, 1118],
+    ],
+    2.1,
+  );
+  tracks(
+    [
+      [1205, 1135],
+      [1220, 1128],
+      [1240, 1130],
+    ],
+    2.1,
+    0.6,
+  );
+  for (const [x, y, s, t] of [
+    [1228, 1123, 5, 'puddle'],
+    [1252, 1131, 3.5, 'puddle2'],
+    [1213, 1112, 4, 'puddle2'],
+    [1270, 1118, 3, 'puddle'],
+  ]) {
     mark(t, x, y, R() * 3, s, s * 0.7);
   }
-  for (const [x, y, s] of [[1222, 1104, 8], [1246, 1106, 7], [1258, 1124, 6], [1200, 1098, 7]]) {
+  for (const [x, y, s] of [
+    [1222, 1104, 8],
+    [1246, 1106, 7],
+    [1258, 1124, 6],
+    [1200, 1098, 7],
+  ]) {
     mark('sand', x, y, R() * 3, s, s, 0.9);
   }
   signPost(MAIN, 1236, 1150, Math.PI * 0.75, 'signParents', 1.6, 0.8, 1.0, 2);
-  for (const [x, y] of [[1280, 1124], [1282, 1123], [1284, 1122]]) {
+  for (const [x, y] of [
+    [1280, 1124],
+    [1282, 1123],
+    [1284, 1122],
+  ]) {
     if (take(x, y, 0, 0.5, 0.5, {loose: true})) {
       cone(C.near, x, y);
     }
@@ -1775,7 +2117,14 @@ function northYard() {
   for (let v = 1108; v < 1140; v += 2.2) {
     for (const du of [0, 1.4]) {
       const kind = goods[Math.floor(R() * goods.length)];
-      pallet(1338.5 + du + (v - 1108) * -0.1, v, a, kind, 1 + Math.floor(R() * 2), lin(['#d4d0c8', '#b86a4a', '#7a7a80'][Math.floor(R() * 3)]));
+      pallet(
+        1338.5 + du + (v - 1108) * -0.1,
+        v,
+        a,
+        kind,
+        1 + Math.floor(R() * 2),
+        lin(['#d4d0c8', '#b86a4a', '#7a7a80'][Math.floor(R() * 3)]),
+      );
     }
   }
   for (let v = 1112; v < 1146; v += 5) {
@@ -1788,7 +2137,12 @@ function northYard() {
       cub(MAIN, x, v, foot(x, v, a, 6, 2), a, 6, 2, 1.2 + R() * 0.5, {side: 'foil', top: 'foilTop', st: [0, 0, 1, 0.5]});
     }
   }
-  for (const [x, y] of [[1350, 1131], [1352.5, 1133.5], [1349.5, 1135], [1355, 1136]]) {
+  for (const [x, y] of [
+    [1350, 1131],
+    [1352.5, 1133.5],
+    [1349.5, 1135],
+    [1355, 1136],
+  ]) {
     shaft(x, y, 0.85 + R() * 0.3, 1 + Math.floor(R() * 2));
   }
   jibCrane(1358.5, 1130, Math.PI * 1.05);
@@ -1798,20 +2152,40 @@ function northYard() {
   rebarShed(1349, 1100);
   toolRack(1364.45, 1116, Math.atan2(-26, 3) + Math.PI);
   // the boneyard by the trees: old pallets, drums, broken pieces
-  for (const [x, y] of [[1302, 1126], [1306, 1132], [1300, 1137]]) {
+  for (const [x, y] of [
+    [1302, 1126],
+    [1306, 1132],
+    [1300, 1137],
+  ]) {
     pallet(x, y, R() * 3, 'empty', 1);
   }
   barrels(1307, 1121, 4);
-  for (const [x, y] of [[1303, 1118], [1309, 1138]]) {
+  for (const [x, y] of [
+    [1303, 1118],
+    [1309, 1138],
+  ]) {
     const a2 = R() * 3;
     if (take(x, y, a2, 2.4, 1.2)) {
       cub(C.near, x, y, foot(x, y, a2, 2, 1) - 0.1, a2, 2.2, 1.0, 0.5, {side: 'conc', tint: lin('#b8b4aa')});
     }
   }
-  tracks([[1312, 1146], [1336, 1146], [1362, 1148]], 2.2, 0.5);
+  tracks(
+    [
+      [1312, 1146],
+      [1336, 1146],
+      [1362, 1148],
+    ],
+    2.2,
+    0.5,
+  );
   mark('slurry', 1345, 1146, 0.3, 4, 3);
   mark('oil', 1340, 1100, 0, 1.5, 1.5);
-  for (const [x, y, t, k] of [[1334, 1120, 'puddle', 3], [1311, 1110, 'puddle2', 3.5], [1352, 1128, 'dust', 6], [1323, 1132, 'cracks', 5]]) {
+  for (const [x, y, t, k] of [
+    [1334, 1120, 'puddle', 3],
+    [1311, 1110, 'puddle2', 3.5],
+    [1352, 1128, 'dust', 6],
+    [1323, 1132, 'cracks', 5],
+  ]) {
     mark(t, x, y, R() * 3, k, k * 0.75);
   }
 }
@@ -1830,7 +2204,10 @@ function rebarShed(x, y) {
   const g = groundAt(x, y);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   for (const u of [-7.5, -2.5, 2.5, 7.5]) {
-    for (const [v, h] of [[-3.2, 4.2], [3.2, 3.2]]) {
+    for (const [v, h] of [
+      [-3.2, 4.2],
+      [3.2, 3.2],
+    ]) {
       rod(MAIN, Q(u, v, -0.2), Q(u, v, h), 0.22, 0.22, 4, 'steel', lin(BLUE));
       fileTrunk(...off(x, y, a, u, v), 0.2);
     }
@@ -1964,17 +2341,53 @@ function midYard() {
     }
     const g = foot(x, y, a + Math.PI / 2, 11, 0.7);
     spacers(C.near, x, y, g, a + Math.PI / 2, 11, 0.8, 0.14);
-    cub(MAIN, x, y, g + 0.14, a + Math.PI / 2, 11, 0.5, 0.7, {side: 'conc', tint: lin('#e4e0d8', 0.95 + R() * 0.06), st: [0, 0, 1, 0.25], et: [0, 0, 0.3, 0.25]});
+    cub(MAIN, x, y, g + 0.14, a + Math.PI / 2, 11, 0.5, 0.7, {
+      side: 'conc',
+      tint: lin('#e4e0d8', 0.95 + R() * 0.06),
+      st: [0, 0, 1, 0.25],
+      et: [0, 0, 0.3, 0.25],
+    });
   }
   mark('dust', 1478, 1180, 0, 14, 10, 0.8);
   PUFFS.push({x: 1474, y: 1171, z: groundAt(1474, 1171) + 1.5, rise: 2.5, drift: [1.2, 0.6], spread: 0.8, rate: 0.18, hex: '#e4dcc8'});
   mark('spill', 1468, 1180, 0.4, 6, 5);
-  for (const [x, y] of [[1397, 1157], [1425, 1157], [1506, 1158]]) {
+  for (const [x, y] of [
+    [1397, 1157],
+    [1425, 1157],
+    [1506, 1158],
+  ]) {
     mark('oil', x + 1, y, R() * 3, 2, 1.6, 0.8);
   }
-  tracks([[1380, 1166], [1430, 1170], [1475, 1172], [1510, 1168]], 2.0, 0.55);
-  tracks([[1366, 1160], [1400, 1163], [1440, 1166], [1470, 1166]], 2.3, 0.35);
-  for (const [x, y, t, k] of [[1415, 1166, 'puddle', 4], [1452, 1171, 'puddle2', 3.5], [1488, 1168, 'puddle', 3], [1392, 1176, 'oil', 1.6], [1462, 1160, 'slurry', 4], [1405, 1150, 'dust', 8], [1445, 1158, 'cracks', 5], [1380, 1160, 'cracks', 5]]) {
+  tracks(
+    [
+      [1380, 1166],
+      [1430, 1170],
+      [1475, 1172],
+      [1510, 1168],
+    ],
+    2.0,
+    0.55,
+  );
+  tracks(
+    [
+      [1366, 1160],
+      [1400, 1163],
+      [1440, 1166],
+      [1470, 1166],
+    ],
+    2.3,
+    0.35,
+  );
+  for (const [x, y, t, k] of [
+    [1415, 1166, 'puddle', 4],
+    [1452, 1171, 'puddle2', 3.5],
+    [1488, 1168, 'puddle', 3],
+    [1392, 1176, 'oil', 1.6],
+    [1462, 1160, 'slurry', 4],
+    [1405, 1150, 'dust', 8],
+    [1445, 1158, 'cracks', 5],
+    [1380, 1160, 'cracks', 5],
+  ]) {
     mark(t, x, y, R() * 3, k, k * 0.75);
   }
   signPost(MAIN, 1366, 1166, Math.PI, 'signStock', 1.4, 0.7, 1.4, 2);
@@ -2015,7 +2428,14 @@ function depotYard() {
       }
     }
   }
-  const kinds = [['pavers', '#b86a4a'], ['pavers', '#7a7a80'], ['pavers', '#d4cfc4'], ['blocks', '#d8d4cc'], ['kerbs', '#d4d0c8'], ['blocks', '#e8e4d8']];
+  const kinds = [
+    ['pavers', '#b86a4a'],
+    ['pavers', '#7a7a80'],
+    ['pavers', '#d4cfc4'],
+    ['blocks', '#d8d4cc'],
+    ['kerbs', '#d4d0c8'],
+    ['blocks', '#e8e4d8'],
+  ];
   for (let row = 0; row < 4; row++) {
     const [kind, hex] = kinds[(row * 2 + 1) % kinds.length];
     for (let k = 0; k < 7; k++) {
@@ -2044,13 +2464,32 @@ function depotYard() {
     pipes(...F(10 + k * 3.2, 9), a + Math.PI / 2, 0.5, 3);
   }
   siteMixer(1538, 1172, a + Math.PI);
-  for (const [u, v] of [[-8, 9.5], [-11, 9.5]]) {
+  for (const [u, v] of [
+    [-8, 9.5],
+    [-11, 9.5],
+  ]) {
     pallet(...F(u, v), a, 'empty', 1);
   }
   mark('dust', ...F(-12, 0), a, 18, 10, 0.6);
-  tracks([[1520, 1188], [1556, 1180], [1600, 1168], [1612, 1158]], 1.6, 0.5);
+  tracks(
+    [
+      [1520, 1188],
+      [1556, 1180],
+      [1600, 1168],
+      [1612, 1158],
+    ],
+    1.6,
+    0.5,
+  );
   mark('slurry', 1536, 1170, 0.5, 4, 4);
-  for (const [x, y, t, k] of [[1572, 1148, 'puddle2', 3.5], [1595, 1162, 'puddle', 3], [1560, 1186, 'oil', 1.5], [1576, 1185, 'oil', 1.2], [1588, 1150, 'cracks', 5], [1530, 1180, 'dust', 7]]) {
+  for (const [x, y, t, k] of [
+    [1572, 1148, 'puddle2', 3.5],
+    [1595, 1162, 'puddle', 3],
+    [1560, 1186, 'oil', 1.5],
+    [1576, 1185, 'oil', 1.2],
+    [1588, 1150, 'cracks', 5],
+    [1530, 1180, 'dust', 7],
+  ]) {
     mark(t, x, y, R() * 3, k, k * 0.75);
   }
 }
@@ -2124,7 +2563,23 @@ function gate() {
     }
   }
   // the paved square by the street, Röckelein's own stones
-  cover(GROUND, [[1592, 1106], [1608, 1104.5], [1614, 1110], [1612, 1121], [1605, 1130], [1598, 1129], [1590, 1118]], 'paversTop', '#d8d2c8', R, 1.6, 0.05);
+  cover(
+    GROUND,
+    [
+      [1592, 1106],
+      [1608, 1104.5],
+      [1614, 1110],
+      [1612, 1121],
+      [1605, 1130],
+      [1598, 1129],
+      [1590, 1118],
+    ],
+    'paversTop',
+    '#d8d2c8',
+    R,
+    1.6,
+    0.05,
+  );
   sampleGarden(1603, 1113, -0.05);
 }
 
@@ -2140,9 +2595,23 @@ function sampleGarden(x, y, a) {
     return;
   }
   const g = groundAt(x, y);
-  for (const [hex, u, v] of [['#b86a4a', -3, -1.2], ['#5a5a5e', 0, -1.2], ['#d4cfc4', 3, -1.2], ['#a89070', -1.5, 1.6], ['#7a7a80', 1.5, 1.6]]) {
+  for (const [hex, u, v] of [
+    ['#b86a4a', -3, -1.2],
+    ['#5a5a5e', 0, -1.2],
+    ['#d4cfc4', 3, -1.2],
+    ['#a89070', -1.5, 1.6],
+    ['#7a7a80', 1.5, 1.6],
+  ]) {
     const [px, py] = off(x, y, a, u, v);
-    const z = Math.max(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => groundAt(...off(px, py, a, i * 1.3, j * 1.2)))) + 0.1;
+    const z =
+      Math.max(
+        ...[
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([i, j]) => groundAt(...off(px, py, a, i * 1.3, j * 1.2))),
+      ) + 0.1;
     cub(C.near, px, py, z - 0.4, a, 2.6, 2.4, 0.4, {side: 'conc', noTop: true, st: [0, 0, 1, 0.2]});
     // the top in squares, so the stones keep their size
     for (let i = 0; i < 3; i++) {
@@ -2171,7 +2640,15 @@ function southYard() {
       if (R() < 0.15) {
         continue;
       }
-      slabStack(u, v + (u - 1300) * 0.1 + (R() - 0.5) * 0.6, a + (R() - 0.5) * 0.05, 2 + Math.floor(R() * 6), 3.6 + R() * 1.2, 2 + R() * 0.5, R() < 0.5);
+      slabStack(
+        u,
+        v + (u - 1300) * 0.1 + (R() - 0.5) * 0.6,
+        a + (R() - 0.5) * 0.05,
+        2 + Math.floor(R() * 6),
+        3.6 + R() * 1.2,
+        2 + R() * 0.5,
+        R() < 0.5,
+      );
     }
   }
   for (let u = 1300; u < 1340; u += 6 + R() * 3) {
@@ -2183,7 +2660,26 @@ function southYard() {
     }
     mould(u, 1252 + (u - 1300) * 0.1 + (R() - 0.5) * 0.8, a + (R() - 0.5) * 0.06, 3.8 + R() * 1.4, 2.2 + R() * 0.8, 1.0 + R() * 0.9);
   }
-  cover(GROUND, [[1283, 1222], [1294, 1222], [1336, 1226], [1347, 1221], [1357, 1222.5], [1357, 1231], [1355.5, 1245], [1355, 1264], [1292, 1259.5], [1284, 1240]], 'yardConc', '#c8c5bc', R, 3, 0.05);
+  cover(
+    GROUND,
+    [
+      [1283, 1222],
+      [1294, 1222],
+      [1336, 1226],
+      [1347, 1221],
+      [1357, 1222.5],
+      [1357, 1231],
+      [1355.5, 1245],
+      [1355, 1264],
+      [1292, 1259.5],
+      [1284, 1240],
+    ],
+    'yardConc',
+    '#c8c5bc',
+    R,
+    3,
+    0.05,
+  );
   for (let k = 0; k < 3; k++) {
     pipes(1294 + k * 3.4, 1228.5, a + Math.PI / 2, 0.55 + k * 0.1, 3);
   }
@@ -2192,17 +2688,32 @@ function southYard() {
     barrow(C.near, 1306, 1258, a + 0.4, '#c8401c');
   }
   mark('dust', 1325, 1243, a, 30, 14, 0.5);
-  for (const [x, y, t, k] of [[1318, 1250, 'puddle', 4], [1340, 1236, 'puddle2', 3], [1300, 1244, 'oil', 1.5]]) {
+  for (const [x, y, t, k] of [
+    [1318, 1250, 'puddle', 4],
+    [1340, 1236, 'puddle2', 3],
+    [1300, 1244, 'oil', 1.5],
+  ]) {
     mark(t, x, y, R() * 3, k, k * 0.7);
   }
-  tracks([[1290, 1226], [1330, 1229], [1356, 1236]], 2.2, 0.5);
+  tracks(
+    [
+      [1290, 1226],
+      [1330, 1229],
+      [1356, 1236],
+    ],
+    2.2,
+    0.5,
+  );
 }
 
 /**
  * Light masts over the heaps and the north yard, where the plant has none.
  */
 function masts() {
-  for (const [x, y, a, n] of [[1240, 1138, -2.2, 3], [1312, 1100, 0.6, 2]]) {
+  for (const [x, y, a, n] of [
+    [1240, 1138, -2.2, 3],
+    [1312, 1100, 0.6, 2],
+  ]) {
     if (!take(x, y, 0, 1.0, 1.0)) {
       continue;
     }

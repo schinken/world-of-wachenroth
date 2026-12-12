@@ -22,7 +22,25 @@
 import * as THREE from 'three';
 import {MAP} from '../map.js';
 import {GLOW, WHITE, drum, lin, list, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
-import {at, bar, block, cover, extent, flat, frame, gable, groundRange, heap, local, mapAt, outline as kitOutline, pairs, sign, TAU, vary} from './village-kit.js';
+import {
+  at,
+  bar,
+  block,
+  cover,
+  extent,
+  flat,
+  frame,
+  gable,
+  groundRange,
+  heap,
+  local,
+  mapAt,
+  outline as kitOutline,
+  pairs,
+  sign,
+  TAU,
+  vary,
+} from './village-kit.js';
 import {KR_BLUE, paintWorks} from './works-paint.js';
 import {fileTrunk, groundAt, nearDoor, pip} from './world.js';
 
@@ -72,25 +90,89 @@ export const WORKS = [
 
 // The head office (LoD2): the main block of five storeys under a hip roof,
 // and the low wing at its north-west corner.
-const HQ_MAIN = [[1627.9, 1143.6], [1628.4, 1144.3], [1625.6, 1146.4], [1625, 1145.7], [1613.5, 1153.6], [1604.4, 1141.7], [1612.2, 1135.3], [1620.4, 1129], [1624.6, 1125.8], [1634.5, 1138.2]];
-const HQ_WING = [[1612.2, 1135.3], [1608.8, 1131], [1616.9, 1124.6], [1620.4, 1129]];
+const HQ_MAIN = [
+  [1627.9, 1143.6],
+  [1628.4, 1144.3],
+  [1625.6, 1146.4],
+  [1625, 1145.7],
+  [1613.5, 1153.6],
+  [1604.4, 1141.7],
+  [1612.2, 1135.3],
+  [1620.4, 1129],
+  [1624.6, 1125.8],
+  [1634.5, 1138.2],
+];
+const HQ_WING = [
+  [1612.2, 1135.3],
+  [1608.8, 1131],
+  [1616.9, 1124.6],
+  [1620.4, 1129],
+];
 // The "Kaspar Röckelein" house: its hip-roofed east block (LoD2) and the
 // low wing to the west.
-const FRONT_EAST = [[1628.2, 1156], [1640.6, 1146.1], [1651.2, 1159.6], [1646.8, 1169.1], [1639.5, 1159.9], [1633.1, 1164.9], [1626.7, 1157.1]];
-const FRONT_WEST = [[1626.7, 1157.1], [1617.6, 1164.3], [1610.8, 1155.8], [1621.9, 1148], [1628.2, 1156]];
+const FRONT_EAST = [
+  [1628.2, 1156],
+  [1640.6, 1146.1],
+  [1651.2, 1159.6],
+  [1646.8, 1169.1],
+  [1639.5, 1159.9],
+  [1633.1, 1164.9],
+  [1626.7, 1157.1],
+];
+const FRONT_WEST = [
+  [1626.7, 1157.1],
+  [1617.6, 1164.3],
+  [1610.8, 1155.8],
+  [1621.9, 1148],
+  [1628.2, 1156],
+];
 
 // The batching plant round the tower, higher than the hall it stands in
 // (DOM): corners and height above the ground.
 const PLANT = [
-  [[[1459.6, 1208.7], [1460.3, 1203.5], [1461.1, 1197.8], [1481.4, 1200.4], [1479.8, 1211.3]].reverse(), 13.9],
-  [[[1465.5, 1232.9], [1467.2, 1220.8], [1486.3, 1223.2], [1484.7, 1234.2]].reverse(), 12.8],
-  [[[1487, 1217.9], [1487.6, 1210.5], [1489.5, 1210.7], [1490.7, 1223.4], [1494.5, 1229.7], [1494.7, 1234.3], [1486.7, 1234.5]].reverse(), 13.1],
+  [
+    [
+      [1459.6, 1208.7],
+      [1460.3, 1203.5],
+      [1461.1, 1197.8],
+      [1481.4, 1200.4],
+      [1479.8, 1211.3],
+    ].reverse(),
+    13.9,
+  ],
+  [
+    [
+      [1465.5, 1232.9],
+      [1467.2, 1220.8],
+      [1486.3, 1223.2],
+      [1484.7, 1234.2],
+    ].reverse(),
+    12.8,
+  ],
+  [
+    [
+      [1487, 1217.9],
+      [1487.6, 1210.5],
+      [1489.5, 1210.7],
+      [1490.7, 1223.4],
+      [1494.5, 1229.7],
+      [1494.7, 1234.3],
+      [1486.7, 1234.5],
+    ].reverse(),
+    13.1,
+  ],
 ];
 
 // The two slim silos by the tower (DOM: 30 and 31 m), and the two cement
 // silos that stand out of the roof of the west hall (19 m).
-const SILOS = [[1492.6, 1224.2, 1.95, 30], [1493.4, 1228.4, 1.95, 31]];
-const WEST_SILOS = [[1275.5, 1184, 2.3, 19.2], [1286, 1185.2, 2.3, 19]];
+const SILOS = [
+  [1492.6, 1224.2, 1.95, 30],
+  [1493.4, 1228.4, 1.95, 31],
+];
+const WEST_SILOS = [
+  [1275.5, 1184, 2.3, 19.2],
+  [1286, 1185.2, 2.3, 19],
+];
 
 // Belts: from the hopper up into the tower (DOM: 17.6 m where it enters),
 // from the tower over to the precast hall, and the stacker on the heaps.
@@ -104,16 +186,61 @@ const BELTS = [
 // Gantry cranes: two runways (a, b) of pillars, their height, and the
 // stretch the bridge rides along (from the shadows in the aerial photo).
 const GANTRIES = [
-  {a: [[1296, 1137.5], [1361, 1144]], b: [[1294, 1158], [1359, 1164.5]], h: 7.5},
-  {a: [[1365, 1150], [1500, 1164]], b: [[1362, 1176], [1497, 1190]], h: 7.6},
-  {a: [[1540, 1150], [1604, 1132]], b: [[1546, 1171], [1610, 1153]], h: 7.4},
+  {
+    a: [
+      [1296, 1137.5],
+      [1361, 1144],
+    ],
+    b: [
+      [1294, 1158],
+      [1359, 1164.5],
+    ],
+    h: 7.5,
+  },
+  {
+    a: [
+      [1365, 1150],
+      [1500, 1164],
+    ],
+    b: [
+      [1362, 1176],
+      [1497, 1190],
+    ],
+    h: 7.6,
+  },
+  {
+    a: [
+      [1540, 1150],
+      [1604, 1132],
+    ],
+    b: [
+      [1546, 1171],
+      [1610, 1153],
+    ],
+    h: 7.4,
+  },
 ];
 
 // Floodlight masts over the yards.
-const MASTS = [[1432, 1166], [1330, 1135], [1574, 1166], [1508, 1196], [1300, 1240]];
+const MASTS = [
+  [1432, 1166],
+  [1330, 1135],
+  [1574, 1166],
+  [1508, 1196],
+  [1300, 1240],
+];
 
 // The fence along the fields, west and south.
-const FENCE = [[1182, 1132], [1230, 1155], [1250, 1178], [1268, 1212], [1286, 1266], [1356, 1272], [1450, 1282], [1478, 1284]];
+const FENCE = [
+  [1182, 1132],
+  [1230, 1155],
+  [1250, 1178],
+  [1268, 1212],
+  [1286, 1266],
+  [1356, 1272],
+  [1450, 1282],
+  [1478, 1284],
+];
 
 const BUNKER = {x: 1462, y: 1166, w: 6.4, d: 7, n: 4, colors: ['#e0c080', '#a8a49c', '#ece8e0', '#c89060']};
 
@@ -331,7 +458,7 @@ function face(m, E, s0, s1, z, out, tile, tint, st) {
     [wp(E, s1, out, z[2]), wp(E, s0, out, z[0]), wp(E, s0, out, z[1]), wp(E, s1, out, z[3])],
     [uvIn(tile, u1, f1), uvIn(tile, u0, f0), uvIn(tile, u0, h0), uvIn(tile, u1, h1)],
     tint,
-    [0.9 * L, 0.9 * L, L, L]
+    [0.9 * L, 0.9 * L, L, L],
   );
 }
 
@@ -470,7 +597,17 @@ function hallWalls(p, q, base, top, cuts, o) {
           const T = zz => Math.max(0, Math.min(1, tile === 'plinth' ? (zz - base) / span : (zz - lo) / Math.max(span, 3)));
           const f0 = tile === 'plinth' ? groundOf(E, s0) - 0.3 : lo;
           const f1 = tile === 'plinth' ? groundOf(E, s1) - 0.3 : lo;
-          face(p.main, E, s0, s1, [f0, Math.max(f0, h0), f1, Math.max(f1, h1)], 0, tile, tile === 'ribbon' ? WHITE : tile === 'plinth' ? conc : clad, [1 - u1, 1 - u0, T(f0), T(h0), T(f1), T(h1)]);
+          face(
+            p.main,
+            E,
+            s0,
+            s1,
+            [f0, Math.max(f0, h0), f1, Math.max(f1, h1)],
+            0,
+            tile,
+            tile === 'ribbon' ? WHITE : tile === 'plinth' ? conc : clad,
+            [1 - u1, 1 - u0, T(f0), T(h0), T(f1), T(h1)],
+          );
         }
       }
       if (gate) {
@@ -502,7 +639,16 @@ function hallWalls(p, q, base, top, cuts, o) {
       const t = topS(s) - 0.5;
       if (k === 0) {
         const c = wp(E, -0.05, 0.12, (g + t) / 2);
-        quadBox(p.main, c, [E.d[0] * 0.42, 0, E.d[1] * 0.42], [0, (t - g) / 2, 0], [E.n[0] * 0.42, 0, E.n[1] * 0.42], 'pillar', conc, 'conc');
+        quadBox(
+          p.main,
+          c,
+          [E.d[0] * 0.42, 0, E.d[1] * 0.42],
+          [0, (t - g) / 2, 0],
+          [E.n[0] * 0.42, 0, E.n[1] * 0.42],
+          'pillar',
+          conc,
+          'conc',
+        );
         continue;
       }
       boxOn(p.main, E, s, 0.3, 0.32, g, t, 'pillar', conc, 'conc');
@@ -511,7 +657,16 @@ function hallWalls(p, q, base, top, cuts, o) {
         const ps = s + 0.55;
         const pt = topS(ps) - 0.7;
         rod(p.detail, wp(E, ps, 0.16, groundOf(E, ps) + 0.25), wp(E, ps, 0.16, pt), 0.16, 0.16, 6, 'iron', lin('#6a7488'));
-        rod(p.detail, wp(E, ps, 0.16, groundOf(E, ps) + 0.25), wp(E, ps, 0.45, groundOf(E, ps) + 0.05), 0.16, 0.16, 6, 'iron', lin('#6a7488'));
+        rod(
+          p.detail,
+          wp(E, ps, 0.16, groundOf(E, ps) + 0.25),
+          wp(E, ps, 0.45, groundOf(E, ps) + 0.05),
+          0.16,
+          0.16,
+          6,
+          'iron',
+          lin('#6a7488'),
+        );
       }
     }
     // the blue fascia along the top
@@ -526,8 +681,20 @@ function hallWalls(p, q, base, top, cuts, o) {
         const ta = topS(Math.min(a, E.len));
         const tb = topS(Math.min(b, E.len));
         face(p.main, E, a, b, [ta - 0.8, ta + 0.12, tb - 0.8, tb + 0.12], 0.38, 'fascia', WHITE, [0, Math.min(1, (b - a) / 6), 0, 1, 0, 1]);
-        poly(p.main, [wp(E, a, 0.38, ta + 0.12), wp(E, b, 0.38, tb + 0.12), wp(E, b, -0.1, tb + 0.12), wp(E, a, -0.1, ta + 0.12)], [uvIn('white', 0, 0), uvIn('white', 1, 0), uvIn('white', 1, 1), uvIn('white', 0, 1)], lin('#e8ecf4'), 1);
-        poly(p.main, [wp(E, a, 0.38, ta - 0.8), wp(E, b, 0.38, tb - 0.8), wp(E, b, 0, tb - 0.8), wp(E, a, 0, ta - 0.8)], [uvIn('dark', 0, 0), uvIn('dark', 1, 0), uvIn('dark', 1, 1), uvIn('dark', 0, 1)], WHITE, 0.6);
+        poly(
+          p.main,
+          [wp(E, a, 0.38, ta + 0.12), wp(E, b, 0.38, tb + 0.12), wp(E, b, -0.1, tb + 0.12), wp(E, a, -0.1, ta + 0.12)],
+          [uvIn('white', 0, 0), uvIn('white', 1, 0), uvIn('white', 1, 1), uvIn('white', 0, 1)],
+          lin('#e8ecf4'),
+          1,
+        );
+        poly(
+          p.main,
+          [wp(E, a, 0.38, ta - 0.8), wp(E, b, 0.38, tb - 0.8), wp(E, b, 0, tb - 0.8), wp(E, a, 0, ta - 0.8)],
+          [uvIn('dark', 0, 0), uvIn('dark', 1, 0), uvIn('dark', 1, 1), uvIn('dark', 0, 1)],
+          WHITE,
+          0.6,
+        );
       }
     }
   }
@@ -628,9 +795,21 @@ function gateIn(p, E, s0, s1, base, gh, no, keepDoor) {
   for (const s of [s0, s1]) {
     const L = lightOf(E.d) * 0.8;
     const g = groundOf(E, s) - 0.2;
-    poly(p.main, [wp(E, s, 0, g), wp(E, s, deep, g), wp(E, s, deep, zt), wp(E, s, 0, zt)], [uvIn('conc', 0, 0), uvIn('conc', 0.2, 0), uvIn('conc', 0.2, 1), uvIn('conc', 0, 1)], conc, L);
+    poly(
+      p.main,
+      [wp(E, s, 0, g), wp(E, s, deep, g), wp(E, s, deep, zt), wp(E, s, 0, zt)],
+      [uvIn('conc', 0, 0), uvIn('conc', 0.2, 0), uvIn('conc', 0.2, 1), uvIn('conc', 0, 1)],
+      conc,
+      L,
+    );
   }
-  poly(p.main, [wp(E, s0, 0, zt), wp(E, s1, 0, zt), wp(E, s1, deep, zt), wp(E, s0, deep, zt)], [uvIn('conc', 0, 0), uvIn('conc', 1, 0), uvIn('conc', 1, 0.2), uvIn('conc', 0, 0.2)], conc, 0.6);
+  poly(
+    p.main,
+    [wp(E, s0, 0, zt), wp(E, s1, 0, zt), wp(E, s1, deep, zt), wp(E, s0, deep, zt)],
+    [uvIn('conc', 0, 0), uvIn('conc', 1, 0), uvIn('conc', 1, 0.2), uvIn('conc', 0, 0.2)],
+    conc,
+    0.6,
+  );
   boxOn(p.main, E, (s0 + s1) / 2, (s1 - s0) / 2 + 0.3, 0.2, zt, zt + 0.45, 'conc', lin('#d4cec2'));
   // the number, above the lintel and off it
   const mid = (s0 + s1) / 2;
@@ -639,9 +818,16 @@ function gateIn(p, E, s0, s1, base, gh, no, keepDoor) {
   for (let k = 0; k < digits.length; k++) {
     const d = Number(digits[k]);
     const sc = mid + ((digits.length - 1) / 2 - k) * dw;
-    face(p.detail, E, sc - dw / 2, sc + dw / 2, [zt + 0.6, zt + 1.15, zt + 0.6, zt + 1.15], 0.06, 'digits', WHITE, [d / 10, (d + 1) / 10, 0, 1, 0, 1]);
+    face(p.detail, E, sc - dw / 2, sc + dw / 2, [zt + 0.6, zt + 1.15, zt + 0.6, zt + 1.15], 0.06, 'digits', WHITE, [
+      d / 10,
+      (d + 1) / 10,
+      0,
+      1,
+      0,
+      1,
+    ]);
   }
-  lamp(p.detail, wp(E, mid + digits.length * dw / 2 + 0.9, 0.05, zt + 1.1), E.n);
+  lamp(p.detail, wp(E, mid + (digits.length * dw) / 2 + 0.9, 0.05, zt + 1.1), E.n);
   for (const s of [s0 - 0.2, s1 + 0.2]) {
     const [x, , y] = wp(E, s, 0.9, 0);
     const g = groundAt(x, y);
@@ -746,7 +932,12 @@ function roofCells(m, q, F, ext, zAt, vs, tile, hex, r, cell, light) {
       const va = vl[j];
       const vb = vl[j + 1];
       let piece = ql;
-      for (const [k, c, sgn] of [[0, ua, 1], [0, ub, -1], [1, va, 1], [1, vb, -1]]) {
+      for (const [k, c, sgn] of [
+        [0, ua, 1],
+        [0, ub, -1],
+        [1, va, 1],
+        [1, vb, -1],
+      ]) {
         piece = clipLocal(piece, k, c, sgn);
         if (piece.length < 3) {
           break;
@@ -758,7 +949,14 @@ function roofCells(m, q, F, ext, zAt, vs, tile, hex, r, cell, light) {
       const roll = r();
       const f = ((ua + ub) / 2 - u0) / (u1 - u0);
       // now and then a newer sheet, or one gone rusty
-      const tint = light && f > light[0] && f < light[1] ? vary('#e4e4e0', r, 0.06) : roll < 0.05 ? lin(hex, 1.14) : roll < 0.08 ? lin(hex).map((v, i) => v * [1.04, 0.94, 0.84][i]) : vary(hex, r, 0.1);
+      const tint =
+        light && f > light[0] && f < light[1]
+          ? vary('#e4e4e0', r, 0.06)
+          : roll < 0.05
+            ? lin(hex, 1.14)
+            : roll < 0.08
+              ? lin(hex).map((v, i) => v * [1.04, 0.94, 0.84][i])
+              : vary(hex, r, 0.1);
       const contour = piece.map(([u, v]) => new THREE.Vector2(u, v));
       for (const tri of THREE.ShapeUtils.triangulateShape(contour, [])) {
         const pts = tri.map(k => piece[k]);
@@ -770,7 +968,7 @@ function roofCells(m, q, F, ext, zAt, vs, tile, hex, r, cell, light) {
           }),
           pts.map(([u, v]) => uvIn(tile, (u - ua) / (ub - ua), (v - va) / (vb - va))),
           tint,
-          0.95
+          0.95,
         );
       }
     }
@@ -795,7 +993,7 @@ function clipLocal(pts, k, c, sgn) {
     if (fa >= 0) {
       out.push(a);
     }
-    if ((fa >= 0) !== (fb >= 0)) {
+    if (fa >= 0 !== fb >= 0) {
       const t = fa / (fa - fb);
       out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
     }
@@ -842,7 +1040,12 @@ function inside(ql, c) {
  * @param {string} top
  */
 function roofBox(m, F, zAt, u, v, hu, hv, h, side, sideTint, top) {
-  const C = [[u - hu, v - hv], [u + hu, v - hv], [u + hu, v + hv], [u - hu, v + hv]].map(([a, b]) => {
+  const C = [
+    [u - hu, v - hv],
+    [u + hu, v - hv],
+    [u + hu, v + hv],
+    [u - hu, v + hv],
+  ].map(([a, b]) => {
     const [x, y] = mapAt(F, a, b);
     return [x, zAt(x, y), y];
   });
@@ -867,7 +1070,13 @@ function roofBox(m, F, zAt, u, v, hu, hv, h, side, sideTint, top) {
  * @return {boolean}
  */
 function fits(F, p, u, v, hu, hv) {
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].every(([a, b]) => pip(...mapAt(F, u + a * hu, v + b * hv), p));
+  return [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+    [0, 0],
+  ].every(([a, b]) => pip(...mapAt(F, u + a * hu, v + b * hv), p));
 }
 
 /**
@@ -903,7 +1112,16 @@ function hallRoof(p, b, q, F, ext, e, rise, n, w, r) {
         rod(p.main, at(F, ua, c, e + rise + 0.04), at(F, ub, c, e + rise + 0.04), 0.4, 0.4, 3, 'iron', lin('#9a9c9e'), 1, Math.PI / 2);
       } else {
         // the valley gutter, dark and wet
-        quadT(p.main, at(F, ua, c - 0.35, zAt(...mapAt(F, ua, c - 0.35)) + 0.07), at(F, ub, c - 0.35, zAt(...mapAt(F, ub, c - 0.35)) + 0.07), at(F, ub, c + 0.35, zAt(...mapAt(F, ub, c + 0.35)) + 0.07), at(F, ua, c + 0.35, zAt(...mapAt(F, ua, c + 0.35)) + 0.07), 'dark', WHITE, 0.8);
+        quadT(
+          p.main,
+          at(F, ua, c - 0.35, zAt(...mapAt(F, ua, c - 0.35)) + 0.07),
+          at(F, ub, c - 0.35, zAt(...mapAt(F, ub, c - 0.35)) + 0.07),
+          at(F, ub, c + 0.35, zAt(...mapAt(F, ub, c + 0.35)) + 0.07),
+          at(F, ua, c + 0.35, zAt(...mapAt(F, ua, c + 0.35)) + 0.07),
+          'dark',
+          WHITE,
+          0.8,
+        );
       }
       if (ridge && w.lights === 'lantern') {
         lanterns(p, F, ua, ub, c, e + rise, w.n || 3);
@@ -959,7 +1177,14 @@ function roofThing(p, x, y, z, k, a, r) {
     case 1:
       // an air handling box with its fan grate on top
       block(p.main, x, y, z - 0.2, 1.4, 0.65, 0.8, a, 'iron', lin('#a8acb2'), 'grate');
-      bar(p.detail, [x - Math.cos(a) * 1.4, z + 0.6, y - Math.sin(a) * 1.4], [x - Math.cos(a) * 3, z + 0.3, y - Math.sin(a) * 3], 0.4, 'iron', lin('#8a8c90'));
+      bar(
+        p.detail,
+        [x - Math.cos(a) * 1.4, z + 0.6, y - Math.sin(a) * 1.4],
+        [x - Math.cos(a) * 3, z + 0.3, y - Math.sin(a) * 3],
+        0.4,
+        'iron',
+        lin('#8a8c90'),
+      );
       break;
     case 2:
       stack(p, x, y, z - 0.2, 3 + r() * 2.5);
@@ -1024,7 +1249,19 @@ function lanterns(p, F, ua, ub, v, z, n) {
     }
     // the gable ends
     for (const s of [a, b]) {
-      poly(p.main, [at(F, s, v - hw, z - 0.12), at(F, s, v + hw, z - 0.12), at(F, s, v + hw, z + 0.35), at(F, s, v, z + h), at(F, s, v - hw, z + 0.35)], [0, 1, 1, 0.5, 0].map((t, i) => uvIn('iron', t, [0, 0, 0.3, 0.6, 0.3][i])), lin('#8a8c90'), 0.8);
+      poly(
+        p.main,
+        [
+          at(F, s, v - hw, z - 0.12),
+          at(F, s, v + hw, z - 0.12),
+          at(F, s, v + hw, z + 0.35),
+          at(F, s, v, z + h),
+          at(F, s, v - hw, z + 0.35),
+        ],
+        [0, 1, 1, 0.5, 0].map((t, i) => uvIn('iron', t, [0, 0, 0.3, 0.6, 0.3][i])),
+        lin('#8a8c90'),
+        0.8,
+      );
     }
     rod(p.detail, at(F, a, v, z + h + 0.05), at(F, b, v, z + h + 0.05), 0.2, 0.2, 4, 'iron', lin(BLUE));
   }
@@ -1169,7 +1406,12 @@ function plantBlock(p, q, h, r, from = 7.4) {
   const [fx, fy] = mapAt(F, 3, 0);
   if (pip(fx, fy, q.flat())) {
     block(p.main, fx, fy, z + 0.6, 0.9, 0.9, 0.9, angleOf(F), 'iron', lin('#8a8e98'), 'iron');
-    for (const [a, c] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    for (const [a, c] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]) {
       const [lx, ly] = mapAt(F, 3 + a * 0.8, c * 0.8);
       bar(p.detail, [lx, z - 0.3, ly], [lx, z + 0.7, ly], 0.12, 'iron', lin(IRON));
     }
@@ -1207,7 +1449,17 @@ function tower(p, b, r, ctx) {
     // the loading bay: the mixers drive in from north and south
     const open = Math.abs(E.n[1]) > 0.7 && E.len > 5;
     if (open) {
-      face(p.main, E, 0.4, E.len - 0.4, [groundOf(E, 0.4) - 0.2, bay, groundOf(E, E.len - 0.4) - 0.2, bay], -0.4, 'gate', WHITE, [0, 1, 0, 1, 0, 1]);
+      face(
+        p.main,
+        E,
+        0.4,
+        E.len - 0.4,
+        [groundOf(E, 0.4) - 0.2, bay, groundOf(E, E.len - 0.4) - 0.2, bay],
+        -0.4,
+        'gate',
+        WHITE,
+        [0, 1, 0, 1, 0, 1],
+      );
       band(p.main, E, 0, E.len, bay - 0.7, bay, 0.05, 'hazard', WHITE, 2.2);
     } else {
       band(p.main, E, 0, E.len, hi - 0.3, bay, 0, 'plinth', lin(CONC), 4);
@@ -1240,7 +1492,10 @@ function tower(p, b, r, ctx) {
   const F = frame(...centre(q), longestDir(q));
   const [u0, v0, u1, v1] = extent(F, q);
   // the KR over RÖCKELEIN towards the village and the fields
-  for (const toward of [[1440, 1150], [1491, 1320]]) {
+  for (const toward of [
+    [1440, 1150],
+    [1491, 1320],
+  ]) {
     const E = facingEdge(q, toward);
     const pw = Math.min(7.6, E.len + 0.4);
     signOn(p.main, E, E.len / 2, z - 4.4, pw, pw / 1.14, 'krWord');
@@ -1291,13 +1546,19 @@ function tower(p, b, r, ctx) {
   rod(p.main, wp(E, 2.9, 0, hi + 8.6), wp(E, 2.9, 0.5, hi + 8.6), 1.2, 1.2, 8, 'iron', lin(IRON));
   rod(p.main, wp(E, 3.4, 0, hi + 12.3), wp(E, 3.4, 0.45, hi + 12.3), 0.8, 0.8, 8, 'iron', lin(IRON));
   // gauges by the cog
-  for (const [s, zz] of [[0.8, hi + 5.6], [1.6, hi + 5.6]]) {
+  for (const [s, zz] of [
+    [0.8, hi + 5.6],
+    [1.6, hi + 5.6],
+  ]) {
     face(p.detail, E, s - 0.35, s + 0.35, [zz - 0.35, zz + 0.35, zz - 0.35, zz + 0.35], 0.08, 'gauge', WHITE, [0, 1, 0, 1, 0, 1]);
   }
   // a steel stair zigzags up the east face to the catwalk
   stairs(p, E, 6.1, E.len - 0.3, hi, zc);
   // pipes up the north-east corner, flanged in brass, into the top storey
-  for (const [s, t] of [[0.35, 0.34], [0.95, 0.26]]) {
+  for (const [s, t] of [
+    [0.35, 0.34],
+    [0.95, 0.26],
+  ]) {
     const foot = wp(E, s, 0.35, hi - 0.2);
     const head = wp(E, s, 0.35, z - 2);
     rod(p.main, foot, head, t, t, 6, 'iron', lin('#8a8e96'));
@@ -1331,12 +1592,26 @@ function cogMover(c, axis, rad, speed) {
   const s = new THREE.Vector3().crossVectors(ax, new THREE.Vector3(0, 1, 0)).normalize();
   const u = new THREE.Vector3().crossVectors(s, ax).normalize();
   const n = 20;
-  const P = (a, rr, off) => [s.x * Math.cos(a) * rr + u.x * Math.sin(a) * rr + ax.x * off, s.y * Math.cos(a) * rr + u.y * Math.sin(a) * rr + ax.y * off, s.z * Math.cos(a) * rr + u.z * Math.sin(a) * rr + ax.z * off];
+  const P = (a, rr, off) => [
+    s.x * Math.cos(a) * rr + u.x * Math.sin(a) * rr + ax.x * off,
+    s.y * Math.cos(a) * rr + u.y * Math.sin(a) * rr + ax.y * off,
+    s.z * Math.cos(a) * rr + u.z * Math.sin(a) * rr + ax.z * off,
+  ];
   for (let k = 0; k < n; k++) {
     const a0 = (k / n) * TAU;
     const a1 = ((k + 1) / n) * TAU;
     // the face, mapped onto the painted cog
-    poly(m, [P(0, 0, 0.2), P(a0, rad, 0.2), P(a1, rad, 0.2)], [uvIn('cog', 0.5, 0.5), uvIn('cog', 0.5 + Math.cos(a0) * 0.41, 0.5 + Math.sin(a0) * 0.41), uvIn('cog', 0.5 + Math.cos(a1) * 0.41, 0.5 + Math.sin(a1) * 0.41)], WHITE, 1);
+    poly(
+      m,
+      [P(0, 0, 0.2), P(a0, rad, 0.2), P(a1, rad, 0.2)],
+      [
+        uvIn('cog', 0.5, 0.5),
+        uvIn('cog', 0.5 + Math.cos(a0) * 0.41, 0.5 + Math.sin(a0) * 0.41),
+        uvIn('cog', 0.5 + Math.cos(a1) * 0.41, 0.5 + Math.sin(a1) * 0.41),
+      ],
+      WHITE,
+      1,
+    );
     // the rim and a tooth on every other step
     quadT(m, P(a0, rad, -0.2), P(a1, rad, -0.2), P(a1, rad, 0.2), P(a0, rad, 0.2), 'brass', WHITE, 0.8);
     if (k % 2 === 0) {
@@ -1376,7 +1651,17 @@ function stairs(p, E, s0, s1, g, top) {
     const zb = za + rise;
     // the flight, its treads as a sloping grating
     quadT(p.detail, wp(E, a, 0.35, za), wp(E, b, 0.35, zb), wp(E, b, 1.45, zb), wp(E, a, 1.45, za), 'grate', WHITE, 0.9);
-    quadT(p.main, wp(E, a, 0.3, za - 0.15), wp(E, b, 0.3, zb - 0.15), wp(E, b, 1.5, zb - 0.15), wp(E, a, 1.5, za - 0.15), 'iron', dark, 0.6, [0, 0, 1, 0.2]);
+    quadT(
+      p.main,
+      wp(E, a, 0.3, za - 0.15),
+      wp(E, b, 0.3, zb - 0.15),
+      wp(E, b, 1.5, zb - 0.15),
+      wp(E, a, 1.5, za - 0.15),
+      'iron',
+      dark,
+      0.6,
+      [0, 0, 1, 0.2],
+    );
     bar(p.main, wp(E, a, 1.5, za - 0.1), wp(E, b, 1.5, zb - 0.1), 0.1, 'iron', dark);
     bar(p.detail, wp(E, a, 1.5, za + 1), wp(E, b, 1.5, zb + 1), 0.07, 'iron', yellow);
     bar(p.detail, wp(E, a, 1.5, za + 0.5), wp(E, b, 1.5, zb + 0.5), 0.05, 'iron', yellow);
@@ -1465,8 +1750,22 @@ function silo(p, x, y, rad, h, r) {
     const a0 = (k / 10) * TAU;
     const a1 = ((k + 1) / 10) * TAU;
     const R = rad * 0.8;
-    bar(p.detail, [x + Math.cos(a0) * R, g + h - 0.2, y + Math.sin(a0) * R], [x + Math.cos(a1) * R, g + h - 0.2, y + Math.sin(a1) * R], 0.06, 'iron', lin(YELLOW));
-    bar(p.detail, [x + Math.cos(a0) * R, g + h - 1.15, y + Math.sin(a0) * R], [x + Math.cos(a0) * R, g + h - 0.2, y + Math.sin(a0) * R], 0.06, 'iron', lin(YELLOW));
+    bar(
+      p.detail,
+      [x + Math.cos(a0) * R, g + h - 0.2, y + Math.sin(a0) * R],
+      [x + Math.cos(a1) * R, g + h - 0.2, y + Math.sin(a1) * R],
+      0.06,
+      'iron',
+      lin(YELLOW),
+    );
+    bar(
+      p.detail,
+      [x + Math.cos(a0) * R, g + h - 1.15, y + Math.sin(a0) * R],
+      [x + Math.cos(a0) * R, g + h - 0.2, y + Math.sin(a0) * R],
+      0.06,
+      'iron',
+      lin(YELLOW),
+    );
   }
   // the ladder with its cage, up the west side
   const lx = x - rad - 0.4;
@@ -1480,12 +1779,26 @@ function silo(p, x, y, rad, h, r) {
     for (let k = 0; k < 6; k++) {
       const a0 = Math.PI / 2 + (k / 6) * Math.PI;
       const a1 = Math.PI / 2 + ((k + 1) / 6) * Math.PI;
-      bar(p.detail, [lx + Math.cos(a0) * 0.45 - 0.1, z, y + Math.sin(a0) * 0.45], [lx + Math.cos(a1) * 0.45 - 0.1, z, y + Math.sin(a1) * 0.45], 0.05, 'iron', lin(YELLOW));
+      bar(
+        p.detail,
+        [lx + Math.cos(a0) * 0.45 - 0.1, z, y + Math.sin(a0) * 0.45],
+        [lx + Math.cos(a1) * 0.45 - 0.1, z, y + Math.sin(a1) * 0.45],
+        0.05,
+        'iron',
+        lin(YELLOW),
+      );
     }
   }
   // a gauge and a valve wheel at the cone
   const gz = g + legs - 1.2;
-  quadT(p.detail, [x + rad * 0.55, gz - 0.3, y - 0.3], [x + rad * 0.55, gz - 0.3, y + 0.3], [x + rad * 0.55, gz + 0.3, y + 0.3], [x + rad * 0.55, gz + 0.3, y - 0.3], 'gauge');
+  quadT(
+    p.detail,
+    [x + rad * 0.55, gz - 0.3, y - 0.3],
+    [x + rad * 0.55, gz - 0.3, y + 0.3],
+    [x + rad * 0.55, gz + 0.3, y + 0.3],
+    [x + rad * 0.55, gz + 0.3, y - 0.3],
+    'gauge',
+  );
   wheel(p.detail, [x - rad * 0.4, gz - 1.6, y + 0.6], 0.4);
   if (h > 30.5) {
     rod(p.main, [x, g + h + 0.9, y], [x, g + h + 1.3, y], 0.4, 0.4, 6, 'glow', lin('#ff3020'), GLOW);
@@ -1507,7 +1820,14 @@ function wheel(m, c, rad) {
   for (let k = 0; k < 8; k++) {
     const a0 = (k / 8) * TAU;
     const a1 = ((k + 1) / 8) * TAU;
-    bar(m, [c[0] + Math.cos(a0) * rad, c[1], c[2] + Math.sin(a0) * rad], [c[0] + Math.cos(a1) * rad, c[1], c[2] + Math.sin(a1) * rad], 0.07, 'iron', lin('#c81a10'));
+    bar(
+      m,
+      [c[0] + Math.cos(a0) * rad, c[1], c[2] + Math.sin(a0) * rad],
+      [c[0] + Math.cos(a1) * rad, c[1], c[2] + Math.sin(a1) * rad],
+      0.07,
+      'iron',
+      lin('#c81a10'),
+    );
   }
   bar(m, [c[0] - rad, c[1], c[2]], [c[0] + rad, c[1], c[2]], 0.05, 'iron', lin('#c81a10'));
   bar(m, [c[0], c[1], c[2] - rad], [c[0], c[1], c[2] + rad], 0.05, 'iron', lin('#c81a10'));
@@ -1590,7 +1910,11 @@ function belt(p, B) {
   const ny = dx;
   const w = B.closed ? 1.25 : 0.75;
   const n = Math.max(1, Math.round(len / 3));
-  const P = (t, side, dz) => [a[0] + (b[0] - a[0]) * t + nx * w * side, a[1] + (b[1] - a[1]) * t + dz, a[2] + (b[2] - a[2]) * t + ny * w * side];
+  const P = (t, side, dz) => [
+    a[0] + (b[0] - a[0]) * t + nx * w * side,
+    a[1] + (b[1] - a[1]) * t + dz,
+    a[2] + (b[2] - a[2]) * t + ny * w * side,
+  ];
   const grey = lin('#4a4c52');
   for (let k = 0; k < n; k++) {
     const t0 = k / n;
@@ -1600,7 +1924,14 @@ function belt(p, B) {
         const pts = [P(t0, side, -0.3), P(t1, side, -0.3), P(t1, side, 0.75), P(t0, side, 0.75)];
         quadT(p.main, ...(side > 0 ? pts : [pts[1], pts[0], pts[3], pts[2]]), 'clad', lin('#dcdcd8'), 1, [0, 0, 1, 0.35]);
         const win = [P(t0, side, 0.75), P(t1, side, 0.75), P(t1, side, 1.6), P(t0, side, 1.6)];
-        quadT(p.main, ...(side > 0 ? win : [win[1], win[0], win[3], win[2]]), k % 2 ? 'ribbon' : 'clad', k % 2 ? WHITE : lin('#dcdcd8'), 1, k % 2 ? [0, 0, 0.5, 1] : [0, 0.35, 1, 0.7]);
+        quadT(
+          p.main,
+          ...(side > 0 ? win : [win[1], win[0], win[3], win[2]]),
+          k % 2 ? 'ribbon' : 'clad',
+          k % 2 ? WHITE : lin('#dcdcd8'),
+          1,
+          k % 2 ? [0, 0, 0.5, 1] : [0, 0.35, 1, 0.7],
+        );
       }
       quadT(p.main, P(t0, -1.15, 1.6), P(t1, -1.15, 1.6), P(t1, 0, 1.95), P(t0, 0, 1.95), 'roofFc', lin('#b4b6b4'), 1, [0, 0, 0.4, 0.3]);
       quadT(p.main, P(t0, 0, 1.95), P(t1, 0, 1.95), P(t1, 1.15, 1.6), P(t0, 1.15, 1.6), 'roofFc', lin('#a8aaa8'), 1, [0, 0, 0.4, 0.3]);
@@ -1712,7 +2043,17 @@ function gantry(p, G, no, r) {
         const off = ((digits.length - 1) / 2 - i) * 0.32;
         const c = [x + nrm[0] * 0.4 - nrm[1] * off, g + 3.2, y + nrm[1] * 0.4 + nrm[0] * off];
         const dd = [-nrm[1] * 0.16, nrm[0] * 0.16];
-        quadT(p.detail, [c[0] + dd[0], c[1] - 0.2, c[2] + dd[1]], [c[0] - dd[0], c[1] - 0.2, c[2] - dd[1]], [c[0] - dd[0], c[1] + 0.2, c[2] - dd[1]], [c[0] + dd[0], c[1] + 0.2, c[2] + dd[1]], 'digits', WHITE, 1, [d / 10, 0, (d + 1) / 10, 1]);
+        quadT(
+          p.detail,
+          [c[0] + dd[0], c[1] - 0.2, c[2] + dd[1]],
+          [c[0] - dd[0], c[1] - 0.2, c[2] - dd[1]],
+          [c[0] - dd[0], c[1] + 0.2, c[2] - dd[1]],
+          [c[0] + dd[0], c[1] + 0.2, c[2] + dd[1]],
+          'digits',
+          WHITE,
+          1,
+          [d / 10, 0, (d + 1) / 10, 1],
+        );
       }
       if (k % 3 === 1) {
         // hazard stripes where the trucks pass
@@ -1738,12 +2079,28 @@ function gantry(p, G, no, r) {
   const blue = lin(BLUE);
   for (const off of [-0.85, 0.85]) {
     const o = [d[0] * off, d[1] * off];
-    girderBox(M.m, [A[0] + o[0] - c[0] * 0.6, z, A[1] + o[1] - c[1] * 0.6], [B[0] + o[0] + c[0] * 0.6, z, B[1] + o[1] + c[1] * 0.6], 0.55, 1.2, blue);
+    girderBox(
+      M.m,
+      [A[0] + o[0] - c[0] * 0.6, z, A[1] + o[1] - c[1] * 0.6],
+      [B[0] + o[0] + c[0] * 0.6, z, B[1] + o[1] + c[1] * 0.6],
+      0.55,
+      1.2,
+      blue,
+    );
   }
   for (const P of [A, B]) {
     block(M.m, P[0], P[1], z - 0.75, 0.6, 0.45, 1.6, Math.atan2(c[1], c[0]), 'hazard', WHITE, 'iron');
     for (const s of [-1.2, 1.2]) {
-      rod(M.m, [P[0] + d[0] * s - c[0] * 0.5, z - 0.62, P[1] + d[1] * s - c[1] * 0.5], [P[0] + d[0] * s + c[0] * 0.5, z - 0.62, P[1] + d[1] * s + c[1] * 0.5], 0.5, 0.5, 8, 'iron', lin(IRON));
+      rod(
+        M.m,
+        [P[0] + d[0] * s - c[0] * 0.5, z - 0.62, P[1] + d[1] * s - c[1] * 0.5],
+        [P[0] + d[0] * s + c[0] * 0.5, z - 0.62, P[1] + d[1] * s + c[1] * 0.5],
+        0.5,
+        0.5,
+        8,
+        'iron',
+        lin(IRON),
+      );
     }
   }
   // the festoon: a wire along the outer girder, cable loops hanging off it
@@ -1771,7 +2128,16 @@ function gantry(p, G, no, r) {
   const ctr = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2];
   const ta = Math.atan2(c[1], c[0]);
   block(T.m, ctr[0], ctr[1], z + 0.6, 1.3, 0.55, 1.4, ta, 'iron', lin('#b8bcc4'), 'iron');
-  rod(T.m, [ctr[0] - c[0] * 0.9, z + 1.15, ctr[1] - c[1] * 0.9], [ctr[0] + c[0] * 0.9, z + 1.15, ctr[1] + c[1] * 0.9], 0.8, 0.8, 10, 'iron', lin(YELLOW));
+  rod(
+    T.m,
+    [ctr[0] - c[0] * 0.9, z + 1.15, ctr[1] - c[1] * 0.9],
+    [ctr[0] + c[0] * 0.9, z + 1.15, ctr[1] + c[1] * 0.9],
+    0.8,
+    0.8,
+    10,
+    'iron',
+    lin(YELLOW),
+  );
   block(T.m, ctr[0] + d[0] * 1.0, ctr[1] + d[1] * 1.0, z + 1.6, 0.5, 0.35, 0.4, ta, 'brass', WHITE, 'brass');
   const hookZ = z - 4.2 - no * 0.6;
   for (const o of [-0.25, 0.25]) {
@@ -1837,7 +2203,17 @@ function bunker(p, r) {
     // the bay's number on the back wall
     const [nx, ny] = P(k * w + w / 2, d - 0.02);
     const z = groundAt(nx, ny) + 2.3;
-    quadT(p.detail, [nx - c * 0.3, z, ny - sn * 0.3], [nx + c * 0.3, z, ny + sn * 0.3], [nx + c * 0.3, z + 0.6, ny + sn * 0.3], [nx - c * 0.3, z + 0.6, ny - sn * 0.3], 'digits', WHITE, 1, [(k + 1) / 10, 0, (k + 2) / 10, 1]);
+    quadT(
+      p.detail,
+      [nx - c * 0.3, z, ny - sn * 0.3],
+      [nx + c * 0.3, z, ny + sn * 0.3],
+      [nx + c * 0.3, z + 0.6, ny + sn * 0.3],
+      [nx - c * 0.3, z + 0.6, ny - sn * 0.3],
+      'digits',
+      WHITE,
+      1,
+      [(k + 1) / 10, 0, (k + 2) / 10, 1],
+    );
   }
 }
 
@@ -1862,7 +2238,16 @@ function mast(p, x, y) {
     const c = [x + Math.cos(a) * 1.1, g + h + 0.5, y + Math.sin(a) * 1.1];
     const o = [Math.cos(a), Math.sin(a)];
     block(p.main, c[0], c[2], c[1] - 0.35, 0.35, 0.3, 0.35, a, 'iron', lin('#3a3c44'), 'iron');
-    quadT(p.main, [c[0] + o[0] * 0.37 - o[1] * 0.3, c[1] - 0.3, c[2] + o[1] * 0.37 + o[0] * 0.3], [c[0] + o[0] * 0.37 + o[1] * 0.3, c[1] - 0.3, c[2] + o[1] * 0.37 - o[0] * 0.3], [c[0] + o[0] * 0.37 + o[1] * 0.3, c[1] + 0.2, c[2] + o[1] * 0.37 - o[0] * 0.3], [c[0] + o[0] * 0.37 - o[1] * 0.3, c[1] + 0.2, c[2] + o[1] * 0.37 + o[0] * 0.3], 'glow', lin('#fff0c8'), GLOW);
+    quadT(
+      p.main,
+      [c[0] + o[0] * 0.37 - o[1] * 0.3, c[1] - 0.3, c[2] + o[1] * 0.37 + o[0] * 0.3],
+      [c[0] + o[0] * 0.37 + o[1] * 0.3, c[1] - 0.3, c[2] + o[1] * 0.37 - o[0] * 0.3],
+      [c[0] + o[0] * 0.37 + o[1] * 0.3, c[1] + 0.2, c[2] + o[1] * 0.37 - o[0] * 0.3],
+      [c[0] + o[0] * 0.37 - o[1] * 0.3, c[1] + 0.2, c[2] + o[1] * 0.37 + o[0] * 0.3],
+      'glow',
+      lin('#fff0c8'),
+      GLOW,
+    );
   }
   for (let z = g + 2.5; z < g + h - 0.5; z += 0.5) {
     bar(p.detail, [x + 0.35, z, y - 0.2], [x + 0.35, z, y + 0.2], 0.04, 'iron', lin(YELLOW));
@@ -1988,7 +2373,14 @@ function storeys(m, q, base, e, storey, bayW, pick, hex) {
       // a plinth into the ground
       const g0 = groundOf(E, s0) - 0.4;
       const g1 = groundOf(E, s1) - 0.4;
-      face(m, E, s0, s1, [g0, base, g1, base], 0, 'plinth', lin('#c8c4ba'), [0, 1, Math.max(0, 1 - (base - g0) / 2.5), 1, Math.max(0, 1 - (base - g1) / 2.5), 1]);
+      face(m, E, s0, s1, [g0, base, g1, base], 0, 'plinth', lin('#c8c4ba'), [
+        0,
+        1,
+        Math.max(0, 1 - (base - g0) / 2.5),
+        1,
+        Math.max(0, 1 - (base - g1) / 2.5),
+        1,
+      ]);
       for (let k = 0; k < ns; k++) {
         const tile = pick(E, c, k, nb);
         const z0 = base + k * sh;
@@ -2052,7 +2444,7 @@ function headOffice(p, b, r, ctx) {
   signOn(p.main, E, E.len / 2, e - 2.2, 4.4, 3.3, 'kr');
   const W = facingEdge(wing, [1590, 1120]);
   canopy(p, W, W.len / 2, base + 3, 3.4, 2.2);
-  ctx.keepDoor([W.A[0] + W.d[0] * W.len / 2, W.A[1] + W.d[1] * W.len / 2], W.n);
+  ctx.keepDoor([W.A[0] + (W.d[0] * W.len) / 2, W.A[1] + (W.d[1] * W.len) / 2], W.n);
   ctx.own(b, e + 5.4);
 }
 
@@ -2067,7 +2459,16 @@ function headOffice(p, b, r, ctx) {
  */
 function canopy(p, E, s, z, w, deep) {
   const c = wp(E, s, deep / 2, z);
-  quadBox(p.main, c, [E.d[0] * w / 2, 0, E.d[1] * w / 2], [0, 0.15, 0], [E.n[0] * deep / 2, 0, E.n[1] * deep / 2], 'white', lin('#f4f4f0'), 'white');
+  quadBox(
+    p.main,
+    c,
+    [(E.d[0] * w) / 2, 0, (E.d[1] * w) / 2],
+    [0, 0.15, 0],
+    [(E.n[0] * deep) / 2, 0, (E.n[1] * deep) / 2],
+    'white',
+    lin('#f4f4f0'),
+    'white',
+  );
   for (const k of [-1, 1]) {
     const f = wp(E, s + k * (w / 2 - 0.2), deep - 0.2, 0);
     bar(p.detail, [f[0], groundAt(f[0], f[2]), f[2]], [f[0], z, f[2]], 0.1, 'iron', lin('#c8ccd2'));
@@ -2093,7 +2494,16 @@ function frontHouse(p, b, r, ctx) {
   const e = hi + 10.6;
   // the front looks onto the forecourt it shares with the head office
   const front = facingEdge(east, [1630, 1140]);
-  storeys(p.main, east, base, e, 3.3, 2.8, (E, c, k, nb) => (E.A === front.A && k === 0 && c === Math.floor(nb / 2) ? 'entrance' : 'frontBay'), '#f6f4ee');
+  storeys(
+    p.main,
+    east,
+    base,
+    e,
+    3.3,
+    2.8,
+    (E, c, k, nb) => (E.A === front.A && k === 0 && c === Math.floor(nb / 2) ? 'entrance' : 'frontBay'),
+    '#f6f4ee',
+  );
   storeys(FAR, all, base, e, 3.3, 6, () => 'frontBay', '#f6f4ee');
   hipRoof(p, east, e, 3.6, '#7a6a5e', r);
   const ew = hi + 10.2;
@@ -2111,13 +2521,26 @@ function frontHouse(p, b, r, ctx) {
   for (let k = 0; k < 4; k++) {
     const c = wp(front, mid, 0.6 + k * 0.35, 0);
     const g = groundAt(c[0], c[2]);
-    block(p.main, c[0], c[2], g - 0.3, 2.2, (base - g + 0.3 - k * 0.15) / 2, 0.18 + (3 - k) * 0.18, Math.atan2(front.d[1], front.d[0]), 'conc', lin('#c8c4bc'));
+    block(
+      p.main,
+      c[0],
+      c[2],
+      g - 0.3,
+      2.2,
+      (base - g + 0.3 - k * 0.15) / 2,
+      0.18 + (3 - k) * 0.18,
+      Math.atan2(front.d[1], front.d[0]),
+      'conc',
+      lin('#c8c4bc'),
+    );
   }
   ctx.keepDoor([front.A[0] + front.d[0] * mid, front.A[1] + front.d[1] * mid], front.n);
   // the square, the low wall of blocks and the bell
   const sq = wp(front, mid + 4.2, 4.4, 0);
   bell(p, sq[0], sq[2], Math.atan2(front.d[1], front.d[0]));
-  const corners = [wp(front, -1, 0.5, 0), wp(front, front.len + 1, 0.5, 0), wp(front, front.len + 1, 7.6, 0), wp(front, -1, 7.6, 0)].map(c => [c[0], c[2]]);
+  const corners = [wp(front, -1, 0.5, 0), wp(front, front.len + 1, 0.5, 0), wp(front, front.len + 1, 7.6, 0), wp(front, -1, 7.6, 0)].map(
+    c => [c[0], c[2]],
+  );
   cover(p.ground, corners, 'paving', '#d8d4cc', r, 3, 0.05);
   // a low wall of blocks towards the road
   for (let k = 0; k < 3; k++) {
@@ -2150,7 +2573,14 @@ function flagpole(p, x, y, a) {
   rod(p.main, [x, g + h, y], [x, g + h + 0.25, y], 0.24, 0.24, 6, 'brass');
   block(p.detail, x, y, g - 0.1, 0.3, 0.12, 0.3, a, 'conc', lin(CONC));
   const d = [Math.cos(a), Math.sin(a)];
-  bar(p.detail, [x - d[0] * 0.05, g + h - 0.3, y - d[1] * 0.05], [x + d[0] * 1.3, g + h - 0.3, y + d[1] * 1.3], 0.05, 'white', lin('#e0e0e0'));
+  bar(
+    p.detail,
+    [x - d[0] * 0.05, g + h - 0.3, y - d[1] * 0.05],
+    [x + d[0] * 1.3, g + h - 0.3, y + d[1] * 1.3],
+    0.05,
+    'white',
+    lin('#e0e0e0'),
+  );
   // three strips, each a little out of line: the cloth moves in the wind
   const n = [-d[1], d[0]];
   const waves = [0, 0.18, -0.08, 0.12];
@@ -2158,7 +2588,17 @@ function flagpole(p, x, y, a) {
     const s0 = 0.1 + k * 0.4;
     const s1 = s0 + 0.4;
     const P = (s, z, wv) => [x + d[0] * s + n[0] * wv, g + h - 0.3 - z, y + d[1] * s + n[1] * wv];
-    quadT(p.main, P(s0, 3.6, waves[k] * 1.4), P(s1, 3.6, waves[k + 1] * 1.4), P(s1, 0, waves[k + 1]), P(s0, 0, waves[k]), 'flag', WHITE, 1, [k / 3, 0, (k + 1) / 3, 1]);
+    quadT(
+      p.main,
+      P(s0, 3.6, waves[k] * 1.4),
+      P(s1, 3.6, waves[k + 1] * 1.4),
+      P(s1, 0, waves[k + 1]),
+      P(s0, 0, waves[k]),
+      'flag',
+      WHITE,
+      1,
+      [k / 3, 0, (k + 1) / 3, 1],
+    );
   }
   fileTrunk(x, y, 0.3);
 }
@@ -2181,14 +2621,26 @@ function bell(p, x, y, a) {
   const L = [x - d[0] * half, g + 0.3, y - d[1] * half];
   const R = [x + d[0] * half, g + 0.3, y + d[1] * half];
   const T = [x, g + 0.3 + h, y];
-  for (const [u, v] of [[L, T], [R, T], [L, R]]) {
+  for (const [u, v] of [
+    [L, T],
+    [R, T],
+    [L, R],
+  ]) {
     rod(p.main, u, v, 0.42, 0.42, 4, 'iron', steel, 1, Math.PI / 4);
   }
   // a small plate at the apex
   block(p.main, x, y, g + h + 0.4, 0.35, 0.22, 0.12, a, 'brass', WHITE, 'brass');
   // the bell: a lathe of bronze rings, the crown, the clapper
   const top = g + h - 0.35;
-  const prof = [[0, 0.18], [0.12, 0.36], [0.35, 0.42], [0.7, 0.48], [1.0, 0.62], [1.18, 0.78], [1.25, 0.8]];
+  const prof = [
+    [0, 0.18],
+    [0.12, 0.36],
+    [0.35, 0.42],
+    [0.7, 0.48],
+    [1.0, 0.62],
+    [1.18, 0.78],
+    [1.25, 0.8],
+  ];
   for (let k = 0; k + 1 < prof.length; k++) {
     rod(p.main, [x, top - prof[k][0], y], [x, top - prof[k + 1][0], y], prof[k][1] * 2, prof[k + 1][1] * 2, 12, 'bronze', WHITE);
   }
@@ -2197,8 +2649,28 @@ function bell(p, x, y, a) {
   rod(p.detail, [x, top - 0.9, y], [x, top - 1.45, y], 0.08, 0.2, 6, 'iron', lin(IRON));
   // the gravel bed and the box balls
   const n = [-d[1], d[0]];
-  cover(p.ground, [[x - d[0] * 4 - n[0] * 1.8, y - d[1] * 4 - n[1] * 1.8], [x + d[0] * 4 - n[0] * 1.8, y + d[1] * 4 - n[1] * 1.8], [x + d[0] * 4 + n[0] * 1.8, y + d[1] * 4 + n[1] * 1.8], [x - d[0] * 4 + n[0] * 1.8, y - d[1] * 4 + n[1] * 1.8]], 'heap', '#f4f2ec', () => 0.5, 2, 0.07);
-  for (const [s, o] of [[-3.4, 1.1], [-1.6, -1.2], [1.2, 1.3], [3.3, -1], [0, 1.5], [-3.2, -1.1]]) {
+  cover(
+    p.ground,
+    [
+      [x - d[0] * 4 - n[0] * 1.8, y - d[1] * 4 - n[1] * 1.8],
+      [x + d[0] * 4 - n[0] * 1.8, y + d[1] * 4 - n[1] * 1.8],
+      [x + d[0] * 4 + n[0] * 1.8, y + d[1] * 4 + n[1] * 1.8],
+      [x - d[0] * 4 + n[0] * 1.8, y - d[1] * 4 + n[1] * 1.8],
+    ],
+    'heap',
+    '#f4f2ec',
+    () => 0.5,
+    2,
+    0.07,
+  );
+  for (const [s, o] of [
+    [-3.4, 1.1],
+    [-1.6, -1.2],
+    [1.2, 1.3],
+    [3.3, -1],
+    [0, 1.5],
+    [-3.2, -1.1],
+  ]) {
     const bx = x + d[0] * s + n[0] * o;
     const by = y + d[1] * s + n[1] * o;
     drum(p.main, [bx, groundAt(bx, by) - 0.05, by], 0.32, 0.42, 0.35, 7, 'white', lin('#3a6a2a'));
@@ -2226,7 +2698,16 @@ function office(p, b, w, r, ctx) {
   const e = base + Math.max(3, (b.h || 6) - (b.r === 'p' ? 1.2 : 0));
   const E0 = facingEdge(q, w.front);
   const mid = E0.len / 2;
-  storeys(p.main, q, base, e, 3.1, 2.8, (E, c, k, nb) => (E.A === E0.A && k === 0 && c === Math.floor(nb / 2) ? 'entrance' : k === 0 ? 'frontBay' : 'hqBay'), '#f2eee2');
+  storeys(
+    p.main,
+    q,
+    base,
+    e,
+    3.1,
+    2.8,
+    (E, c, k, nb) => (E.A === E0.A && k === 0 && c === Math.floor(nb / 2) ? 'entrance' : k === 0 ? 'frontBay' : 'hqBay'),
+    '#f2eee2',
+  );
   storeys(FAR, q, base, e, 3.1, 6, () => 'hqBay', '#f2eee2');
   hipRoof(p, q, e, rise, w.roof, r);
   const size = w.sign === 'signWorks' ? Math.min(9, E0.len - 2) : Math.min(7, E0.len - 2);
@@ -2262,7 +2743,12 @@ function shelter(p, b, r, ctx) {
   flat(p.main, q, z + 0.2, 'roofFc', '#b0b2b0', r, 6, 0.95);
   flat(p.main, q, z + 0.15, 'iron', '#6a6c70', r, 6, 0.55);
   // open: the hero walks under it, so it is not filed as a house
-  ctx.grow(...q.reduce((e, [x, y]) => [Math.min(e[0], x), Math.min(e[1], y), Math.max(e[2], x), Math.max(e[3], y)], [Infinity, Infinity, -Infinity, -Infinity]));
+  ctx.grow(
+    ...q.reduce(
+      (e, [x, y]) => [Math.min(e[0], x), Math.min(e[1], y), Math.max(e[2], x), Math.max(e[3], y)],
+      [Infinity, Infinity, -Infinity, -Infinity],
+    ),
+  );
 }
 
 // ------------------------------------------------------------------ helpers

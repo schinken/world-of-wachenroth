@@ -252,7 +252,13 @@ function emblem(x, y, w, h) {
   const Y = v => y + (v / 405) * h;
   g.fillStyle = KR_BLUE;
   g.beginPath();
-  for (const [u, v] of [[0, 0], [318, 0], [172, 202], [328, 405], [0, 405]]) {
+  for (const [u, v] of [
+    [0, 0],
+    [318, 0],
+    [172, 202],
+    [328, 405],
+    [0, 405],
+  ]) {
     g.lineTo(X(u), Y(v));
   }
   g.fill();
@@ -1241,12 +1247,47 @@ export function paintWorks() {
   plateKRWord();
   towerClad();
   girder();
-  for (const f of [concrete, plinth, cladding, ribbon, gate, pillar, roofMembrane, glazing, roofGravel, clayTiles, ironPlates, cog, officeBay, frontBay, entrance, paving, heap, yardConcrete]) {
+  for (const f of [
+    concrete,
+    plinth,
+    cladding,
+    ribbon,
+    gate,
+    pillar,
+    roofMembrane,
+    glazing,
+    roofGravel,
+    clayTiles,
+    ironPlates,
+    cog,
+    officeBay,
+    frontBay,
+    entrance,
+    paving,
+    heap,
+    yardConcrete,
+  ]) {
     f();
   }
   plateKR();
   banner();
-  for (const f of [door, louvre, blocksWall, belt, ironBand, hazard, roofLight, brass, gauge, grating, plaster, bronze, safety, dark, flats]) {
+  for (const f of [
+    door,
+    louvre,
+    blocksWall,
+    belt,
+    ironBand,
+    hazard,
+    roofLight,
+    brass,
+    gauge,
+    grating,
+    plaster,
+    bronze,
+    safety,
+    dark,
+    flats,
+  ]) {
     f();
   }
   const img = P.g.getImageData(0, 0, S, S).data;

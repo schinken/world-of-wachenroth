@@ -383,7 +383,11 @@ function latticeTop() {
     P.g.fillStyle = 'rgba(40,34,28,0.35)';
     P.g.fillRect(cx + 6, y, 16, h);
     P.g.lineCap = 'round';
-    for (const [col, lw, off] of [['#3a2418', 6, 1], ['#a0552c', 4, 0], ['#d08a50', 1.5, -1]]) {
+    for (const [col, lw, off] of [
+      ['#3a2418', 6, 1],
+      ['#a0552c', 4, 0],
+      ['#d08a50', 1.5, -1],
+    ]) {
       P.g.strokeStyle = col;
       P.g.lineWidth = lw;
       P.g.beginPath();
@@ -563,7 +567,11 @@ function latticeGap() {
   P.g.fillStyle = '#1e1a16';
   P.g.fillRect(...b);
   P.g.lineCap = 'round';
-  for (const [col, lw] of [['#3a2418', 6], ['#a8602e', 3.5], ['#d89058', 1.2]]) {
+  for (const [col, lw] of [
+    ['#3a2418', 6],
+    ['#a8602e', 3.5],
+    ['#d89058', 1.2],
+  ]) {
     P.g.strokeStyle = col;
     P.g.lineWidth = lw;
     P.g.beginPath();
@@ -679,7 +687,12 @@ function foilTop() {
   P.g.fillRect(...b);
   P.g.strokeStyle = 'rgba(170,170,165,0.6)';
   P.g.lineWidth = 2;
-  for (const [cx, cy] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+  for (const [cx, cy] of [
+    [x, y],
+    [x + w, y],
+    [x, y + h],
+    [x + w, y + h],
+  ]) {
     for (let k = 0; k < 3; k++) {
       P.g.beginPath();
       P.g.moveTo(cx, cy);
@@ -1092,7 +1105,15 @@ function formBack() {
   P.g.fillStyle = '#3a2a1e';
   P.g.fillRect(...b);
   mask(b, false);
-  for (const [bx, by, bw, bh] of [[x, y, w, 18], [x, y + h - 18, w, 18], [x, y, 18, h], [x + w - 18, y, 18, h], [x, y + h / 3 - 7, w, 14], [x, y + (2 * h) / 3 - 7, w, 14], [x + w / 2 - 7, y, 14, h]]) {
+  for (const [bx, by, bw, bh] of [
+    [x, y, w, 18],
+    [x, y + h - 18, w, 18],
+    [x, y, 18, h],
+    [x + w - 18, y, 18, h],
+    [x, y + h / 3 - 7, w, 14],
+    [x, y + (2 * h) / 3 - 7, w, 14],
+    [x + w / 2 - 7, y, 14, h],
+  ]) {
     bevel(bx, by, bw, bh, '#ecd890', 3);
     mask([bx, by, bw, bh], true);
   }
@@ -1670,10 +1691,62 @@ export function paintYard() {
   board('signParents', 256, 128, ['BETRETEN VERBOTEN!', 'Eltern haften für', 'ihre Kinder'], '#f2c618', '#1a1a1a', '#1a1a1a');
   board('signSmoke', 256, 128, ['RAUCHER-', 'ECKE'], '#f4f4f0', '#2a6a2a', '#5a3a22');
   board('signStock', 256, 128, ['LAGER', 'FERTIGTEILE'], '#2a58a8', '#ffffff', '#1a2a4a');
-  for (const f of [concrete, stackSide, latticeTop, pipeSide, blocksSide, paversSide, foil, rust, steel, corrugated, formFace, formBack, ibc, planks, checker, hutWindow, safetyBoard, heapTile, sandGround, yardConcrete, mixerDrum, meshMat]) {
+  for (const f of [
+    concrete,
+    stackSide,
+    latticeTop,
+    pipeSide,
+    blocksSide,
+    paversSide,
+    foil,
+    rust,
+    steel,
+    corrugated,
+    formFace,
+    formBack,
+    ibc,
+    planks,
+    checker,
+    hutWindow,
+    safetyBoard,
+    heapTile,
+    sandGround,
+    yardConcrete,
+    mixerDrum,
+    meshMat,
+  ]) {
     f();
   }
-  for (const f of [pipeEnd, blocksTop, paversTop, kerbSide, foilTop, palletSide, timber, iron, rebar, hazard, redWhite, barrel, barrelTop, cableEnd, cable, rubble, tyre, hub, grille, plastic, hutDoor, warnSign, speedSign, flats, latticeGap, doubleWall, display, sacks]) {
+  for (const f of [
+    pipeEnd,
+    blocksTop,
+    paversTop,
+    kerbSide,
+    foilTop,
+    palletSide,
+    timber,
+    iron,
+    rebar,
+    hazard,
+    redWhite,
+    barrel,
+    barrelTop,
+    cableEnd,
+    cable,
+    rubble,
+    tyre,
+    hub,
+    grille,
+    plastic,
+    hutDoor,
+    warnSign,
+    speedSign,
+    flats,
+    latticeGap,
+    doubleWall,
+    display,
+    sacks,
+  ]) {
     f();
   }
   const img = P.g.getImageData(0, 0, S, S).data;

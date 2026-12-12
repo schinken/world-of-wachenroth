@@ -19,7 +19,27 @@ import {MAP} from '../map.js';
 import {WHITE, barrel, flame, GLOW, lin, list, meshOf, poly, quadT, rod, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {paintVillage} from './village-paint.js';
-import {DOWN, at, bar, block, cover, extent, flat, frame, gable, gableZ, groundRange, heap, local, outline, paveSplat, sign, TAU, vary, wall} from './village-kit.js';
+import {
+  DOWN,
+  at,
+  bar,
+  block,
+  cover,
+  extent,
+  flat,
+  frame,
+  gable,
+  gableZ,
+  groundRange,
+  heap,
+  local,
+  outline,
+  paveSplat,
+  sign,
+  TAU,
+  vary,
+  wall,
+} from './village-kit.js';
 import {animateWorks, buildWorks, MOVERS, STEAM, WORKS} from './village-works.js';
 import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from './world.js';
 
@@ -27,8 +47,16 @@ import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from './world.js';
 export const CLAIMS = ['shop', 'works', 'depot', 'kindergarten', 'hall'];
 
 // Points inside the other buildings of each site, which are claimed too.
-const SHOP_MORE = [[1030.2, 700.8], [1014, 702.6], [1012.5, 706.4]];
-const KIGA_MORE = [[1424, 760.9], [1413.4, 759.3], [1417, 741]];
+const SHOP_MORE = [
+  [1030.2, 700.8],
+  [1014, 702.6],
+  [1012.5, 706.4],
+];
+const KIGA_MORE = [
+  [1424, 760.9],
+  [1413.4, 759.3],
+  [1417, 741],
+];
 
 /**
  * Every building with one of the points in it.
@@ -85,7 +113,16 @@ const SITES = [];
  * @return {!Object}
  */
 function site(name) {
-  const s = {name, main: list(), detail: list(), ground: list(), up: list(), inner: list(), box: [Infinity, Infinity, -Infinity, -Infinity], close: false};
+  const s = {
+    name,
+    main: list(),
+    detail: list(),
+    ground: list(),
+    up: list(),
+    inner: list(),
+    box: [Infinity, Infinity, -Infinity, -Infinity],
+    close: false,
+  };
   SITES.push(s);
   return s;
 }
@@ -273,12 +310,23 @@ function buildShop(s, r) {
       door = {A, B, s0: (E.len * doorCol) / cols, s1: (E.len * (doorCol + 1)) / cols, E};
     }
     // the shop floor: windows full of goods along the street, else plaster
-    wall(s.main, A, B, lo - 0.3, floor1, floor1, E.len / cols, floor1 - lo + 0.3, c => {
-      if (isFront) {
-        return c === doorCol ? 'shopDoor' : 'shopWin';
-      }
-      return c % 2 ? 'winWhite' : 'plaster';
-    }, plaster);
+    wall(
+      s.main,
+      A,
+      B,
+      lo - 0.3,
+      floor1,
+      floor1,
+      E.len / cols,
+      floor1 - lo + 0.3,
+      c => {
+        if (isFront) {
+          return c === doorCol ? 'shopDoor' : 'shopWin';
+        }
+        return c % 2 ? 'winWhite' : 'plaster';
+      },
+      plaster,
+    );
     // the floors above in timber frame, gables up into the roof
     wall(s.up, A, B, floor1, top(...A), top(...B), E.len / cols, 2.7, (c, k) => ((c + k) % 2 ? 'fachWin' : 'fach'), plaster);
   }
@@ -289,7 +337,12 @@ function buildShop(s, r) {
   }
   const R = gable(s.up, F, ext, e, rise, 0.7, 'slate', '#8a94a8', r, {cell: 2.6, sag: 0.08});
   bar(s.up, [R.R0[0], R.R0[1] + 0.15, R.R0[2]], [R.R1[0], R.R1[1] + 0.15, R.R1[2]], 0.4, 'woodDark', WHITE, 6);
-  for (const [a, c] of [[R.E[0], R.R0], [R.E[3], R.R0], [R.E[1], R.R1], [R.E[2], R.R1]]) {
+  for (const [a, c] of [
+    [R.E[0], R.R0],
+    [R.E[3], R.R0],
+    [R.E[1], R.R1],
+    [R.E[2], R.R1],
+  ]) {
     bar(s.up, [a[0], a[1] + 0.15, a[2]], [c[0], c[1] + 0.2, c[2]], 0.28, 'woodDark');
   }
   const ch = at(F, ext[0] + 3, (ext[1] + ext[3]) / 2 - 1.2, 0);
@@ -314,7 +367,13 @@ function buildShop(s, r) {
     quadT(s.main, L(aw3, aw2, t0), L(aw3, aw2, t1), L(aw0, aw1, t1), L(aw0, aw1, t0), 'stripes', lin(k % 2 ? YELLOW : BLUE), 1);
     const v0 = L(aw3, aw2, t0);
     const v1 = L(aw3, aw2, t1);
-    poly(s.detail, [v0, v1, [(v0[0] + v1[0]) / 2, v0[1] - 0.45, (v0[2] + v1[2]) / 2]], [uvIn('cloth', 0, 1), uvIn('cloth', 1, 1), uvIn('cloth', 0.5, 0)], lin(k % 2 ? BLUE : YELLOW), 0.9);
+    poly(
+      s.detail,
+      [v0, v1, [(v0[0] + v1[0]) / 2, v0[1] - 0.45, (v0[2] + v1[2]) / 2]],
+      [uvIn('cloth', 0, 1), uvIn('cloth', 1, 1), uvIn('cloth', 0.5, 0)],
+      lin(k % 2 ? BLUE : YELLOW),
+      0.9,
+    );
   }
   for (const t of [0.3, E.len - 0.3]) {
     const foot = onGround(E, t, 2.4);
@@ -326,12 +385,32 @@ function buildShop(s, r) {
   // banners from the floor above
   for (const t of [1.5, E.len - 1.5]) {
     const p = along(E, t, 0.16, floor1 + 2.2);
-    quadT(s.detail, [p[0] + E.d[0] * 0.5, p[1] - 2.0, p[2] + E.d[1] * 0.5], [p[0] - E.d[0] * 0.5, p[1] - 2.0, p[2] - E.d[1] * 0.5], [p[0] - E.d[0] * 0.5, p[1], p[2] - E.d[1] * 0.5], [p[0] + E.d[0] * 0.5, p[1], p[2] + E.d[1] * 0.5], 'bannerShop', lin(YELLOW), 1);
-    bar(s.detail, [p[0] - E.d[0] * 0.65, p[1] + 0.05, p[2] - E.d[1] * 0.65], [p[0] + E.d[0] * 0.65, p[1] + 0.05, p[2] + E.d[1] * 0.65], 0.09, 'woodDark');
+    quadT(
+      s.detail,
+      [p[0] + E.d[0] * 0.5, p[1] - 2.0, p[2] + E.d[1] * 0.5],
+      [p[0] - E.d[0] * 0.5, p[1] - 2.0, p[2] - E.d[1] * 0.5],
+      [p[0] - E.d[0] * 0.5, p[1], p[2] - E.d[1] * 0.5],
+      [p[0] + E.d[0] * 0.5, p[1], p[2] + E.d[1] * 0.5],
+      'bannerShop',
+      lin(YELLOW),
+      1,
+    );
+    bar(
+      s.detail,
+      [p[0] - E.d[0] * 0.65, p[1] + 0.05, p[2] - E.d[1] * 0.65],
+      [p[0] + E.d[0] * 0.65, p[1] + 0.05, p[2] + E.d[1] * 0.65],
+      0.09,
+      'woodDark',
+    );
   }
   // fruit and greens in crates under the awning, a barrel by the door
   const a = Math.atan2(E.d[1], E.d[0]);
-  for (const [t, kind] of [[1.2, 'apples'], [2.2, 'greens'], [E.len - 2.2, 'carrots'], [E.len - 1.2, 'apples']]) {
+  for (const [t, kind] of [
+    [1.2, 'apples'],
+    [2.2, 'greens'],
+    [E.len - 2.2, 'carrots'],
+    [E.len - 1.2, 'apples'],
+  ]) {
     if (Math.abs(t - mid) < 1.3) {
       continue;
     }
@@ -366,7 +445,12 @@ function buildShop(s, r) {
   // ----- the car park towards the street
   const p0 = along(E, -6, 0.4, 0);
   const p1 = along(E, E.len + 8, 0.4, 0);
-  const park = [[p0[0], p0[2]], [p1[0], p1[2]], [p1[0] + E.n[0] * 7.5, p1[2] + E.n[1] * 7.5], [p0[0] + E.n[0] * 7.5, p0[2] + E.n[1] * 7.5]];
+  const park = [
+    [p0[0], p0[2]],
+    [p1[0], p1[2]],
+    [p1[0] + E.n[0] * 7.5, p1[2] + E.n[1] * 7.5],
+    [p0[0] + E.n[0] * 7.5, p0[2] + E.n[1] * 7.5],
+  ];
   cover(s.ground, park, 'paving', '#b8b4ac', r, 2.5, 0.05);
   for (const t of [E.len + 0.5, E.len + 3.1, E.len + 5.7, -0.8, -3.4]) {
     const g0 = along(E, t, 3.4, 0);
@@ -480,7 +564,10 @@ function furnishShop(s, q, F, ext, base, floor1, door, r) {
   }
   // two rows back to back in the middle
   for (let u = u0 + 3.5; u < u1 - 3; u += 1.9) {
-    for (const [dv, turn] of [[-0.6, 0], [0, Math.PI]]) {
+    for (const [dv, turn] of [
+      [-0.6, 0],
+      [0, Math.PI],
+    ]) {
       const p = at(F, u, (v0 + v1) / 2 - 0.5 + dv, 0);
       block(m, p[0], p[2], base, 0.9, 0.8, 0.3, a + turn, 'shelf', WHITE, 'woodDark');
     }
@@ -497,7 +584,10 @@ function furnishShop(s, q, F, ext, base, floor1, door, r) {
     const p = along(E, t, -0.8, 0);
     block(m, p[0], p[2], base, 0.4, 0.3, 0.35, a, 'crate', WHITE, ['apples', 'greens', 'carrots'][Math.floor(t * 7) % 3]);
   }
-  for (const [du, dv] of [[1.2, 1.3], [1.9, 1.1]]) {
+  for (const [du, dv] of [
+    [1.2, 1.3],
+    [1.9, 1.1],
+  ]) {
     if (inside(u1 - du, v1 - dv)) {
       barrel(m, at(F, u1 - du, v1 - dv, base), r);
     }
@@ -560,7 +650,12 @@ function plinth(m, q, z, hex) {
       const s1 = (E.len * (k + 1)) / n;
       const g0 = groundAt(...xyOf(along(E, s0, 0.08, 0))) - 0.3;
       const g1 = groundAt(...xyOf(along(E, s1, 0.08, 0))) - 0.3;
-      quadT(m, along(E, s0, 0.08, g0), along(E, s1, 0.08, g1), along(E, s1, 0.08, z), along(E, s0, 0.08, z), 'stone', lin(hex), 0.9, [0, 0, 1, Math.min(1, (z - Math.min(g0, g1)) / 1.2)]);
+      quadT(m, along(E, s0, 0.08, g0), along(E, s1, 0.08, g1), along(E, s1, 0.08, z), along(E, s0, 0.08, z), 'stone', lin(hex), 0.9, [
+        0,
+        0,
+        1,
+        Math.min(1, (z - Math.min(g0, g1)) / 1.2),
+      ]);
     }
   }
 }
@@ -608,19 +703,40 @@ function buildKiga(s, r) {
     const E = edge(q, i);
     const cols = Math.max(1, Math.round(E.len / 2.4));
     const dc = i === front ? Math.floor(cols / 2) : -1;
-    wall(s.main, q[i], q[(i + 1) % q.length], lo - 0.3, z, z, E.len / cols, z - lo + 0.3, c => {
-      if (c === dc) {
-        return 'doorGlass';
-      }
-      return (c + i) % 3 === 2 || E.len < 3 ? 'plaster' : c % 2 ? 'winKids' : 'winWhite';
-    }, lin(KIGA_YELLOW));
+    wall(
+      s.main,
+      q[i],
+      q[(i + 1) % q.length],
+      lo - 0.3,
+      z,
+      z,
+      E.len / cols,
+      z - lo + 0.3,
+      c => {
+        if (c === dc) {
+          return 'doorGlass';
+        }
+        return (c + i) % 3 === 2 || E.len < 3 ? 'plaster' : c % 2 ? 'winKids' : 'winWhite';
+      },
+      lin(KIGA_YELLOW),
+    );
     // a shingled skirt round the flat roof, leaning out; ends overlap to
     // close the corners
     const nk = Math.max(1, Math.round(E.len / 2.5));
     for (let k = 0; k < nk; k++) {
       const e0 = k === 0 ? -0.45 : (E.len * k) / nk;
       const e1 = k === nk - 1 ? E.len + 0.45 : (E.len * (k + 1)) / nk;
-      quadT(s.main, along(E, e0, 0.45, z - 0.15), along(E, e1, 0.45, z - 0.15), along(E, e1, 0, z + 0.75), along(E, e0, 0, z + 0.75), 'shingle', vary(SHINGLE, r), [0.8, 0.8, 1, 1], [0, 0, 1, 0.4]);
+      quadT(
+        s.main,
+        along(E, e0, 0.45, z - 0.15),
+        along(E, e1, 0.45, z - 0.15),
+        along(E, e1, 0, z + 0.75),
+        along(E, e0, 0, z + 0.75),
+        'shingle',
+        vary(SHINGLE, r),
+        [0.8, 0.8, 1, 1],
+        [0, 0, 1, 0.4],
+      );
     }
     if (i === front) {
       const mid = ((dc + 0.5) * E.len) / cols;
@@ -640,14 +756,28 @@ function buildKiga(s, r) {
     const ext = [-len / 2, -wid / 2, len / 2, wid / 2];
     const G = gable(s.main, F, ext, z + 0.5, 2.3, 0.45, 'shingle', SHINGLE, r, {cell: 2.4});
     // gable ends in plaster under the shingles
-    for (const [u, side] of [[ext[0], -1], [ext[2], 1]]) {
+    for (const [u, side] of [
+      [ext[0], -1],
+      [ext[2], 1],
+    ]) {
       const a = at(F, u, ext[1], z + 0.4);
       const c = at(F, u, ext[3], z + 0.4);
       const t = at(F, u, 0, z + 2.7);
-      poly(s.main, side < 0 ? [a, c, t] : [c, a, t], [uvIn('plaster', 0, 0), uvIn('plaster', 1, 0), uvIn('plaster', 0.5, 0.9)], lin(KIGA_YELLOW), 0.92);
+      poly(
+        s.main,
+        side < 0 ? [a, c, t] : [c, a, t],
+        [uvIn('plaster', 0, 0), uvIn('plaster', 1, 0), uvIn('plaster', 0.5, 0.9)],
+        lin(KIGA_YELLOW),
+        0.92,
+      );
     }
     bar(s.main, [G.R0[0], G.R0[1] + 0.08, G.R0[2]], [G.R1[0], G.R1[1] + 0.08, G.R1[2]], 0.22, 'woodDark');
-    for (const [p, c] of [[G.E[0], G.R0], [G.E[3], G.R0], [G.E[1], G.R1], [G.E[2], G.R1]]) {
+    for (const [p, c] of [
+      [G.E[0], G.R0],
+      [G.E[3], G.R0],
+      [G.E[1], G.R1],
+      [G.E[2], G.R1],
+    ]) {
       bar(s.main, [p[0], p[1] + 0.1, p[2]], [c[0], c[1] + 0.12, c[2]], 0.2, 'wood');
     }
   }
@@ -709,7 +839,13 @@ function bunting(m, a, b, sag) {
  */
 function playground(s, r) {
   const m = s.detail;
-  const garden = [[1411.5, 763], [1411.5, 789.5], [1445.5, 789.5], [1455.5, 772], [1456, 765]];
+  const garden = [
+    [1411.5, 763],
+    [1411.5, 789.5],
+    [1445.5, 789.5],
+    [1455.5, 772],
+    [1456, 765],
+  ];
   for (let i = 0; i + 1 < garden.length; i++) {
     // a gate in the south side, by the road: the way in to the maggots
     picketFence(s, garden[i], garden[i + 1], r, i === 1 ? 18 : -1);
@@ -717,7 +853,12 @@ function playground(s, r) {
   // a sandpit framed with logs
   // north of the hedge that crosses the garden, clear of its trees
   const sp = [1432.5, 771];
-  const pit = [[sp[0] - 3, sp[1] - 2.2], [sp[0] + 3, sp[1] - 2.2], [sp[0] + 3, sp[1] + 2.2], [sp[0] - 3, sp[1] + 2.2]];
+  const pit = [
+    [sp[0] - 3, sp[1] - 2.2],
+    [sp[0] + 3, sp[1] - 2.2],
+    [sp[0] + 3, sp[1] + 2.2],
+    [sp[0] - 3, sp[1] + 2.2],
+  ];
   cover(s.ground, pit, 'heap', '#e8d0a0', r, 2, 0.12);
   for (let i = 0; i < 4; i++) {
     const [ax, ay] = pit[i];
@@ -769,8 +910,24 @@ function picketFence(s, a, b, r, gate = -1) {
       continue;
     }
     const h = 1.05;
-    quadT(s.detail, P(t, -0.1), P(t + 0.09, -0.1), P(t + 0.09, h - 0.06), P(t, h - 0.06), 'woodDark', vary('#ffffff', r, 0.3), 1, [0, 0, 0.3, 1]);
-    poly(s.detail, [P(t, h - 0.06), P(t + 0.09, h - 0.06), P(t + 0.045, h + 0.04)], [uvIn('woodDark', 0, 0), uvIn('woodDark', 0.3, 0), uvIn('woodDark', 0.15, 0.3)], WHITE, 1);
+    quadT(
+      s.detail,
+      P(t, -0.1),
+      P(t + 0.09, -0.1),
+      P(t + 0.09, h - 0.06),
+      P(t, h - 0.06),
+      'woodDark',
+      vary('#ffffff', r, 0.3),
+      1,
+      [0, 0, 0.3, 1],
+    );
+    poly(
+      s.detail,
+      [P(t, h - 0.06), P(t + 0.09, h - 0.06), P(t + 0.045, h + 0.04)],
+      [uvIn('woodDark', 0, 0), uvIn('woodDark', 0.3, 0), uvIn('woodDark', 0.15, 0.3)],
+      WHITE,
+      1,
+    );
   }
   // seen from afar: one strip
   for (let t = 0; t < len; t += 1) {
@@ -811,13 +968,22 @@ function climbTower(s, x, y) {
   const g = groundAt(x, y);
   const h = 1.6;
   const w = 1.1;
-  const corners = [[-w, -w], [w, -w], [w, w], [-w, w]];
+  const corners = [
+    [-w, -w],
+    [w, -w],
+    [w, w],
+    [-w, w],
+  ];
   for (const [dx, dy] of corners) {
     rod(m, [x + dx, g - 0.3, y + dy], [x + dx, g + h + 1.9, y + dy], 0.26, 0.22, 6, 'woodLight');
     fileTrunk(x + dx, y + dy, 0.2);
   }
   block(m, x, y, g + h - 0.12, w + 0.1, 0.08, w + 0.1, 0, 'planks', lin('#c09870'));
-  for (const [ax, ay, bx, by] of [[-w, -w, w, -w], [w, -w, w, w], [-w, w, -w, -w]]) {
+  for (const [ax, ay, bx, by] of [
+    [-w, -w, w, -w],
+    [w, -w, w, w],
+    [-w, w, -w, -w],
+  ]) {
     rod(m, [x + ax, g + h + 0.75, y + ay], [x + bx, g + h + 0.75, y + by], 0.12, 0.12, 5, 'woodLight');
   }
   // a hide roof like a little tent, red and yellow
@@ -825,7 +991,17 @@ function climbTower(s, x, y) {
     const [ax, ay] = corners[k];
     const [bx, by] = corners[(k + 1) % 4];
     const z0 = g + h + 1.7;
-    poly(s.main, [[x + ax * 1.25, z0, y + ay * 1.25], [x + bx * 1.25, z0, y + by * 1.25], [x, z0 + 1.3, y]], [uvIn('hide', 0, 0), uvIn('hide', 1, 0), uvIn('hide', 0.5, 1)], lin(k % 2 ? '#d84a3a' : '#e8c040'), 0.95);
+    poly(
+      s.main,
+      [
+        [x + ax * 1.25, z0, y + ay * 1.25],
+        [x + bx * 1.25, z0, y + by * 1.25],
+        [x, z0 + 1.3, y],
+      ],
+      [uvIn('hide', 0, 0), uvIn('hide', 1, 0), uvIn('hide', 0.5, 1)],
+      lin(k % 2 ? '#d84a3a' : '#e8c040'),
+      0.95,
+    );
   }
   spike(m, [x, g + h + 2.95, y], [0, 1, 0], 0.6, 0.12);
   // the ladder on the west, the slide to the east
@@ -838,7 +1014,16 @@ function climbTower(s, x, y) {
   }
   const s0 = [x + w, g + h, y];
   const s1 = [x + w + 2.8, groundAt(x + w + 2.8, y) + 0.25, y];
-  quadT(m, [s0[0], s0[1], s0[2] + 0.38], [s1[0], s1[1], s1[2] + 0.38], [s1[0], s1[1], s1[2] - 0.38], [s0[0], s0[1], s0[2] - 0.38], 'iron', lin('#e8b030'), 1.05);
+  quadT(
+    m,
+    [s0[0], s0[1], s0[2] + 0.38],
+    [s1[0], s1[1], s1[2] + 0.38],
+    [s1[0], s1[1], s1[2] - 0.38],
+    [s0[0], s0[1], s0[2] - 0.38],
+    'iron',
+    lin('#e8b030'),
+    1.05,
+  );
   for (const v of [-0.4, 0.4]) {
     rod(m, [s0[0], s0[1] + 0.15, s0[2] + v], [s1[0], s1[1] + 0.15, s1[2] + v], 0.1, 0.1, 4, 'white', lin('#d84a3a'));
   }
@@ -879,7 +1064,10 @@ function seesaw(m, x, y) {
   const g = groundAt(x, y);
   block(m, x, y, g - 0.1, 0.3, 0.3, 0.25, 0, 'woodDark');
   rod(m, [x - 1.9, g + 0.2, y], [x + 1.9, g + 0.7, y], 0.28, 0.28, 4, 'planks', lin('#e8c040'));
-  for (const [dx, dz] of [[-1.5, 0.25], [1.5, 0.65]]) {
+  for (const [dx, dz] of [
+    [-1.5, 0.25],
+    [1.5, 0.65],
+  ]) {
     rod(m, [x + dx, g + dz, y], [x + dx, g + dz + 0.45, y], 0.06, 0.06, 4, 'dark');
   }
 }
@@ -936,7 +1124,10 @@ function buildHall(s, r) {
   const fe = base + 4.2;
   const fRise = 2.4;
   const inFoyer = (x, y) => local(F, x, y)[0] > uEnd + 0.05;
-  const topAt = (x, y) => (inFoyer(x, y) ? fe + fRise * Math.max(0, 1 - Math.abs(local(F, x, y)[1] - fvm) / ((fExt[3] - fExt[1]) / 2)) : gableZ(F, mainExt, e, rise, x, y));
+  const topAt = (x, y) =>
+    inFoyer(x, y)
+      ? fe + fRise * Math.max(0, 1 - Math.abs(local(F, x, y)[1] - fvm) / ((fExt[3] - fExt[1]) / 2))
+      : gableZ(F, mainExt, e, rise, x, y);
   let qs = splitAt(q, F, vm);
   qs = splitAt(qs, F, uEnd, 0);
   qs = splitAt(qs, F, fvm);
@@ -950,23 +1141,34 @@ function buildHall(s, r) {
     const doorHere = foyer && E.len > 4 && E.n[0] * FN[0] + E.n[1] * FN[1] > 0.7;
     const cols = Math.max(1, Math.round(E.len / 3));
     const eave = foyer ? fe : e;
-    wall(s.main, A, B, base, topAt(...A), topAt(...B), E.len / cols, 1.5, (c, k) => {
-      const z = base + k * 1.5;
-      const atDoor = doorHere && Math.abs(c - (cols - 1) / 2) < 1;
-      if (atDoor && k < 2) {
-        return 'doorGlass';
-      }
-      if (k === 0) {
-        return 'stone';
-      }
-      if (z >= eave - 0.1) {
-        return 'planks';
-      }
-      if (!foyer && k === 3) {
-        return 'hallWin';
-      }
-      return foyer ? 'winWhite' : 'plaster';
-    }, plaster);
+    wall(
+      s.main,
+      A,
+      B,
+      base,
+      topAt(...A),
+      topAt(...B),
+      E.len / cols,
+      1.5,
+      (c, k) => {
+        const z = base + k * 1.5;
+        const atDoor = doorHere && Math.abs(c - (cols - 1) / 2) < 1;
+        if (atDoor && k < 2) {
+          return 'doorGlass';
+        }
+        if (k === 0) {
+          return 'stone';
+        }
+        if (z >= eave - 0.1) {
+          return 'planks';
+        }
+        if (!foyer && k === 3) {
+          return 'hallWin';
+        }
+        return foyer ? 'winWhite' : 'plaster';
+      },
+      plaster,
+    );
     // big timber posts along the walls
     const np = Math.max(1, Math.round(E.len / 6));
     for (let k = 0; k <= np; k++) {
@@ -982,7 +1184,16 @@ function buildHall(s, r) {
     if (!foyer && E.len > 15 && Math.abs(topAt(...A) - topAt(...B)) < 0.1) {
       for (let t = 6; t < E.len - 4; t += 12) {
         const p = along(E, t, 0.3, e - 0.45);
-        quadT(s.detail, [p[0] + E.d[0] * 0.55, p[1] - 2.4, p[2] + E.d[1] * 0.55], [p[0] - E.d[0] * 0.55, p[1] - 2.4, p[2] - E.d[1] * 0.55], [p[0] - E.d[0] * 0.55, p[1], p[2] - E.d[1] * 0.55], [p[0] + E.d[0] * 0.55, p[1], p[2] + E.d[1] * 0.55], 'bannerHall', lin('#a02818'), 1);
+        quadT(
+          s.detail,
+          [p[0] + E.d[0] * 0.55, p[1] - 2.4, p[2] + E.d[1] * 0.55],
+          [p[0] - E.d[0] * 0.55, p[1] - 2.4, p[2] - E.d[1] * 0.55],
+          [p[0] - E.d[0] * 0.55, p[1], p[2] - E.d[1] * 0.55],
+          [p[0] + E.d[0] * 0.55, p[1], p[2] + E.d[1] * 0.55],
+          'bannerHall',
+          lin('#a02818'),
+          1,
+        );
         bar(s.detail, along(E, t - 0.7, 0.3, e - 0.4), along(E, t + 0.7, 0.3, e - 0.4), 0.1, 'woodDark');
         const tp = along(E, t + 6, 0.5, base + 2.6);
         bar(s.detail, along(E, t + 6, 0.05, base + 2.4), tp, 0.1, 'dark');
@@ -999,11 +1210,28 @@ function buildHall(s, r) {
     const u = mainExt[0] - o + ((mainExt[2] - mainExt[0] + 2 * o) * k) / ribs;
     for (const side of [-1, 1]) {
       const out = half + o + 0.3;
-      rod(s.main, at(F, u, vm + side * out, e - (rise * (o + 0.3)) / half - 0.05), at(F, u, vm, e + rise + 0.2), 0.24, 0.22, 5, 'woodDark', WHITE, 1, 0, DOWN);
+      rod(
+        s.main,
+        at(F, u, vm + side * out, e - (rise * (o + 0.3)) / half - 0.05),
+        at(F, u, vm, e + rise + 0.2),
+        0.24,
+        0.22,
+        5,
+        'woodDark',
+        WHITE,
+        1,
+        0,
+        DOWN,
+      );
     }
   }
   bar(s.main, [R.R0[0], R.R0[1] + 0.25, R.R0[2]], [R.R1[0], R.R1[1] + 0.25, R.R1[2]], 0.55, 'woodDark', WHITE, 6);
-  for (const [a, c] of [[R.E[0], R.R0], [R.E[3], R.R0], [R.E[1], R.R1], [R.E[2], R.R1]]) {
+  for (const [a, c] of [
+    [R.E[0], R.R0],
+    [R.E[3], R.R0],
+    [R.E[1], R.R1],
+    [R.E[2], R.R1],
+  ]) {
     bar(s.main, [a[0], a[1] + 0.2, a[2]], [c[0], c[1] + 0.3, c[2]], 0.34, 'woodDark');
   }
   // the skylight along the ridge on the west slope, as in the aerial photo
@@ -1048,11 +1276,33 @@ function hallDoor(s, E, fe, r) {
   keepDoor([E.A[0] + E.d[0] * mid, E.A[1] + E.d[1] * mid], E.n);
   for (const t of [mid - 4.5, mid + 4.5]) {
     const p = along(E, t, 0.3, fe - 0.5);
-    quadT(s.detail, [p[0] + E.d[0] * 0.5, p[1] - 2.6, p[2] + E.d[1] * 0.5], [p[0] - E.d[0] * 0.5, p[1] - 2.6, p[2] - E.d[1] * 0.5], [p[0] - E.d[0] * 0.5, p[1], p[2] - E.d[1] * 0.5], [p[0] + E.d[0] * 0.5, p[1], p[2] + E.d[1] * 0.5], 'bannerHall', lin('#b02818'), 1);
+    quadT(
+      s.detail,
+      [p[0] + E.d[0] * 0.5, p[1] - 2.6, p[2] + E.d[1] * 0.5],
+      [p[0] - E.d[0] * 0.5, p[1] - 2.6, p[2] - E.d[1] * 0.5],
+      [p[0] - E.d[0] * 0.5, p[1], p[2] - E.d[1] * 0.5],
+      [p[0] + E.d[0] * 0.5, p[1], p[2] + E.d[1] * 0.5],
+      'bannerHall',
+      lin('#b02818'),
+      1,
+    );
   }
   const p0 = along(E, -2, 0, 0);
   const p1 = along(E, E.len + 2, 0, 0);
-  cover(s.ground, [[p0[0], p0[2]], [p1[0], p1[2]], [p1[0] + E.n[0] * 9, p1[2] + E.n[1] * 9], [p0[0] + E.n[0] * 9, p0[2] + E.n[1] * 9]], 'paving', '#c8b8a0', r, 2.5, 0.05);
+  cover(
+    s.ground,
+    [
+      [p0[0], p0[2]],
+      [p1[0], p1[2]],
+      [p1[0] + E.n[0] * 9, p1[2] + E.n[1] * 9],
+      [p0[0] + E.n[0] * 9, p0[2] + E.n[1] * 9],
+    ],
+    'paving',
+    '#c8b8a0',
+    r,
+    2.5,
+    0.05,
+  );
   for (const t of [mid - 2.4, mid + 2.4]) {
     const p = onGround(E, t, 2.2);
     rod(s.detail, [p[0], p[1], p[2]], [p[0], p[1] + 1.0, p[2]], 0.18, 0.12, 5, 'woodDark');
@@ -1145,7 +1395,10 @@ function steamPuffs() {
   const per = 8;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(STEAM.length * per * 3), 3));
-  const points = new THREE.Points(geo, new THREE.PointsMaterial({map: new THREE.CanvasTexture(c), size: 3.2, transparent: true, depthWrite: false, opacity: 0.75}));
+  const points = new THREE.Points(
+    geo,
+    new THREE.PointsMaterial({map: new THREE.CanvasTexture(c), size: 3.2, transparent: true, depthWrite: false, opacity: 0.75}),
+  );
   points.frustumCulled = false;
   points.userData.per = per;
   return points;
@@ -1207,7 +1460,12 @@ export function clampCamera(head, pos) {
     return;
   }
   const b = SHOP.b;
-  if (Math.max(head.x, pos.x) < b.x0 || Math.min(head.x, pos.x) > b.x1 || Math.max(head.z, pos.z) < b.y0 || Math.min(head.z, pos.z) > b.y1) {
+  if (
+    Math.max(head.x, pos.x) < b.x0 ||
+    Math.min(head.x, pos.x) > b.x1 ||
+    Math.max(head.z, pos.z) < b.y0 ||
+    Math.min(head.z, pos.z) > b.y1
+  ) {
     return;
   }
   const top = inShop ? SHOP.floor1 : b.top;
