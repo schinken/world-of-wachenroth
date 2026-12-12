@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {drinkPotion} from '../src/game/inventory.js';
+import {drinkPotion, readScroll} from '../src/game/inventory.js';
 import {createPlayer} from '../src/game/player.js';
 import {advanceCombatTimers} from '../src/game/recovery.js';
 
@@ -26,3 +26,23 @@ advanceCombatTimers(hero, 60);
 assert.equal(drinkPotion(hero, 'manatrank').error, 'missing');
 assert.equal(hero.potionCd, 0);
 console.log('potions ok');
+
+const learner = createPlayer();
+learner.bag[0] = ['rolle_heil', 2];
+assert.deepEqual(readScroll(learner, 'rolle_heil'), {error: 'level', level: 3});
+learner.level = 5;
+assert.equal(readScroll(learner, 'rolle_flamme').error, 'missing');
+const learned = readScroll(learner, 'rolle_heil');
+assert.equal(learned.spell.id, 'heal');
+assert.equal(learned.slot, 4);
+assert.deepEqual(learner.bar[4], ['spell', 'heal']);
+assert.equal(readScroll(learner, 'rolle_heil').error, 'known');
+assert.deepEqual(learner.bag[0], ['rolle_heil', 1]);
+learner.bar = learner.bar.map(s => s || ['item', 'heiltrank']);
+const full = structuredClone(learner.bar);
+learner.bag[1] = ['rolle_flamme', 1];
+assert.equal(readScroll(learner, 'rolle_flamme').slot, -1);
+assert.deepEqual(learner.bar, full);
+assert.deepEqual(learner.spells, ['bolt', 'heal', 'flame']);
+assert.equal(learner.bag[1], null);
+console.log('scrolls ok');

@@ -11,7 +11,7 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {POTION_COOLDOWN, drinkPotion} from './game/inventory.js';
+import {POTION_COOLDOWN, drinkPotion, readScroll} from './game/inventory.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -1676,7 +1676,7 @@ function useSlot(i) {
       break;
     }
     case 'scroll':
-      if (!learn(i)) {
+      if (!learn(id)) {
         return;
       }
       break;
@@ -1693,26 +1693,21 @@ function useSlot(i) {
 
 /**
  * Reads a scroll: its spell is the hero's from now on.
- * @param {number} i Bag slot.
+ * @param {string} id Scroll item.
  * @return {boolean} Whether it was learnt.
  */
-function learn(i) {
-  const it = L.ITEMS[me.bag[i][0]];
-  const sp = SP.spell(it.spell);
-  if (me.spells.includes(sp.id)) {
+function learn(id) {
+  const {error, level, spell: sp, slot} = readScroll(me, id);
+  if (error === 'known') {
     hud.warn('Diesen Zauber kennst du schon', true);
     return false;
   }
-  if (me.level < it.lvl) {
-    hud.warn(`Erst ab Stufe ${it.lvl}`, true);
+  if (error) {
+    hud.warn(error === 'level' ? `Erst ab Stufe ${level}` : 'Schriftrolle fehlt im Rucksack', true);
     return false;
   }
-  L.take(me.bag, me.bag[i][0]);
-  me.spells = SP.spellsFrom([...me.spells, sp.id]);
-  SP.placeSpell(me.bar, sp.id);
   sfx.play('quest-done');
-  const at = me.bar.findIndex(b => b && b[0] === 'spell' && b[1] === sp.id);
-  hud.banner(sp.name, at < 0 ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.' : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${at + 1}`))}`);
+  hud.banner(sp.name, slot < 0 ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.' : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${slot + 1}`))}`);
   hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
   return true;
 }

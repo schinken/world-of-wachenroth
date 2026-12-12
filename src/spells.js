@@ -65,15 +65,19 @@ const SPELL_SLOTS = [3, 4, 5, 6, 7, 10, 11, 9, 8];
  * Puts a spell on the bar if it is not there and a slot is free.
  * @param {!Array<?Array<string>>} bar
  * @param {string} id
+ * @return {number} The existing or new slot, or -1 if there is no room.
  */
 export function placeSpell(bar, id) {
-  if (bar.some(s => s && s[0] === 'spell' && s[1] === id)) {
-    return;
+  const existing = bar.findIndex(s => s && s[0] === 'spell' && s[1] === id);
+  if (existing >= 0) {
+    return existing;
   }
   const free = SPELL_SLOTS.find(i => !bar[i]);
-  if (free !== undefined) {
-    bar[free] = ['spell', id];
+  if (free === undefined) {
+    return -1;
   }
+  bar[free] = ['spell', id];
+  return free;
 }
 
 /**
