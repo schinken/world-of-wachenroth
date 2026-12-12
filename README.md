@@ -122,6 +122,8 @@ Die Leiste merkt sich der Server.
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
 npm run check        # prüft u. a. Bewegung, Gegner, Kampf, Quests, Inventar, Spielstände und zyklische Importe
+npm run format       # formatiert Spiel und Browserwerkzeuge mit Prettier
+npm run format:check # prüft die Formatierung, ohne Dateien zu ändern
 npm run build        # bündelt alles nach _site/
 ```
 
