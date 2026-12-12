@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {animate, dress, lod, makeBoar, makeCritter, makeMaggot, makeOrc, makeVillager, makeWolf, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
+import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import * as daylight from './daylight.js';
 import * as homes from './landmark-homes.js';
@@ -532,60 +533,7 @@ for (const den of DENS) {
 }
 const ownMobs = [...mobs];
 
-// ------------------------------------------------------- things to gather
-
-/**
- * The name of a thing to gather.
- * @param {string} what
- * @return {string}
- */
-function itemName(what) {
-  switch (what) {
-    case 'carp':
-      return 'Karpfenschwarm';
-    case 'keg':
-      return 'Bierfässla';
-    case 'sword':
-      return 'Schwert der tausend Wahrheiten';
-    case 'scheit':
-      return 'Buchenscheite';
-    case 'henne':
-      return 'Ausgebüxtes Huhn';
-    case 'fass':
-      return 'Kerwafass';
-    case 'kraut':
-    case 'pilz':
-      return L.ITEMS[what].name;
-    case 'unkraut':
-      return 'Unkraut';
-    case 'waid':
-      return 'Färberwaid';
-    case 'zwerg':
-      return 'Gartenzwerg';
-    case 'laub':
-      return 'Laubhaufen';
-    case 'maibaum':
-      return 'Wachenrother Maibaum';
-    case 'sau':
-      return 'Rosi, die Sau';
-    case 'brand':
-      return 'Brandnest';
-    case 'wasser':
-      return 'Bach: Eimer füllen';
-    case 'buggyteil':
-      return 'Buggyteil';
-    case 'festzeug':
-      return 'Festzeug';
-    case 'lichterkette':
-      return 'Lichterkette';
-    case 'lautsprecher':
-      return 'Lautsprecher vom Toxicity';
-    case 'christbaum':
-      return 'Christbaum mit Kuvert';
-    default:
-      return 'Weizengarbe';
-  }
-}
+// ------------------------------------------------------- critters
 
 const critters = [];
 for (const den of CRITTER_DENS) {
@@ -675,29 +623,19 @@ function moveCritters(dt) {
   }
 }
 
-// Who runs from the hero: how near he may come before it darts off (`shy`),
-// how far it strays from its spot (`leash`; the server allows for it:
-// HEN_RANGE, SOW_RANGE), how long it then has to catch its breath (`puff`),
-// how fast it runs, how fast its legs go at most (a hen faster than 2.5
-// would fly), and how far it turns to get away along a wall (`slip`: more
-// than 1.2 and a hero who only runs after the sow hardly ever gets her).
-const RUNNERS = {
-  henne: {shy: 5, leash: 12, puff: 3, speed: 9, gait: 2},
-  // the sow never tires: she stands only where she cannot get on
-  sau: {shy: 6, leash: 35, puff: 0, speed: 10.5, gait: 10.5, slip: 1.2},
-};
+// ------------------------------------------------------- things to gather
 
 /**
  * Michi's hens peck about, dart off when the hero comes close and then have
  * to catch their breath: that is the moment to grab one. The butcher's sow
  * runs on and on, and is caught only up against a wall, a fence or a tree.
- * ponytail: each game moves its own runners, so two players see them in
+ * Each game moves its own runners, so two players see them in
  * different spots; the server would have to move them to change that.
  * @param {number} dt
  */
 function moveRunners(dt) {
   for (const h of items) {
-    const r = RUNNERS[h.what];
+    const r = h.runner;
     if (!r) {
       continue;
     }
@@ -765,8 +703,9 @@ function moveRunners(dt) {
  */
 function makeItem(what, x, y) {
   const model = itemModel(what);
-  const item = {what, x, y, model, away: 0, name: itemName(what)};
-  if (RUNNERS[what]) {
+  const {name, runner} = gatherable(what);
+  const item = {what, x, y, model, away: 0, name, runner};
+  if (runner) {
     Object.assign(item, {hx: x, hy: y, tx: x, ty: y, face: Math.random() * TAU, speed: 0, wait: 0, flee: 0, puff: 0});
   }
   model.position.set(x, groundAt(x, y), y);
@@ -2461,7 +2400,8 @@ function gather(item) {
     bagFull();
     return;
   }
-  if (distTo(item) > (item.what === 'carp' ? 7 : 4)) {
+  const {range, duration, action} = gatherable(item.what);
+  if (distTo(item) > range) {
     hud.warn('Zu weit entfernt', true);
     return;
   }
@@ -2475,70 +2415,7 @@ function gather(item) {
     return;
   }
   dismount();
-  me.cast = {item, t: 0, total: castTime(item.what), label: castLabel(item.what)};
-}
-
-/**
- * How long gathering takes.
- * @param {string} what
- * @return {number} Seconds.
- */
-function castTime(what) {
-  switch (what) {
-    case 'carp':
-      return 2.5;
-    case 'sword':
-    case 'fass':
-    case 'maibaum':
-      return 3;
-    default:
-      return 1.5;
-  }
-}
-
-/**
- * What the cast bar says while gathering.
- * @param {string} what
- * @return {string}
- */
-function castLabel(what) {
-  switch (what) {
-    case 'carp':
-      return 'Angeln';
-    case 'kraut':
-    case 'pilz':
-      return 'Pflücken';
-    case 'unkraut':
-      return 'Jäten';
-    case 'zwerg':
-      return 'Aufheben';
-    case 'laub':
-      return 'Zusammenrechen';
-    case 'sword':
-      return 'Herausziehen';
-    case 'henne':
-    case 'sau':
-      return 'Einfangen';
-    case 'fass':
-      return 'Ausgraben';
-    case 'maibaum':
-      return 'Aufladen';
-    case 'brand':
-      return 'Löschen';
-    case 'wasser':
-      return 'Eimer füllen';
-    case 'buggyteil':
-      return 'Aufheben';
-    case 'festzeug':
-    case 'lautsprecher':
-      return 'Aufladen';
-    case 'lichterkette':
-      return 'Aufrollen';
-    case 'christbaum':
-      return 'Aufladen';
-    default:
-      return 'Sammeln';
-  }
+  me.cast = {item, t: 0, total: duration, label: action};
 }
 
 /** F: get off, or talk to, gather or get into whatever is closest. */
