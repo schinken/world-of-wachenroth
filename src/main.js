@@ -13,6 +13,7 @@ import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
+import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -1312,7 +1313,7 @@ function die(m) {
   sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
   m.hp = 0;
   me.auto = false;
-  const gain = m.level <= me.level - 5 ? 0 : Math.round((20 + 12 * m.level) * (m.boss ? 8 : m.elite ? 3 : 1));
+  const gain = killExperience(me, m);
   hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
   for (const q of Q.credit(me.log, m.kind)) {
     progressed(q);
@@ -1351,31 +1352,29 @@ function gainXp(n) {
   if (!n) {
     return;
   }
-  me.xp += n;
   const at = screenAt(me.x, me.y, 3);
   if (at) {
     hud.float(at[0], at[1] - 30, `+${n} EP`, 'xp');
   }
-  while (me.xp >= Q.xpToLevel(me.level) && me.level < 20) {
-    me.xp -= Q.xpToLevel(me.level);
-    me.level++;
-    net.send({t: 'level', level: me.level});
-    updatePools(me, {refill: true});
-    sfx.play('levelup');
-    if (me.level === 3) {
-      tip('spells');
-    }
-    if (me.level === 10) {
-      tip('group');
-    }
-    hud.banner(`Stufe ${me.level}`, 'Du bist stärker geworden!');
-    if (inGuild()) {
-      setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
-    }
-    hud.log(`Glückwunsch, du hast Stufe ${me.level} erreicht!`, 'quest');
-    effects.levelUp();
-  }
+  awardExperience(me, n, onLevelUp);
   save();
+}
+
+function onLevelUp(level) {
+  net.send({t: 'level', level});
+  sfx.play('levelup');
+  if (level === 3) {
+    tip('spells');
+  }
+  if (level === 10) {
+    tip('group');
+  }
+  hud.banner(`Stufe ${level}`, 'Du bist stärker geworden!');
+  if (inGuild()) {
+    setTimeout(() => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]), 1500 + Math.random() * 2000);
+  }
+  hud.log(`Glückwunsch, du hast Stufe ${level} erreicht!`, 'quest');
+  effects.levelUp();
 }
 
 /**
@@ -2690,7 +2689,7 @@ function greeting() {
     t: 'hello',
     name: running ? me.name : heroName(),
     guild: guild ? Q.GUILD.name : '',
-    level: s ? Math.min(20, s.level) : 1,
+    level: s ? Math.min(MAX_LEVEL, s.level) : 1,
     version: 1,
     password: document.getElementById('password').value,
     save: s,

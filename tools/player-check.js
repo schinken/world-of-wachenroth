@@ -1,5 +1,6 @@
 // Hero state and saves, without a renderer or a server.
 import assert from 'node:assert/strict';
+import {awardExperience, killExperience} from '../src/game/progression.js';
 import {heroSave, playerFromSave} from '../src/game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from '../src/game/player.js';
 
@@ -68,3 +69,21 @@ updatePools(fighter);
 assert.deepEqual([fighter.hp, fighter.mana], [280, 136], 'equipping gear does not heal');
 assert.deepEqual([fighter.maxHp, fighter.maxMana], [330, 211]);
 console.log('player state, stats and saves ok');
+
+// Quest and combat rewards use the same level thresholds and cap.
+const hero = createPlayer();
+hero.hp = hero.mana = 1;
+const levels = [];
+const onLevel = level => levels.push([level, hero.xp, hero.hp, hero.mana]);
+awardExperience(hero, 451, onLevel);
+assert.deepEqual(levels, [[2, 301, 130, 64], [3, 1, 155, 76]]);
+hero.level = 19;
+awardExperience(hero, 6000, onLevel);
+assert.equal(hero.level, 20);
+assert.equal(hero.xp, 3151, 'keep excess experience at the cap');
+assert.equal(levels.length, 3);
+assert.equal(killExperience(hero, {level: 15, boss: true}), 0);
+assert.equal(killExperience(hero, {level: 16}), 212);
+assert.equal(killExperience(hero, {level: 16, elite: true}), 636);
+assert.equal(killExperience(hero, {level: 16, elite: true, boss: true}), 1696);
+console.log('progression ok');
