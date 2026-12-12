@@ -7,10 +7,11 @@ import * as THREE from 'three';
 import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
-import {beastStats, beastType, denLevels} from './data/beasts.js';
+import {beastStats, beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
+import {pickDenSpot, spawnBeast} from './game/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
   GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
@@ -200,35 +201,11 @@ const npcs = Q.NPCS.map(d => {
 
 // ----------------------------------------------------------------- beasts
 
-/**
- * A free spot somewhere in a den.
- * @param {!Object} den
- * @return {!Array<number>}
- */
-function inDen(den) {
-  for (let i = 0; i < 50; i++) {
-    const a = Math.random() * TAU;
-    const d = Math.sqrt(Math.random()) * den.r;
-    const x = den.x + Math.cos(a) * d;
-    const y = den.y + Math.sin(a) * d;
-    if (!world.blocked(x, y, 1)) {
-      return [x, y];
-    }
-  }
-  return world.freeSpot(den.x, den.y);
-}
+// Critters, gathering spots and the spawn exporter use the same map.
+const inDen = den => pickDenSpot(den, world);
 
-/**
- * Puts a beast back into its den, alive and whole.
- * @param {!Object} m
- */
 function spawn(m) {
-  const [x, y] = inDen(m.den);
-  const [low, high] = denLevels(m.den);
-  m.level = low + Math.floor(Math.random() * (high - low + 1));
-  Object.assign(m, beastStats(m.kind, m.level));
-  Object.assign(m, {x, y, hx: x, hy: y, tx: x, ty: y, wait: Math.random() * 4, hp: m.maxHp});
-  Object.assign(m, {state: 'idle', dead: false, deadFor: 0, swing: 1, loot: null, howl: undefined, frost: undefined, casting: 0});
+  spawnBeast(m, world);
   m.model.fallen = 0;
   m.model.root.visible = true;
   label(m);
