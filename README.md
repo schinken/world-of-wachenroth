@@ -121,7 +121,7 @@ Die Leiste merkt sich der Server.
 ```sh
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
-npm run check        # prüft Quests, Beute, Tasten, Klang und zyklische Importe
+npm run check        # prüft Helden, Spielstände, Quests, Beute, Tasten, Klang und zyklische Importe
 npm run build        # bündelt alles nach _site/
 ```
 
@@ -135,6 +135,11 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | Datei | Was drin ist |
 |---|---|
 | `src/main.js` | Spielschleife, Kampf, Beute, Zauber, Handel |
+| `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
+| `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände |
+| `src/game/progression.js` | Erfahrungspunkte und Stufenaufstiege |
+| `src/game/recovery.js` | Abklingzeiten, Zaubereffekte und Erholung |
+| `src/data/tips.js` | Tipps für den Einstieg |
 | `src/quests.js` | Leute im Dorf und ihre Quests |
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |

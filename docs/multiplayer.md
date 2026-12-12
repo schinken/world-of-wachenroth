@@ -100,6 +100,11 @@ The bag is as long as the game sends it (16 slots, up to 32 with bags
 bought). The server holds anything odd in it to its bounds or leaves it out. The game
 decides what happens (quests, loot, money); the server only keeps it.
 
+The browser uses [heroSave and playerFromSave](../src/game/persistence.js)
+for both local and online play. It includes the name when saving and uses
+the selected name when loading. Cooldowns, buffs and targets last only for
+the current session.
+
 Accounts are names, the same in any case (`Gromsch` is `gromsch`):
 
 - A name new to the server becomes an account. If the `hello` brings a
