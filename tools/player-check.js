@@ -1,6 +1,6 @@
 // Hero state and saves, without a renderer or a server.
 import assert from 'node:assert/strict';
-import {heroSave} from '../src/game/persistence.js';
+import {heroSave, playerFromSave} from '../src/game/persistence.js';
 import {createPlayer} from '../src/game/player.js';
 
 const first = createPlayer();
@@ -26,4 +26,31 @@ first.target = first;
 const saved = heroSave(first);
 assert.deepEqual(Object.keys(saved).sort(), 'bag bar copper gear level log name spells tips x xp y'.split(' '));
 assert.deepEqual(JSON.parse(JSON.stringify(saved)), saved);
+const restored = playerFromSave(JSON.parse(JSON.stringify(saved)), 'Berta');
+assert.deepEqual(heroSave(restored), {...saved, name: 'Berta'});
+assert.deepEqual(restored.buffs, {});
+assert.equal(restored.target, null);
+assert.deepEqual(playerFromSave(null, 'Arni'), {...initial, name: 'Arni'});
+
+// An older realm can send a hero without a name, gear, tips or action bar.
+const legacy = {level: 8, xp: 40, x: 1250, y: 1300, log: {done: ['welcome', 'retired'], active: {boars: 3}}};
+const old = playerFromSave(legacy, 'Arni');
+assert.equal(old.name, 'Arni');
+assert.deepEqual(old.gear, {weapon: 'axt'});
+assert.deepEqual(old.bar, initial.bar);
+assert.deepEqual(old.log, {done: ['welcome'], active: {boars: 3}});
+assert.deepEqual(playerFromSave({...legacy, gear: {}}, 'Arni').gear, {}, 'deliberately unequipped');
+
+const reward = {...legacy, log: {done: ['schwert']}};
+assert.equal(playerFromSave(reward, 'Arni').gear.weapon, 'schwert');
+const carried = playerFromSave({...reward, bag: [['schwert', 1]]}, 'Arni');
+assert.equal(carried.gear.weapon, 'axt', 'a sword in the bag is not granted twice');
+assert.deepEqual(carried.bag[0], ['schwert', 1]);
+
+const stale = playerFromSave({...legacy, copper: -1, spells: ['heal', 'retired'],
+  bar: [['spell', 'heal'], ['spell', 'retired']], tips: {off: true, seen: ['start', 'retired']}}, 'Arni');
+assert.equal(stale.copper, 0);
+assert.deepEqual(stale.spells, ['bolt', 'heal']);
+assert.deepEqual(stale.bar.slice(0, 2), [['spell', 'heal'], null]);
+assert.deepEqual(stale.tips, {off: true, seen: ['start']});
 console.log('player state and saves ok');

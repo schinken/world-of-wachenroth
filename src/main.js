@@ -10,7 +10,8 @@ import * as binds from './binds.js';
 import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
-import {forgetLocalHero, heroSave, readLocalHero, writeLocalHero} from './game/persistence.js';
+import {TIPS} from './data/tips.js';
+import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -1829,26 +1830,6 @@ function spellbook() {
   );
 }
 
-// What the tips say, the first time it matters.
-const TIPS = {
-  start:
-    'Willkommen! Wer ein gelbes ! über dem Kopf trägt, hat Arbeit für dich: Rechtsklick oder F. ' +
-    'W und S laufen, A und D drehen, Q und E seitwärts. Mit der rechten Maustaste lenkst du.',
-  loot: 'Glitzert ein besiegter Gegner, trägt er Beute. Rechtsklick auf ihn oder F, und nimm sie dir.',
-  bag: 'B öffnet deinen Rucksack. Graues Zeug kaufen dir Claudia im Edeka und der Grönert im Lagerhaus ab.',
-  gear: 'Ausrüstung! Klick sie im Rucksack (B) an, um sie anzulegen. C zeigt, was du trägst und wie stark du bist.',
-  herb: 'Kräuter und Pilze braut dir die Wirtin im Grünen Baum zu Heil- und Manatränken. Trinken: 9 und 0.',
-  mana: 'Zauber kosten Mana, den blauen Balken. Es kommt von selbst zurück, schneller, wenn du nicht kämpfst.',
-  spells: 'Zul’mok, der Schamane im Hordenlager südwestlich vom Dorf, verkauft Schriftrollen mit neuen Zaubern. P öffnet dein Zauberbuch.',
-  scroll: 'Klick die Schriftrolle im Rucksack an, um den Zauber zu lernen. Heilen und Stärken geht auch auf andere Spieler: klick sie erst an.',
-  full:
-    'Rucksack voll? Zieh etwas mit der Maus aus dem Rucksack heraus, um es wegzuwerfen. ' +
-    'Waltraud vom Murk näht dir für 5 Silber einen Leinenbeutel an: 4 Plätze mehr.',
-  group:
-    'Im Norden, tief im Steigerwald, hausen Leitwölfe und der Graue Fürst. Allein schaffst du die kaum: geht zu mehreren. ' +
-    'Wer mitkämpft, bekommt Erfahrung und Beute.',
-};
-
 hud.onTipsBack(() => {
   me.tips = {off: false, seen: []};
   save();
@@ -2730,7 +2711,7 @@ function status(text) {
  */
 function greeting() {
   const s = running ? heroSave(me) : readLocalHero();
-  const guild = s && s.log.done.includes('schwallclub');
+  const guild = s?.log?.done?.includes('schwallclub');
   // the browser's hero goes along: a name new to the server takes it over
   return {
     t: 'hello',
@@ -3115,25 +3096,10 @@ const named = go => () => {
  * @param {boolean} fresh Start over instead of loading the saved hero.
  */
 function start(fresh, kept = null) {
-  const s = kept || (!fresh && readLocalHero());
-  Object.assign(me, createPlayer(), {name: heroName()});
-  if (s) {
-    Object.assign(me, {level: s.level, xp: s.xp, x: s.x, y: s.y});
-    // quests that are no more drop out of an old save
-    me.log = Q.cleanLog(s.log);
-    me.bag = L.bagFrom(s.bag);
-    me.copper = Number.isInteger(s.copper) && s.copper > 0 ? s.copper : 0;
-    // a hero from before gear came wears the old axe
-    me.gear = s.gear ? L.gearFrom(s.gear) : {weapon: 'axt'};
-    me.spells = SP.spellsFrom(s.spells);
-    me.bar = SP.barFrom(s.bar, me.spells, id => id in L.ITEMS);
-    me.tips = {off: !!s.tips?.off, seen: Array.isArray(s.tips?.seen) ? s.tips.seen.filter(id => id in TIPS) : []};
-    // the sword was a quest's reward before it was a thing to carry
-    if (me.log.done.includes('schwert') && me.gear.weapon !== 'schwert' && !L.count(me.bag, 'schwert')) {
-      me.gear.weapon = 'schwert';
-    }
-  }
-  if (!s || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
+  const saved = kept ?? (fresh ? null : readLocalHero());
+  // Keep the live object and model used by the scene and console tools.
+  Object.assign(me, playerFromSave(saved, heroName()));
+  if (!saved || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
     const flo = npcs.find(n => n.id === 'flo');
     [me.x, me.y] = world.freeSpot(flo.x + 6, flo.y + 4, 0.7);
     me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
@@ -3156,7 +3122,7 @@ function start(fresh, kept = null) {
   hud.volumePanel(volume.slider, volume.set);
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
-  if (!s) {
+  if (!saved) {
     hud.log(`Flo hat Arbeit für dich: Rechtsklick auf ihn oder ${binds.label(binds.code('interact'))} drücken.`, 'quest');
   }
   setTimeout(() => tip('start'), 3000);
