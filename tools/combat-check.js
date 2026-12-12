@@ -1,6 +1,6 @@
 // Combat rules without a scene, sound or a server.
 import assert from 'node:assert/strict';
-import {beginSpell, releaseSpell} from '../src/game/casting.js';
+import {applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from '../src/game/casting.js';
 import {spell} from '../src/spells.js';
 import {hitBeast, hitPlayer, meleeDamage, nearestTarget, revive, startAutoSwing, startHeavyBlow} from '../src/game/combat.js';
 import {createPlayer} from '../src/game/player.js';
@@ -101,3 +101,23 @@ healer.cast = null;
 healer.target = enemy;
 assert.equal(beginSpell(healer, 'heal').target, null, 'targeting a beast heals self');
 console.log('spell costs and targeting ok');
+
+const recipient = createPlayer();
+recipient.hp = 100;
+assert.equal(applyFriendlySpell(recipient, spell('heal')).healing, 37, 'show the rolled heal even at the health cap');
+assert.equal(recipient.hp, 105);
+recipient.buffs.might = 2;
+applyFriendlySpell(recipient, spell('might'));
+assert.equal(recipient.buffs.might, 60);
+assert.equal(meleeDamage(recipient, false, () => 0), 17);
+recipient.dead = true;
+assert.equal(applyFriendlySpell(recipient, spell('stone')), null);
+assert.equal(recipient.buffs.stone, undefined);
+
+const chain = spell('chain');
+const nearby = [boar, {...boar, x: 10}, {...boar, x: 5}, {...boar, x: 1, dead: true}, {...boar, x: 2}, {...boar, x: 9}];
+assert.deepEqual(chainTargets(nearby, boar, chain.jumps).map(m => m.x), [2, 5]);
+assert.deepEqual(chainTargets(nearby, boar, 5).map(m => m.x), [2, 5, 9]);
+assert.deepEqual([0, 1, 2].map(jump => spellHitDamage(caster, chain, jump, () => 0)), [13, 8, 7]);
+assert.equal(spellHitDamage(caster, bolt, 0, () => 0), 15);
+console.log('spell effects ok');

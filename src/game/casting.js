@@ -1,5 +1,6 @@
 import {spell} from '../spells.js';
-import {GLOBAL_COOLDOWN, distance, isEnemy} from './combat.js';
+import {GLOBAL_COOLDOWN, distance, isEnemy, roll} from './combat.js';
+import {spellDamage, updatePools} from './player.js';
 
 // Validate resources before changing selection. For hostile spells the caller
 // can select a nearby enemy just as Tab would. A null target means self.
@@ -56,4 +57,36 @@ export function releaseSpell(player, sp, target, players) {
   player.gcd = GLOBAL_COOLDOWN;
   player.cds[sp.id] = sp.cd;
   return null;
+}
+
+// Local spells and spells received from another player use the same effects.
+export function applyFriendlySpell(player, sp) {
+  if (!sp || player.dead) {
+    return null;
+  }
+  const healing = sp.heal ? Math.round(player.maxHp * sp.heal) : 0;
+  if (healing) {
+    player.hp = Math.min(player.maxHp, player.hp + healing);
+  }
+  if (sp.buff) {
+    player.buffs[sp.id] = sp.buff;
+    updatePools(player);
+  }
+  return {healing};
+}
+
+// The first hit is immediate. Later hits are rolled when each jump lands.
+export function spellHitDamage(player, sp, jump = 0, random = Math.random) {
+  const damage = roll(spellDamage(player), random) * sp.hit;
+  if (jump === 0) {
+    return Math.round(damage + 4);
+  }
+  return Math.round(damage * (0.7 - 0.15 * (jump - 1)) + 2);
+}
+
+export function chainTargets(mobs, target, jumps) {
+  return mobs
+    .filter(m => m !== target && !m.dead && distance(m, target) < 10)
+    .sort((a, b) => distance(a, target) - distance(b, target))
+    .slice(0, jumps);
 }

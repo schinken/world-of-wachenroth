@@ -11,14 +11,14 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {beginSpell, releaseSpell} from './game/casting.js';
+import {applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
   GLOBAL_COOLDOWN, HEAVY, distance, hitBeast, hitPlayer, isEnemy, meleeDamage,
-  nearestTarget, reach, revive, roll, startAutoSwing, startHeavyBlow,
+  nearestTarget, reach, revive, startAutoSwing, startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
-import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
+import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
 import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
@@ -1012,47 +1012,29 @@ function release(id, t) {
     hud.log(`${sp.name} auf ${t.name}.`, 'combat');
     return;
   }
-  switch (id) {
-    case 'heal':
-    case 'regen':
-    case 'might':
-    case 'stone':
-      takeSpell(id);
-      break;
-    case 'chain':
-      chainLightning(sp, t);
-      break;
-    default:
-      // Blitzschlag and Flammenschock: one blow from afar
-      zap(sp, t);
+  if (sp.hit) {
+    zap(sp, t);
+  } else {
+    takeSpell(id);
   }
 }
 
-/**
- * Lightning or fire on one beast; it comes running, so meet it with the axe.
- * @param {!Object} sp
- * @param {!Object} t
- */
-function zap(sp, t) {
-  me.auto = me.target === t;
-  effects.zap(sp.id, t);
-  sfx.play('bolt', t.x, t.y);
-  hurt(t, Math.round(roll(spellDamage(me)) * sp.hit + 4), true, true);
-}
-
-/**
- * Kettenblitz: the target, then up to `jumps` beasts near it, each a little
- * weaker.
- * @param {!Object} sp
- * @param {!Object} t
- */
-function chainLightning(sp, t) {
-  zap(sp, t);
-  const near = mobs
-    .filter(m => m !== t && !m.dead && Math.hypot(m.x - t.x, m.y - t.y) < 10)
-    .sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y));
-  near.slice(0, sp.jumps).forEach((m, k) => {
-    setTimeout(() => !m.dead && hurt(m, Math.round(roll(spellDamage(me)) * sp.hit * (0.7 - 0.15 * k) + 2), true, true), 200 * (k + 1));
+/** A direct spell, followed by any jumps to nearby beasts. */
+function zap(sp, target) {
+  me.auto = me.target === target;
+  effects.zap(sp.id, target);
+  sfx.play('bolt', target.x, target.y);
+  hurt(target, spellHitDamage(me, sp), true, true);
+  if (!sp.jumps) {
+    return;
+  }
+  chainTargets(mobs, target, sp.jumps).forEach((beast, i) => {
+    const jump = i + 1;
+    setTimeout(() => {
+      if (!beast.dead) {
+        hurt(beast, spellHitDamage(me, sp, jump), true, true);
+      }
+    }, 200 * jump);
   });
 }
 
@@ -1064,20 +1046,15 @@ function chainLightning(sp, t) {
  */
 function takeSpell(id, from = '') {
   const sp = SP.spell(id);
-  if (!sp || me.dead) {
+  const effect = applyFriendlySpell(me, sp);
+  if (!effect) {
     return;
   }
-  if (sp.heal) {
-    const h = Math.round(me.maxHp * sp.heal);
-    me.hp = Math.min(me.maxHp, me.hp + h);
+  if (effect.healing) {
     const at = screenAt(me.x, me.y, 2.4);
     if (at) {
-      hud.float(at[0], at[1], `+${h}`, 'heal');
+      hud.float(at[0], at[1], `+${effect.healing}`, 'heal');
     }
-  }
-  if (sp.buff) {
-    me.buffs[id] = sp.buff;
-    updatePools(me);
   }
   sfx.play(sp.armor ? 'crit' : 'bandage');
   if (from) {
