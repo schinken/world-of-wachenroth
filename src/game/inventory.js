@@ -1,5 +1,6 @@
-import {ITEMS, take} from '../loot.js';
+import {ITEMS, stow, take} from '../loot.js';
 import {placeSpell, spell, spellsFrom} from '../spells.js';
+import {updatePools} from './player.js';
 
 // Health and mana potions share a cooldown, including on the action bar.
 export const POTION_COOLDOWN = 60;
@@ -39,4 +40,42 @@ export function readScroll(player, id) {
   }
   player.spells = spellsFrom([...player.spells, scroll.spell]);
   return {spell: spell(scroll.spell), slot: placeSpell(player.bar, scroll.spell)};
+}
+
+// Swapping uses the incoming item's slot, so it works even with a full bag.
+export function equip(player, slot) {
+  const id = player.bag[slot]?.[0];
+  const item = ITEMS[id];
+  if (item?.kind !== 'gear') {
+    return {error: 'notGear'};
+  }
+  if (player.level < item.lvl) {
+    return {error: 'level', level: item.lvl};
+  }
+  const old = player.gear[item.slot];
+  player.gear[item.slot] = id;
+  player.bag[slot] = old ? [old, 1] : null;
+  updatePools(player);
+  return {item};
+}
+
+// A click uses the first free slot. A drop prefers the requested slot,
+// swapping matching gear and leaving unrelated stacks in place.
+export function unequip(player, where, slot) {
+  const id = player.gear[where];
+  if (!id) {
+    return {error: 'missing'};
+  }
+  const target = player.bag[slot];
+  if (target && ITEMS[target[0]].slot === where) {
+    return equip(player, slot);
+  }
+  if (target === null) {
+    player.bag[slot] = [id, 1];
+  } else if (!stow(player.bag, id)) {
+    return {error: 'full'};
+  }
+  delete player.gear[where];
+  updatePools(player);
+  return {item: ITEMS[id]};
 }

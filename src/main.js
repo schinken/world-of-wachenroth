@@ -11,7 +11,7 @@ import {beastStats, beastType, denLevels} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {POTION_COOLDOWN, drinkPotion, readScroll} from './game/inventory.js';
+import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -136,21 +136,21 @@ me.model = makeOrc();
 scene.add(me.model.root);
 
 /** Tells the server what the hero wears. */
-function look() {
-  net.send({t: 'look', gear: L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean)});
+function look(gear = equippedIds()) {
+  net.send({t: 'look', gear});
 }
 
+const equippedIds = () => L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean);
 let worn = '';
 /** Shows on the hero what they wear, here and to the others. */
-function wear() {
-  updatePools(me);
-  const ids = L.SLOTS.map(([slot]) => me.gear[slot]).filter(Boolean);
+function showGear() {
+  const ids = equippedIds();
   if (ids.join() === worn) {
     return;
   }
   worn = ids.join();
   dress(me.model, ids);
-  look();
+  look(ids);
 }
 
 const roll = ([a, b]) => Math.round(a + Math.random() * (b - a));
@@ -791,19 +791,22 @@ function toBag(what, i) {
   if (what.from !== 'gear') {
     return;
   }
-  if (!me.bag[i]) {
-    me.bag[i] = [me.gear[what.where], 1];
-    delete me.gear[what.where];
-  } else if (L.ITEMS[me.bag[i][0]].slot === what.where) {
-    const why = L.equip(me.bag, me.gear, i, me.level);
-    if (why) {
-      hud.warn(why, true);
-    }
-  } else if (!L.unequip(me.bag, me.gear, what.where)) {
-    bagFull();
-  }
-  wear();
+  showGearChange(unequip(me, what.where, i));
 }
+
+function showGearChange({error, level}) {
+  if (error === 'full') {
+    bagFull();
+    return false;
+  }
+  if (error) {
+    hud.warn(error === 'level' ? `Erst ab Stufe ${level}` : 'Das kann man nicht anlegen', true);
+    return false;
+  }
+  showGear();
+  return true;
+}
+
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
 const canvas = renderer.domElement;
@@ -1655,13 +1658,10 @@ function useSlot(i) {
   const kind = L.kindOf(id);
   switch (kind) {
     case 'gear': {
-      const why = L.equip(me.bag, me.gear, i, me.level);
-      if (why) {
-        hud.warn(why, true);
+      if (!showGearChange(equip(me, i))) {
         return;
       }
       sfx.play('open');
-      wear();
       hud.log(`Angelegt: [${L.ITEMS[id].name}].`, 'system');
       break;
     }
@@ -1735,11 +1735,9 @@ function character(redraw = false) {
       ],
     },
     where => {
-      if (!L.unequip(me.bag, me.gear, where)) {
-        bagFull();
+      if (!showGearChange(unequip(me, where))) {
         return;
       }
-      wear();
       hud.bag(me.bag, me.copper, true, useSlot);
       character(true);
       save();
@@ -3014,7 +3012,7 @@ function start(fresh, kept = null) {
     view.pitch = 0.35;
   }
   me.heading = me.face;
-  wear();
+  showGear();
   document.getElementById('title').hidden = true;
   document.getElementById('hud').hidden = false;
   running = true;
