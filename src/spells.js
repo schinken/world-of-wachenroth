@@ -58,6 +58,20 @@ export const SKILLS = [
 // null when empty.
 export const BAR_SIZE = 12;
 
+export function actionSlot(bar, kind, id) {
+  return bar.findIndex(s => s && s[0] === kind && s[1] === id);
+}
+
+// Dragging within the bar swaps shortcuts. Other sources leave the
+// original item or spell in place and create a shortcut.
+export function dropOnBar(bar, source, slot) {
+  if (source.from === 'bar') {
+    [bar[slot], bar[source.slot]] = [bar[source.slot], bar[slot]];
+  } else {
+    bar[slot] = [source.from === 'book' ? source.kind : 'item', source.id];
+  }
+}
+
 // Where a spell learnt goes by itself: the first of these slots that is free.
 const SPELL_SLOTS = [3, 4, 5, 6, 7, 10, 11, 9, 8];
 
@@ -68,7 +82,7 @@ const SPELL_SLOTS = [3, 4, 5, 6, 7, 10, 11, 9, 8];
  * @return {number} The existing or new slot, or -1 if there is no room.
  */
 export function placeSpell(bar, id) {
-  const existing = bar.findIndex(s => s && s[0] === 'spell' && s[1] === id);
+  const existing = actionSlot(bar, 'spell', id);
   if (existing >= 0) {
     return existing;
   }

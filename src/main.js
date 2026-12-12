@@ -698,7 +698,7 @@ function putDown(what, where) {
       discard(what.slot);
     }
   } else if (where.to === 'bar') {
-    toBar(what, where.slot);
+    SP.dropOnBar(me.bar, what, where.slot);
   } else if (where.to === 'bag') {
     toBag(what, where.slot);
   } else if (what.from === 'bag') {
@@ -756,25 +756,6 @@ function discard(i) {
 function bagFull() {
   hud.warn('Dein Rucksack ist voll', true);
   tip('full');
-}
-
-/**
- * Onto a slot of the action bar: from the bar it swaps, from the book or
- * the bag it takes the slot.
- * @param {!Object} what
- * @param {number} i
- */
-function toBar(what, i) {
-  switch (what.from) {
-    case 'bar':
-      [me.bar[i], me.bar[what.slot]] = [me.bar[what.slot], me.bar[i]];
-      break;
-    case 'book':
-      me.bar[i] = [what.kind, what.id];
-      break;
-    default:
-      me.bar[i] = ['item', what.id];
-  }
 }
 
 /**
@@ -1749,7 +1730,7 @@ function character(redraw = false) {
 /** The spellbook: every spell, known or where to learn it. */
 function spellbook() {
   const key = (kind, id) => {
-    const at = me.bar.findIndex(b => b && b[0] === kind && b[1] === id);
+    const at = SP.actionSlot(me.bar, kind, id);
     return at < 0 ? '' : binds.label(binds.code(`slot${at + 1}`));
   };
   hud.spellbook(

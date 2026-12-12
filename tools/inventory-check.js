@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {drinkPotion, equip, readScroll, unequip} from '../src/game/inventory.js';
 import {createPlayer} from '../src/game/player.js';
 import {advanceCombatTimers} from '../src/game/recovery.js';
+import {actionSlot, dropOnBar, placeSpell} from '../src/spells.js';
 
 const hero = createPlayer();
 hero.hp = 10;
@@ -46,6 +47,16 @@ assert.deepEqual(learner.bar, full);
 assert.deepEqual(learner.spells, ['bolt', 'heal', 'flame']);
 assert.equal(learner.bag[1], null);
 console.log('scrolls ok');
+
+const shortcuts = createPlayer().bar;
+dropOnBar(shortcuts, {from: 'book', kind: 'spell', id: 'heal'}, 5);
+dropOnBar(shortcuts, {from: 'bag', id: 'heiltrank'}, 6);
+dropOnBar(shortcuts, {from: 'bar', slot: 5}, 6);
+assert.deepEqual(shortcuts[5], ['item', 'heiltrank']);
+assert.equal(actionSlot(shortcuts, 'spell', 'heal'), 6);
+assert.equal(placeSpell(shortcuts, 'heal'), 6, 'preserve an existing shortcut');
+assert.equal(shortcuts[4], null);
+console.log('action bar ok');
 
 const wearer = createPlayer();
 wearer.bag = [['schwert', 1], ['knueppel', 1], ['zahn', 2]];
