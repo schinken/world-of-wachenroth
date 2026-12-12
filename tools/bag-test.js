@@ -1,7 +1,8 @@
 // Run in the game page (node tools/shot.js --js "$(cat tools/bag-test.js)" --out bag.png):
 // drags things out of the bag and buys a bag from Waltraud. Throws unless a
 // thing is thrown away only after a yes, a quest's thing never, and the
-// bought bag gives four more slots for five silver.
+// bought bag gives four more slots for five silver. Also checks selling,
+// quest purchases and brewing through the trader window.
 const {me, bag, npcs} = wow;
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const key = code => dispatchEvent(new KeyboardEvent('keydown', {code, bubbles: true}));
@@ -50,4 +51,40 @@ button('vendor', 'Leinenbeutel').click();
 if (bag.length !== 20 || wow.copper !== 100) {
   throw new Error('a bag bought without the money for it');
 }
-return 'bag ok';
+
+// Clicking a bag slot sells the stack. Quest items always stay.
+bag[0] = ['zahn', 3];
+bag[2] = ['hauer', 2];
+bag[3] = ['kraut', 2];
+slots()[1].click();
+slots()[0].click();
+if (bag[0] || !bag[1] || wow.copper !== 148) {
+  throw new Error('selling a stack or protecting a quest item failed');
+}
+button('vendor', 'Allen Plunder verkaufen').click();
+if (bag[2] || !bag[1] || !bag[3] || wow.copper !== 166) {
+  throw new Error('selling junk changed the wrong items or balance');
+}
+
+async function visit(id, action) {
+  const npc = npcs.find(n => n.id === id);
+  me.target = null;
+  [me.x, me.y] = [npc.x + 1, npc.y];
+  await wait(200);
+  key('KeyF');
+  button('dialog', action).click();
+}
+
+wow.log.active.nos = 0;
+await visit('groenert', 'Handeln');
+button('vendor', 'Flasche N.O.S.').click();
+if (wow.copper !== 6 || wow.log.active.nos !== 1 || button('vendor', 'Flasche N.O.S.')) {
+  throw new Error('a quest purchase should give credit and leave the shop');
+}
+await visit('wirtin', 'Tränke brauen');
+button('vendor', 'Heiltrank').click();
+const saved = JSON.parse(localStorage.getItem('world-of-wachenroth'));
+if (saved.copper !== 1 || saved.bag[3] || !saved.bag.some(s => s?.[0] === 'heiltrank')) {
+  throw new Error('brewing should consume two herbs, charge five copper and save the potion');
+}
+return 'bag and trade ok';
