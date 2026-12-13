@@ -259,7 +259,10 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/actors/beasts.js`, `src/actors/critters.js`, `src/actors/quadrupeds.js` | Tiermodelle und gemeinsame Bauteile für Vierbeiner |
 | `src/actors/orc-shape.js`, `src/actors/gear.js`, `src/actors/held-items.js` | Körpermaße der Orks, passende Ausrüstung und Gegenstände in den Händen |
 | `src/actors/animation.js` | Bewegungen, Posen und Detailstufen nach Entfernung |
-| `src/vehicles/vehicles.js` | Fahrzeuge, Routen, Sitzplätze und Hindernisse durch geparkte Fahrzeuge |
+| `src/vehicles/vehicles.js`, `src/vehicles/fleet.js` | Einstiegspunkt und gemeinsame Fahrzeugliste in fester Reihenfolge für den Mehrspielermodus |
+| `src/vehicles/routes.js`, `src/game/driving.js` | Straßennetz, Fahrspuren, Lenkung, Bremsen und Anhänger |
+| `src/vehicles/parking.js` | Aufstellung, Sitzplätze und Hindernisse durch geparkte Fahrzeuge |
+| `src/vehicles/rendering.js` | Gemeinsames Zeichnen der Fahrzeugmodelle, Detailstufen, Scheinwerfer und Rauch |
 | `server/src/` | der Server: Welt, Tiere, Datenbank |
 | `map.js` | die Karte, geteilt mit [Grand Theft Wachenroth](https://github.com/schinken/grand-theft-wachenroth) |
 
