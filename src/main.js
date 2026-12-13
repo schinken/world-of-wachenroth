@@ -4,37 +4,22 @@
  */
 
 import * as THREE from 'three';
-import {dress, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
+import {dress, makeCritter, makeOrc, makeVillager, shimmer} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {bindControls} from './controls.js';
-import {beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
 import {FURY, advanceBeast, pickDenSpot, spawnBeast} from './game/beasts.js';
-import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
-import {
-  HEAVY,
-  distance,
-  hitBeast,
-  hitPlayer,
-  isEnemy,
-  meleeDamage,
-  nearestTarget,
-  revive,
-  startAutoSwing,
-  startHeavyBlow,
-} from './game/combat.js';
+import {HEAVY, distance, nearestTarget, revive} from './game/combat.js';
 import {advanceCritter} from './game/critters.js';
 import {nearestInteraction} from './game/interaction.js';
-import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer} from './game/movement.js';
 import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
-import {awardExperience, killExperience} from './game/progression.js';
+import {awardExperience} from './game/progression.js';
 import {isGatherableVisible, wantsItem} from './game/gathering.js';
-import {advanceCombatTimers, startBandage} from './game/recovery.js';
 import {advanceRunner} from './game/runners.js';
 import * as homes from './buildings/landmark-homes.js';
 import * as houses from './buildings/houses.js';
@@ -49,6 +34,7 @@ import * as vehicles from './vehicles/vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
+import {createCombat, playAggro} from './interactions/combat.js';
 import {createConversation} from './interactions/conversation.js';
 import {createGathering} from './interactions/gathering.js';
 import {createGuild} from './interactions/guild.js';
@@ -412,7 +398,7 @@ function toggleAutorun() {
 }
 
 const guild = createGuild(me);
-const shortcuts = createShortcuts(me, {useSkill, castSpell, save});
+const shortcuts = createShortcuts(me, {useSkill, castSpell: id => combat.castSpell(id), save});
 const inventory = createInventory(me, {shortcuts, save, showGear, showQuestProgress, tip});
 const {bagFull, redrawBag, tradeWindow} = inventory;
 
@@ -497,16 +483,16 @@ function useBar(i) {
 function useSkill(id) {
   switch (id) {
     case 'attack':
-      attack();
+      combat.attack();
       break;
     case 'heavy':
-      heavyBlow();
+      combat.heavyBlow();
       break;
     case 'heim':
       homeStone();
       break;
     default:
-      bandage();
+      combat.bandage();
   }
 }
 
@@ -579,7 +565,7 @@ function click(x, y, right) {
   if (owner.poi) {
     conversation.talk(owner);
   } else if (right) {
-    attack();
+    combat.attack();
   }
 }
 
@@ -626,243 +612,6 @@ function targetNearest() {
 }
 
 const distTo = o => distance(me, o);
-const voiceOf = kind => beastType(kind).voice ?? kind;
-
-/**
- * Starts the fight with the target: the hero runs up to it by himself and
- * swings whenever it is in reach, until told otherwise.
- */
-function attack() {
-  if (!isEnemy(me.target)) {
-    targetNearest();
-  }
-  if (!isEnemy(me.target)) {
-    hud.warn('Kein Ziel', true);
-    return;
-  }
-  dismount();
-  me.auto = true;
-  me.chase = true;
-  me.stuck = 0;
-}
-
-const COMBAT_ERRORS = {
-  unknown: 'Diesen Zauber kennst du noch nicht',
-  mana: 'Nicht genug Mana',
-  lost: 'Ziel verloren',
-  target: 'Kein Ziel',
-  cooldown: 'Noch nicht bereit',
-  rage: 'Nicht genug Wut',
-  range: 'Zu weit entfernt',
-};
-
-function heavyBlow() {
-  const error = startHeavyBlow(me);
-  if (error) {
-    hud.warn(COMBAT_ERRORS[error], true);
-    if (error === 'range') {
-      attack();
-    }
-    return;
-  }
-  dismount();
-  swing(true);
-}
-
-function swing(heavy = false) {
-  sfx.play('swing');
-  strike(me.model);
-  hurt(me.target, meleeDamage(me, heavy), heavy);
-}
-
-function castSpell(id) {
-  const {error, target} = beginSpell(me, id, targetNearest);
-  if (error) {
-    hud.warn(COMBAT_ERRORS[error], true);
-    return;
-  }
-  dismount();
-  if (!me.cast) {
-    release(id, target);
-  }
-}
-
-/** Resolve instant and timed spells at the moment they take effect. */
-function release(id, t) {
-  const sp = SP.spell(id);
-  const error = releaseSpell(me, sp, t, net.players);
-  if (error) {
-    hud.warn(COMBAT_ERRORS[error], true);
-    return;
-  }
-  tip('mana');
-  if (sp.friendly && t) {
-    // the other player's game heals or strengthens them; the server carries it
-    net.send({t: 'cast', target: t.id, spell: id});
-    sfx.play('bandage');
-    hud.log(`${sp.name} auf ${t.name}.`, 'combat');
-    return;
-  }
-  if (sp.hit) {
-    zap(sp, t);
-  } else {
-    takeSpell(id);
-  }
-}
-
-/** A direct spell, followed by any jumps to nearby beasts. */
-function zap(sp, target) {
-  me.auto = me.target === target;
-  effects.zap(sp.id, target);
-  sfx.play('bolt', target.x, target.y);
-  hurt(target, spellHitDamage(me, sp), true, true);
-  if (!sp.jumps) {
-    return;
-  }
-  chainTargets(mobs, target, sp.jumps).forEach((beast, i) => {
-    const jump = i + 1;
-    setTimeout(() => {
-      if (!beast.dead) {
-        hurt(beast, spellHitDamage(me, sp, jump), true, true);
-      }
-    }, 200 * jump);
-  });
-}
-
-/**
- * A friendly spell lands on the hero, theirs or another player's: a heal at
- * once, or a buff for a while.
- * @param {string} id
- * @param {string=} from Who cast it, if not the hero.
- */
-function takeSpell(id, from = '') {
-  const sp = SP.spell(id);
-  const effect = applyFriendlySpell(me, sp);
-  if (!effect) {
-    return;
-  }
-  if (effect.healing) {
-    const at = screenAt(me.x, me.y, 2.4);
-    if (at) {
-      hud.float(at[0], at[1], `+${effect.healing}`, 'heal');
-    }
-  }
-  sfx.play(sp.armor ? 'crit' : 'bandage');
-  if (from) {
-    hud.log(`${from} wirkt ${sp.name} auf dich.`, 'combat');
-  }
-}
-
-/** Verband: heals 40 % over six seconds. */
-function bandage() {
-  if (!startBandage(me)) {
-    hud.warn('Noch nicht bereit', true);
-    return;
-  }
-  dismount();
-  sfx.play('bandage');
-  hud.log('Du legst einen Verband an.', 'combat');
-}
-
-let hitAt = -1e9; // when the last hit went to the server
-
-/**
- * Hits a beast.
- * @param {!Object} m
- * @param {number} dmg
- * @param {boolean=} special
- * @param {boolean=} spell From afar: the server lets it reach farther.
- */
-function hurt(m, dmg, special = false, spell = false) {
-  const hit = hitBeast(me, m, dmg);
-  if (!hit) {
-    sfx.play('miss', m.x, m.y);
-    hud.warn('Ausgewichen');
-    return;
-  }
-  const {amount: n, crit} = hit;
-  playHit(m, crit || special);
-  if (m.id) {
-    // The server's beast: the number shows when the server took the hit. It
-    // takes one hit per 0.7 s, so a blow right after a swing waits a little.
-    m.blow = special;
-    const wait = Math.max(0, hitAt + 750 - performance.now());
-    hitAt = performance.now() + wait;
-    setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit, spell}), wait);
-    return;
-  }
-  showDamage(m, n, crit, special);
-  if (m.hp <= 0) {
-    die(m);
-  }
-}
-
-function playHit(m, crit) {
-  sfx.play(crit ? 'crit' : 'hit', m.x, m.y);
-}
-
-function showDamage(m, amount, crit, special) {
-  const at = screenAt(m.x, m.y, m.model.height);
-  if (at) {
-    hud.float(at[0], at[1], crit ? `${amount}!` : `${amount}`, crit || special ? 'crit' : 'hit');
-  }
-}
-
-function playDeath(m) {
-  sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
-}
-
-function showBite(m) {
-  strike(m.model);
-  sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);
-}
-
-const SPELL_NAMES = {heulen: 'Heulen des Grauen Fürsten', frost: 'Frostbiss des Grauen Fürsten'};
-
-/**
- * The Fürst starts to howl: a ring round him and a warning.
- * @param {!Object} m
- * @param {number} secs
- */
-function howl(m, secs) {
-  effects.howl(m, secs);
-  sfx.play('wolf-aggro', m.x, m.y);
-  if (distTo(m) < 60) {
-    hud.warn(`${m.name} holt Luft zum Heulen: raus aus dem Kreis!`, true);
-  }
-}
-
-/**
- * A spell of the Fürst hits the hero.
- * @param {!Object} m
- * @param {number} dmg
- * @param {string} spell
- */
-function spellHit(m, dmg, spell) {
-  hud.log(`${SPELL_NAMES[spell]} trifft dich.`, 'combat');
-  sfx.play('crit');
-  hitMe(m, dmg);
-}
-
-/**
- * A beast falls: experience, quest credit, and back to its den later.
- * @param {!Object} m
- */
-function die(m) {
-  m.dead = true;
-  m.state = 'dead';
-  playDeath(m);
-  m.hp = 0;
-  me.auto = false;
-  const gain = killExperience(me, m);
-  hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
-  showQuestProgress(Q.credit(me.log, m.kind));
-  gainXp(gain);
-  m.loot = rollLoot(me, m);
-  if (m.loot) {
-    tip('loot');
-  }
-}
 
 /**
  * Experience, and maybe a new level.
@@ -897,40 +646,6 @@ function onLevelUp(level) {
   guild.celebrateLevel();
   hud.log(`Glückwunsch, du hast Stufe ${level} erreicht!`, 'quest');
   effects.levelUp();
-}
-
-/**
- * A beast hits the hero.
- * @param {!Object} m
- * @param {number=} damage Rolled here offline, by the server online.
- */
-function hitMe(m, damage) {
-  const dmg = hitPlayer(me, m, damage);
-  // hits back by himself, as long as he is not riding away
-  if (!me.auto && !me.mount) {
-    if (!isEnemy(me.target)) {
-      select(m);
-    }
-    me.auto = me.target === m;
-  }
-  showBite(m);
-  sfx.play('hurt');
-  const at = screenAt(me.x, me.y, 2.6);
-  if (at) {
-    hud.float(at[0], at[1], `-${dmg}`, 'hurt');
-  }
-  if (me.dead) {
-    dismount();
-    sfx.play('die');
-    me.auto = false;
-    me.model.fallen = 1;
-    hud.dead(true);
-    for (const b of mobs) {
-      if (b.state === 'fight') {
-        b.state = 'home';
-      }
-    }
-  }
 }
 
 document.querySelector('#dead button').onclick = () => {
@@ -1106,6 +821,18 @@ function save() {
 
 let running = false;
 const effects = createEffects(scene, FURY.howlR);
+const combat = createCombat(me, mobs, {
+  select,
+  targetNearest,
+  dismount,
+  screenAt,
+  effects,
+  tip,
+  gainXp,
+  showQuestProgress,
+  goHome,
+  finishGathering: gathering.finish,
+});
 
 function moveHero(dt) {
   if (movePlayer(me, readMovement(), view, world, dt) === 'blocked') {
@@ -1113,43 +840,18 @@ function moveHero(dt) {
   }
 }
 
-/**
- * Swings, rage, healing and gathering.
- * @param {number} dt
- */
-function fightHero(dt) {
-  advanceCombatTimers(me, dt);
-  if (me.dead) {
-    return;
-  }
-  if (startAutoSwing(me)) {
-    swing();
-  }
-  const cast = advanceCast(me, dt);
-  if (!cast) {
-    return;
-  }
-  if (cast.home) {
-    goHome(cast.home);
-  } else if (cast.spell) {
-    release(cast.spell, cast.at);
-  } else {
-    gathering.finish(cast.item);
-  }
-}
-
 const beastEvents = {
   spawn,
-  howl,
-  spellHit,
-  bite: hitMe,
+  howl: combat.events.howl,
+  spellHit: combat.events.spellHit,
+  bite: combat.events.hitMe,
   deselect(m) {
     if (me.target === m) {
       select(null);
     }
   },
   aggro(m) {
-    sfx.play(`${voiceOf(m.kind)}-aggro`, m.x, m.y);
+    playAggro(m, m.x, m.y);
     hud.log(`${m.name} greift dich an!`, 'combat');
   },
 };
@@ -1191,7 +893,7 @@ function frame(now) {
   shimmer(now / 1000);
   if (running) {
     moveHero(dt);
-    fightHero(dt);
+    combat.update(dt);
     if (net.online()) {
       followBeasts(dt);
     } else {
@@ -1255,21 +957,10 @@ const sharedWorld = createServerWorld(mobs, items, {
   place: hud.place,
   track: net.track,
   deselect: beastEvents.deselect,
-  aggro: (m, x, y) => sfx.play(`${voiceOf(m.kind)}-aggro`, x, y),
+  aggro: playAggro,
 });
 
-const handleGameMessage = createGameHandler(sharedWorld, me, {
-  takeSpell,
-  collect: gathering.collect,
-  howl,
-  showDamage,
-  playHit,
-  showBite,
-  spellHit,
-  hitMe,
-  die,
-  playDeath,
-});
+const handleGameMessage = createGameHandler(sharedWorld, me, {...combat.events, collect: gathering.collect});
 
 // ------------------------------------------------------------------ start
 

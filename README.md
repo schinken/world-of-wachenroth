@@ -196,6 +196,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/ambient/roads.js`, `src/game/pathfinding.js` | Begehbare Straßen, Wegpunkte und kürzeste Wege mit A* |
 | `src/title.js` | Startbildschirm mit Namenseingabe, Serverstatus und Auswahl des Spielmodus |
 | `src/interactions/conversation.js` | Gespräche im Dorf, Questdialoge und Anzeige der Belohnungen |
+| `src/interactions/combat.js` | Kampfaktionen, Zauber und Treffer im lokalen und gemeinsamen Spiel, Rückmeldung und Belohnungen |
 | `src/interactions/gathering.js` | Sammelvorgang, lokale Funde, Serverbestätigung und Rückmeldung im Spiel |
 | `src/interactions/guild.js` | Gildenmitgliedschaft, Mitgliederliste und Nachrichten im Gildenchat |
 | `src/interactions/inventory.js` | Rucksack und Charakterfenster, Gegenstände benutzen, verschieben und wegwerfen |

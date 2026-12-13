@@ -94,6 +94,18 @@ export function hitPlayer(player, beast, damage = roll(beast.hit)) {
   return amount;
 }
 
+// A nearby attacker can replace a friendly or dead target, but never interrupt
+// another fight or turn a rider back towards the attacker.
+export function retaliate(player, attacker, select) {
+  if (player.auto || player.mount) {
+    return;
+  }
+  if (!isEnemy(player.target)) {
+    select(attacker);
+  }
+  player.auto = player.target === attacker;
+}
+
 export function revive(player) {
   player.dead = false;
   player.hp = Math.round(player.maxHp * 0.6);

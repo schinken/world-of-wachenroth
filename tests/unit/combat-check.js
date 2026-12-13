@@ -3,9 +3,29 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from '../../src/game/casting.js';
 import {spell} from '../../src/spells.js';
-import {hitBeast, hitPlayer, meleeDamage, nearestTarget, revive, startAutoSwing, startHeavyBlow} from '../../src/game/combat.js';
+import {hitBeast, hitPlayer, meleeDamage, nearestTarget, retaliate, revive, startAutoSwing, startHeavyBlow} from '../../src/game/combat.js';
 import {createPlayer} from '../../src/game/player.js';
 import {advanceCombatTimers, startBandage} from '../../src/game/recovery.js';
+
+test('retaliation keeps the selected enemy and leaves riders in control', () => {
+  const hero = createPlayer();
+  const attacker = {kind: 'boar'};
+  const other = {kind: 'wolf'};
+  const select = target => (hero.target = target);
+  select(other);
+  retaliate(hero, attacker, select);
+  assert.equal(hero.target, other);
+  assert.equal(hero.auto, false);
+  other.dead = true;
+  hero.mount = {};
+  retaliate(hero, attacker, select);
+  assert.equal(hero.target, other);
+  assert.equal(hero.auto, false);
+  hero.mount = null;
+  retaliate(hero, attacker, select);
+  assert.equal(hero.target, attacker);
+  assert.equal(hero.auto, true);
+});
 
 test('combat', () => {
   const fighter = createPlayer();
