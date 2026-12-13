@@ -1,8 +1,24 @@
 import assert from 'node:assert/strict';
-import {drinkPotion, equip, readScroll, unequip} from '../src/game/inventory.js';
+import {canDiscard, discardStack, drinkPotion, equip, readScroll, swapBagSlots, unequip} from '../src/game/inventory.js';
 import {createPlayer} from '../src/game/player.js';
 import {advanceCombatTimers} from '../src/game/recovery.js';
 import {actionSlot, dropOnBar, placeSpell} from '../src/spells.js';
+
+const bagOwner = createPlayer();
+const marked = ['zahn', 2];
+const other = ['zahn', 2];
+const questItem = ['diebesgut', 1];
+bagOwner.bag = [marked, other, questItem, null];
+assert.ok(canDiscard(marked));
+assert.ok(!canDiscard(questItem));
+assert.ok(!discardStack(bagOwner, questItem));
+swapBagSlots(bagOwner, 0, 1);
+assert.ok(discardStack(bagOwner, marked));
+assert.equal(bagOwner.bag[0], other, 'keep the identical stack now occupying the old slot');
+swapBagSlots(bagOwner, 0, 3);
+assert.ok(!discardStack(bagOwner, marked), 'a stale confirmation cannot remove another stack');
+assert.deepEqual(bagOwner.bag, [null, null, questItem, other]);
+console.log('bag moves and discard confirmation ok');
 
 const hero = createPlayer();
 hero.hp = 10;

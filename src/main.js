@@ -27,7 +27,7 @@ import {
   startHeavyBlow,
 } from './game/combat.js';
 import {nearestInteraction} from './game/interaction.js';
-import {drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
+import {canDiscard, discardStack, drinkPotion, equip, readScroll, swapBagSlots, unequip} from './game/inventory.js';
 import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
@@ -716,7 +716,7 @@ function discard(i) {
   if (!s) {
     return;
   }
-  if (L.kindOf(s[0]) === 'quest') {
+  if (!canDiscard(s)) {
     hud.warn('Das brauchst du noch', true);
     return;
   }
@@ -731,12 +731,9 @@ function discard(i) {
         label: 'Wegwerfen',
         act: () => {
           hud.dialog(null);
-          // wherever the stack lies by now, if it is still there
-          const at = me.bag.indexOf(s);
-          if (at < 0) {
+          if (!discardStack(me, s)) {
             return;
           }
-          me.bag[at] = null;
           hud.log(`Weggeworfen: ${name}.`, 'system');
           redrawBag();
           save();
@@ -760,7 +757,7 @@ function bagFull() {
  */
 function toBag(what, i) {
   if (what.from === 'bag') {
-    [me.bag[i], me.bag[what.slot]] = [me.bag[what.slot], me.bag[i]];
+    swapBagSlots(me, what.slot, i);
     return;
   }
   if (what.from !== 'gear') {

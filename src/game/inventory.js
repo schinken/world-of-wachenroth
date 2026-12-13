@@ -5,6 +5,25 @@ import {updatePools} from './player.js';
 // Health and mana potions share a cooldown, including on the action bar.
 export const POTION_COOLDOWN = 60;
 
+export function swapBagSlots(player, from, to) {
+  const {bag} = player;
+  [bag[from], bag[to]] = [bag[to], bag[from]];
+}
+
+export function canDiscard(stack) {
+  return !!stack && ITEMS[stack[0]].kind !== 'quest';
+}
+
+// The stack can move or disappear while its confirmation is open.
+export function discardStack(player, stack) {
+  const slot = player.bag.indexOf(stack);
+  if (slot < 0 || !canDiscard(stack)) {
+    return false;
+  }
+  player.bag[slot] = null;
+  return true;
+}
+
 export function drinkPotion(player, id) {
   if (player.dead || player.potionCd > 0) {
     return {error: 'unavailable'};
