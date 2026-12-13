@@ -62,6 +62,19 @@ async function checkControls(page) {
   await page.evaluate(() => dispatchEvent(new Event('blur')));
   await page.waitForFunction(() => wow.me.speed === 0);
   await keyboard.up('w');
+
+  // Move attack to the rebound sixth slot before targeting the first beast.
+  await page.evaluate(() => {
+    const {me, mobs, bar} = wow;
+    [bar[0], bar[5]] = [bar[5], bar[0]];
+    const boar = mobs.find(m => m.kind === 'boar' && !m.dead);
+    me.x = boar.x - 12;
+    me.y = boar.y;
+  });
+  await keyboard.press('Tab');
+  const hint = await page.locator('#chat').textContent();
+  assert.match(hint, /Rechtsklick auf den Gegner oder K,/);
+  assert.match(hint, /4: Blitzschlag.*2: Wuchtschlag.*3: Verband/);
 }
 
 const server = await startBrowserServer();
@@ -72,7 +85,7 @@ try {
     const page = await browser.newPage({viewport: {width: 1280, height: 760}});
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(() => localStorage.setItem('world-of-wachenroth-keys', JSON.stringify({bag: 'KeyI'})));
+    await page.addInitScript(() => localStorage.setItem('world-of-wachenroth-keys', JSON.stringify({bag: 'KeyI', slot6: 'KeyK'})));
     await page.goto(`http://127.0.0.1:${server.address().port}${path}`);
     await checkControls(page);
     assert.deepEqual(errors, []);

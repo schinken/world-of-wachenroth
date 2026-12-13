@@ -562,6 +562,12 @@ function showPlayers() {
 hud.onBarClick(i => running && useBar(i));
 hud.onDropped((what, where) => running && putDown(what, where));
 
+// Shortcuts belong to slots. A skill or spell can move to another slot.
+function actionKey(kind, id) {
+  const slot = SP.actionSlot(me.bar, kind, id);
+  return slot < 0 ? '' : binds.label(binds.code(`slot${slot + 1}`));
+}
+
 /**
  * Uses what lies in a slot of the action bar.
  * @param {number} i
@@ -817,10 +823,19 @@ function select(o) {
   me.target = o;
   if (o && !o.poi && !taught) {
     taught = true;
-    const k = id => binds.label(binds.code(id));
+    const attackKey = actionKey('skill', 'attack');
+    const bolt = actionKey('spell', 'bolt');
+    const heavy = actionKey('skill', 'heavy');
+    const bandage = actionKey('skill', 'bandage');
     hud.log(
-      `Kampf: Rechtsklick auf den Gegner oder ${k('attack')}, dann läuft dein Held hin und schlägt von selbst zu. ` +
-        `${k('bolt')}: Blitzschlag aus der Ferne. ${k('heavy')}: Wuchtschlag, wenn du ${HEAVY.rage} Wut hast. ${k('bandage')}: Verband.`,
+      [
+        `Kampf: Rechtsklick auf den Gegner${attackKey ? ' oder ' + attackKey : ''}, dann läuft dein Held hin und schlägt von selbst zu.`,
+        bolt && `${bolt}: Blitzschlag aus der Ferne.`,
+        heavy && `${heavy}: Wuchtschlag, wenn du ${HEAVY.rage} Wut hast.`,
+        bandage && `${bandage}: Verband.`,
+      ]
+        .filter(Boolean)
+        .join(' '),
       'quest',
     );
   }
@@ -1494,18 +1509,14 @@ function character(redraw = false) {
 
 /** The spellbook: every spell, known or where to learn it. */
 function spellbook() {
-  const key = (kind, id) => {
-    const at = SP.actionSlot(me.bar, kind, id);
-    return at < 0 ? '' : binds.label(binds.code(`slot${at + 1}`));
-  };
   hud.spellbook(
     [
-      ...SP.SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: key('skill', sk.id)})),
+      ...SP.SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: actionKey('skill', sk.id)})),
       ...SP.SPELLS.map(sp => ({
         ...sp,
         kind: 'spell',
         known: me.spells.includes(sp.id),
-        key: key('spell', sp.id),
+        key: actionKey('spell', sp.id),
         from: Object.values(L.ITEMS).find(it => it.spell === sp.id),
       })),
     ],
