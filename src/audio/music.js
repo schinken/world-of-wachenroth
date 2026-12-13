@@ -119,7 +119,6 @@ let wet = null;
 let mood = 'village';
 let next = 0; // time of the next bar
 let count = 0; // bars played
-let timer = 0;
 
 /**
  * The audio context everything plays in, once start() made it.
@@ -145,7 +144,7 @@ export function start() {
   send.gain.value = 0.6;
   wet.connect(send).connect(master);
   next = ctx.currentTime + 0.3;
-  timer = setInterval(schedule, 100);
+  setInterval(schedule, 100);
   document.addEventListener('visibilitychange', () => (document.hidden ? ctx.suspend() : ctx.resume()));
   volume.listen((kind, v) => {
     if (kind === 'music') {

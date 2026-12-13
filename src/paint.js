@@ -499,7 +499,7 @@ export function rockSide() {
  * @return {!THREE.Texture}
  */
 export function crops() {
-  const [soil, g] = sheet();
+  const [, g] = sheet();
   const r = rng(15);
   mottle(g, '#5e4228', '#7e5c38', 6, 3);
   const rows = 9;
@@ -738,7 +738,7 @@ export function rippleTexture() {
  * @return {!THREE.DataTexture}
  */
 export function clouds() {
-  const [c, g] = sheet();
+  const [, g] = sheet();
   const r = rng(18);
   const puffs = [];
   for (let k = 0; k < 11; k++) {

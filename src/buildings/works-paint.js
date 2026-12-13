@@ -772,7 +772,7 @@ function roofGravel() {
 /** Red clay tiles to tint, in rows with dark gaps and a little moss. */
 function clayTiles() {
   const b = place('tiles', 256, 256, true);
-  const [x, y, w, h] = b;
+  const [x, y] = b;
   P.g.fillStyle = '#c8b4a8';
   P.g.fillRect(...b);
   for (let row = 0; row < 8; row++) {
@@ -834,7 +834,7 @@ function towerClad() {
 /** Riveted iron plates to tint: seams, bolts, wear on the edges. */
 function ironPlates() {
   const b = place('iron', 256, 256, true);
-  const [x, y, w, h] = b;
+  const [x, y] = b;
   for (let i = 0; i < 2; i++) {
     for (let k = 0; k < 2; k++) {
       bevel(x + i * 128, y + k * 128, 128, 128, '#c4c4c4', 6);
@@ -1078,7 +1078,7 @@ function yardConcrete() {
  */
 function officeBay() {
   const b = place('hqBay', 256, 256, true);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   P.g.fillStyle = '#f0ead8';
   P.g.fillRect(...b);
   dabs(b, 120, 4, 18, ['#f6f2e4', '#e4dcc8'], 0.35);
@@ -1111,7 +1111,7 @@ function officeBay() {
 /** A storey of the front office: white plaster, a window under grey louvres. */
 function frontBay() {
   const b = place('frontBay', 256, 256, true);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   P.g.fillStyle = '#f6f4ee';
   P.g.fillRect(...b);
   dabs(b, 100, 4, 18, ['#ffffff', '#e8e6de'], 0.35);
@@ -1209,7 +1209,7 @@ function paving() {
 /** Bell bronze: dark green-brown with a lit flank. */
 function bronze() {
   const b = place('bronze', 128, 128, false);
-  const [x, y, w, h] = b;
+  const [x, , w] = b;
   const grad = P.g.createLinearGradient(x, 0, x + w, 0);
   grad.addColorStop(0, '#4a3a20');
   grad.addColorStop(0.35, '#d8b060');

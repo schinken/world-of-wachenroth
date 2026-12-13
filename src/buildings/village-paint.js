@@ -475,7 +475,7 @@ function gate() {
 /** Riveted iron plates to tint: silos, hoppers, machine housings. */
 function ironPlates() {
   const b = place('iron', 256, 256);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   P.g.fillStyle = '#d8d8d8';
   P.g.fillRect(...b);
   for (let j = 0; j < 2; j++) {
@@ -817,7 +817,7 @@ function kigaSign() {
  * @param {!Array<number>} box
  */
 function plasterIn(box) {
-  const [x, y, w, h] = box;
+  const [, y, w, h] = box;
   const fill = P.g.createLinearGradient(0, y, 0, y + h);
   fill.addColorStop(0, '#f4ecdc');
   fill.addColorStop(0.7, '#e8dcc6');
@@ -1176,7 +1176,7 @@ function hallWindow() {
 /** Rough stone plinth: big rounded stones in dark mortar, to tint. */
 function stones() {
   const b = place('stone', 256, 128);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   P.g.fillStyle = '#3a3634';
   P.g.fillRect(...b);
   for (let j = 0; j < 3; j++) {

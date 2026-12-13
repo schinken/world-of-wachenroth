@@ -265,7 +265,7 @@ function innerWalls(ctx) {
  * @param {!Object} ctx
  */
 function tieBeams(ctx) {
-  const {m, qi, top, r} = ctx;
+  const {m, qi, top} = ctx;
   // across the shorter way: find the longest wall and run beams across it
   let best = 0;
   let k = 0;

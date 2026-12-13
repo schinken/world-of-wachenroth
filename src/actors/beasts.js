@@ -243,7 +243,6 @@ function buildBoar(old, detail) {
     {seg: 10, tile: BT.jaw, front: [0, 1, 0], bone: 'jaw', dome: 0.5},
   );
   for (const s of [-1, 1]) {
-    const sd = s > 0 ? 'L' : 'R';
     // tusks curling up and back out of the jaw
     const tl = old ? 0.42 : 0.22;
     horn(k, [s * 0.1, 0.43, 1.03], [s * 0.5, 1, 0.1], tl, old ? 0.055 : 0.032, {tile: BT.bone, bone: 'jaw', bend: [s * 0.2, -0.9], seg: 7});

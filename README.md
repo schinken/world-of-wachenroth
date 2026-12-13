@@ -126,6 +126,7 @@ mit `npm run format:check` prüfen, ob die Formatierung stimmt.
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
 npm run check        # prüft u. a. Bewegung, Gegner, Kampf, Quests, Inventar, Spielstände und zyklische Importe
+npm run lint         # prüft Spiel, Tests und Werkzeuge mit ESLint
 npm run format       # formatiert Spiel, Werkzeuge und Tests mit Prettier
 npm run format:check # prüft die Formatierung, ohne Dateien zu ändern
 npm run build        # erstellt den Produktionsbuild in _site/
@@ -146,7 +147,7 @@ npm test                  # alle drei Gruppen und Prüfung auf zyklische Importe
 ```
 
 `npm run check` bleibt die schnelle Prüfung für GitHub Pages. Sie führt die
-Tests aus `tests/unit/` und die Importprüfung ohne Browser aus. Die Unit-Tests
+Tests aus `tests/unit/`, ESLint und die Importprüfung ohne Browser aus. Die Unit-Tests
 nutzen den Testrunner von Node.js (`node:test`). Einzelne Dateien oder Tests:
 
 ```sh

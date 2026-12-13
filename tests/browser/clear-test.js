@@ -67,7 +67,7 @@ for (const road of MAP.roads) {
   }
 }
 const onRoad = [];
-for (const [kind, x, y, r] of things) {
+for (const [kind, x, y] of things) {
   // the great tusks arch over the road at the village gates, feet beside it
   if (kind === 'collider' || kind === 'tusks') {
     continue;

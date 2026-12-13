@@ -4,17 +4,20 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --tree-shaking=true --format=esm --outfile=_site/game.js && node tools/stamp.js",
-    "check": "npm run test:unit && node tools/check-imports.js",
+    "lint": "eslint src tests tools eslint.config.js",
+    "check": "npm run lint && npm run test:unit && node tools/check-imports.js",
     "test": "npm run check && npm run test:browser && npm run test:integration",
     "test:unit": "node --test 'tests/unit/*.js'",
     "test:browser": "node tools/run-browser-tests.js",
     "test:integration": "npm run build && node tests/integration/controls-check.js && node tests/integration/session-check.js && node tests/integration/preview-check.js && env -u MP_SERVER node tests/integration/mp-check.js",
-    "format": "prettier --write src tools tests index.html package.json .prettierrc.json",
-    "format:check": "prettier --check src tools tests index.html package.json .prettierrc.json",
+    "format": "prettier --write src tools tests eslint.config.js index.html package.json .prettierrc.json",
+    "format:check": "prettier --check src tools tests eslint.config.js index.html package.json .prettierrc.json",
     "serve": "python3 -m http.server 8790"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
     "playwright-core": "^1.57.0",
     "prettier": "3.10.2",
     "three": "0.187.0",

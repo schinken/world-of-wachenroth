@@ -512,7 +512,7 @@ function cornice() {
 /** Teal standing-seam metal for the hoods of the oriels and the porches. */
 function capTeal() {
   const b = place('cap', 128, 128);
-  const [x, y, w, h] = b;
+  const [x, y, , h] = b;
   P.g.fillStyle = '#e8eeee';
   P.g.fillRect(...b);
   for (let i = 0; i < 8; i++) {
@@ -1141,7 +1141,7 @@ function parasol() {
 /** Flat roof: grey membrane with seams and a scatter of gravel. */
 function roofFlat() {
   const b = place('roofFlat', 256, 256);
-  const [x, y, w, h] = b;
+  const [x, y, , h] = b;
   P.g.fillStyle = '#d2d2cc';
   P.g.fillRect(...b);
   dabs(b, 60, 10, 30, ['#dcdcd6', '#bcbcb6', '#e4e2da'], 0.4);
@@ -1338,7 +1338,7 @@ function eloLogo() {
 /** The underside of the canopy: dark panels with round lights. */
 function canopyUnder() {
   const b = place('canopyUnder', 128, 128);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   P.g.fillStyle = '#3a3634';
   P.g.fillRect(...b);
   for (let i = 0; i < 4; i++) {
@@ -1540,7 +1540,7 @@ function washMenu() {
  */
 function brushTile() {
   const b = place('brush', 128, 128);
-  const [x, y, w, h] = b;
+  const [x, y, , h] = b;
   const cols = ['#2a6ad8', '#3ac0d0', '#d83a4a', '#2a6ad8', '#f0f0f0', '#3ac0d0', '#d83a4a', '#2a6ad8'];
   for (let i = 0; i < 16; i++) {
     const c = cols[i % cols.length];
@@ -1574,7 +1574,7 @@ function washTiles() {
 /** A sectional door, raised up into its box, seen as ribbed steel. */
 function rollDoor() {
   const b = place('rollDoor', 128, 128);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   for (let j = 0; j < 8; j++) {
     bevel(x, y + j * 16, w, 16, '#c8ccd0', 3);
   }
@@ -1585,7 +1585,7 @@ function rollDoor() {
 /** Hazard stripes, yellow and black, for kerbs and guide rails. */
 function hazard() {
   const b = place('hazard', 128, 32);
-  const [x, y, w, h] = b;
+  const [x, y, , h] = b;
   P.g.fillStyle = '#f0c020';
   P.g.fillRect(...b);
   P.g.fillStyle = '#1a1a1a';
@@ -1716,7 +1716,7 @@ function folded() {
  */
 function wallShelf() {
   const b = place('wallShelf', 256, 256);
-  const [x, y, w, h] = b;
+  const [x, y, w] = b;
   grain(b, '#6a4a2c');
   const cols = ['#2a4a8a', '#c83a3a', '#e8e0d0', '#3a7a4a', '#d8a030', '#7a4a8a', '#5a5a5a', '#2a6a7a', '#8a5a3a'];
   for (let row = 0; row < 4; row++) {
