@@ -60,7 +60,7 @@ const VILLAGE = [
 const CENTRE = ['church', 'townhall', 'market', 'market', 'adler', 'inn', 'maras', 'schreinerei', 'bank', 'dentist', 'linsner'];
 
 // Everybody. name and title make the plate (no name: the title alone, in
-// the plate's name line); group picks what they say (see ambient-talk.js);
+// the plate's name line); group picks what they say (see talk.js);
 // job and its fields what they do:
 // - stroll: walk between places (POIs, or 'market'), now and then home
 //   (with homeHold and homeAct there);

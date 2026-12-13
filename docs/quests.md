@@ -28,7 +28,7 @@ Rules we agreed on while building quests. Check a new quest against all of them.
    grand-theft-wachenroth's tools/osm2map.py). Check the spot is free on the map (red is blocked)
    before putting someone there.
 6. **Quest givers are placed with `at`**, never by house number. A villager who becomes a quest
-   giver leaves `CAST` in src/ambient-cast.js, or they show twice.
+   giver leaves `CAST` in src/ambient/cast.js, or they show twice.
 7. **Real names for real places**, the way locals say them (der ehemalige Getränke Braun,
    Ebrachtalhalle, Gasthof Linsner). Our own names for things borrowed from other games
    (Stammtischstein, not Ruhestein).

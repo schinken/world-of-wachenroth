@@ -192,6 +192,8 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | Datei | Was drin ist |
 |---|---|
 | `src/main.js` | Spielstart, Spielschleife und Koordination der Spielaktionen |
+| `src/ambient.js`, `src/ambient/` | Dorfleben ohne Quests. Der Einstiegspunkt verbindet Orte und Ausstattung, Tagesabläufe, Bewegung, Gespräche und Darstellung. |
+| `src/ambient/roads.js`, `src/game/pathfinding.js` | Begehbare Straßen, Wegpunkte und kürzeste Wege mit A* |
 | `src/title.js` | Startbildschirm mit Namenseingabe, Serverstatus und Auswahl des Spielmodus |
 | `src/interactions/conversation.js` | Gespräche im Dorf, Questdialoge und Anzeige der Belohnungen |
 | `src/interactions/gathering.js` | Sammelvorgang, lokale Funde, Serverbestätigung und Rückmeldung im Spiel |
