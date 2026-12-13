@@ -4,10 +4,23 @@
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const key = code => dispatchEvent(new KeyboardEvent('keydown', {code, bubbles: true}));
 const me = wow.me;
-const boars = wow.mobs.filter(m => m.kind === 'boar');
+const [lone, next] = wow.mobs.filter(m => m.kind === 'boar');
 const dist = m => Math.hypot(m.x - me.x, m.y - me.y);
-// a boar with nobody else near, the hero 22 m west of it
-const lone = boars.find(m => boars.every(o => o === m || Math.hypot(o.x - m.x, o.y - m.y) > 25));
+// Both fights need an isolated opponent. A second attacker can bite first
+// and correctly become the hero's target during the retaliation check.
+function clearing() {
+  for (let x = 200; x < world.W - 200; x += 25) {
+    for (let y = 200; y < world.H - 200; y += 25) {
+      if (wow.mobs.some(m => Math.hypot(m.x - x, m.y - y) < 60)) continue;
+      if (Array.from({length: 23}, (_, i) => x - i).every(px => !world.blocked(px, y, 1))) {
+        return {x, y, hx: x, hy: y, tx: x, ty: y, wait: 10};
+      }
+    }
+  }
+  throw new Error('fight: no clear approach to an isolated boar');
+}
+const spot = clearing();
+Object.assign(lone, spot);
 Object.assign(me, {x: lone.x - 22, y: lone.y, hp: 9999, maxHp: 9999});
 wow.view.yaw = Math.PI / 2;
 await wait(300);
@@ -25,12 +38,12 @@ if (lone.hp >= lone.maxHp || !me.auto) {
 const afterBolt = lone.hp;
 
 // 1 from afar: he runs to another boar and swings
-const next = boars.filter(m => m !== lone && !m.dead).sort((a, b) => dist(a) - dist(b))[0];
 lone.hp = 1;
 await wait(4000); // the first one comes and dies by the axe
 if (!lone.dead) {
   throw new Error(`fight: the boar that came was not struck (${lone.hp}, ${dist(lone).toFixed(1)} m)`);
 }
+Object.assign(next, spot);
 Object.assign(me, {x: next.x - 18, y: next.y});
 me.target = next;
 const far = dist(next);
