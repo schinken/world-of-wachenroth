@@ -35,7 +35,6 @@ import {awardExperience, killExperience} from './game/progression.js';
 import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from './game/gathering.js';
 import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
 import {advanceCombatTimers, startBandage} from './game/recovery.js';
-import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -50,6 +49,7 @@ import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
 import {createLootWindow} from './interactions/loot.js';
+import {createTradeWindow} from './interactions/trading.js';
 import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
@@ -1217,8 +1217,8 @@ function talk(npc) {
   const o = Q.offers(me.log, npc.id);
   // a trader also offers to deal, whatever else they say
   const extra = [
-    ...(npc.vendor ? [{label: 'Handeln', act: () => trade(npc)}] : []),
-    ...(npc.brewer ? [{label: 'Tränke brauen', act: () => brewing(npc)}] : []),
+    ...(npc.vendor ? [{label: 'Handeln', act: () => tradeWindow.open(npc)}] : []),
+    ...(npc.brewer ? [{label: 'Tränke brauen', act: () => tradeWindow.openBrewer(npc)}] : []),
   ];
   const dialog = d => hud.dialog({...d, buttons: [...d.buttons, ...extra]});
   if (o.ready.length) {
@@ -1251,96 +1251,7 @@ let talking = null;
 
 const lootWindow = createLootWindow(me, {dismount, bagFull, showQuestProgress, tip, redrawBag, save});
 
-const TRADE_ERRORS = {
-  funds: 'Nicht genug Geld',
-  bagLimit: 'Mehr Taschen kannst du nicht tragen',
-  full: 'Dein Rucksack ist voll',
-  herbs: 'Dir fehlen Kräuter',
-};
-
-/**
- * Deals with a trader: they buy what is in the bag.
- * @param {!Object} npc
- */
-function trade(npc) {
-  hud.dialog(null);
-  trading = npc;
-  const stock = () => (L.SHOPS[npc.id] || []).filter(id => L.kindOf(id) !== 'quest' || wanted(id));
-  // the bag opens with the trader, and a click in it sells
-  if (document.getElementById('bag').hidden) {
-    hud.bag(me.bag, me.copper, false, useSlot);
-  }
-  const redraw = () => {
-    hud.vendor({name: npc.name, bag: me.bag, copper: me.copper, stock: stock(), level: me.level}, sellSlot, sellAllJunk, buy);
-    redrawBag();
-    save();
-  };
-  const buy = id => {
-    const {error, price, kind, quests} = buyItem(me, id);
-    if (error === 'full') {
-      bagFull();
-      return;
-    }
-    if (error) {
-      hud.warn(TRADE_ERRORS[error], true);
-      return;
-    }
-    if (kind === 'bag') {
-      hud.log(`Dein Rucksack hat jetzt ${me.bag.length} Plätze.`, 'xp');
-    }
-    net.send({t: 'bought', copper: price, items: 1});
-    sfx.play('clink');
-    hud.log(`Gekauft: [${L.ITEMS[id].name}] für ${L.moneyText(price)}.`, 'xp');
-    showQuestProgress(quests);
-    tip(kind === 'scroll' ? 'scroll' : kind === 'gear' ? 'gear' : 'bag');
-    redraw();
-  };
-  const reportSales = sales => {
-    for (const {id, quantity, copper} of sales) {
-      net.send({t: 'sold', copper, items: quantity});
-      hud.log(`Verkauft: [${L.ITEMS[id].name}]${quantity > 1 ? ` ×${quantity}` : ''} für ${L.moneyText(copper)}.`, 'xp');
-    }
-    if (sales.length) {
-      sfx.play('clink');
-    }
-    redraw();
-  };
-  const sellSlot = slot => {
-    const sale = sellStack(me, slot);
-    reportSales(sale ? [sale] : []);
-  };
-  const sellAllJunk = () => reportSales(sellJunk(me));
-  selling = sellSlot;
-  redraw();
-}
-let trading = null;
-// While a trader's window is open: sells a bag slot.
-let selling = null;
-
-/**
- * The inn brews potions from herbs, for a small fee.
- * @param {!Object} npc
- */
-function brewing(npc) {
-  hud.dialog(null);
-  trading = npc;
-  selling = null;
-  const redraw = () => hud.brew({name: npc.name, copper: me.copper, recipes: recipesFor(me)}, make);
-  const make = i => {
-    const {error, price, id} = brewPotion(me, L.RECIPES[i]);
-    if (error) {
-      hud.warn(TRADE_ERRORS[error], true);
-      return;
-    }
-    net.send({t: 'bought', copper: price, items: 0});
-    sfx.play('gathered');
-    hud.log(`${npc.name} braut dir einen [${L.ITEMS[id].name}].`, 'xp');
-    redrawBag();
-    redraw();
-    save();
-  };
-  redraw();
-}
+const tradeWindow = createTradeWindow(me, {useSlot, bagFull, showQuestProgress, tip, redrawBag, save});
 
 /**
  * A click on something in the bag: gear is put on, a potion drunk, a scroll
@@ -1352,8 +1263,7 @@ function useSlot(i) {
   if (!id || me.dead) {
     return;
   }
-  if (selling && !document.getElementById('vendor').hidden) {
-    selling(i);
+  if (tradeWindow.sellFromBag(i)) {
     return;
   }
   const kind = L.kindOf(id);
@@ -1972,10 +1882,7 @@ function frame(now) {
       hud.dialog(null);
       talking = null;
     }
-    if (trading && distTo(trading) > 9) {
-      hud.vendor(null);
-      trading = null;
-    }
+    tradeWindow.closeIfDistant();
     lootWindow.closeIfDistant();
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
     if (me.mount) {

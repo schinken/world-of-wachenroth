@@ -11,6 +11,8 @@ import {ground, onGround, PX} from './world.js';
 
 const $ = id => document.getElementById(id);
 
+export const isOpen = id => !$(id).hidden;
+
 // The frames, bars and plates are refreshed every frame; these only touch the
 // page when something changed, so the browser does not lay it out again.
 

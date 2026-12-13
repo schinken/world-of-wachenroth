@@ -1,7 +1,12 @@
 // Transactions update the hero. The caller reports each sale to the server
 // and shows it in the log, even when selling all junk in one click.
-import {ITEMS, RECIPES, buyPrice, count, grow, kindOf, sell, stow, take} from '../loot.js';
+import {ITEMS, RECIPES, SHOPS, buyPrice, count, grow, kindOf, sell, stow, take} from '../loot.js';
 import {credit} from '../quests.js';
+import {wantsItem} from './gathering.js';
+
+export function stockFor(player, npcId) {
+  return (SHOPS[npcId] || []).filter(id => kindOf(id) !== 'quest' || wantsItem(player.log, id));
+}
 
 // Only charge the player and advance quests once the item fits.
 export function buyItem(player, id) {

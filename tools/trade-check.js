@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {createPlayer} from '../src/game/player.js';
-import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from '../src/game/trade.js';
+import {brewPotion, buyItem, recipesFor, sellJunk, sellStack, stockFor} from '../src/game/trade.js';
 import {BAG_MAX, RECIPES} from '../src/loot.js';
 
 const seller = createPlayer();
@@ -22,7 +22,9 @@ assert.equal(seller.copper, 72);
 console.log('sales ok');
 
 const buyer = createPlayer();
+assert.ok(!stockFor(buyer, 'groenert').includes('nos'));
 buyer.log.active.nos = 0;
+assert.ok(stockFor(buyer, 'groenert').includes('nos'));
 buyer.bag = Array.from({length: BAG_MAX}, () => ['zahn', 1]);
 assert.equal(buyItem(buyer, 'nos').error, 'funds');
 buyer.copper = 500;
@@ -37,6 +39,7 @@ assert.deepEqual(
   ['nos'],
 );
 assert.equal(buyer.log.active.nos, 1);
+assert.ok(!stockFor(buyer, 'groenert').includes('nos'));
 assert.equal(buyer.copper, 340);
 assert.deepEqual(buyer.bag[0], ['nos', 1]);
 console.log('purchases ok');
