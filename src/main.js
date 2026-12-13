@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
+import {bindKeyboard} from './controls.js';
 import {beastStats, beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
@@ -495,7 +496,6 @@ function placeCamera() {
 
 // ------------------------------------------------------------------ input
 
-const keys = new Set();
 let drag = null;
 // mouse buttons held over the world: 1 left, 2 right
 let buttons = 0;
@@ -506,95 +506,61 @@ function toggleAutorun() {
     me.autorun = !me.autorun;
   }
 }
-addEventListener('keydown', e => {
-  if (e.target.tagName === 'INPUT') {
-    return;
-  }
-  const code = binds.codeOf(e);
-  keys.add(code);
-  if (!running) {
-    return;
-  }
-  // the action the player gave the key, else the key itself
-  const act = binds.action(code) || code;
-  if (act.startsWith('slot')) {
-    useBar(Number(act.slice(4)) - 1);
-    return;
-  }
-  switch (act) {
-    case 'autorun':
-      toggleAutorun();
-      break;
-    case 'walk':
-      me.walk = !me.walk;
-      hud.warn(me.walk ? 'Gehen' : 'Laufen');
-      break;
-    case 'forward':
-    case 'back':
-    case 'ArrowUp':
-    case 'ArrowDown':
-      me.autorun = false;
-      break;
-    case 'character':
-      character();
-      break;
-    case 'spellbook':
-      spellbook();
-      break;
-    case 'target':
-      e.preventDefault();
-      targetNearest();
-      break;
-    case 'guild':
-      hud.roster(inGuild() ? Q.GUILD : null);
-      break;
-    case 'map':
-      hud.bigMap();
-      break;
-    case 'quests':
-      questLog();
-      break;
-    case 'bag':
-      hud.bag(me.bag, me.copper, false, useSlot);
-      break;
-    case 'who':
-      hud.who(
-        net.online()
-          ? [me, ...net.players.values()].map(p => ({
-              name: p.name,
-              level: p.level,
-              guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild,
-            }))
-          : null,
-      );
-      break;
-    case 'interact':
-      interactNearest();
-      break;
-    case 'Enter':
-    case 'NumpadEnter':
-      // Enter on a dialog button is that button's
-      if (net.online() && e.target.tagName !== 'BUTTON') {
-        e.preventDefault();
-        hud.typing(true);
-      }
-      break;
-    case 'Escape':
-      // closes what is open, drops the target, and with nothing to do
-      // opens the settings
-      if (!document.getElementById('dialog').hidden) {
-        hud.dialog(null);
-      } else if (hud.closeWindows()) {
-        break;
-      } else if (me.target) {
+
+const keys = bindKeyboard(window, {
+  running: () => running,
+  useBar,
+  autorun: toggleAutorun,
+  stopAutorun() {
+    me.autorun = false;
+  },
+  walk() {
+    me.walk = !me.walk;
+    hud.warn(me.walk ? 'Gehen' : 'Laufen');
+  },
+  target: targetNearest,
+  interact: interactNearest,
+  character,
+  spellbook,
+  guild: () => hud.roster(inGuild() ? Q.GUILD : null),
+  map: hud.bigMap,
+  quests: questLog,
+  bag: () => hud.bag(me.bag, me.copper, false, useSlot),
+  who: showPlayers,
+  openChat() {
+    if (!net.online()) {
+      return false;
+    }
+    hud.typing(true);
+    return true;
+  },
+  escape() {
+    if (!document.getElementById('dialog').hidden) {
+      hud.dialog(null);
+    } else if (!hud.closeWindows()) {
+      if (me.target) {
         select(null);
       } else {
         hud.settings();
       }
-      break;
-  }
+    }
+  },
 });
-addEventListener('keyup', e => keys.delete(binds.codeOf(e)));
+
+function showPlayers() {
+  if (!net.online()) {
+    hud.who(null);
+    return;
+  }
+  hud.who(
+    [me, ...net.players.values()].map(p => ({
+      name: p.name,
+      level: p.level,
+      guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild,
+    })),
+  );
+}
+
 // a click on the action bar does what its key does
 hud.onBarClick(i => running && useBar(i));
 hud.onDropped((what, where) => running && putDown(what, where));
