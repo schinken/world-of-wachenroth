@@ -1,13 +1,11 @@
-import * as binds from '../binds.js';
-import {canDiscard, discardStack, drinkPotion, equip, readScroll, swapBagSlots, unequip} from '../game/inventory.js';
+import {canDiscard, discardStack, drinkPotion, equip, swapBagSlots, unequip} from '../game/inventory.js';
 import {playerStats, spellDamage, weaponDamage} from '../game/player.js';
 import * as hud from '../hud.js';
 import {ITEMS, STATS, armorCut, kindOf} from '../loot.js';
 import * as sfx from '../sfx.js';
-import {dropOnBar} from '../spells.js';
 import {createTradeWindow} from './trading.js';
 
-export function createInventory(player, {save, showGear, showQuestProgress, tip}) {
+export function createInventory(player, {shortcuts, save, showGear, showQuestProgress, tip}) {
   const tradeWindow = createTradeWindow(player, {bagFull, showQuestProgress, drawBag, tip, save});
 
   function toggleBag() {
@@ -48,14 +46,12 @@ export function createInventory(player, {save, showGear, showQuestProgress, tip}
       if (source.from === 'bag') {
         discard(source.slot);
       } else if (source.from === 'bar') {
-        player.bar[source.slot] = null;
-        save();
+        shortcuts.drop(source, null);
       }
       return;
     }
     if (target.to === 'bar') {
-      dropOnBar(player.bar, source, target.slot);
-      save();
+      shortcuts.drop(source, target.slot);
     } else if (target.to === 'bag') {
       if (source.from === 'gear') {
         removeGear(source.where, target.slot);
@@ -167,7 +163,7 @@ export function createInventory(player, {save, showGear, showQuestProgress, tip}
         break;
       }
       case 'scroll':
-        if (!learn(id)) {
+        if (!shortcuts.learn(id)) {
           return;
         }
         break;
@@ -180,32 +176,6 @@ export function createInventory(player, {save, showGear, showQuestProgress, tip}
       character(true);
     }
     save();
-  }
-
-  /**
-   * Reads a scroll: its spell is the hero's from now on.
-   * @param {string} id Scroll item.
-   * @return {boolean} Whether it was learnt.
-   */
-  function learn(id) {
-    const {error, level, spell: sp, slot} = readScroll(player, id);
-    if (error === 'known') {
-      hud.warn('Diesen Zauber kennst du schon', true);
-      return false;
-    }
-    if (error) {
-      hud.warn(error === 'level' ? `Erst ab Stufe ${level}` : 'Schriftrolle fehlt im Rucksack', true);
-      return false;
-    }
-    sfx.play('quest-done');
-    hud.banner(
-      sp.name,
-      slot < 0
-        ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.'
-        : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${slot + 1}`))}`,
-    );
-    hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
-    return true;
   }
 
   /**

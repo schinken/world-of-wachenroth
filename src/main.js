@@ -50,6 +50,7 @@ import * as SP from './spells.js';
 import {createConversation} from './interactions/conversation.js';
 import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
+import {createShortcuts} from './interactions/shortcuts.js';
 import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
@@ -503,7 +504,8 @@ function toggleAutorun() {
   }
 }
 
-const inventory = createInventory(me, {save, showGear, showQuestProgress, tip});
+const shortcuts = createShortcuts(me, {useSkill, castSpell, save});
+const inventory = createInventory(me, {shortcuts, save, showGear, showQuestProgress, tip});
 const {bagFull, redrawBag, tradeWindow} = inventory;
 
 const actions = {
@@ -521,7 +523,7 @@ const actions = {
   target: targetNearest,
   interact: interactNearest,
   character: inventory.character,
-  spellbook,
+  spellbook: shortcuts.spellbook,
   guild: () => hud.roster(inGuild() ? Q.GUILD : null),
   map: hud.bigMap,
   quests: questLog,
@@ -567,31 +569,16 @@ function showPlayers() {
 hud.onBarClick(i => running && useBar(i));
 hud.onDropped((what, where) => running && inventory.drop(what, where));
 
-// Shortcuts belong to slots. A skill or spell can move to another slot.
-function actionKey(kind, id) {
-  const slot = SP.actionSlot(me.bar, kind, id);
-  return slot < 0 ? '' : binds.label(binds.code(`slot${slot + 1}`));
-}
-
-/**
- * Uses what lies in a slot of the action bar.
- * @param {number} i
- */
 function useBar(i) {
-  const s = me.bar[i];
-  if (!s) {
+  const slot = me.bar[i];
+  if (!slot) {
     return;
   }
-  const [kind, id] = s;
-  switch (kind) {
-    case 'skill':
-      useSkill(id);
-      break;
-    case 'spell':
-      castSpell(id);
-      break;
-    default:
-      inventory.useItem(id);
+  const [kind, id] = slot;
+  if (kind === 'item') {
+    inventory.useItem(id);
+  } else {
+    shortcuts.useAbility(kind, id);
   }
 }
 
@@ -702,10 +689,10 @@ function select(o) {
   me.target = o;
   if (o && !o.poi && !taught) {
     taught = true;
-    const attackKey = actionKey('skill', 'attack');
-    const bolt = actionKey('spell', 'bolt');
-    const heavy = actionKey('skill', 'heavy');
-    const bandage = actionKey('skill', 'bandage');
+    const attackKey = shortcuts.actionKey('skill', 'attack');
+    const bolt = shortcuts.actionKey('spell', 'bolt');
+    const heavy = shortcuts.actionKey('skill', 'heavy');
+    const bandage = shortcuts.actionKey('skill', 'bandage');
     hud.log(
       [
         `Kampf: Rechtsklick auf den Gegner${attackKey ? ' oder ' + attackKey : ''}, dann läuft dein Held hin und schlägt von selbst zu.`,
@@ -1080,23 +1067,6 @@ const conversation = createConversation(me, tradeWindow, {
   onLevelUp,
   celebrateQuest,
 });
-
-/** The spellbook: every spell, known or where to learn it. */
-function spellbook() {
-  hud.spellbook(
-    [
-      ...SP.SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: actionKey('skill', sk.id)})),
-      ...SP.SPELLS.map(sp => ({
-        ...sp,
-        kind: 'spell',
-        known: me.spells.includes(sp.id),
-        key: actionKey('spell', sp.id),
-        from: Object.values(L.ITEMS).find(it => it.spell === sp.id),
-      })),
-    ],
-    (kind, id) => (kind === 'skill' ? useSkill(id) : castSpell(id)),
-  );
-}
 
 hud.onTipsBack(() => {
   me.tips = {off: false, seen: []};
