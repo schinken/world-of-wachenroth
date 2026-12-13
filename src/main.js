@@ -32,7 +32,7 @@ import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/i
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
-import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
+import {awardExperience, killExperience} from './game/progression.js';
 import {beginGathering, collectGathered, wantsItem} from './game/gathering.js';
 import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
 import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
@@ -51,6 +51,7 @@ import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
 import {createGameHandler} from './multiplayer/messages.js';
+import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
 import * as net from './net.js';
 import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt as groundAt} from './props.js';
@@ -2211,125 +2212,6 @@ function frame(now) {
 
 // ----------------------------------------------------------------- server
 
-// The server everybody plays on; ?server= names another one, for testing.
-// A copy on this machine (development, the tools) stays off the public one.
-const ADDRESS =
-  new URLSearchParams(location.search).get('server') ||
-  (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'wss://realm.world-of-wachenroth.de/ws');
-let reachable = false; // whether it answered: the title's button joins it then
-let playing = null; // how many play on it, as it said; null if it did not
-let server = ''; // where we play online, '' offline
-let refused = ''; // why the server sent us away
-
-/**
- * Says what happens with the server on the title screen.
- * @param {string} text
- */
-function status(text) {
-  document.getElementById('status').textContent = text;
-}
-
-/**
- * The hello for the server: the hero as playing, or as saved.
- * @return {!Object}
- */
-function greeting() {
-  const s = running ? heroSave(me) : readLocalHero();
-  const guild = s?.log?.done?.includes('schwallclub');
-  // the browser's hero goes along: a name new to the server takes it over
-  return {
-    t: 'hello',
-    name: running ? me.name : heroName(),
-    guild: guild ? Q.GUILD.name : '',
-    level: s ? Math.min(MAX_LEVEL, s.level) : 1,
-    version: 1,
-    password: document.getElementById('password').value,
-    save: s,
-  };
-}
-
-/** Title screen: join the server. */
-function join() {
-  server = ADDRESS;
-  refused = '';
-  document.getElementById('offline').hidden = true;
-  status('Verbinde …');
-  net.connect(server, greeting(), onNet, dropped);
-}
-
-// The server's build this game was made for (BUILD in server/src/world.rs).
-const BUILD = 4;
-// How often in a row the server did not let us back in, and the timer of
-// the next try.
-let tries = 0;
-let retry = 0;
-
-/**
- * Tries the server again after the connection was lost: after 2, 4, 8 ...
- * 60 s, a fifth more or less so that not everybody knocks at once.
- * @param {boolean=} now Try at once, e.g. back from sleep.
- */
-function rejoin(now = false) {
-  clearTimeout(retry);
-  if (!server || !running || net.online()) {
-    return;
-  }
-  const wait = now ? 0 : Math.min(60, 2 ** ++tries) * (0.8 + Math.random() * 0.4) * 1000;
-  retry = setTimeout(() => net.connect(server, greeting(), onNet, dropped), wait);
-}
-addEventListener('online', () => rejoin(true));
-document.addEventListener('visibilitychange', () => !document.hidden && rejoin(true));
-
-/**
- * The server is newer than this game: loads the page anew for the new game,
- * after a warning. Once in five minutes at most, so a page that stays old
- * (a cache, a server deployed before the game) does not reload for ever.
- */
-function renew() {
-  const KEY = 'wow-renewed';
-  try {
-    if (Date.now() - Number(sessionStorage.getItem(KEY)) < 5 * 60000) {
-      hud.log('Der Server ist neuer als dein Spiel. Lade die Seite später neu, wenn etwas fehlt.', 'system');
-      return;
-    }
-    sessionStorage.setItem(KEY, Date.now());
-  } catch {
-    // nowhere to remember the reload: better none than one after the other
-    return;
-  }
-  hud.warn('Neue Version: das Spiel lädt gleich neu');
-  hud.log('Der Server hat eine neue Version. Das Spiel lädt in 10 Sekunden neu, dein Held bleibt gespeichert.', 'system');
-  setTimeout(() => {
-    save();
-    location.reload();
-  }, 10000);
-}
-
-/**
- * The connection is gone or never came: play on with our own beasts.
- * @param {boolean} was Whether we were online.
- */
-function dropped(was) {
-  if (!running) {
-    status(refused ? `Server: ${refused}` : 'Server nicht erreichbar.');
-    document.getElementById('offline').hidden = false;
-    return;
-  }
-  if (was) {
-    sharedWorld.leave();
-    if (me.target && !me.target.poi) {
-      select(null);
-    }
-    if (me.cast && me.cast.item?.id) {
-      me.cast = null;
-    }
-    hud.typing(false);
-    hud.warn('Verbindung verloren', true);
-    hud.log('Verbindung zum Server verloren. Du spielst offline weiter.', 'system');
-  }
-  rejoin();
-}
-
 const sharedWorld = createServerWorld(mobs, items, {
   beast,
   spawn,
@@ -2355,57 +2237,29 @@ const handleGameMessage = createGameHandler(sharedWorld, me, {
   playDeath,
 });
 
-function onNet(msg) {
-  if (msg.t === 'welcome') {
-    welcome(msg);
-  } else if (msg.t === 'error') {
-    refused = msg.text;
-    hud.log(`Server: ${msg.text}`, 'system');
-  } else {
-    handleGameMessage(msg, net.id());
-  }
-}
-
-/**
- * In on the server: its beasts and things to gather instead of our own.
- * @param {!Object} msg
- */
-function welcome(msg) {
-  tries = 0;
-  if (msg.build > BUILD) {
-    renew();
-  }
-  sharedWorld.enter(msg);
-  if (me.target && !me.target.poi) {
-    select(null);
-  }
-  me.cast = null;
-  status(`Verbunden: ${net.count()} Spieler`);
-  // the quests under way that call beasts: the server brings them; and what
-  // the hero wears, for the others to see
-  setTimeout(phase);
-  setTimeout(look);
-  if (!running) {
-    // the server keeps the hero (null: a new one); an older server keeps none
-    if ('hero' in msg) {
-      start(!msg.hero, msg.hero);
-    } else {
-      start(false);
-    }
-  } else {
-    // back after a drop: what was played meanwhile counts
-    save();
-  }
-  hud.log(`Verbunden mit dem Server: ${net.count()} Spieler online.`, 'system');
-  if (msg.motd) {
-    hud.log(msg.motd, 'system');
-  }
-}
-
 // ------------------------------------------------------------------ start
 
 /** @return {string} The name typed on the title screen. */
 const heroName = () => document.getElementById('name').value.trim().slice(0, 16);
+
+// The server everybody plays on; ?server= names another one, for testing.
+// A copy on this machine (development, the tools) stays off the public one.
+const ADDRESS =
+  new URLSearchParams(location.search).get('server') ||
+  (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'wss://realm.world-of-wachenroth.de/ws');
+let reachable = false; // whether it answered: the title's button joins it then
+let playing = null; // how many play on it, as it said; null if it did not
+
+const session = createSession(me, sharedWorld, {
+  running: () => running,
+  heroName,
+  start,
+  select,
+  save,
+  phase,
+  look,
+  handleGameMessage,
+});
 
 /**
  * A title button that only works once the hero has a name: without one the
@@ -2494,7 +2348,7 @@ const asking = ADDRESS ? setInterval(ask, 15000) : 0;
 if (ADDRESS) {
   ask();
 }
-document.getElementById('play').onclick = named(() => (reachable ? join() : start(false)));
+document.getElementById('play').onclick = named(() => (reachable ? session.join(ADDRESS) : start(false)));
 document.getElementById('fresh').onclick = named(() => {
   if (!reachable) {
     start(true);
@@ -2502,11 +2356,10 @@ document.getElementById('fresh').onclick = named(() => {
   }
   // joining starts the saved hero: forget them first
   forgetLocalHero();
-  join();
+  session.join(ADDRESS);
 });
 document.getElementById('offline').onclick = named(() => {
-  server = '';
-  net.close();
+  session.disconnect();
   start(false);
 });
 document.getElementById('loading').hidden = true;
