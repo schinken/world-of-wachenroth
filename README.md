@@ -126,7 +126,7 @@ mit `npm run format:check` prüfen, ob die Formatierung stimmt.
 npm install
 npm run serve        # http://localhost:8790, ohne Bauschritt
 npm run check        # prüft u. a. Bewegung, Gegner, Kampf, Quests, Inventar, Spielstände und zyklische Importe
-npm run format       # formatiert Spiel und Browserwerkzeuge mit Prettier
+npm run format       # formatiert Spiel, Werkzeuge und Tests mit Prettier
 npm run format:check # prüft die Formatierung, ohne Dateien zu ändern
 npm run build        # erstellt den Produktionsbuild in _site/
 ```
@@ -135,29 +135,46 @@ Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten
 Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
-Die Browsertests starten Chrome und einen lokalen Webserver. Wenn die
-installierte Three.js-Version zur Seite passt, laden sie Three.js direkt
-aus `node_modules`. Für den Mehrspielertest ohne `MP_SERVER` startet
-das Skript einen eigenen Testserver. Der Steuerungstest prüft Tastatur, Maus,
-Zielanzeige und Aktionsleiste sowohl in der Entwicklungsversion als auch
-im frisch erstellten Produktionsbuild. Der Sitzungstest
-prüft im Produktionsbuild, welchen Spielstand der Client beim Beitritt und
-nach einer Verbindungsunterbrechung verwendet.
+### Tests
+
+```sh
+npm run test:unit         # Spielregeln und Questverlauf in Node.js
+npm run test:browser      # alle Szenarien in tests/browser/
+npm run test:browser -- inventory bag  # nur die gewählten Szenarien
+npm run test:integration  # Produktionsbuild, Steuerung, Sitzungen und Mehrspieler
+npm test                  # alle drei Gruppen und Prüfung auf zyklische Importe
+```
+
+`npm run check` bleibt die schnelle Prüfung für GitHub Pages. Sie führt die
+Tests aus `tests/unit/` und die Importprüfung ohne Browser aus.
+
+Die Browser- und Integrationstests benötigen ein installiertes Chrome. Sie
+starten einen lokalen Webserver und laden Three.js aus `node_modules`, wenn
+die installierte Version zur Seite passt. Jedes Szenario in `tests/browser/`
+läuft in einem eigenen Browserkontext. Neue Dateien mit der Endung
+`-test.js` werden automatisch erkannt. Die Tests `save` und `lod` beginnen
+auf dem Startbildschirm. Für einzelne Screenshots gibt es weiterhin
+`tools/shot.js`.
+
+```sh
+node tools/shot.js --js "$(cat tests/browser/inventory-test.js)" --out shots/inventory.png
+node tools/shot.js --title --js "$(cat tests/browser/save-test.js)" --out shots/save.png
+```
+
+Die Tests in `tests/integration/` prüfen die Steuerung in der Entwicklungs-
+und Produktionsversion, die Spielstandauswahl beim Beitritt und nach einer
+Verbindungsunterbrechung sowie das Zusammenspiel zweier Spieler.
+`npm run test:integration` verwendet immer den lokalen Mehrspieler-Testserver.
+Einzeln lassen sich die Tests so starten.
 
 ```sh
 npm run build
 node tests/integration/controls-check.js
 node tests/integration/session-check.js
-node tools/shot.js --js "$(cat tests/browser/inventory-test.js)" --out shots/inventory.png
-node tools/shot.js --js "$(cat tests/browser/bag-test.js)" --out shots/bag.png
-node tools/shot.js --js "$(cat tests/browser/loot-test.js)" --out shots/loot.png
-node tools/shot.js --js "$(cat tests/browser/quests-test.js)" --out shots/quests.png
-node tools/shot.js --js "$(cat tests/browser/combat-test.js)" --out shots/combat.png
-node tools/shot.js --js "$(cat tests/browser/fight-test.js)" --out shots/fight.png
-node tools/shot.js --js "$(cat tests/browser/fuerst-test.js)" --out shots/fuerst.png
-node tools/shot.js --js "$(cat tests/browser/mount-test.js)" --out shots/mount.png
 env -u MP_SERVER node tests/integration/mp-check.js
 ```
+
+### Veröffentlichung
 
 Jeder Push auf `master` geht über GitHub Pages live auf
 **www.world-of-wachenroth.de**. Der Mehrspieler-Server ist ein Rust-Programm

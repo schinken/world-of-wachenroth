@@ -4,7 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "esbuild src/main.js --bundle --minify --tree-shaking=true --format=esm --outfile=_site/game.js && node tools/stamp.js",
-    "check": "node tests/unit/check.js && node tools/check-imports.js",
+    "check": "npm run test:unit && node tools/check-imports.js",
+    "test": "npm run check && npm run test:browser && npm run test:integration",
+    "test:unit": "node tests/unit/check.js",
+    "test:browser": "node tools/run-browser-tests.js",
+    "test:integration": "npm run build && node tests/integration/controls-check.js && node tests/integration/session-check.js && env -u MP_SERVER node tests/integration/mp-check.js",
     "format": "prettier --write src tools tests index.html package.json .prettierrc.json",
     "format:check": "prettier --check src tools tests index.html package.json .prettierrc.json",
     "serve": "python3 -m http.server 8790"
