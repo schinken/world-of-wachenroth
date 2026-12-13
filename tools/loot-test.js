@@ -1,0 +1,43 @@
+// Run in the game page with tools/shot.js. Use a fixed drop so an unlucky
+// loot roll cannot skip the full-bag and quest-credit checks.
+const {me, bag, mobs} = wow;
+const beast = mobs.find(m => m.kind === 'boar');
+const panel = document.getElementById('loot');
+const interact = () => dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyF'}));
+Object.assign(beast, {
+  dead: true,
+  state: 'dead',
+  deadFor: 0,
+  x: me.x,
+  y: me.y,
+  loot: {name: beast.name, copper: 25, items: ['diebesgut', 'zahn']},
+});
+me.log.active.diebe = 0;
+me.copper = 10;
+for (let i = 0; i < bag.length; i++) {
+  bag[i] = ['zahn', 1];
+}
+
+interact();
+panel.querySelector('.all').click();
+if (me.copper !== 35 || bag[0][1] !== 2 || me.log.active.diebe || beast.loot.items.join() !== 'diebesgut') {
+  throw new Error('Taking all should keep the blocked quest item and collect coins and stackable loot');
+}
+if (panel.hidden || panel.querySelectorAll('button.loot').length !== 1) {
+  throw new Error('Only the remaining item should be offered');
+}
+beast.x += 8;
+await new Promise(r => setTimeout(r, 250));
+if (!panel.hidden) {
+  throw new Error('Moving out of range should close the loot window');
+}
+
+beast.x = me.x;
+bag[1] = null;
+interact();
+panel.querySelector('button.loot').click();
+const saved = JSON.parse(localStorage.getItem('world-of-wachenroth'));
+if (!panel.hidden || beast.loot || saved.copper !== 35 || saved.log.active.diebe !== 1 || saved.bag[1]?.[0] !== 'diebesgut') {
+  throw new Error('Taking the last item should close the window and save quest credit once');
+}
+return 'loot ok';
