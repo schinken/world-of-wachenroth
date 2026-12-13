@@ -523,7 +523,7 @@ const actions = {
   guild: () => hud.roster(inGuild() ? Q.GUILD : null),
   map: hud.bigMap,
   quests: questLog,
-  bag: () => hud.bag(me.bag, me.copper, false, useSlot),
+  bag: () => drawBag(false),
   who: showPlayers,
   openChat() {
     if (!net.online()) {
@@ -647,9 +647,21 @@ function goHome(stone) {
   hud.log('Du bist daheim im Grünen Baum.', 'system');
 }
 
-// Refresh an open bag without toggling it or losing the slot click handler.
+function drawBag(redraw = true) {
+  hud.bag(me.bag, me.copper, redraw, clickSlot);
+}
+
+// Shop rows refer to bag slots, so a swap or shortcut can change what they sell.
 function redrawBag() {
-  hud.bag(me.bag, me.copper, true, useSlot);
+  drawBag();
+  tradeWindow.redrawIfOpen();
+}
+
+// Only direct bag clicks sell. Shortcuts and equipment drops always use the item.
+function clickSlot(i) {
+  if (!me.dead && me.bag[i] && !tradeWindow.sellFromBag(i)) {
+    useSlot(i);
+  }
 }
 
 /**
@@ -1192,7 +1204,7 @@ function showQuestProgress(quests) {
 
 const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
 const lootWindow = createLootWindow(me, {...interactionActions, dismount, tip});
-const tradeWindow = createTradeWindow(me, {...interactionActions, useSlot, tip});
+const tradeWindow = createTradeWindow(me, {bagFull, showQuestProgress, drawBag, tip, save});
 const conversation = createConversation(me, tradeWindow, {
   ...interactionActions,
   dismount,
@@ -1204,16 +1216,12 @@ const conversation = createConversation(me, tradeWindow, {
 });
 
 /**
- * A click on something in the bag: gear is put on, a potion drunk, a scroll
- * read.
+ * Use a bag item from a click, a shortcut or an equipment drop.
  * @param {number} i
  */
 function useSlot(i) {
   const id = me.bag[i]?.[0];
   if (!id || me.dead) {
-    return;
-  }
-  if (tradeWindow.sellFromBag(i)) {
     return;
   }
   const kind = L.kindOf(id);

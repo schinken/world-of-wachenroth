@@ -58,4 +58,34 @@ drag(weapon(), slot(3));
 if (saved().gear.weapon !== 'axt' || bag[3]?.[0] !== 'schwert' || me.maxHp !== 155) {
   throw new Error('Dropping worn gear on a matching item should swap and save it');
 }
+
+// A shop changes the meaning of a bag click, but shortcuts still use items.
+const waltraud = wow.npcs.find(n => n.id === 'waltraud');
+[me.x, me.y] = [waltraud.x + 2, waltraud.y];
+await new Promise(resolve => setTimeout(resolve, 200));
+key('KeyF');
+[...document.querySelectorAll('#dialog button')].find(el => el.textContent === 'Handeln').click();
+const shop = document.getElementById('vendor');
+if (shop.hidden) {
+  throw new Error('The shop must be open for the inventory checks');
+}
+const copper = me.copper;
+drag(slot(3), action(7));
+key('Digit8');
+me.potionCd = 0;
+me.hp = 10;
+key('Digit9');
+if (me.copper !== copper || saved().gear.weapon !== 'schwert' || bag[3]?.[0] !== 'axt' || me.hp <= 10 || bag[0]) {
+  throw new Error(
+    `Shop shortcuts should equip and drink without selling (copper change ${me.copper - copper}, weapon ${me.gear.weapon}, HP ${me.hp})`,
+  );
+}
+if (!shop.textContent.includes('Rostige Axt') || /Schwert|Heiltrank/.test(shop.textContent)) {
+  throw new Error('The shop should list only the remaining items');
+}
+drag(slot(3), slot(5));
+[...shop.querySelectorAll('button')].find(el => el.textContent.includes('Rostige Axt')).click();
+if (bag[5] || bag[3]?.[0] !== 'rolle_heil' || me.copper !== copper + 5) {
+  throw new Error('Selling after a swap should sell the displayed item');
+}
 return 'inventory ok';

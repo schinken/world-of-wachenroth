@@ -13,7 +13,7 @@ const TRADE_ERRORS = {
 };
 
 // Shops and brewers share the vendor window. Only shops buy from the bag.
-export function createTradeWindow(player, {useSlot, bagFull, showQuestProgress, tip, redrawBag, save}) {
+export function createTradeWindow(player, {drawBag, bagFull, showQuestProgress, tip, save}) {
   let trader = null;
   let brewing = false;
 
@@ -22,16 +22,30 @@ export function createTradeWindow(player, {useSlot, bagFull, showQuestProgress, 
     trader = npc;
     brewing = false;
     if (!hud.isOpen('bag')) {
-      hud.bag(player.bag, player.copper, false, useSlot);
+      drawBag(false);
     }
     refreshShop();
   }
 
-  function refreshShop() {
+  function drawShop() {
     const {bag, copper, level} = player;
     const stock = stockFor(player, trader.id);
     hud.vendor({name: trader.name, bag, copper, stock, level}, sellSlot, () => reportSales(sellJunk(player)), buy);
-    redrawBag();
+  }
+
+  function redrawIfOpen() {
+    if (trader && hud.isOpen('vendor')) {
+      if (brewing) {
+        refreshBrewer();
+      } else {
+        drawShop();
+      }
+    }
+  }
+
+  function refreshShop() {
+    drawShop();
+    drawBag();
     save();
   }
 
@@ -100,7 +114,7 @@ export function createTradeWindow(player, {useSlot, bagFull, showQuestProgress, 
     send({t: 'bought', copper: price, items: 0});
     sfx.play('gathered');
     hud.log(`${trader.name} braut dir einen [${ITEMS[id].name}].`, 'xp');
-    redrawBag();
+    drawBag();
     refreshBrewer();
     save();
   }
@@ -112,5 +126,5 @@ export function createTradeWindow(player, {useSlot, bagFull, showQuestProgress, 
     }
   }
 
-  return {open, openBrewer, sellFromBag, closeIfDistant};
+  return {open, openBrewer, sellFromBag, redrawIfOpen, closeIfDistant};
 }
