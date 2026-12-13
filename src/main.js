@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
-import {bindKeyboard} from './controls.js';
+import {bindControls} from './controls.js';
 import {beastStats, beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
@@ -29,7 +29,7 @@ import {
   startHeavyBlow,
 } from './game/combat.js';
 import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
-import {dismountPlayer, mountPlayer, movePlayer, movementInput, walkTowards} from './game/movement.js';
+import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {MAX_LEVEL, awardExperience, killExperience} from './game/progression.js';
@@ -62,7 +62,7 @@ import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
 
-const {POI, clamp} = world;
+const {POI} = world;
 const TAU = Math.PI * 2;
 const FRAME_PAUSE = 250;
 
@@ -496,10 +496,6 @@ function placeCamera() {
 
 // ------------------------------------------------------------------ input
 
-let drag = null;
-// mouse buttons held over the world: 1 left, 2 right
-let buttons = 0;
-
 /** Num Lock or mouse button 4: the hero runs on by himself. */
 function toggleAutorun() {
   if (running && !me.dead) {
@@ -507,7 +503,8 @@ function toggleAutorun() {
   }
 }
 
-const keys = bindKeyboard(window, {
+const readMovement = bindControls(window, renderer.domElement, view, {
+  click,
   running: () => running,
   useBar,
   autorun: toggleAutorun,
@@ -766,62 +763,6 @@ function showGearChange({error, level}) {
 
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
-const canvas = renderer.domElement;
-// A menu or another window takes the mouse and keys, and their releases go
-// there: let go of everything rather than run on (index.html keeps the
-// browser's menu away but in text fields).
-function letGo() {
-  keys.clear();
-  buttons = 0;
-  drag = null;
-}
-addEventListener('blur', letGo);
-addEventListener('contextmenu', e => e.defaultPrevented || letGo());
-// a button let go of where we did not hear it
-addEventListener('pointermove', e => {
-  if (!e.buttons && (buttons || drag)) {
-    buttons = 0;
-    drag = null;
-  }
-});
-// The mouse as in the old game: the left button turns the camera round the
-// hero, the right one turns the hero with it, both run forward; mouse button
-// 4 runs by itself.
-canvas.addEventListener('pointerdown', e => {
-  if (e.button === 3 || e.button === 4) {
-    e.preventDefault();
-    toggleAutorun();
-    return;
-  }
-  drag = {x: e.clientX, y: e.clientY, moved: 0, button: e.button};
-  canvas.setPointerCapture(e.pointerId);
-  buttons = e.buttons;
-});
-canvas.addEventListener('pointermove', e => {
-  buttons = e.buttons;
-  if (!drag) {
-    return;
-  }
-  const dx = e.clientX - drag.x;
-  const dy = e.clientY - drag.y;
-  drag.moved += Math.abs(dx) + Math.abs(dy);
-  drag.x = e.clientX;
-  drag.y = e.clientY;
-  view.yaw -= dx * 0.006;
-  view.pitch = clamp(view.pitch + dy * 0.005, -0.2, 1.35);
-});
-canvas.addEventListener('pointerup', e => {
-  if (drag && drag.moved < 6) {
-    click(e.clientX, e.clientY, drag.button === 2);
-  }
-  drag = null;
-  buttons = e.buttons;
-});
-// the side buttons would go back a page in the browser
-addEventListener('mouseup', e => (e.button === 3 || e.button === 4) && e.preventDefault());
-canvas.addEventListener('wheel', e => {
-  view.dist = clamp(view.dist * (e.deltaY > 0 ? 1.1 : 0.9), 4, 40);
-});
 
 const ray = new THREE.Raycaster();
 /**
@@ -1853,8 +1794,7 @@ let running = false;
 const effects = createEffects(scene, FURY.howlR);
 
 function moveHero(dt) {
-  const input = movementInput(keys, buttons, binds.code);
-  if (movePlayer(me, input, view, world, dt) === 'blocked') {
+  if (movePlayer(me, readMovement(), view, world, dt) === 'blocked') {
     hud.warn('Kein Weg zum Ziel', true);
   }
 }
