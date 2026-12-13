@@ -5,7 +5,7 @@ import {lumpy} from '../mesh.js';
 import {REP, T} from './prop-textures.js';
 import {hash} from '../world-math.js';
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 // Tiles that hold one picture rather than a repeating pattern.
 const PICTURES = [
   T.RINGS,

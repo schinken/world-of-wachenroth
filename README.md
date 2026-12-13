@@ -260,7 +260,11 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/buildings/houses.js` | Häuser in Gruppen zusammenfassen, Detailstufen und Sichtbarkeit steuern |
 | `src/buildings/house-site.js`, `house-geometry.js` | Grundrisse, Straßen und Türdurchgänge ermitteln und einzelne Häuser zusammensetzen |
 | `src/buildings/house-style.js`, `house-roofs.js`, `house-walls.js`, `house-details.js` | Baustile, Dächer, Wände und Verzierungen |
-| `src/props/props.js`, `src/trees/trees.js` | Gegenstände und Bäume |
+| `src/trees/trees.js` | Bäume |
+| `src/props/props.js` | Aufbau der Gegenstände und Schnittstelle für Spiel und Vorschau |
+| `src/props/prop-templates.js`, `prop-camp.js`, `prop-gear.js`, `prop-market.js`, `prop-wild.js` | Modellvarianten für Lager, Ausrüstung, Markt und Landschaft |
+| `src/props/prop-land.js`, `prop-bridges.js`, `prop-placement.js` | Freie Flächen suchen, Brücken und Stege bauen und Gegenstände platzieren |
+| `src/props/prop-batch.js`, `prop-effects.js` | Modelle nach Entfernung zeichnen, Feuer und Rauch animieren |
 | `src/props/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/props/prop-village.js`, `src/props/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
 | `src/actors.js` | Öffentliche Schnittstelle für Figuren und Animationen |
