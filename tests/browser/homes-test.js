@@ -15,7 +15,8 @@ for (const H of homes.HOMES.filter(H => H.walk)) {
   for (let k = 0; k < 60; k++) {
     [x, y] = world.pushOut(x - D.nrm[0] * 0.1, y - D.nrm[1] * 0.1, 0.6);
   }
-  const inside = world.pip(x, y, b.p);
+  const position = `(${x.toFixed(1)}, ${y.toFixed(1)})`;
+  if (!world.pip(x, y, b.p)) throw new Error(`${H.name}: blocked at ${position}`);
   // the camera 30 m behind a hero in the middle, through the back wall
   const cx = (b.x0 + b.x1) / 2;
   const cy = (b.y0 + b.y1) / 2;
@@ -24,12 +25,14 @@ for (const H of homes.HOMES.filter(H => H.walk)) {
   const pos = new THREE.Vector3(cx - D.nrm[0] * 30, g + 3, cy - D.nrm[1] * 30);
   homes.update(cx, cy);
   homes.clampCamera(head, pos);
-  const cam = world.pip(pos.x, pos.z, b.p);
-  out.push(`${H.name}: ${inside ? 'inside' : 'BLOCKED'} (${x.toFixed(1)}, ${y.toFixed(1)}), camera ${cam ? 'stays in' : 'LEFT'}`);
+  if (!world.pip(pos.x, pos.z, b.p)) throw new Error(`${H.name}: camera left the building at (${pos.x}, ${pos.z})`);
+  out.push(`${H.name}: inside ${position}, camera stays in`);
 }
-for (const [x, y, r] of homes.DOORS) {
+for (const [x, y] of homes.DOORS) {
   // blocked() also counts the kept-free door ground itself; ask what pushes
   const [px, py] = world.pushOut(x, y, 0.6);
-  out.push(`door ground (${x.toFixed(1)}, ${y.toFixed(1)}): ${Math.hypot(px - x, py - y) > 0.05 ? 'BLOCKED' : 'free'}`);
+  const position = `(${x.toFixed(1)}, ${y.toFixed(1)})`;
+  if (Math.hypot(px - x, py - y) > 0.05) throw new Error(`Door ground blocked at ${position}`);
+  out.push(`door ground ${position}: free`);
 }
-out.forEach(line => console.error(line));
+return out;

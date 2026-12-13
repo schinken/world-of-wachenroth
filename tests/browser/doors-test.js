@@ -12,7 +12,9 @@ for (const {b} of houses.OPEN) {
   for (let k = 0; k < 60; k++) {
     [x, y] = world.pushOut(x - D.nrm[0] * 0.1, y - D.nrm[1] * 0.1, 0.6);
   }
-  out.push(`${b.enter}: ${world.pip(x, y, b.p) ? 'inside' : 'BLOCKED'} (${x.toFixed(1)}, ${y.toFixed(1)})`);
+  const position = `(${x.toFixed(1)}, ${y.toFixed(1)})`;
+  if (!world.pip(x, y, b.p)) throw new Error(`${b.enter}: blocked at ${position}`);
+  out.push(`${b.enter}: inside ${position}`);
   const zs = [];
   for (let fx = b.x0; fx <= b.x1; fx += 0.5) {
     for (let fy = b.y0; fy <= b.y1; fy += 0.5) {
@@ -25,4 +27,4 @@ for (const {b} of houses.OPEN) {
     throw new Error(`${b.enter}: the floor slopes by ${(Math.max(...zs) - Math.min(...zs)).toFixed(2)} m`);
   }
 }
-console.error(out.join('\n'));
+return out;

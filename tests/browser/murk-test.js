@@ -19,7 +19,9 @@ for (const [name, u, v, nu, nv, steps] of [
     [x, y] = world.pushOut(x + dx * 0.1, y + dy * 0.1, 0.6);
   }
   const went = Math.hypot(x - M(u, v)[0], y - M(u, v)[1]);
-  out.push(`${name}: walked ${went.toFixed(1)} m of ${(steps * 0.1).toFixed(1)}${went > steps * 0.1 - 0.5 ? '' : ' BLOCKED'}`);
+  const distance = `${name}: walked ${went.toFixed(1)} m of ${(steps * 0.1).toFixed(1)}`;
+  if (went <= steps * 0.1 - 0.5) throw new Error(`${distance} (blocked)`);
+  out.push(distance);
 }
 // a camera 30 m behind a hero on the shop floor, through the back wall
 for (const [name, u, v] of [
@@ -35,7 +37,9 @@ for (const [name, u, v] of [
   const pos = new THREE.Vector3(bx, g + 14, by);
   murk.clampCamera(head, pos);
   const d = Math.hypot(pos.x - cx, pos.z - cy);
-  out.push(`${name}: camera ${d < 29 ? 'stays in' : 'LEFT'} (${d.toFixed(1)} m back, ${(pos.y - g).toFixed(1)} m up)`);
+  const offset = `${d.toFixed(1)} m back, ${(pos.y - g).toFixed(1)} m up`;
+  if (d >= 29) throw new Error(`${name}: camera left the building (${offset})`);
+  out.push(`${name}: camera stays in (${offset})`);
 }
 for (const [u, v, nu, nv] of [
   [-3.25, 22.7, 0, 1],
@@ -44,7 +48,9 @@ for (const [u, v, nu, nv] of [
   for (const k of [1.2, 2.6]) {
     const [x, y] = M(u + nu * k, v + nv * k);
     const [px, py] = world.pushOut(x, y, 0.6);
-    out.push(`door ground (${x.toFixed(1)}, ${y.toFixed(1)}): ${Math.hypot(px - x, py - y) > 0.05 ? 'BLOCKED' : 'free'}`);
+    const position = `(${x.toFixed(1)}, ${y.toFixed(1)})`;
+    if (Math.hypot(px - x, py - y) > 0.05) throw new Error(`Door ground blocked at ${position}`);
+    out.push(`door ground ${position}: free`);
   }
 }
 return out;
