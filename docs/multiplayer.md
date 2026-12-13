@@ -90,7 +90,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 
 Player object: `{id, name, guild, level, x, y, z, face, speed, dead, mount, look}`.
 `mount` is the machine the player rides: its place in the game's list of
-machines (`VEHICLES` in `src/vehicles.js`, the same on every client) plus 1,
+machines (`VEHICLES` in `src/vehicles/vehicles.js`, the same on every client) plus 1,
 or 0 on foot. The server only passes it on.
 
 A mob has the shape `{id, kind, level, maxHp, hp, x, y, face, state, tag}`.

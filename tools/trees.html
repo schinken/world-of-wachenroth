@@ -31,8 +31,8 @@
       // ?atlas shows the painted atlas instead. Move the camera with
       // view(x, y, z, lookX, lookY, lookZ).
       import * as THREE from 'three';
-      import {KINDS, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from '../src/tree-shapes.js';
-      import {paintAtlas} from '../src/tree-textures.js';
+      import {KINDS, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from '../src/trees/tree-shapes.js';
+      import {paintAtlas} from '../src/trees/tree-textures.js';
 
       if (location.search.includes('atlas')) {
         const c = paintAtlas();

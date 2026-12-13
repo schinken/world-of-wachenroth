@@ -2,7 +2,7 @@ import * as binds from '../binds.js';
 import {readScroll} from '../game/inventory.js';
 import * as hud from '../hud.js';
 import {ITEMS} from '../loot.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 import {SKILLS, SPELLS, actionSlot, dropOnBar} from '../spells.js';
 
 export function createShortcuts(player, {useSkill, castSpell, save}) {

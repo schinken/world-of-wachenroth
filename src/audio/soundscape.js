@@ -6,13 +6,13 @@
  * sfx.js what to play.
  */
 
-import {MAP} from '../map.js';
-import {AMBIENT} from './ambient.js';
-import {SPOTS, standAt} from './props.js';
+import {MAP} from '../../map.js';
+import {AMBIENT} from '../ambient.js';
+import {SPOTS, standAt} from '../props/props.js';
 import * as sfx from './sfx.js';
-import {STEAM} from './village-works.js';
-import {VEHICLES} from './vehicles.js';
-import {POI, PONDS, RIVERS, groundAt, inHouse, inWater, soil} from './world.js';
+import {STEAM} from '../buildings/village-works.js';
+import {VEHICLES} from '../vehicles/vehicles.js';
+import {POI, PONDS, RIVERS, groundAt, inHouse, inWater, soil} from '../world.js';
 
 // The village, where the wind is softer: this far round the church.
 const VILLAGE = 380;

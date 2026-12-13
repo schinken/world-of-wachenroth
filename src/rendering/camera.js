@@ -1,10 +1,10 @@
 // Follow the hero in play and orbit the village on the title screen.
 import * as THREE from 'three';
-import * as houses from '../houses.js';
-import * as homes from '../landmark-homes.js';
-import * as murk from '../landmark-murk.js';
-import * as village from '../landmark-village.js';
-import {standAt as groundAt} from '../props.js';
+import * as houses from '../buildings/houses.js';
+import * as homes from '../buildings/landmark-homes.js';
+import * as murk from '../buildings/landmark-murk.js';
+import * as village from '../buildings/landmark-village.js';
+import {standAt as groundAt} from '../props/props.js';
 import {indoors} from '../world.js';
 
 export function createCamera() {

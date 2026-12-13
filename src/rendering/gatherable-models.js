@@ -2,7 +2,7 @@
 // rig on the root so drawRunner can animate them.
 import * as THREE from 'three';
 import {animate, makeBoar, makeCritter} from '../actors.js';
-import {fire, standAt as groundAt} from '../props.js';
+import {fire, standAt as groundAt} from '../props/props.js';
 
 const TAU = Math.PI * 2;
 const MODELS = {

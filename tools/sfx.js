@@ -15,9 +15,9 @@ const out = execFileSync(
     '1400x1000',
     '--js',
     `
-  const s = await import('/src/sfx.js');
-  const m = await import('/src/music.js');
-  const vol = await import('/src/volume.js');
+  const s = await import('/src/audio/sfx.js');
+  const m = await import('/src/audio/music.js');
+  const vol = await import('/src/audio/volume.js');
   // peak and average dBFS of a buffer; the average over where it sounds
   const measure = (b, k = 1) => {
     const L = b.getChannelData(0), R = b.getChannelData(1);

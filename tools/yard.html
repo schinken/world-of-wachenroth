@@ -21,10 +21,10 @@
 <script type="module">
   import * as THREE from 'three';
   import * as world from '../src/world.js';
-  import * as houses from '../src/houses.js';
-  import * as village from '../src/landmark-village.js';
-  import * as yard from '../src/works-yard.js';
-  import * as vehicles from '../src/vehicles.js';
+  import * as houses from '../src/buildings/houses.js';
+  import * as village from '../src/buildings/landmark-village.js';
+  import * as yard from '../src/buildings/works-yard.js';
+  import * as vehicles from '../src/vehicles/vehicles.js';
   const renderer = new THREE.WebGLRenderer({antialias: true});
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;

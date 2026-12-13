@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {ITEMS} from '../loot.js';
-import {aim, blob, canvas, fill, finish, horn, kit, line, loft, mottle, rng, slab, stitches, strokes, texture} from '../actor-kit.js';
+import {aim, blob, canvas, fill, finish, horn, kit, line, loft, mottle, rng, slab, stitches, strokes, texture} from './actor-kit.js';
 import {DETAIL, bipedBones, mix, paintMat, side} from './rig.js';
 import {ORC, TORSO} from './orc-shape.js';
 

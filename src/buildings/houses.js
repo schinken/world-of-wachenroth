@@ -15,7 +15,7 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {paintAtlases} from './house-textures.js';
 import {
   GLOW,
@@ -42,7 +42,7 @@ import {
   uvIn,
 } from './house-mesh.js';
 import {furnish, inset} from './interiors.js';
-import {HOUR, buildingAt, clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
+import {HOUR, buildingAt, clamp, fileDoor, fileHouse, groundAt, pip, rng} from '../world.js';
 
 const TAU = Math.PI * 2;
 // Sides of rods that look this way are left out.

@@ -1,7 +1,7 @@
 // Run in the game page (tools/shot.js --title --js "$(cat tests/browser/lod-test.js)"):
 // walks the hero across the village and checks that every house chunk
 // shows exactly one level of detail, the right one for its distance.
-const houses = await import('/src/houses.js');
+const houses = await import('/src/buildings/houses.js');
 // the game picks the levels itself, also behind the title: two at once flicker
 if (houses.CHUNKS.some(c => c.far.visible && c.vfar.visible)) {
   throw new Error('a chunk shows far and very far at once before any update');

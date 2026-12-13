@@ -15,7 +15,7 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {WHITE, barrel, flame, GLOW, lin, list, meshOf, poly, quadT, rod, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {paintVillage} from './village-paint.js';
@@ -41,7 +41,7 @@ import {
   wall,
 } from './village-kit.js';
 import {animateWorks, buildWorks, MOVERS, STEAM, WORKS} from './village-works.js';
-import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from './world.js';
+import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from '../world.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['shop', 'works', 'depot', 'kindergarten', 'hall'];

@@ -1,6 +1,6 @@
 // Run in the game page (tools/shot.js --js "$(cat tests/browser/camera-test.js)"):
 // a camera behind a hero inside each house you can walk into stays inside.
-const houses = await import('/src/houses.js');
+const houses = await import('/src/buildings/houses.js');
 const THREE = await import('three');
 for (const {b} of houses.OPEN) {
   const cx = (b.x0 + b.x1) / 2;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {blob, bone, canvas, fill, finish, horn, kit, line, loft, rng, slab, strokes, texture} from '../actor-kit.js';
+import {blob, bone, canvas, fill, finish, horn, kit, line, loft, rng, slab, strokes, texture} from './actor-kit.js';
 import {DETAIL, once, paintMat, rig} from './rig.js';
 import {furTile, quadBones, quadLegs} from './quadrupeds.js';
 

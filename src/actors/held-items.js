@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {blob, bone, canvas, fill, finish, horn, kit, line, loft, mottle, rng, slab, strokes, texture} from '../actor-kit.js';
+import {blob, bone, canvas, fill, finish, horn, kit, line, loft, mottle, rng, slab, strokes, texture} from './actor-kit.js';
 import {paintMat} from './rig.js';
 
 // The 256 px texture of everything carried or held.

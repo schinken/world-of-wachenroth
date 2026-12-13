@@ -1,7 +1,7 @@
 import {animate, lod} from '../actors.js';
 import {distance} from '../game/combat.js';
-import {standAt} from '../props.js';
-import {ride} from '../vehicles.js';
+import {standAt} from '../props/props.js';
+import {ride} from '../vehicles/vehicles.js';
 
 // The hero's distance determines visibility. The camera's distance determines
 // how much detail to draw for a visible beast, critter or villager.

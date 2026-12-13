@@ -8,7 +8,7 @@
  */
 export async function propCount() {
   const {scene, renderer, camera} = window.wow;
-  const {STATS} = await import('/src/props.js');
+  const {STATS} = await import('/src/props/props.js');
   // the per-part groups, and the banners and braziers main.js adds
   const mine = scene.children.filter(o => o.userData.part === 'props' || o.userData.prop);
   const frame = () => {

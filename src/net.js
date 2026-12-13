@@ -8,8 +8,8 @@
 import * as THREE from 'three';
 import {animate, dress, lod, makeOrc} from './actors.js';
 import * as hud from './hud.js';
-import {standAt as groundAt} from './props.js';
-import * as vehicles from './vehicles.js';
+import {standAt as groundAt} from './props/props.js';
+import * as vehicles from './vehicles/vehicles.js';
 
 // Others are drawn this many milliseconds in the past, between two updates.
 const DELAY = 100;

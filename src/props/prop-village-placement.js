@@ -1,6 +1,6 @@
 // Where the village props stand, from shop signs to hay bales.
-import {MAP} from '../map.js';
-import {POI, fileTrunk, pip} from './world.js';
+import {MAP} from '../../map.js';
+import {POI, fileTrunk, pip} from '../world.js';
 
 const TAU = Math.PI * 2;
 // The shops: their place on the map and the index of their name.

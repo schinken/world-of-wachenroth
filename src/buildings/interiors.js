@@ -6,9 +6,9 @@
  * is filed as walls of the house.
  */
 
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {WHITE, barrel, beam, box, curve, drum, flame, lin, patches, pole, poly, quadT, rod, skull, spike, uvIn} from './house-mesh.js';
-import {groundAt, pip} from './world.js';
+import {groundAt, pip} from '../world.js';
 
 const TAU = Math.PI * 2;
 // How thick the walls are inside.

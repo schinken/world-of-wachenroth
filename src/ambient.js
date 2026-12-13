@@ -13,8 +13,8 @@ import {CAST, LOOKS} from './ambient-cast.js';
 import {CALLS, CHATS, HELLO, SAY} from './ambient-talk.js';
 import * as hud from './hud.js';
 import {beam, meshOf} from './mesh.js';
-import {CAMPS, SPOTS, standAt} from './props.js';
-import {BLOCKERS} from './vehicles.js';
+import {CAMPS, SPOTS, standAt} from './props/props.js';
+import {BLOCKERS} from './vehicles/vehicles.js';
 import {NPCS} from './quests.js';
 import {POI, blocked, fileTrunk, freeSpot, groundAt, inWater, pip, pushOut, tone} from './world.js';
 

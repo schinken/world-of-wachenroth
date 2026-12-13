@@ -10,12 +10,12 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
-import {smokeSprite} from './prop-textures.js';
-import {LODS as PROP_LODS, standAt} from './props.js';
-import {NPCS} from './quests.js';
+import {MAP} from '../../map.js';
+import {smokeSprite} from '../props/prop-textures.js';
+import {LODS as PROP_LODS, standAt} from '../props/props.js';
+import {NPCS} from '../quests.js';
 import {CAR_COLORS, geometryOf, material, model, partBag} from './vehicle-models.js';
-import {HOUR, POI, blocked, fileTrunk, freeSpot, hash, rng, unfileTrunk} from './world.js';
+import {HOUR, POI, blocked, fileTrunk, freeSpot, hash, rng, unfileTrunk} from '../world.js';
 
 const TAU = Math.PI * 2;
 // Beyond this the machines are not drawn; beyond NEAR they are coarse.

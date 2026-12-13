@@ -31,12 +31,12 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {GLOW, WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {FRAME, TEAL, paintMurk} from './murk-paint.js';
 import {at, bar, flat, frame, local, mapAt, outline, vary, wall} from './village-kit.js';
-import {fileDoor, fileHouse, fileTrunk, groundAt, lampAt, pip, rng} from './world.js';
+import {fileDoor, fileHouse, fileTrunk, groundAt, lampAt, pip, rng} from '../world.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['murk', 'fuel', 'carwash'];

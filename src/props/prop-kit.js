@@ -1,9 +1,9 @@
 // Geometry primitives and reusable parts for both sets of props.
 import * as THREE from 'three';
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
-import {lumpy} from './mesh.js';
+import {lumpy} from '../mesh.js';
 import {REP, T} from './prop-textures.js';
-import {hash} from './world-math.js';
+import {hash} from '../world-math.js';
 
 const TAU = Math.PI * 2;
 // Tiles that hold one picture rather than a repeating pattern.

@@ -20,7 +20,7 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {GLOW, WHITE, drum, lin, list, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {
   at,
@@ -42,7 +42,7 @@ import {
   vary,
 } from './village-kit.js';
 import {KR_BLUE, paintWorks} from './works-paint.js';
-import {fileTrunk, groundAt, nearDoor, pip} from './world.js';
+import {fileTrunk, groundAt, nearDoor, pip} from '../world.js';
 
 const BLUE = KR_BLUE;
 const SILO = '#5a94dc';

@@ -1,5 +1,5 @@
 import {ITEMS, SLOTS, buyPrice} from '../loot.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 import {$, add, money, setText} from './elements.js';
 import {draggable, droppable} from './pointer.js';
 import {itemTip} from './tooltips.js';

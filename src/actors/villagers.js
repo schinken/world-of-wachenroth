@@ -1,6 +1,6 @@
 // Villager models and their clothing, faces and headwear.
 import * as THREE from 'three';
-import {blob, canvas, edges, fill, finish, horn, kit, line, loft, mottle, rivet, rng, roundShade, strokes, texture} from '../actor-kit.js';
+import {blob, canvas, edges, fill, finish, horn, kit, line, loft, mottle, rivet, rng, roundShade, strokes, texture} from './actor-kit.js';
 import {DETAIL, bipedBones, mix, once, paintMat, rig, side} from './rig.js';
 
 const HUMAN = {

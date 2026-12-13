@@ -3,7 +3,7 @@ import {takeLoot} from '../game/looting.js';
 import * as hud from '../hud.js';
 import {ITEMS, kindOf, moneyText} from '../loot.js';
 import {send} from '../net.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 
 export function createLootWindow(player, {dismount, bagFull, showQuestProgress, tip, redrawBag, save}) {
   let beast = null;

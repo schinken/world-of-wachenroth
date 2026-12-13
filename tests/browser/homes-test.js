@@ -2,7 +2,7 @@
 // walks the hero from outside each walk-in landmark through its door, checks
 // that a camera behind a hero inside stays inside, and that the ground in
 // front of every door is free.
-const homes = await import('/src/landmark-homes.js');
+const homes = await import('/src/buildings/landmark-homes.js');
 const THREE = await import('three');
 const out = [];
 for (const H of homes.HOMES.filter(H => H.walk)) {

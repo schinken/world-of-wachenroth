@@ -1,7 +1,7 @@
 // Triangles the props draw, by name, for the current camera. From tools/shot.js:
 //   --js "return (await import('/tools/prop-tris.js')).byName()"
 export async function byName() {
-  const {LODS} = await import('/src/props.js');
+  const {LODS} = await import('/src/props/props.js');
   const {scene, renderer, camera} = window.wow;
   renderer.render(scene, camera);
   let batch = null;

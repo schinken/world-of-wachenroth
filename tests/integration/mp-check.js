@@ -172,7 +172,7 @@ console.log('ok: the others see the gear');
 
 // Arni rides a parked machine: Berta sees it go with him, and stay where he gets off
 const car = await a.evaluate(async () => {
-  const {VEHICLES} = await import('/src/vehicles.js');
+  const {VEHICLES} = await import('/src/vehicles/vehicles.js');
   const v = VEHICLES.filter(v => v.m.seat && !v.route).sort(
     (p, q) => Math.hypot(p.x - wow.me.x, p.y - wow.me.y) - Math.hypot(q.x - wow.me.x, q.y - wow.me.y),
   )[0];
@@ -185,7 +185,7 @@ assert.ok(await a.evaluate(() => !!wow.me.mount), 'Arni is on the machine');
 await a.evaluate(() => void (wow.me.x += 6));
 await wait(700);
 const rides = await b.evaluate(async i => {
-  const {VEHICLES} = await import('/src/vehicles.js');
+  const {VEHICLES} = await import('/src/vehicles/vehicles.js');
   const p = [...wow.net.players.values()][0];
   return {mount: p.mount, off: Math.hypot(VEHICLES[i].x - p.x, VEHICLES[i].y - p.y), sits: p.model.act};
 }, car.i);
@@ -195,7 +195,7 @@ await a.keyboard.press('KeyF');
 await wait(500);
 const gotOff = await b.evaluate(
   async ([i, x]) => {
-    const {VEHICLES} = await import('/src/vehicles.js');
+    const {VEHICLES} = await import('/src/vehicles/vehicles.js');
     const p = [...wow.net.players.values()][0];
     return [p.mount, p.model.act, Math.abs(VEHICLES[i].x - x) > 4, !!VEHICLES[i].rider];
   },

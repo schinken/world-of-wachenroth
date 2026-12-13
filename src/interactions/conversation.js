@@ -4,7 +4,7 @@ import * as hud from '../hud.js';
 import {ITEMS, moneyText} from '../loot.js';
 import {send} from '../net.js';
 import * as Q from '../quests.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 
 export function createConversation(
   player,

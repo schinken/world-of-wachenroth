@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The painted atlas of Murk (src/murk-paint.js), with the tile names. -->
+<!-- The painted atlas of Murk (src/buildings/murk-paint.js), with the tile names. -->
 <meta charset="utf-8" />
 <script type="importmap">
   {"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
@@ -16,7 +16,7 @@
   }
 </style>
 <script type="module">
-  import {paintMurk} from '../src/murk-paint.js';
+  import {paintMurk} from '../src/buildings/murk-paint.js';
   const {canvas, tile} = paintMurk();
   const out = document.createElement('canvas');
   out.width = out.height = 2048;

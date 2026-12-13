@@ -1,6 +1,6 @@
 // Visual effects triggered by combat, loot and level changes.
 import * as THREE from 'three';
-import {standAt as groundAt} from '../props.js';
+import {standAt as groundAt} from '../props/props.js';
 
 const TAU = Math.PI * 2;
 

@@ -1,4 +1,4 @@
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 import {$, add, money} from './elements.js';
 
 // The windows a key opens; one at a time.

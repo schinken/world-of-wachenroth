@@ -1,7 +1,7 @@
 // Run in the game page (see tools/shot.js --js): walks the hero from outside
 // each enterable house through its door and reports where they end up, and
 // checks that its floor is level.
-const houses = await import('/src/houses.js');
+const houses = await import('/src/buildings/houses.js');
 const out = [];
 for (const {b} of houses.OPEN) {
   const D = b.door;

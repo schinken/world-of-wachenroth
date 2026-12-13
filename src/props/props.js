@@ -11,7 +11,7 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {
   WHITE,
   at,
@@ -35,8 +35,8 @@ import {
   withDetail,
 } from './prop-kit.js';
 import {CELL, GRID, PAD, REP, T, atlas, flameSprite, smokeSprite} from './prop-textures.js';
-import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, lampAt, pip, rng} from './world.js';
-import {NPCS} from './quests.js';
+import {H, HOUR, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, lampAt, pip, rng} from '../world.js';
+import {NPCS} from '../quests.js';
 import {VILLAGE_CLUTTER, VILLAGE_KINDS, villageProp} from './prop-village.js';
 import {dress} from './prop-village-placement.js';
 

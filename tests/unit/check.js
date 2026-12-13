@@ -284,7 +284,7 @@ test('loot', () => {
 
 test('music', async () => {
   // the music: every note in D dorian, the flute in its range, drums only outside
-  const {bar, freq} = await import('../../src/music.js');
+  const {bar, freq} = await import('../../src/audio/music.js');
   const D = 146.83;
   const dorian = [0, 2, 3, 5, 7, 9, 10];
   for (let n = 0; n < 64; n++) {
@@ -310,7 +310,7 @@ test('music', async () => {
 
 test('sfx', async () => {
   // the sound effects: where a sound sits, what the hero walks on
-  const {spatial, surface, ambientSound, SOUNDS} = await import('../../src/sfx.js');
+  const {spatial, surface, ambientSound, SOUNDS} = await import('../../src/audio/sfx.js');
   assert.equal(spatial(0, 100, 0), null, 'too far is not heard');
   assert.ok(spatial(0, 2, 0)[0] > 0.95, 'close is near full loudness');
   assert.ok(spatial(0, 40, 0)[0] < spatial(0, 20, 0)[0], 'farther is quieter');
@@ -367,7 +367,7 @@ test('daylight', async () => {
 
 test('volume', async () => {
   // the volume: the slider for all scales every kind and tells the listeners
-  const volume = await import('../../src/volume.js');
+  const volume = await import('../../src/audio/volume.js');
   const heard = [];
   volume.listen((kind, v) => heard.push([kind, v]));
   volume.set('all', 0.5);

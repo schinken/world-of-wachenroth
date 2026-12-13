@@ -1,6 +1,6 @@
 // Cache geometry and materials by appearance. Each actor has its own skeleton and pose.
 import * as THREE from 'three';
-import {bone, skinned} from '../actor-kit.js';
+import {bone, skinned} from './actor-kit.js';
 
 const built = new Map();
 

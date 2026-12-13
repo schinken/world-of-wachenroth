@@ -8,10 +8,10 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
-import {RIDE} from './data/spawns.js';
+import {MAP} from '../../map.js';
+import {RIDE} from '../data/spawns.js';
 import {FADE, bakeImpostors, cardShape, impostorMaterials, plantMaterial, shapeOf} from './tree-shapes.js';
-import {cellKey, fileTrunk, groundAt, H, hash, ISLAND, nearDoor, nearHouse, pip, PONDS, rng, W} from './world.js';
+import {cellKey, fileTrunk, groundAt, H, hash, ISLAND, nearDoor, nearHouse, pip, PONDS, rng, W} from '../world.js';
 
 const TAU = Math.PI * 2;
 // Ground cover grows within this distance.

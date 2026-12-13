@@ -1,7 +1,7 @@
 import * as binds from '../binds.js';
 import * as hud from '../hud.js';
 import {GUILD} from '../quests.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 
 // What the Schwallclub says in guild chat now and then.
 const GUILD_TALK = [

@@ -9,9 +9,9 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {WHITE, box, lin, patches, poly, quadT, rod, uvIn} from './house-mesh.js';
-import {groundAt, pip} from './world.js';
+import {groundAt, pip} from '../world.js';
 
 export const TAU = Math.PI * 2;
 export const UP = [0, 1, 0];

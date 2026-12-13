@@ -1,5 +1,5 @@
 // Shared anatomy and fur painting for four-legged beasts and critters.
-import {bone, loft, mottle, strokes} from '../actor-kit.js';
+import {bone, loft, mottle, strokes} from './actor-kit.js';
 import {mix, side} from './rig.js';
 
 /**

@@ -10,7 +10,7 @@
 
 import * as THREE from 'three';
 import {T} from './prop-textures.js';
-import {rng} from './world-math.js';
+import {rng} from '../world-math.js';
 import {
   WHITE,
   at,

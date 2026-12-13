@@ -11,7 +11,7 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {paintHomes} from './landmark-homes-textures.js';
 import {
   WHITE,
@@ -34,7 +34,7 @@ import {
 } from './house-mesh.js';
 import {CHUNKS, OPEN, POIat} from './houses.js';
 import {furnish} from './interiors.js';
-import {clamp, fileDoor, fileHouse, groundAt, pip, rng} from './world.js';
+import {clamp, fileDoor, fileHouse, groundAt, pip, rng} from '../world.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['hq', 'no14', 'townhall'];

@@ -18,10 +18,10 @@
  */
 
 import * as THREE from 'three';
-import {MAP} from '../map.js';
+import {MAP} from '../../map.js';
 import {GLOW, WHITE, drum, lin, list, meshOf, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
 import {TAU, cover} from './village-kit.js';
-import {fileTrunk, groundAt, nearDoor, pip, rng} from './world.js';
+import {fileTrunk, groundAt, nearDoor, pip, rng} from '../world.js';
 import {paintYard, puff} from './works-yard-paint.js';
 
 const BLUE = '#2a5ab0';

@@ -2,7 +2,7 @@
 // walks the hero through both doors of Murk and through the car wash,
 // checks that a camera behind a hero inside stays inside and under the
 // roof, and that the ground in front of the doors is free.
-const murk = await import('/src/landmark-murk.js');
+const murk = await import('/src/buildings/landmark-murk.js');
 const THREE = await import('three');
 const A = (-22.4 * Math.PI) / 180;
 const M = (u, v) => [1890 + u * Math.cos(A) - v * Math.sin(A), 790 + u * Math.sin(A) + v * Math.cos(A)];

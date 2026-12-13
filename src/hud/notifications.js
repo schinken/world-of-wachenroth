@@ -1,4 +1,4 @@
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 import {$, add} from './elements.js';
 
 /**

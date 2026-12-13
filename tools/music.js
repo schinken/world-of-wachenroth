@@ -10,7 +10,7 @@ const out = execFileSync(
     '--title',
     '--js',
     `
-  const m = await import('/src/music.js');
+  const m = await import('/src/audio/music.js');
   const res = {};
   for (const mood of ['village', 'wild']) {
     const b = await m.render(40, mood);

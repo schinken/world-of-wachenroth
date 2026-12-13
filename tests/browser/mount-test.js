@@ -2,7 +2,7 @@
 // gets into the nearest parked machine with F, drives it across open
 // ground, gets off and walks away. Throws when the machine is not 15 m/s
 // fast, does not come along, or does not stay behind and block the way.
-const {VEHICLES, canRide, takeSeat} = await import('/src/vehicles.js');
+const {VEHICLES, canRide, takeSeat} = await import('/src/vehicles/vehicles.js');
 const {me, view} = wow;
 const key = (type, code) => dispatchEvent(new KeyboardEvent(type, {code}));
 const away = v => Math.hypot(v.x - me.x, v.y - me.y);

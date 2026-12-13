@@ -2,7 +2,7 @@ import {beginGathering, collectGathered, wantsItem} from '../game/gathering.js';
 import * as hud from '../hud.js';
 import {ITEMS} from '../loot.js';
 import {send} from '../net.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 
 export function createGathering(player, {bagFull, dismount, redrawBag, relocate, save, showQuestProgress, tip}) {
   /**

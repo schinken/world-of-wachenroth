@@ -19,7 +19,7 @@ import {
   stitches,
   strokes,
   texture,
-} from '../actor-kit.js';
+} from './actor-kit.js';
 import {DETAIL, bipedBones, mix, once, paintMat, rig, side} from './rig.js';
 import {ORC, TORSO} from './orc-shape.js';
 import {dress} from './gear.js';

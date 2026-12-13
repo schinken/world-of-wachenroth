@@ -1,6 +1,6 @@
 // Boars, wolves and maggots.
 import * as THREE from 'three';
-import {aim, blob, bone, canvas, edges, fill, finish, horn, kit, line, loft, mottle, rng, slab, strokes, texture} from '../actor-kit.js';
+import {aim, blob, bone, canvas, edges, fill, finish, horn, kit, line, loft, mottle, rng, slab, strokes, texture} from './actor-kit.js';
 import {DETAIL, mix, once, paintMat, rig} from './rig.js';
 import {furTile, quadBones, quadLegs} from './quadrupeds.js';
 

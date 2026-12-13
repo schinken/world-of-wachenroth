@@ -4,7 +4,7 @@
 // throws if any are found.
 //   node tools/shot.js --js "$(cat tests/browser/clear-test.js)" --out shots/clear.png
 const {MAP} = await import('/map.js');
-const props = await import('/src/props.js');
+const props = await import('/src/props/props.js');
 const BUCKET = 32;
 const key = (x, y) => Math.floor(x / BUCKET) * 4096 + Math.floor(y / BUCKET);
 const SMALL = ['bush', 'shrub', 'drybush', 'stump', 'log'];

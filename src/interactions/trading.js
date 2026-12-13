@@ -3,7 +3,7 @@ import {brewPotion, buyItem, recipesFor, sellJunk, sellStack, stockFor} from '..
 import * as hud from '../hud.js';
 import {ITEMS, RECIPES, moneyText} from '../loot.js';
 import {send} from '../net.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 
 const TRADE_ERRORS = {
   funds: 'Nicht genug Geld',

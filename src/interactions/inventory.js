@@ -2,7 +2,7 @@ import {canDiscard, discardStack, drinkPotion, equip, swapBagSlots, unequip} fro
 import {playerStats, spellDamage, weaponDamage} from '../game/player.js';
 import * as hud from '../hud.js';
 import {ITEMS, STATS, armorCut, kindOf} from '../loot.js';
-import * as sfx from '../sfx.js';
+import * as sfx from '../audio/sfx.js';
 import {createTradeWindow} from './trading.js';
 
 export function createInventory(player, {shortcuts, save, showGear, showQuestProgress, tip}) {
