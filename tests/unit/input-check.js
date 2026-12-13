@@ -94,3 +94,21 @@ test('pointer events', () => {
   pointer('pointermove', -1, 0, 10);
   assert.equal(view.yaw, yaw, 'a cancelled drag cannot move the camera');
 });
+
+test('keys', async () => {
+  // the keys: an action per key, a key per action, whatever is rebound
+  const binds = await import('../../src/binds.js');
+  assert.equal(binds.action('KeyW'), 'forward');
+  assert.equal(binds.action('Digit4'), 'slot4');
+  assert.equal(binds.codeOf({code: 'ShiftRight'}), 'Shift', 'both Shift keys are one');
+  binds.bind('jump', 'KeyW');
+  assert.deepEqual([binds.code('jump'), binds.code('forward')], ['KeyW', 'Space'], 'a taken key swaps');
+  binds.bind('jump', 'Escape');
+  assert.equal(binds.code('jump'), 'KeyW', 'Escape stays the way out');
+  binds.bind('quests', 'KeyK');
+  assert.deepEqual([binds.action('KeyK'), binds.action('KeyL')], ['quests', undefined]);
+  assert.equal(new Set(binds.ACTIONS.map(([id]) => binds.code(id))).size, binds.ACTIONS.length, 'no key twice');
+  binds.reset();
+  assert.deepEqual([binds.code('jump'), binds.code('quests')], ['Space', 'KeyL']);
+  assert.deepEqual(['Space', 'KeyF', 'Digit1', 'Shift'].map(binds.label), ['Leertaste', 'F', '1', 'Shift']);
+});

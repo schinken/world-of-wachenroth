@@ -4,7 +4,7 @@
  * levels, and the long beds of wind, water and fire. A world sound is placed:
  * quieter with distance from the hero, panned by where it lies from the
  * camera's view, not played at all beyond its reach. The pure parts at the
- * top need no browser, so tests/unit/check.js can test them.
+ * top need no browser, so tests/unit/audio-check.js can test them.
  */
 
 import {context} from './music.js';

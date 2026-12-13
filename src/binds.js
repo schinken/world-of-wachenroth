@@ -1,5 +1,5 @@
 // Which key does what, as the player has set it. No drawing here, so
-// tests/unit/check.js can run it in Node.
+// tests/unit/input-check.js can run it in Node.
 
 const KEY = 'world-of-wachenroth-keys';
 

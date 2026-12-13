@@ -63,8 +63,8 @@ Rules we agreed on while building quests. Check a new quest against all of them.
 
 ## Checks
 
-10. Add the quest to QUESTS.md (tests/unit/check.js fails without it) and to the play-through in
-    tests/unit/check.js. Test inventory and reward changes in `tests/unit/quest-actions-check.js`
+10. Add the quest to QUESTS.md (tests/unit/quest-chain-check.js fails without it) and to the play-through in
+    tests/unit/quest-chain-check.js. Test inventory and reward changes in `tests/unit/quest-actions-check.js`
     and gathering in `tests/unit/gathering-check.js`. Test quest drops in `tests/unit/looting-check.js`
     and purchases in `tests/unit/trade-check.js`. Cover rules 1–3 for a new kind of quest in tests/browser/quests-test.js.
     Look at the spot in a screenshot (`node tools/shot.js --page "index.html?hour=13"`).
