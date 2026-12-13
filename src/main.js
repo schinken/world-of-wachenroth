@@ -84,7 +84,7 @@ const scene = new THREE.Scene();
 // the scene itself never moves: left to update, it would make every object
 // below it work out its matrices anew each frame
 scene.matrixAutoUpdate = false;
-const {camera, view, follow, screenAt} = createCamera();
+const {camera, view, follow, screenAt, pick} = createCamera();
 const lighting = createLighting(scene, renderer, camera);
 // Once a second keeps the sun's movement small without making shadows shimmer.
 setInterval(lighting.updateDaylight, 1000);
@@ -764,24 +764,19 @@ function showGearChange({error, level}) {
 document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
 document.getElementById('gear').addEventListener('click', hud.settings);
 
-const ray = new THREE.Raycaster();
 /**
- * What was clicked: a beast, a villager or something to gather.
+ * Select or interact with the object under the pointer.
  * @param {number} x
  * @param {number} y
  * @param {boolean} right Right click acts at once: attack, talk, gather.
  */
 function click(x, y, right) {
-  ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
-  const roots = [...npcs, ...net.players.values(), ...mobs.filter(m => !m.dead || m.loot), ...items.filter(i => !i.away && wanted(i.what))]
-    .map(o => o.model.root || o.model)
-    .filter(root => root.visible);
-  const hit = ray.intersectObjects(roots, true)[0];
-  let o = hit && hit.object;
-  while (o && !o.userData.owner) {
-    o = o.parent;
-  }
-  const owner = o && o.userData.owner;
+  const owner = pick(x, y, [
+    ...npcs,
+    ...net.players.values(),
+    ...mobs.filter(m => !m.dead || m.loot),
+    ...items.filter(i => !i.away && wanted(i.what)),
+  ]);
   if (!owner) {
     if (!right) {
       select(null);

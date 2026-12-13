@@ -10,6 +10,7 @@ import {indoors} from '../world.js';
 export function createCamera() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2100);
   const view = {yaw: 0, pitch: 0.35, dist: 11};
+  const ray = new THREE.Raycaster();
 
   /** Positions the camera and returns the point it looks at. */
   function follow(me, running) {
@@ -58,5 +59,17 @@ export function createCamera() {
     return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
   }
 
-  return {camera, view, follow, screenAt};
+  // Hits land on individual meshes. Walk up to the actor or item owning
+  // the closest mesh under the pointer.
+  function pick(x, y, candidates) {
+    ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), camera);
+    const roots = candidates.map(o => o.model.root || o.model).filter(root => root.visible);
+    let node = ray.intersectObjects(roots, true)[0]?.object;
+    while (node && !node.userData.owner) {
+      node = node.parent;
+    }
+    return node?.userData.owner;
+  }
+
+  return {camera, view, follow, screenAt, pick};
 }
