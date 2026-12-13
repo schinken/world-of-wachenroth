@@ -99,20 +99,39 @@ async function checkControls(page) {
   assert.match(hint, /4: Blitzschlag.*2: Wuchtschlag.*3: Verband/);
 }
 
+// The Pages runner draws WebGL in software. Exercise startup in the deployed
+// bundle and allow extra time for the first frame and shader compilation.
+async function smokeTest(page) {
+  await page.waitForFunction(() => window.wow && !document.getElementById('menu').hidden, null, {timeout: 120000});
+  await page.evaluate(() => {
+    document.getElementById('name').value = 'Gromsch';
+    document.getElementById('play').click();
+  });
+  await page.waitForFunction(
+    () => !document.getElementById('hud').hidden && document.querySelector('#unit .name').textContent === 'Gromsch',
+    null,
+    {timeout: 120000},
+  );
+  assert.ok(await page.evaluate(() => wow.renderer.info.render.calls > 0 && wow.mobs.length > 0), 'populated world renders');
+}
+
+const smoke = process.argv.includes('--smoke');
 const server = await startBrowserServer();
 let browser;
 try {
   browser = await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
-  for (const path of ['/index.html', '/_site/index.html']) {
-    const page = await browser.newPage({viewport: {width: 1280, height: 760}});
+  for (const path of smoke ? ['/_site/index.html'] : ['/index.html', '/_site/index.html']) {
+    const page = await browser.newPage({viewport: {width: 1280, height: 760}, deviceScaleFactor: smoke ? 0.5 : 1});
+    if (smoke) page.setDefaultTimeout(120000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => localStorage.setItem('world-of-wachenroth-keys', JSON.stringify({bag: 'KeyI', slot6: 'KeyK'})));
     await page.goto(`http://127.0.0.1:${server.address().port}${path}`);
-    await checkControls(page);
+    if (smoke) await smokeTest(page);
+    else await checkControls(page);
     assert.deepEqual(errors, []);
     await page.close();
-    console.log(`controls ok (${path})`);
+    console.log(`${smoke ? 'startup' : 'controls'} ok (${path})`);
   }
 } finally {
   await browser?.close();

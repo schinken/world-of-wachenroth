@@ -137,8 +137,9 @@ Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
-`npm run check` aus. Nach dem Build testet `tests/integration/controls-check.js`
-die Steuerung in Chrome auf der Entwicklungsseite und im Produktionsbuild.
+`npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`
+in Chrome, ob das gebündelte Spiel startet und die Welt zeichnet. Die vollständigen
+Steuerungstests für beide Seiten laufen mit `npm run test:integration`.
 
 ### Tests
 

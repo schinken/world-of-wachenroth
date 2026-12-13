@@ -33,8 +33,9 @@ jobs:
         run: npm run check
       - name: Bundle the game and three.js into _site
         run: npm run build
-      - name: Check controls in Chrome on both the source and production build
-        run: node tests/integration/controls-check.js
+      - name: Check production startup and rendering in Chrome
+        timeout-minutes: 5
+        run: node tests/integration/controls-check.js --smoke
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
       - id: deployment
