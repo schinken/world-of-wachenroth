@@ -29,7 +29,7 @@ import {
 import {nearestInteraction} from './game/interaction.js';
 import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
-import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
+import {heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
 import {isGatherableVisible, wantsItem} from './game/gathering.js';
@@ -66,6 +66,7 @@ import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
 import {createLighting} from './rendering/lighting.js';
 import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
+import {heroName, showTitle} from './title.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
 
@@ -1458,17 +1459,6 @@ const handleGameMessage = createGameHandler(sharedWorld, me, {
 
 // ------------------------------------------------------------------ start
 
-/** @return {string} The name typed on the title screen. */
-const heroName = () => document.getElementById('name').value.trim().slice(0, 16);
-
-// The server everybody plays on; ?server= names another one, for testing.
-// A copy on this machine (development, the tools) stays off the public one.
-const ADDRESS =
-  new URLSearchParams(location.search).get('server') ||
-  (['localhost', '127.0.0.1'].includes(location.hostname) ? '' : 'wss://realm.world-of-wachenroth.de/ws');
-let reachable = false; // whether it answered: the title's button joins it then
-let playing = null; // how many play on it, as it said; null if it did not
-
 const session = createSession(me, sharedWorld, {
   running: () => running,
   heroName,
@@ -1480,19 +1470,7 @@ const session = createSession(me, sharedWorld, {
   handleGameMessage,
 });
 
-/**
- * A title button that only works once the hero has a name: without one the
- * browser points at the empty field.
- * @param {function()} go
- * @return {function()}
- */
-const named = go => () => {
-  const input = document.getElementById('name');
-  input.value = input.value.trim();
-  if (input.reportValidity()) {
-    go();
-  }
-};
+const enterGame = showTitle(session, start);
 
 /**
  * Leaves the title screen and puts the hero into the world.
@@ -1514,8 +1492,7 @@ function start(fresh, kept = null) {
   }
   me.heading = me.face;
   showGear();
-  document.getElementById('title').hidden = true;
-  document.getElementById('hud').hidden = false;
+  enterGame();
   running = true;
   refreshQuests();
   save();
@@ -1529,64 +1506,6 @@ function start(fresh, kept = null) {
   setTimeout(() => tip('start'), 3000);
 }
 
-const saveGame = readLocalHero();
-if (saveGame) {
-  document.getElementById('name').value = saveGame.name;
-  document.getElementById('fresh').hidden = false;
-}
-
-/**
- * Names the title's button after what it does, join the server or play
- * alone, and says how many play on the server.
- */
-function nameButton() {
-  document.getElementById('play').textContent =
-    `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
-  document.getElementById('chatKey').hidden = !reachable;
-  document.getElementById('password').hidden = !reachable;
-  document.getElementById('passwordHint').hidden = !reachable;
-  document.getElementById('online').textContent =
-    playing === null ? '' : playing ? `${playing} Spieler online` : 'Gerade ist niemand online';
-}
-nameButton();
-
-/** Asks the server whether it is there and how many play on it. */
-function ask() {
-  if (running) {
-    clearInterval(asking);
-    return;
-  }
-  net.reach(ADDRESS, info => {
-    reachable = true;
-    playing = info ? info.players : null;
-    nameButton();
-  });
-}
-// again every quarter of a minute while the title shows, so the number is fresh
-const asking = ADDRESS ? setInterval(ask, 15000) : 0;
-if (ADDRESS) {
-  ask();
-}
-document.getElementById('play').onclick = named(() => (reachable ? session.join(ADDRESS) : start(false)));
-document.getElementById('fresh').onclick = named(() => {
-  if (!reachable) {
-    start(true);
-    return;
-  }
-  // joining starts the saved hero: forget them first
-  forgetLocalHero();
-  session.join(ADDRESS);
-});
-document.getElementById('offline').onclick = named(() => {
-  session.disconnect();
-  start(false);
-});
-document.getElementById('loading').hidden = true;
-document.getElementById('menu').hidden = false;
-// the blurred picture gives way to the real fly-over
-const backdrop = document.getElementById('backdrop');
-backdrop.classList.add('gone');
-backdrop.addEventListener('transitionend', () => backdrop.remove());
 // a slow fly-over behind the title screen
 me.x = POI.church[0];
 me.y = POI.church[1];
