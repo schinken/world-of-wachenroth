@@ -33,7 +33,6 @@ import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
 import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from './game/gathering.js';
-import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
 import {advanceCombatTimers, startBandage} from './game/recovery.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -48,6 +47,7 @@ import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
+import {createConversation} from './interactions/conversation.js';
 import {createLootWindow} from './interactions/loot.js';
 import {createTradeWindow} from './interactions/trading.js';
 import {createGameHandler} from './multiplayer/messages.js';
@@ -802,7 +802,7 @@ function click(x, y, right) {
   }
   select(owner);
   if (owner.poi) {
-    talk(owner);
+    conversation.talk(owner);
   } else if (right) {
     attack();
   }
@@ -1189,68 +1189,18 @@ function showQuestProgress(quests) {
   refreshQuests();
 }
 
-/**
- * Talks to a villager: hand in, take or ask about a quest.
- * @param {!Object} npc
- */
-function talk(npc) {
-  if (distTo(npc) > 7) {
-    hud.warn('Zu weit entfernt', true);
-    return;
-  }
-  dismount();
-  // somebody waiting for a delivery gets it first
-  const handed = deliverTo(me, npc.id);
-  if (handed.length) {
-    sfx.play('gathered');
-    showQuestProgress(handed);
-    redrawBag();
-    save();
-    hud.dialog({
-      speaker: npc,
-      title: handed.map(q => q.title).join(' · '),
-      text: handed.map(q => q.thanks?.[npc.id] || 'Danke!').join(' '),
-      buttons: [{label: 'Gern geschehen', act: () => talk(npc)}],
-    });
-    return;
-  }
-  const o = Q.offers(me.log, npc.id);
-  // a trader also offers to deal, whatever else they say
-  const extra = [
-    ...(npc.vendor ? [{label: 'Handeln', act: () => tradeWindow.open(npc)}] : []),
-    ...(npc.brewer ? [{label: 'Tränke brauen', act: () => tradeWindow.openBrewer(npc)}] : []),
-  ];
-  const dialog = d => hud.dialog({...d, speaker: npc, buttons: [...d.buttons, ...extra]});
-  if (o.ready.length) {
-    const q = o.ready[0];
-    dialog({
-      title: q.title,
-      text: q.done,
-      xp: q.xp,
-      copper: q.copper,
-      buttons: [{label: 'Quest abschließen', act: () => handIn(npc, q)}],
-    });
-  } else if (o.take.length) {
-    const q = o.take[0];
-    dialog({
-      title: q.title,
-      text: q.text,
-      goal: q.task,
-      xp: q.xp,
-      copper: q.copper,
-      buttons: [{label: 'Annehmen', act: () => take(q)}, {label: 'Ablehnen'}],
-    });
-  } else if (o.busy.length) {
-    const q = o.busy[0];
-    dialog({title: q.title, text: `Und, wie läuft’s? ${q.task}`, buttons: [{label: 'Bin dran'}]});
-  } else {
-    dialog({title: npc.name, text: npc.chat, buttons: [{label: 'Servus'}]});
-  }
-}
-
-const lootWindow = createLootWindow(me, {dismount, bagFull, showQuestProgress, tip, redrawBag, save});
-
-const tradeWindow = createTradeWindow(me, {useSlot, bagFull, showQuestProgress, tip, redrawBag, save});
+const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
+const lootWindow = createLootWindow(me, {...interactionActions, dismount, tip});
+const tradeWindow = createTradeWindow(me, {...interactionActions, useSlot, tip});
+const conversation = createConversation(me, tradeWindow, {
+  ...interactionActions,
+  dismount,
+  phase,
+  refreshQuests,
+  showExperience,
+  onLevelUp,
+  celebrateQuest,
+});
 
 /**
  * A click on something in the bag: gear is put on, a potion drunk, a scroll
@@ -1400,76 +1350,6 @@ function tip(id) {
   save();
 }
 
-function take(q) {
-  const {error, quantity} = acceptQuest(me, q);
-  if (error === 'full') {
-    bagFull();
-    return;
-  }
-  if (error) {
-    hud.dialog(null);
-    return;
-  }
-  phase();
-  sfx.play('quest-take');
-  hud.log(`Quest angenommen: ${q.title}`, 'quest');
-  if (quantity) {
-    hud.log(`Du erhältst ${quantity}× [${L.ITEMS[q.goal.what].name}].`, 'xp');
-    redrawBag();
-  }
-  refreshQuests();
-  hud.dialog(null);
-  save();
-}
-
-/**
- * Hands a quest in, then shows what else the villager has.
- * @param {!Object} npc
- * @param {!Object} q
- */
-function handIn(npc, q) {
-  const reward = completeQuest(me, q);
-  if (reward.error === 'full') {
-    bagFull();
-    return;
-  }
-  if (reward.error) {
-    return;
-  }
-  phase();
-  sfx.play('quest-done');
-  hud.log(`Quest abgeschlossen: ${q.title}`, 'quest');
-  showExperience(reward.xp);
-  reward.levels.forEach(onLevelUp);
-  save();
-  if (reward.copper) {
-    net.send({t: 'loot', copper: reward.copper, items: []});
-    hud.log(`Du erhältst ${L.moneyText(reward.copper)}.`, 'xp');
-    sfx.play('clink');
-  }
-  if (reward.item) {
-    const name = L.ITEMS[reward.item].name;
-    hud.log(`Du erhältst [${name}].`, 'xp');
-    hud.banner(name, 'Klick es im Rucksack an, um es anzulegen!');
-  }
-  redrawBag();
-  if (reward.guild) {
-    joinGuild();
-  } else if (inGuild() && Math.random() < 0.5) {
-    guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
-  }
-  refreshQuests();
-  const mark = Q.mark(me.log, npc.id);
-  if (mark === 'take' || mark === 'ready') {
-    talk(npc);
-  } else {
-    hud.dialog(null);
-  }
-  if (!Object.keys(me.log.active).length && me.log.done.length === Q.QUESTS.length) {
-    hud.banner('Held von Wachenroth', 'Alle Quests erledigt. Danke fürs Spielen!');
-  }
-}
-
 // The maypole on the square is gone, stolen, until the hero has brought it
 // home: till then only its foot is left.
 const [poleX, poleY] = SPOTS.maypole[0];
@@ -1572,7 +1452,7 @@ function interactNearest() {
     gather(near[0]);
   } else {
     select(near[0]);
-    talk(near[0]);
+    conversation.talk(near[0]);
   }
 }
 
@@ -1617,6 +1497,14 @@ const inGuild = () => me.log.done.includes('schwallclub');
 function guildSay(text, who) {
   const name = who || Q.GUILD.members[(Math.random() * Q.GUILD.members.length) | 0][0];
   hud.log(`[Gilde] [${name}]: ${text}`, 'guild');
+}
+
+function celebrateQuest(joinedGuild) {
+  if (joinedGuild) {
+    joinGuild();
+  } else if (inGuild() && Math.random() < 0.5) {
+    guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
+  }
 }
 
 /** The hero joins the Schwallclub. */
@@ -1877,9 +1765,7 @@ function frame(now) {
       n.model.root.rotation.y = n.face;
       animate(n.model, dt, 0);
     }
-    if (hud.dialogSpeaker && distTo(hud.dialogSpeaker) > 9) {
-      hud.dialog(null);
-    }
+    conversation.closeIfDistant();
     tradeWindow.closeIfDistant();
     lootWindow.closeIfDistant();
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
