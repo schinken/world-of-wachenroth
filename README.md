@@ -141,7 +141,7 @@ die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.ht
 npm run test:unit         # Spielregeln und Questverlauf in Node.js
 npm run test:browser      # alle Szenarien in tests/browser/
 npm run test:browser -- inventory bag  # nur die gewählten Szenarien
-npm run test:integration  # Produktionsbuild, Steuerung, Sitzungen und Mehrspieler
+npm run test:integration  # Produktionsbuild, Steuerung, Sitzungen, Vorschauseiten und Mehrspieler
 npm test                  # alle drei Gruppen und Prüfung auf zyklische Importe
 ```
 
@@ -177,6 +177,7 @@ Einzeln lassen sich die Tests so starten.
 npm run build
 node tests/integration/controls-check.js
 node tests/integration/session-check.js
+node tests/integration/preview-check.js
 env -u MP_SERVER node tests/integration/mp-check.js
 ```
 

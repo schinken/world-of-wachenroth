@@ -537,6 +537,8 @@ export function banner(x, y) {
  */
 export function build(scene) {
   paintGround();
+  // Preview scenes use a plain background and never call sky() to set the reflection.
+  WATER_MAT.uniforms.skyColor.value ??= scene.fog?.color ?? HOUR.top;
   const group = new THREE.Group();
   group.add(terrain(), water());
   scene.add(group);
