@@ -146,7 +146,13 @@ npm test                  # alle drei Gruppen und Prüfung auf zyklische Importe
 ```
 
 `npm run check` bleibt die schnelle Prüfung für GitHub Pages. Sie führt die
-Tests aus `tests/unit/` und die Importprüfung ohne Browser aus.
+Tests aus `tests/unit/` und die Importprüfung ohne Browser aus. Die Unit-Tests
+nutzen den Testrunner von Node.js (`node:test`). Einzelne Dateien oder Tests:
+
+```sh
+node --test tests/unit/combat-check.js
+node --test --test-name-pattern=quest 'tests/unit/*.js'
+```
 
 Die Browser- und Integrationstests benötigen ein installiertes Chrome. Sie
 starten einen lokalen Webserver und laden Three.js aus `node_modules`, wenn
