@@ -27,6 +27,7 @@ import {
   startHeavyBlow,
 } from './game/combat.js';
 import {drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
+import {rollLoot, takeLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
@@ -1081,13 +1082,7 @@ function die(m) {
   hud.log(`${m.name} stirbt.${gain ? ` Du erhältst ${gain} Erfahrung.` : ''}`, 'xp');
   showQuestProgress(Q.credit(me.log, m.kind));
   gainXp(gain);
-  const l = L.roll(m.kind, m.level);
-  // what a quest wants a beast to carry, and how often it does
-  const [what, chance] = beastType(m.kind).questDrop || [];
-  if (what && wanted(what) && Math.random() < chance) {
-    l.items.push(what);
-  }
-  m.loot = l.copper || l.items.length ? {name: m.name, ...l} : null;
+  m.loot = rollLoot(me, m);
   if (m.loot) {
     tip('loot');
   }
@@ -1266,10 +1261,10 @@ function plunder(m) {
   looting = m;
   hud.loot(
     m.loot,
-    i => takeLoot(m, i),
+    i => pickUp(m, i),
     () => {
       for (let i = m.loot.items.length - 1; m.loot && i >= -1; i--) {
-        takeLoot(m, i);
+        pickUp(m, i);
       }
     },
   );
@@ -1281,35 +1276,27 @@ let looting = null;
  * @param {!Object} m
  * @param {number} i
  */
-function takeLoot(m, i) {
-  const l = m.loot;
-  if (!l) {
+function pickUp(m, i) {
+  const {error, copper, item, quests} = takeLoot(me, m, i);
+  if (error === 'full') {
+    bagFull();
     return;
   }
-  if (i < 0) {
-    if (!l.copper) {
-      return;
-    }
-    me.copper += l.copper;
-    net.send({t: 'loot', copper: l.copper, items: []});
-    hud.log(`Du erhältst ${L.moneyText(l.copper)}.`, 'xp');
-    sfx.play('clink');
-    l.copper = 0;
-  } else {
-    if (!L.stow(me.bag, l.items[i])) {
-      bagFull();
-      return;
-    }
-    net.send({t: 'loot', copper: 0, items: [l.items[i]]});
-    hud.log(`Du erhältst Beute: [${L.ITEMS[l.items[i]].name}].`, 'xp');
-    // a quest's thing taken from a body counts for it
-    showQuestProgress(Q.credit(me.log, l.items[i]));
-    sfx.play('gathered');
-    tip(L.kindOf(l.items[i]) === 'gear' ? 'gear' : 'bag');
-    l.items.splice(i, 1);
+  if (error) {
+    return;
   }
-  if (!l.copper && !l.items.length) {
-    m.loot = null;
+  if (copper) {
+    net.send({t: 'loot', copper, items: []});
+    hud.log(`Du erhältst ${L.moneyText(copper)}.`, 'xp');
+    sfx.play('clink');
+  } else {
+    net.send({t: 'loot', copper: 0, items: [item]});
+    hud.log(`Du erhältst Beute: [${L.ITEMS[item].name}].`, 'xp');
+    showQuestProgress(quests);
+    sfx.play('gathered');
+    tip(L.kindOf(item) === 'gear' ? 'gear' : 'bag');
+  }
+  if (!m.loot) {
     looting = null;
     hud.loot(null);
   } else if (looting === m) {
