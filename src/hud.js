@@ -303,19 +303,18 @@ export function onBarClick(fn) {
   [...$('bar').children].forEach((el, i) => (el.onclick = () => fn(i)));
 }
 
-// the micro menu: each button does what its key does
-for (const el of $('micro').children) {
-  el.addEventListener('mousedown', e => e.preventDefault());
-  el.onclick = () => {
-    const code = binds.code(el.dataset.action);
-    if (el.dataset.action === 'settings') {
-      settings();
-    } else if (code) {
-      dispatchEvent(new KeyboardEvent('keydown', {code}));
-      dispatchEvent(new KeyboardEvent('keyup', {code}));
-    }
-  };
+// Menu buttons invoke the same actions as shortcuts without generating
+// key events that can be mistaken for a new binding in settings.
+export function onMenuClick(fn) {
+  for (const el of $('micro').children) {
+    const {action} = el.dataset;
+    el.addEventListener('mousedown', e => e.preventDefault());
+    el.onclick = action === 'settings' ? settings : () => fn(action);
+  }
 }
+
+$('gear').addEventListener('mousedown', e => e.preventDefault());
+$('gear').addEventListener('click', settings);
 
 /**
  * How many bag slots are free, on the bag button.
@@ -699,11 +698,20 @@ const PIN = {player: '#6ab8ff', busy: '#b0b0b0', kraut: '#9aff4a', pilz: '#d0884
  * Closes whichever window is open.
  * @return {boolean} Whether one was.
  */
-export function closeWindows(keepBag = false) {
+function closeWindows(keepBag = false) {
   const open = WINDOWS.filter(id => !$(id).hidden && !(keepBag && id === 'bag'));
   open.forEach(id => ($(id).hidden = true));
   waiting = null;
   return open.length > 0;
+}
+
+// Escape dismisses the conversation before closing any open windows.
+export function dismiss() {
+  if (!$('dialog').hidden) {
+    dialog(null);
+    return true;
+  }
+  return closeWindows();
 }
 
 /**

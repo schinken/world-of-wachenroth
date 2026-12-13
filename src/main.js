@@ -503,7 +503,7 @@ function toggleAutorun() {
   }
 }
 
-const readMovement = bindControls(window, renderer.domElement, view, {
+const actions = {
   click,
   running: () => running,
   useBar,
@@ -532,17 +532,19 @@ const readMovement = bindControls(window, renderer.domElement, view, {
     return true;
   },
   escape() {
-    if (!document.getElementById('dialog').hidden) {
-      hud.dialog(null);
-    } else if (!hud.closeWindows()) {
-      if (me.target) {
-        select(null);
-      } else {
-        hud.settings();
-      }
+    if (hud.dismiss()) {
+      return;
+    }
+    if (me.target) {
+      select(null);
+    } else {
+      hud.settings();
     }
   },
-});
+};
+
+const readMovement = bindControls(window, renderer.domElement, view, actions);
+hud.onMenuClick(action => running && actions[action]());
 
 function showPlayers() {
   if (!net.online()) {
@@ -766,9 +768,6 @@ function showGearChange({error, level}) {
   showGear();
   return true;
 }
-
-document.getElementById('gear').addEventListener('mousedown', e => e.preventDefault());
-document.getElementById('gear').addEventListener('click', hud.settings);
 
 /**
  * Select or interact with the object under the pointer.
