@@ -87,4 +87,17 @@ const saved = JSON.parse(localStorage.getItem('world-of-wachenroth'));
 if (saved.copper !== 1 || saved.bag[3] || !saved.bag.some(s => s?.[0] === 'heiltrank')) {
   throw new Error('brewing should consume two herbs, charge five copper and save the potion');
 }
+
+// Leaving a villager should close the shop without dismissing an unrelated prompt.
+const potion = bag.findIndex(s => s?.[0] === 'heiltrank');
+dragOut(potion);
+me.x += 15;
+await wait(250);
+if (!document.getElementById('vendor').hidden || document.getElementById('dialog').hidden) {
+  throw new Error('Walking away from the inn should leave the discard confirmation open');
+}
+button('dialog', 'Behalten').click();
+if (!bag[potion]) {
+  throw new Error('Keeping the newly brewed potion should leave it in the bag');
+}
 return 'bag and trade ok';

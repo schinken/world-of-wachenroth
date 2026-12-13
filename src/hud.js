@@ -518,12 +518,16 @@ export function tracker(list) {
   }
 }
 
+// Only conversations close when the player walks away from the speaker.
+export let dialogSpeaker = null;
+
 /**
- * The quest dialog on parchment.
+ * The parchment dialog, optionally tied to a speaker.
  * @param {?Object} d title, text, goal, xp and buttons [{label, act}], or
  *     null to close
  */
 export function dialog(d) {
+  dialogSpeaker = d?.speaker ?? null;
   const el = $('dialog');
   if (el.hidden === !!d) {
     sfx.play(d ? 'open' : 'close');

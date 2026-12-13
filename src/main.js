@@ -1199,7 +1199,6 @@ function talk(npc) {
     return;
   }
   dismount();
-  talking = npc;
   // somebody waiting for a delivery gets it first
   const handed = deliverTo(me, npc.id);
   if (handed.length) {
@@ -1208,6 +1207,7 @@ function talk(npc) {
     redrawBag();
     save();
     hud.dialog({
+      speaker: npc,
       title: handed.map(q => q.title).join(' · '),
       text: handed.map(q => q.thanks?.[npc.id] || 'Danke!').join(' '),
       buttons: [{label: 'Gern geschehen', act: () => talk(npc)}],
@@ -1220,7 +1220,7 @@ function talk(npc) {
     ...(npc.vendor ? [{label: 'Handeln', act: () => tradeWindow.open(npc)}] : []),
     ...(npc.brewer ? [{label: 'Tränke brauen', act: () => tradeWindow.openBrewer(npc)}] : []),
   ];
-  const dialog = d => hud.dialog({...d, buttons: [...d.buttons, ...extra]});
+  const dialog = d => hud.dialog({...d, speaker: npc, buttons: [...d.buttons, ...extra]});
   if (o.ready.length) {
     const q = o.ready[0];
     dialog({
@@ -1247,7 +1247,6 @@ function talk(npc) {
     dialog({title: npc.name, text: npc.chat, buttons: [{label: 'Servus'}]});
   }
 }
-let talking = null;
 
 const lootWindow = createLootWindow(me, {dismount, bagFull, showQuestProgress, tip, redrawBag, save});
 
@@ -1878,9 +1877,8 @@ function frame(now) {
       n.model.root.rotation.y = n.face;
       animate(n.model, dt, 0);
     }
-    if (talking && distTo(talking) > 9) {
+    if (hud.dialogSpeaker && distTo(hud.dialogSpeaker) > 9) {
       hud.dialog(null);
-      talking = null;
     }
     tradeWindow.closeIfDistant();
     lootWindow.closeIfDistant();
