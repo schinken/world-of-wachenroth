@@ -170,6 +170,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 |---|---|
 | `src/main.js` | Startbildschirm, Spielschleife und Koordination der Spielaktionen |
 | `src/interactions/conversation.js` | Gespräche im Dorf, Questdialoge und Anzeige der Belohnungen |
+| `src/interactions/gathering.js` | Sammelvorgang, lokale Funde, Serverbestätigung und Rückmeldung im Spiel |
 | `src/interactions/guild.js` | Gildenmitgliedschaft, Mitgliederliste und Nachrichten im Gildenchat |
 | `src/interactions/inventory.js` | Rucksack und Charakterfenster, Gegenstände benutzen, verschieben und wegwerfen |
 | `src/interactions/shortcuts.js` | Zauberbuch, Schriftrollen und Tastenzuordnung auf der Aktionsleiste |

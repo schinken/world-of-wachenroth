@@ -32,7 +32,7 @@ import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movem
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
-import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from './game/gathering.js';
+import {isGatherableVisible, wantsItem} from './game/gathering.js';
 import {advanceCombatTimers, startBandage} from './game/recovery.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -48,6 +48,7 @@ import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
 import {createConversation} from './interactions/conversation.js';
+import {createGathering} from './interactions/gathering.js';
 import {createGuild} from './interactions/guild.js';
 import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
@@ -658,7 +659,7 @@ function click(x, y, right) {
     return;
   }
   if (owner.what) {
-    gather(owner);
+    gathering.start(owner);
     return;
   }
   if (owner.player) {
@@ -1054,6 +1055,15 @@ function showQuestProgress(quests) {
 }
 
 const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
+const gathering = createGathering(me, {
+  ...interactionActions,
+  dismount,
+  tip,
+  relocate(item) {
+    [item.x, item.y] = inDen(item.den);
+    item.model.position.set(item.x, groundAt(item.x, item.y), item.y);
+  },
+});
 const lootWindow = createLootWindow(me, {...interactionActions, dismount, tip});
 const conversation = createConversation(me, tradeWindow, {
   ...interactionActions,
@@ -1142,31 +1152,6 @@ function questLog(active = underWay(), redraw = false) {
   );
 }
 
-/**
- * Starts gathering something, with a cast bar.
- * @param {!Object} item
- */
-function gather(item) {
-  const result = beginGathering(me, item);
-  if (result.error) {
-    gatheringWarning(result);
-    return;
-  }
-  dismount();
-}
-
-function gatheringWarning({error, tool}) {
-  if (error === 'full') {
-    bagFull();
-  } else if (error === 'range') {
-    hud.warn('Zu weit entfernt', true);
-  } else if (error === 'tool') {
-    hud.warn(`Dazu brauchst du: ${L.ITEMS[tool].name}`, true);
-  } else if (error === 'limit') {
-    hud.warn('Mehr kannst du nicht tragen', true);
-  }
-}
-
 /** F: dismount or interact with the closest available target. */
 function interactNearest() {
   if (me.mount) {
@@ -1185,7 +1170,7 @@ function interactNearest() {
   } else if (action === 'loot') {
     lootWindow.open(target);
   } else if (action === 'gather') {
-    gather(target);
+    gathering.start(target);
   } else if (action === 'talk') {
     select(target);
     conversation.talk(target);
@@ -1244,49 +1229,8 @@ function fightHero(dt) {
   } else if (cast.spell) {
     release(cast.spell, cast.at);
   } else {
-    finishGathering(cast.item);
+    gathering.finish(cast.item);
   }
-}
-
-function finishGathering(it) {
-  if (!wanted(it.what) || it.away) {
-    return;
-  }
-  if (it.id) {
-    // Online, wait for the server to confirm collection.
-    net.send({t: 'gather', item: it.id});
-    return;
-  }
-  if (!collect(it)) {
-    return;
-  }
-  it.away = 30;
-  if (it.den?.roam) {
-    [it.x, it.y] = inDen(it.den);
-    it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
-  }
-}
-
-function collect({what}) {
-  const result = collectGathered(me, what);
-  if (result.error) {
-    gatheringWarning(result);
-    return false;
-  }
-  sfx.play('gathered');
-  for (let i = 0; i < result.quantity; i++) {
-    hud.log(`Du erhältst [${L.ITEMS[what].name}].`, 'xp');
-  }
-  if (result.quantity || result.tool) {
-    redrawBag();
-  }
-  if (result.herb) {
-    net.send({t: 'loot', copper: 0, items: [what]});
-    tip('herb');
-  }
-  showQuestProgress(result.quests);
-  save();
-  return true;
 }
 
 const beastEvents = {
@@ -1501,7 +1445,7 @@ const sharedWorld = createServerWorld(mobs, items, {
 
 const handleGameMessage = createGameHandler(sharedWorld, me, {
   takeSpell,
-  collect,
+  collect: gathering.collect,
   howl,
   showDamage,
   playHit,
