@@ -71,7 +71,7 @@
     camera.lookAt(head);
     camera.updateMatrixWorld();
     t += 0.7;
-    world.update(0.7);
+    world.update(0.7, camera);
     yard.update(0.7);
     vehicles.update(0.016);
     sun.target.position.copy(head);

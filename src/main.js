@@ -1216,9 +1216,9 @@ function frame(now) {
     // the village sounds warmer than the woods and fields around it
     music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
     worksYard.update(dt);
-    vehicles.update(dt);
-    ambient.update(dt);
-    soundscape.update(dt);
+    vehicles.update(dt, me);
+    ambient.update(dt, {me, npcs, camera, renderer});
+    soundscape.update(dt, {me, view, mobs, critters});
     placeCamera();
     drawPlayerHud(hud, me, guild.name());
     drawWorldHud(hud, me, screenAt, {npcs, mobs, items, players: net.players.values(), playerId: net.id()});
@@ -1237,7 +1237,7 @@ function frame(now) {
   homes.update(me.x, me.y);
   village.update(me.x, me.y);
   murk.update(me.x, me.y);
-  world.update(dt);
+  world.update(dt, camera);
   freezeHidden();
   lighting.refreshShadows(now);
   renderer.render(scene, camera);
@@ -1274,6 +1274,7 @@ const handleGameMessage = createGameHandler(sharedWorld, me, {
 // ------------------------------------------------------------------ start
 
 const session = createSession(me, sharedWorld, {
+  scene,
   running: () => running,
   heroName,
   start,

@@ -6,7 +6,7 @@ node tools/shot.js --js "
 const amb=await import('/src/ambient.js');
 const A=amb.AMBIENT;
 let a=null;
-for (let t=0; t<${6:-2} && !(a=A.agents.find(a=>$1)); t+=1/20) amb.update(1/20);
+for (let t=0; t<${6:-2} && !(a=A.agents.find(a=>$1)); t+=1/20) amb.update(1/20, wow);
 if(!a) return 'nobody';
 wow.me.model.root.scale.setScalar(0.001);
 const follow=()=>{wow.me.x=a.x; wow.me.y=a.y; requestAnimationFrame(follow)}; follow();

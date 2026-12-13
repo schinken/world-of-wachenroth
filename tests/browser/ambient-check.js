@@ -11,6 +11,18 @@ export async function check() {
   const world = await import('/src/world.js');
   const {agents, hens} = amb.AMBIENT;
   const problems = [];
+  // The console interface is optional. Exercise real frames before fast-forwarding.
+  const game = window.wow;
+  const before = agents[0].chatIn;
+  try {
+    delete window.wow;
+    for (let i = 0; i < 10 && agents[0].chatIn === before; i++) {
+      await new Promise(requestAnimationFrame);
+    }
+    if (agents[0].chatIn === before) problems.push('villagers stopped without the console interface');
+  } finally {
+    window.wow = game;
+  }
   const start = new Map(agents.map(a => [a, [a.x, a.y, a.phase, a.trip]]));
   // how far each has gone
   const went = new Map(agents.map(a => [a, 0]));
@@ -26,10 +38,10 @@ export async function check() {
   for (let t = 0; t < 300; t += 1 / 20) {
     const k = (t / 300) * (route.length - 1);
     const [a, b] = [route[Math.floor(k)], route[Math.min(route.length - 1, Math.floor(k) + 1)]];
-    window.wow.me.x = a[0] + (b[0] - a[0]) * (k % 1);
-    window.wow.me.y = a[1] + (b[1] - a[1]) * (k % 1);
+    game.me.x = a[0] + (b[0] - a[0]) * (k % 1);
+    game.me.y = a[1] + (b[1] - a[1]) * (k % 1);
     const was = agents.map(o => [o.x, o.y]);
-    amb.update(1 / 20);
+    amb.update(1 / 20, game);
     agents.forEach((o, i) => went.set(o, went.get(o) + Math.hypot(o.x - was[i][0], o.y - was[i][1])));
     if (Math.round(t * 20) % 40) {
       continue;
@@ -39,7 +51,7 @@ export async function check() {
         inside.set(a, (inside.get(a) || 0) + 1);
         a.wasIn = `${Math.round(a.x)},${Math.round(a.y)}`;
       }
-      for (const n of window.wow.npcs) {
+      for (const n of game.npcs) {
         // (out of sight they may walk through anything)
         if (a.dist < 150 && Math.hypot(n.x - a.x, n.y - a.y) < 0.9) {
           problems.push(`${a.def.title || a.def.name} stands on ${n.name}`);

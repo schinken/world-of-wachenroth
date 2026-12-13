@@ -56,10 +56,9 @@ export function send(msg) {
  * connection is gone or never came.
  * @param {string} url
  * @param {!Object} hello
- * @param {function(!Object)} onGame
- * @param {function(boolean)} onDrop Gets whether we were online.
+ * @param {!Object} options Scene and callbacks for this connection.
  */
-export function connect(url, hello, onGame, onDrop) {
+export function connect(url, hello, {scene, onGame, onDrop}) {
   close();
   let ws;
   try {
@@ -83,7 +82,7 @@ export function connect(url, hello, onGame, onDrop) {
     if (msg.t === 'welcome') {
       clearTimeout(timer);
     }
-    receive(msg, onGame);
+    receive(msg, onGame, scene);
   };
   ws.onclose = () => {
     clearTimeout(timer);
@@ -155,20 +154,21 @@ function forget() {
  * Handles the players and chat, hands the rest to the game.
  * @param {!Object} msg
  * @param {function(!Object)} onGame
+ * @param {!THREE.Scene} scene
  */
-function receive(msg, onGame) {
+function receive(msg, onGame, scene) {
   switch (msg.t) {
     case 'welcome':
       myId = msg.id;
       // the server places us by our first move: send it at once
       sent = 0;
       for (const p of msg.players) {
-        add(p);
+        add(p, scene);
       }
       onGame(msg);
       return;
     case 'join':
-      add(msg.player);
+      add(msg.player, scene);
       hud.log(`${msg.player.name} betritt Wachenroth.`, 'system');
       return;
     case 'leave':
@@ -205,8 +205,9 @@ function receive(msg, onGame) {
 /**
  * Somebody else on the server: an orc with a name plate.
  * @param {!Object} o Player object.
+ * @param {!THREE.Scene} scene
  */
-function add(o) {
+function add(o, scene) {
   if (o.id === myId || players.has(o.id)) {
     return;
   }
@@ -214,7 +215,7 @@ function add(o) {
   if (Array.isArray(o.look) && o.look.length) {
     dress(model, o.look);
   }
-  window.wow.scene.add(model.root);
+  scene.add(model.root);
   // `player` and `poi`: a friendly target to click, never one to attack
   const p = {...o, player: true, poi: 'player', mount: 0, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
   model.root.userData.owner = p;

@@ -55,7 +55,7 @@
     camera.position.set(head.x - Math.sin(yaw) * back, head.y + Math.sin(pitch) * dist, head.z - Math.cos(yaw) * back);
     camera.lookAt(head);
     camera.updateMatrixWorld();
-    world.update(0);
+    world.update(0, camera);
     sun.target.position.copy(head);
     sun.position.copy(head).add(SUN);
     houses.update(...(hero || [x, y]));

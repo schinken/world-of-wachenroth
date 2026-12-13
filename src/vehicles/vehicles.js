@@ -871,7 +871,7 @@ function turnAt(a, b, c) {
  * @param {!Object} v
  * @return {number} Distance to it, or Infinity.
  */
-function obstacle(v) {
+function obstacle(v, me) {
   const c = Math.cos(v.a);
   const s = Math.sin(v.a);
   const reach = v.m.len / 2 + 3 + v.speed * 1.2;
@@ -890,7 +890,6 @@ function obstacle(v) {
       v.blocker = who;
     }
   };
-  const me = window.wow && window.wow.me;
   if (me) {
     test(me.x, me.y, 0.6, null);
   }
@@ -919,7 +918,7 @@ function obstacle(v) {
  * @param {!Object} v
  * @param {number} dt
  */
-function step(v, dt) {
+function step(v, dt, me) {
   const rt = v.route;
   // drop the points it has passed; some say to wait there
   while (rt.pts.length > 1) {
@@ -965,7 +964,7 @@ function step(v, dt) {
     rt.wait -= dt;
     target = 0;
   }
-  const gap = obstacle(v);
+  const gap = obstacle(v, me);
   if (gap < Infinity) {
     target = Math.min(target, Math.max(0, (gap - 1) * 0.8));
   }
@@ -1197,8 +1196,9 @@ export const STATS = {};
 /**
  * Called every frame.
  * @param {number} dt Seconds since the last frame.
+ * @param {?Object=} me The hero, absent on preview pages.
  */
-export function update(dt) {
+export function update(dt, me = null) {
   if (!BATCH) {
     return;
   }
@@ -1210,7 +1210,7 @@ export function update(dt) {
   }
   for (const v of VEHICLES) {
     if (v.route) {
-      step(v, dt);
+      step(v, dt, me);
     }
     if (v.lod === 2) {
       continue;

@@ -491,10 +491,11 @@ export function sky(haze) {
  * Picks the terrain's level of detail for the camera and moves the water
  * and the clouds on.
  * @param {number} dt Seconds since the last frame.
+ * @param {!THREE.Camera} camera
  */
-export function update(dt) {
-  if (TERRAIN.mesh && window.wow) {
-    lod(window.wow.camera);
+export function update(dt, camera) {
+  if (TERRAIN.mesh) {
+    lod(camera);
   }
   WATER_MAT.uniforms.time.value += dt;
   SKY_UNIFORMS.time.value += dt;

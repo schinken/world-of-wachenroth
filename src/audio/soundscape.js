@@ -2,7 +2,7 @@
  * @fileoverview Who makes noise where: the hero's feet and jumps, grazing
  * boars, critters, hens, villagers talking and working, steam machines, and
  * the beds of wind, water, fire, crowds, the car wash and the works. It only
- * reads the game (window.wow and the modules' exported positions) and tells
+ * reads the player and nearby actors and tells
  * sfx.js what to play.
  */
 
@@ -44,22 +44,18 @@ let FIRE = null;
 /**
  * Called every frame while the game runs.
  * @param {number} dt
+ * @param {!Object} context Player, view and the two lists of animals.
  */
-export function update(dt) {
-  const wow = window.wow;
-  if (!wow) {
-    return;
-  }
-  const me = wow.me;
-  sfx.listen(me.x, me.y, wow.view.yaw);
+export function update(dt, {me, view, mobs, critters: wildlife}) {
+  sfx.listen(me.x, me.y, view.yaw);
   hero(me);
-  beasts(wow.mobs, me, dt);
-  critters(wow.critters, me, dt);
+  beasts(mobs, me, dt);
+  critters(wildlife, me, dt);
   villagers();
   machines(me, dt);
   if ((slow -= dt) <= 0) {
     slow = 0.15;
-    beds(me, wow.mobs, 0.15);
+    beds(me, mobs, 0.15);
   }
 }
 

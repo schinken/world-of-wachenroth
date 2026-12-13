@@ -191,7 +191,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielstart, Spielschleife und Koordination der Spielaktionen |
+| `src/main.js` | Spielstart, Spielschleife und Koordination der Spielaktionen. Das Spiel übergibt die benötigten Daten direkt an die Module. `window.wow` dient der Konsole und den Tests. |
 | `src/ambient.js`, `src/ambient/` | Dorfleben ohne Quests. Der Einstiegspunkt verbindet Orte und Ausstattung, Tagesabläufe, Bewegung, Gespräche und Darstellung. |
 | `src/ambient/roads.js`, `src/game/pathfinding.js` | Begehbare Straßen, Wegpunkte und kürzeste Wege mit A* |
 | `src/title.js` | Startbildschirm mit Namenseingabe, Serverstatus und Auswahl des Spielmodus |

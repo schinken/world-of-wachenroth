@@ -41,7 +41,7 @@ function renew(save) {
   }, 10000);
 }
 
-export function createSession(me, sharedWorld, {running, heroName, start, select, save, phase, look, handleGameMessage}) {
+export function createSession(me, sharedWorld, {scene, running, heroName, start, select, save, phase, look, handleGameMessage}) {
   let server = ''; // where we play online, '' offline
   let refused = ''; // why the server sent us away
 
@@ -65,13 +65,17 @@ export function createSession(me, sharedWorld, {running, heroName, start, select
     };
   }
 
+  function connect() {
+    net.connect(server, greeting(), {scene, onGame: onNet, onDrop: dropped});
+  }
+
   /** Title screen: join the server. */
   function join(address) {
     server = address;
     refused = '';
     document.getElementById('offline').hidden = true;
     status('Verbinde …');
-    net.connect(server, greeting(), onNet, dropped);
+    connect();
   }
 
   // How often in a row the server did not let us back in, and the timer of
@@ -90,7 +94,7 @@ export function createSession(me, sharedWorld, {running, heroName, start, select
       return;
     }
     const wait = now ? 0 : Math.min(60, 2 ** ++tries) * (0.8 + Math.random() * 0.4) * 1000;
-    retry = setTimeout(() => net.connect(server, greeting(), onNet, dropped), wait);
+    retry = setTimeout(connect, wait);
   }
   addEventListener('online', () => rejoin(true));
   document.addEventListener('visibilitychange', () => !document.hidden && rejoin(true));

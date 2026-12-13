@@ -82,16 +82,15 @@ let listening = false;
 /**
  * Called every frame.
  * @param {number} dt Seconds since the last frame.
+ * @param {!Object} context Player, quest givers and view for the current scene.
  */
-export function update(dt) {
-  const wow = window.wow;
-  if (!wow || !agents.length) {
+export function update(dt, {me, npcs, camera, renderer}) {
+  if (!agents.length) {
     return;
   }
-  const me = wow.me;
   if (!listening) {
     listening = true;
-    listen(wow.renderer.domElement, wow.camera, me, agents);
+    listen(renderer.domElement, camera, me, agents);
   }
   const close = [];
   for (const a of agents) {
@@ -113,14 +112,14 @@ export function update(dt) {
     if (a.dist < SHOW && (a.mode === 'walk' || a.play)) {
       // round the quest givers, out of houses, trunks and props (twice, for
       // where they crowd)
-      for (const n of wow.npcs) {
+      for (const n of npcs) {
         shove(a, n.x, n.y, 1.2, 1);
       }
       [a.x, a.y] = pushOut(...pushOut(a.x, a.y, 0.35), 0.35);
       BLOCKERS.push(a);
     }
   }
-  moveHens(dt, me, wow.camera);
+  moveHens(dt, me, camera);
   startChats(close, dt);
   for (const a of agents) {
     if (a.talk && a.talk.lines) {
@@ -130,7 +129,7 @@ export function update(dt) {
       chatter(a, dt, me);
       look(a, me, dt);
     }
-    draw(a, dt, wow.camera);
+    draw(a, dt, camera);
   }
 }
 
