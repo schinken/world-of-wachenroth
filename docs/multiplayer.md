@@ -163,7 +163,10 @@ It also has the operational numbers (`server/src/ops.rs`):
 
 ## Beasts on the server
 
-The server implements beast stats and movement in [world.rs](../server/src/world.rs).
+[world.rs](../server/src/world.rs) owns the shared state, beast stats and player lifecycle.
+[commands.rs](../server/src/world/commands.rs) handles incoming player actions.
+[simulation.rs](../server/src/world/simulation.rs) advances movement and respawns.
+[broadcast.rs](../server/src/world/broadcast.rs) queues messages and filters snapshots for each player.
 For offline play, see [beast stats](../src/data/beasts.js) for the values by kind
 and [beast behaviour](../src/game/beasts.js) for spawning, movement and boss abilities.
 Offline beasts bite within `3.6 + size − 0.4` m, using the hero's
