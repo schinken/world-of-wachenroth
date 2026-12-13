@@ -14,6 +14,25 @@ export function updateVisibility({model, x, y}, distanceToHero, camera) {
   return visible;
 }
 
+export function drawGroundActor({model, x, y, face}, dt, speed) {
+  model.root.position.set(x, standAt(x, y), y);
+  model.root.rotation.y = face;
+  animate(model, dt, speed);
+}
+
+export function drawBeast(beast, distanceToHero, camera, dt) {
+  const {model, dead} = beast;
+  if (dead) {
+    model.fallen = Math.min(1, model.fallen + dt * 3);
+  }
+  if (beast.out || !updateVisibility(beast, distanceToHero, camera)) {
+    return;
+  }
+  // After ten seconds only bodies with loot remain visible until respawn.
+  model.root.visible = !dead || beast.deadFor < 10 || !!beast.loot;
+  drawGroundActor(beast, dt, beast.speed);
+}
+
 export function drawVillagers(npcs, player, camera, dt) {
   for (const npc of npcs) {
     const d = distance(player, npc);
@@ -26,9 +45,7 @@ export function drawVillagers(npcs, player, camera, dt) {
       const delta = target - npc.face;
       npc.face += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 4);
     }
-    npc.model.root.position.set(npc.x, standAt(npc.x, npc.y), npc.y);
-    npc.model.root.rotation.y = npc.face;
-    animate(npc.model, dt, 0);
+    drawGroundActor(npc, dt, 0);
   }
 }
 

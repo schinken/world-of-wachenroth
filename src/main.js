@@ -61,7 +61,7 @@ import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt a
 import * as Q from './quests.js';
 import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
-import {drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
+import {drawBeast, drawGroundActor, drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
 import {createEffects} from './rendering/effects.js';
 import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
@@ -348,9 +348,7 @@ function moveCritters(dt) {
         walkTowards(c, c.tx, c.ty, c.den.kind === 'frog' ? 0.8 : 1.2, dt);
       }
     }
-    c.model.root.position.set(c.x, groundAt(c.x, c.y), c.y);
-    c.model.root.rotation.y = c.face;
-    animate(c.model, dt, c.speed);
+    drawGroundActor(c, dt, c.speed);
   }
 }
 
@@ -1237,7 +1235,7 @@ function moveBeasts(dt) {
       m.model.root.visible = false;
       continue;
     }
-    drawBeast(m, d, dt);
+    drawBeast(m, d, camera, dt);
   }
 }
 
@@ -1252,27 +1250,8 @@ function followBeasts(dt) {
       m.speed = 0;
       m.deadFor += dt;
     }
-    drawBeast(m, distTo(m), dt);
+    drawBeast(m, distTo(m), camera, dt);
   }
-}
-
-/**
- * Places and poses a beast near the hero.
- * @param {!Object} m
- * @param {number} d From the hero.
- * @param {number} dt
- */
-function drawBeast(m, d, dt) {
-  if (m.dead) {
-    m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
-  }
-  if (m.out || !updateVisibility(m, d, camera)) {
-    return;
-  }
-  m.model.root.visible = !m.dead || m.deadFor < 10 || !!m.loot;
-  m.model.root.position.set(m.x, groundAt(m.x, m.y), m.y);
-  m.model.root.rotation.y = m.face;
-  animate(m.model, dt, m.speed);
 }
 
 let saved = 0;

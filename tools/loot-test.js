@@ -7,7 +7,7 @@ const interact = () => dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyF'}
 Object.assign(beast, {
   dead: true,
   state: 'dead',
-  deadFor: 0,
+  deadFor: 11, // Past the normal ten-second visibility window.
   x: me.x,
   y: me.y,
   loot: {name: beast.name, copper: 25, items: ['diebesgut', 'zahn']},
@@ -31,6 +31,9 @@ await new Promise(r => setTimeout(r, 250));
 if (!panel.hidden) {
   throw new Error('Moving out of range should close the loot window');
 }
+if (!beast.model.root.visible) {
+  throw new Error('The boar should remain visible while it still has loot');
+}
 
 beast.x = me.x;
 bag[1] = null;
@@ -39,5 +42,9 @@ panel.querySelector('button.loot').click();
 const saved = JSON.parse(localStorage.getItem('world-of-wachenroth'));
 if (!panel.hidden || beast.loot || saved.copper !== 35 || saved.log.active.diebe !== 1 || saved.bag[1]?.[0] !== 'diebesgut') {
   throw new Error('Taking the last item should close the window and save quest credit once');
+}
+await new Promise(r => setTimeout(r, 250));
+if (beast.model.root.visible) {
+  throw new Error('After ten seconds an empty corpse should be hidden');
 }
 return 'loot ok';
