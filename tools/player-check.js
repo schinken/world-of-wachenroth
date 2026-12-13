@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {awardExperience, killExperience} from '../src/game/progression.js';
 import {advanceCombatTimers} from '../src/game/recovery.js';
-import {heroSave, playerFromSave} from '../src/game/persistence.js';
+import {heroSave, playerFromSave, restorePlayer} from '../src/game/persistence.js';
 import {createPlayer, playerStats, spellDamage, updatePools, weaponDamage} from '../src/game/player.js';
 
 const first = createPlayer();
@@ -36,6 +36,28 @@ assert.deepEqual(playerFromSave(null, 'Arni'), {...initial, name: 'Arni'});
 
 // An older realm can send a hero without a name, gear, tips or action bar.
 const legacy = {level: 8, xp: 40, x: 1250, y: 1300, log: {done: ['welcome', 'retired'], active: {boars: 3}}};
+const live = createPlayer();
+const model = {owner: live};
+live.model = model;
+const village = {
+  npcs: [{id: 'flo', x: 10, y: 20}],
+  freeSpot(x, y, radius) {
+    assert.deepEqual([x, y, radius], [16, 24, 0.7]);
+    return [17, 25];
+  },
+};
+for (const data of [null, {...legacy, x: undefined}, {...legacy, y: NaN}]) {
+  restorePlayer(live, data, 'Arni', village);
+  assert.deepEqual([live.x, live.y], [17, 25]);
+  assert.equal(live.face, Math.atan2(-7, -5));
+  assert.equal(live.heading, live.face);
+  assert.equal(live.level, data ? 8 : 1);
+}
+restorePlayer(live, {...legacy, x: 0}, 'Berta', village);
+assert.deepEqual([live.name, live.x, live.y, live.heading], ['Berta', 0, 1300, 0]);
+assert.equal(live.model, model);
+console.log('hero restoration and starting position ok');
+
 const old = playerFromSave(legacy, 'Arni');
 assert.equal(old.name, 'Arni');
 assert.deepEqual(old.gear, {weapon: 'axt'});

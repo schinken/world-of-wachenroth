@@ -29,7 +29,7 @@ import {
 import {nearestInteraction} from './game/interaction.js';
 import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
-import {heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
+import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
 import {isGatherableVisible, wantsItem} from './game/gathering.js';
@@ -1478,19 +1478,12 @@ const enterGame = showTitle(session, start);
  */
 function start(fresh, kept = null) {
   const saved = kept ?? (fresh ? null : readLocalHero());
-  // Keep the live object and model used by the scene and console tools.
-  Object.assign(me, playerFromSave(saved, heroName()));
-  if (!saved || !Number.isFinite(me.x) || !Number.isFinite(me.y)) {
-    const flo = npcs.find(n => n.id === 'flo');
-    [me.x, me.y] = world.freeSpot(flo.x + 6, flo.y + 4, 0.7);
-    me.face = Math.atan2(flo.x - me.x, flo.y - me.y);
-  }
+  restorePlayer(me, saved, heroName(), {npcs, freeSpot: world.freeSpot});
   view.yaw = me.face;
   if (!running) {
     view.dist = 11;
     view.pitch = 0.35;
   }
-  me.heading = me.face;
   showGear();
   enterGame();
   running = true;

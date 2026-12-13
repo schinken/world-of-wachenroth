@@ -13,8 +13,19 @@ export function heroSave(player) {
   return {name, level, xp, x, y, log, bag, copper, gear, spells, tips, bar};
 }
 
+// Keep the live player and its model. New heroes and saves without a usable
+// position start near Flo, facing him.
+export function restorePlayer(player, saved, name, {npcs, freeSpot}) {
+  Object.assign(player, playerFromSave(saved, name));
+  if (!saved || !Number.isFinite(player.x) || !Number.isFinite(player.y)) {
+    const flo = npcs.find(n => n.id === 'flo');
+    [player.x, player.y] = freeSpot(flo.x + 6, flo.y + 4, 0.7);
+    player.face = Math.atan2(flo.x - player.x, flo.y - player.y);
+  }
+  player.heading = player.face;
+}
+
 // The title supplies the name even when the server keeps only hero data.
-// The caller chooses a spawn point for a new hero or missing coordinates.
 export function playerFromSave(saved, name) {
   const player = createPlayer();
   player.name = name;

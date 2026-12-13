@@ -194,7 +194,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/looting.js` | Beute auswürfeln, einsammeln und für Quests anrechnen |
 | `src/game/quest-actions.js` | Quests annehmen, Lieferungen abgeben und Belohnungen erhalten |
 | `src/game/gathering.js` | Sammeln, benötigte Gegenstände und Fortschritt bei Sammelaufgaben |
-| `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände |
+| `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände und Startposition des Helden |
 | `src/game/progression.js` | Erfahrungspunkte und Stufenaufstiege |
 | `src/game/recovery.js` | Abklingzeiten, Verbände, laufende Zaubereffekte und Erholung |
 | `src/game/trade.js` | Warenangebot je nach Queststand, Kauf, Verkauf, Rucksackerweiterungen und Braurezepte |
