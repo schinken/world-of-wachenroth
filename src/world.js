@@ -24,6 +24,7 @@ export {
   DOORS,
   TRUNKS,
   blocked,
+  clampToWalls,
   fileDoor,
   fileHouse,
   fileTrunk,

@@ -41,7 +41,7 @@ import {
   wall,
 } from './village-kit.js';
 import {animateWorks, buildWorks, MOVERS, STEAM, WORKS} from './village-works.js';
-import {fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from '../world.js';
+import {clampToWalls, fileDoor, fileHouse, fileTrunk, groundAt, pip, rng} from '../world.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['shop', 'works', 'depot', 'kindergarten', 'hall'];
@@ -1456,50 +1456,7 @@ export function update(x, y) {
  * @param {!THREE.Vector3} pos
  */
 export function clampCamera(head, pos) {
-  if (!SHOP) {
-    return;
+  if (SHOP) {
+    clampToWalls(head, pos, SHOP.b, inShop ? SHOP.floor1 : SHOP.b.top);
   }
-  const b = SHOP.b;
-  if (
-    Math.max(head.x, pos.x) < b.x0 ||
-    Math.min(head.x, pos.x) > b.x1 ||
-    Math.max(head.z, pos.z) < b.y0 ||
-    Math.min(head.z, pos.z) > b.y1
-  ) {
-    return;
-  }
-  const top = inShop ? SHOP.floor1 : b.top;
-  const w = b.walls;
-  let best = 1;
-  for (let i = 0; i < w.length; i += 4) {
-    const t = crossAt(head.x, head.z, pos.x, pos.z, w[i], w[i + 1], w[i + 2], w[i + 3]);
-    if (t < best && head.y + (pos.y - head.y) * t < top) {
-      best = t;
-    }
-  }
-  if (best < 1) {
-    pos.lerpVectors(head, pos, Math.max(0.05, best - 0.4 / head.distanceTo(pos)));
-  }
-}
-
-/**
- * Where along a→b the segment c→d is crossed, as a fraction, or 1.
- * @param {number} ax
- * @param {number} ay
- * @param {number} bx
- * @param {number} by
- * @param {number} cx
- * @param {number} cy
- * @param {number} dx
- * @param {number} dy
- * @return {number}
- */
-function crossAt(ax, ay, bx, by, cx, cy, dx, dy) {
-  const den = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
-  if (!den) {
-    return 1;
-  }
-  const t = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / den;
-  const u = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / den;
-  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : 1;
 }
