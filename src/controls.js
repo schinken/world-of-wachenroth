@@ -59,21 +59,28 @@ export function bindControls(events, canvas, view, actions) {
   // mouse buttons held over the world: 1 left, 2 right
   let buttons = 0;
 
-  // index.html suppresses the browser's context menu outside text fields.
-  function letGo() {
-    keys.clear();
+  function releasePointer() {
     buttons = 0;
     drag = null;
   }
+  function letGo() {
+    keys.clear();
+    releasePointer();
+  }
+  canvas.addEventListener('pointercancel', releasePointer);
   events.addEventListener('blur', letGo);
+  // index.html suppresses the browser's context menu outside text fields.
   events.addEventListener('contextmenu', e => e.defaultPrevented || letGo());
-  // a button let go of where we did not hear it
-  events.addEventListener('pointermove', e => {
-    if (!e.buttons && (buttons || drag)) {
-      buttons = 0;
-      drag = null;
-    }
-  });
+  // Catch a missed release before the next move reaches the canvas.
+  events.addEventListener(
+    'pointermove',
+    e => {
+      if (!e.buttons) {
+        releasePointer();
+      }
+    },
+    true,
+  );
   // Left orbits, right steers, both run forward. Side buttons toggle autorun.
   canvas.addEventListener('pointerdown', e => {
     if (e.button === 3 || e.button === 4) {
