@@ -5,6 +5,7 @@ import './combat-check.js';
 import './beasts-check.js';
 import './movement-check.js';
 import './input-check.js';
+import './server-world-check.js';
 import './inventory-check.js';
 import './trade-check.js';
 import './quest-actions-check.js';

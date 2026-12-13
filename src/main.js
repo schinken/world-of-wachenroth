@@ -8,7 +8,7 @@ import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {bindControls} from './controls.js';
-import {beastStats, beastType} from './data/beasts.js';
+import {beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
@@ -50,6 +50,7 @@ import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
+import {createServerWorld} from './multiplayer/world.js';
 import * as net from './net.js';
 import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt as groundAt} from './props.js';
 import * as Q from './quests.js';
@@ -275,7 +276,6 @@ for (const den of DENS) {
     mobs.push(m);
   }
 }
-const ownMobs = [...mobs];
 
 // ------------------------------------------------------- critters
 
@@ -482,7 +482,6 @@ for (const den of ITEM_DENS) {
     items.push(it);
   }
 }
-const ownItems = [...items];
 // How near a herb shows on the minimap.
 const HERB_SEEN = 90;
 const wanted = what => wantsItem(me.log, what);
@@ -2300,10 +2299,7 @@ function dropped(was) {
     return;
   }
   if (was) {
-    clearServer();
-    mobs.splice(0, mobs.length, ...ownMobs);
-    items.splice(0, items.length, ...ownItems);
-    ownMobs.forEach(spawn);
+    sharedWorld.leave();
     if (me.target && !me.target.poi) {
       select(null);
     }
@@ -2317,15 +2313,17 @@ function dropped(was) {
   rejoin();
 }
 
-/** Takes the server's beasts and things to gather out of the scene. */
-function clearServer() {
-  for (const o of [...mobs, ...items]) {
-    if (o.id) {
-      (o.model.root || o.model).removeFromParent();
-      o.plate.remove();
-    }
-  }
-}
+const sharedWorld = createServerWorld(mobs, items, {
+  beast,
+  spawn,
+  label,
+  makeItem,
+  groundAt,
+  place: hud.place,
+  track: net.track,
+  deselect: beastEvents.deselect,
+  aggro: (m, x, y) => sfx.play(`${voiceOf(m.kind)}-aggro`, x, y),
+});
 
 /**
  * What the server says about the beasts and the things to gather.
@@ -2340,29 +2338,13 @@ function onNet(msg) {
       welcome(msg);
       return;
     case 'mobs':
-      for (const [id, x, y, face, speed, hp, state, tag] of msg.list) {
-        const m = mobById(id);
-        if (m) {
-          moved(m, x, y, face, speed, hp, state, tag);
-        }
-      }
-      // out of the server's sight: hidden till it tells of them again
-      for (const id of msg.out || []) {
-        const m = mobById(id);
-        if (m) {
-          m.out = true;
-          m.model.root.visible = false;
-          if (me.target === m) {
-            select(null);
-          }
-        }
-      }
+      sharedWorld.updateMobs(msg);
       return;
     case 'spawn':
-      netMob(msg.mob);
+      sharedWorld.spawn(msg.mob);
       return;
     case 'mobcast': {
-      const m = mobById(msg.mob);
+      const m = sharedWorld.mob(msg.mob);
       if (m) {
         howl(m, msg.time);
       }
@@ -2377,20 +2359,11 @@ function onNet(msg) {
     case 'kill':
       kill(msg);
       return;
-    case 'item': {
-      const it = items.find(i => i.id === msg.id);
-      if (it) {
-        it.away = msg.away ? Infinity : 0;
-        // a herb grows again where the server says
-        if (msg.x !== undefined) {
-          [it.x, it.y] = [msg.x, msg.y];
-          it.model.position.set(it.x, groundAt(it.x, it.y), it.y);
-        }
-      }
+    case 'item':
+      sharedWorld.updateItem(msg);
       return;
-    }
     case 'gathered': {
-      const it = items.find(i => i.id === msg.item);
+      const it = sharedWorld.item(msg.item);
       if (it) {
         collect(it);
       }
@@ -2403,8 +2376,6 @@ function onNet(msg) {
   }
 }
 
-const mobById = id => mobs.find(m => m.id === id);
-
 /**
  * In on the server: its beasts and things to gather instead of our own.
  * @param {!Object} msg
@@ -2414,21 +2385,7 @@ function welcome(msg) {
   if (msg.build > BUILD) {
     renew();
   }
-  clearServer();
-  for (const m of ownMobs) {
-    m.model.root.visible = false;
-    hud.place(m.plate, null);
-  }
-  mobs.length = 0;
-  msg.mobs.forEach(netMob);
-  const sword = ownItems.filter(it => it.what === 'sword');
-  for (const it of ownItems) {
-    if (it.what !== 'sword') {
-      it.model.visible = false;
-      hud.place(it.plate, null);
-    }
-  }
-  items.splice(0, items.length, ...sword, ...msg.items.map(netItem));
+  sharedWorld.enter(msg);
   if (me.target && !me.target.poi) {
     select(null);
   }
@@ -2456,73 +2413,11 @@ function welcome(msg) {
 }
 
 /**
- * A beast of the server, new or back from the dead.
- * @param {!Object} o Mob object.
- */
-function netMob(o) {
-  let m = mobById(o.id);
-  if (!m) {
-    m = beast(o.kind);
-    m.id = o.id;
-    mobs.push(m);
-  }
-  if (me.target === m) {
-    select(null);
-  }
-  const dead = o.state === 'dead';
-  Object.assign(m, beastStats(o.kind, o.level), {level: o.level, maxHp: o.maxHp, hp: o.hp, state: o.state, tag: o.tag});
-  Object.assign(m, {x: o.x, y: o.y, face: o.face, speed: 0, dead, deadFor: dead ? 10 : 0, snaps: []});
-  m.model.fallen = dead ? 1 : 0;
-  net.track(m, o.x, o.y, o.face, 0);
-  label(m);
-}
-
-/**
- * A server beast's tick: where it is, its health, state and tag.
- * @param {!Object} m
- * @param {number} x
- * @param {number} y
- * @param {number} face
- * @param {number} speed
- * @param {number} hp
- * @param {string} state
- * @param {number} tag
- */
-function moved(m, x, y, face, speed, hp, state, tag) {
-  m.out = false;
-  net.track(m, x, y, face, speed);
-  const dead = state === 'dead';
-  if (dead !== m.dead) {
-    m.deadFor = 0;
-    m.model.fallen = 0;
-  }
-  if (state === 'fight' && m.state !== 'fight' && !dead) {
-    sfx.play(`${voiceOf(m.kind)}-aggro`, x, y);
-  }
-  Object.assign(m, {hp, state, tag, dead});
-  if (!dead) {
-    m.loot = null;
-  }
-}
-
-/**
- * A thing to gather of the server.
- * @param {!Object} o Item object.
- * @return {!Object}
- */
-function netItem(o) {
-  const it = makeItem(o.what, o.x, o.y);
-  it.id = o.id;
-  it.away = o.away ? Infinity : 0;
-  return it;
-}
-
-/**
  * The server took a hit: the number shows for the hero's own.
  * @param {!Object} msg
  */
 function mobHit(msg) {
-  const m = mobById(msg.mob);
+  const m = sharedWorld.mob(msg.mob);
   if (!m) {
     return;
   }
@@ -2542,7 +2437,7 @@ function mobHit(msg) {
  * @param {!Object} msg
  */
 function bite(msg) {
-  const m = mobById(msg.mob);
+  const m = sharedWorld.mob(msg.mob);
   if (!m) {
     return;
   }
@@ -2559,7 +2454,7 @@ function bite(msg) {
  * @param {!Object} msg
  */
 function kill(msg) {
-  const m = mobById(msg.mob);
+  const m = sharedWorld.mob(msg.mob);
   if (!m) {
     return;
   }
