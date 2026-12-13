@@ -43,6 +43,12 @@ async function checkControls(page) {
   });
   await mouse.click(x, y, {button: 'right'});
   assert.equal(await page.evaluate(() => wow.me.target?.id), 'flo');
+  await page.waitForSelector('#target.friendly');
+  assert.equal(await page.textContent('#unit .name'), 'Gromsch');
+  assert.equal(await page.textContent('#target .name'), 'Flo');
+  assert.equal(await page.textContent('#target .lvl'), '');
+  assert.ok(await page.evaluate(() => wow.me.target.plate.classList.contains('selected')));
+  assert.ok(await page.locator('#bar > :first-child.off').count(), 'attack is disabled for a villager');
   // Escape closes the dialog first, then windows, then the target.
   assert.ok(await visible('dialog'));
   await keyboard.press('i');
@@ -62,6 +68,7 @@ async function checkControls(page) {
   assert.equal(await page.evaluate(() => wow.me.target?.id), 'flo', 'dragging must not click');
   await keyboard.press('Escape');
   assert.equal(await page.evaluate(() => wow.me.target), null);
+  await page.waitForSelector('#target', {state: 'hidden'});
   await mouse.wheel(0, 100);
   await page.waitForFunction(() => wow.view.dist > 11);
 
@@ -80,6 +87,9 @@ async function checkControls(page) {
     me.y = boar.y;
   });
   await keyboard.press('Tab');
+  await page.waitForSelector('#target.hostile');
+  assert.equal(await page.textContent('#target .name'), await page.evaluate(() => wow.me.target.name));
+  assert.equal(await page.locator('#bar > :nth-child(6).off').count(), 0, 'attack follows the moved shortcut');
   const hint = await page.locator('#chat').textContent();
   assert.match(hint, /Rechtsklick auf den Gegner oder K,/);
   assert.match(hint, /4: Blitzschlag.*2: Wuchtschlag.*3: Verband/);
