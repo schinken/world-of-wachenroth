@@ -27,7 +27,7 @@ import {
   startHeavyBlow,
 } from './game/combat.js';
 import {drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
-import {rollLoot, takeLoot} from './game/looting.js';
+import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
@@ -49,6 +49,7 @@ import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
+import {createLootWindow} from './interactions/loot.js';
 import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
@@ -796,7 +797,7 @@ function click(x, y, right) {
     return;
   }
   if (owner.dead) {
-    plunder(owner);
+    lootWindow.open(owner);
     return;
   }
   select(owner);
@@ -1248,63 +1249,7 @@ function talk(npc) {
 }
 let talking = null;
 
-/**
- * Opens what a slain beast carries, if the hero stands by it.
- * @param {!Object} m
- */
-function plunder(m) {
-  if (distTo(m) > 5) {
-    hud.warn('Zu weit entfernt', true);
-    return;
-  }
-  dismount();
-  looting = m;
-  hud.loot(
-    m.loot,
-    i => pickUp(m, i),
-    () => {
-      for (let i = m.loot.items.length - 1; m.loot && i >= -1; i--) {
-        pickUp(m, i);
-      }
-    },
-  );
-}
-let looting = null;
-
-/**
- * Takes one thing from a corpse: the coins (-1) or an item.
- * @param {!Object} m
- * @param {number} i
- */
-function pickUp(m, i) {
-  const {error, copper, item, quests} = takeLoot(me, m, i);
-  if (error === 'full') {
-    bagFull();
-    return;
-  }
-  if (error) {
-    return;
-  }
-  if (copper) {
-    net.send({t: 'loot', copper, items: []});
-    hud.log(`Du erhältst ${L.moneyText(copper)}.`, 'xp');
-    sfx.play('clink');
-  } else {
-    net.send({t: 'loot', copper: 0, items: [item]});
-    hud.log(`Du erhältst Beute: [${L.ITEMS[item].name}].`, 'xp');
-    showQuestProgress(quests);
-    sfx.play('gathered');
-    tip(L.kindOf(item) === 'gear' ? 'gear' : 'bag');
-  }
-  if (!m.loot) {
-    looting = null;
-    hud.loot(null);
-  } else if (looting === m) {
-    plunder(m);
-  }
-  redrawBag();
-  save();
-}
+const lootWindow = createLootWindow(me, {dismount, bagFull, showQuestProgress, tip, redrawBag, save});
 
 const TRADE_ERRORS = {
   funds: 'Nicht genug Geld',
@@ -1713,7 +1658,7 @@ function interactNearest() {
   if (near[0].m) {
     mount(near[0]);
   } else if (near[0].loot) {
-    plunder(near[0]);
+    lootWindow.open(near[0]);
   } else if (near[0].what) {
     gather(near[0]);
   } else {
@@ -2031,10 +1976,7 @@ function frame(now) {
       hud.vendor(null);
       trading = null;
     }
-    if (looting && (distTo(looting) > 6 || !looting.loot)) {
-      hud.loot(null);
-      looting = null;
-    }
+    lootWindow.closeIfDistant();
     me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
     if (me.mount) {
       // on its seat: sitting, he is 0.45 above his feet (actors.js act())
