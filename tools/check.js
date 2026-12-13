@@ -12,6 +12,7 @@ import './inventory-check.js';
 import './looting-check.js';
 import './action-bar-check.js';
 import './hud-check.js';
+import './timing-check.js';
 import './trade-check.js';
 import './quest-actions-check.js';
 import './gathering-check.js';

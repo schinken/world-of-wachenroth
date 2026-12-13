@@ -65,21 +65,22 @@ import {createEffects} from './rendering/effects.js';
 import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
 import {createLighting} from './rendering/lighting.js';
-import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
+import {createFrameClock} from './rendering/timing.js';
 import {heroName, showTitle} from './title.js';
 import * as trees from './trees.js';
 import * as world from './world.js';
 
 const {POI} = world;
 const TAU = Math.PI * 2;
-const FRAME_PAUSE = 250;
 
 // ------------------------------------------------------------------ scene
 
 const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
-let renderScale = hud.renderScale();
-let ratio = renderScale || Math.min(devicePixelRatio, 1.5);
-renderer.setPixelRatio(ratio);
+const frameTime = createFrameClock({
+  renderScale: hud.renderScale,
+  deviceRatio: () => devicePixelRatio,
+  setPixelRatio: ratio => renderer.setPixelRatio(ratio),
+});
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -1295,64 +1296,14 @@ function drawBeast(m, d, dt) {
   animate(m.model, dt, m.speed);
 }
 
-let last;
-let lastCap;
-let nextFrame = 0;
 let saved = 0;
-let sampleTime = 0;
-let sampledFrames = 0;
 
-/**
- * Applies the chosen resolution or reduces the automatic scale when the
- * game misses its frame budget over a sustained period.
- * @param {number} ms Since the last frame.
- * @param {number} cap Frames per second, or 0 for no limit.
- */
-function sharpness(ms, cap) {
-  const choice = hud.renderScale();
-  if (choice !== renderScale) {
-    renderScale = choice;
-    sampleTime = sampledFrames = 0;
-    ratio = choice || Math.min(devicePixelRatio, 1.5);
-    renderer.setPixelRatio(ratio);
-    return;
-  }
-  if (!running || choice || ratio <= 0.75 || ms > FRAME_PAUSE) {
-    return;
-  }
-  sampleTime += ms;
-  if (++sampledFrames < 90) {
-    return;
-  }
-  if (sampleTime / sampledFrames > 1300 / (cap || 60)) {
-    ratio = Math.max(0.75, ratio - 0.25);
-    renderer.setPixelRatio(ratio);
-  }
-  sampleTime = sampledFrames = 0;
-}
-/**
- * One frame.
- * @param {number} now
- */
 function frame(now) {
-  const cap = hud.fpsCap();
-  const ms = now - (last ?? now);
-  // Start a new cadence when the cap changes or the browser resumes.
-  if (cap !== lastCap || ms > FRAME_PAUSE) {
-    nextFrame = now;
-    lastCap = cap;
-    sampleTime = sampledFrames = 0;
-  }
-  if (cap && now + FRAME_SLACK < nextFrame) {
+  const dt = frameTime(now, hud.fpsCap(), running);
+  if (dt === null) {
     requestAnimationFrame(frame);
     return;
   }
-  if (cap) {
-    nextFrame = advanceDeadline(now, nextFrame, 1000 / cap);
-  }
-  const dt = Math.min(0.05, ms / 1000);
-  sharpness(ms, cap);
-  last = now;
   shimmer(now / 1000);
   if (running) {
     moveHero(dt);
