@@ -26,6 +26,7 @@ import {
   startAutoSwing,
   startHeavyBlow,
 } from './game/combat.js';
+import {nearestInteraction} from './game/interaction.js';
 import {drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
@@ -1430,29 +1431,28 @@ function gatheringWarning({error, tool}) {
   }
 }
 
-/** F: get off, or talk to, gather or get into whatever is closest. */
+/** F: dismount or interact with the closest available target. */
 function interactNearest() {
   if (me.mount) {
     dismount();
     return;
   }
-  const parked = vehicles.VEHICLES.filter(v => vehicles.canRide(v) && distTo(v) < 5);
-  const near = [...npcs, ...items.filter(i => !i.away && wanted(i.what)), ...mobs.filter(m => m.dead && m.loot && !m.out), ...parked]
-    .map(o => [o, distTo(o)])
-    .sort((a, b) => a[1] - b[1])[0];
-  if (!near || near[1] > 7) {
+  const rides = vehicles.VEHICLES.filter(vehicles.canRide);
+  const near = nearestInteraction(me, {npcs, items, mobs, rides});
+  if (!near) {
     hud.warn('Niemand in der Nähe', true);
     return;
   }
-  if (near[0].m) {
-    mount(near[0]);
-  } else if (near[0].loot) {
-    lootWindow.open(near[0]);
-  } else if (near[0].what) {
-    gather(near[0]);
-  } else {
-    select(near[0]);
-    conversation.talk(near[0]);
+  const {action, target} = near;
+  if (action === 'mount') {
+    mount(target);
+  } else if (action === 'loot') {
+    lootWindow.open(target);
+  } else if (action === 'gather') {
+    gather(target);
+  } else if (action === 'talk') {
+    select(target);
+    conversation.talk(target);
   }
 }
 
