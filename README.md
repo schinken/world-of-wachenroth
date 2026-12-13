@@ -136,6 +136,10 @@ Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten
 Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
+Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
+`npm run check` aus. Nach dem Build testet `tests/integration/controls-check.js`
+die Steuerung in Chrome auf der Entwicklungsseite und im Produktionsbuild.
+
 ### Tests
 
 ```sh

@@ -28,10 +28,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Play the quest chain without graphics
+      - run: npm run format:check
+      - name: Lint, run unit tests and check imports
         run: npm run check
       - name: Bundle the game and three.js into _site
         run: npm run build
+      - name: Check controls in Chrome on both the source and production build
+        run: node tests/integration/controls-check.js
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
       - id: deployment
