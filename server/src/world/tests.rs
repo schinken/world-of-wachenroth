@@ -76,21 +76,29 @@ fn run(w: &mut World, from: f64, to: f64) {
 
 #[test]
 fn stats_match_the_game() {
-    let s = stats("keiler", 6);
-    assert_eq!(s.max_hp, 602);
-    assert_eq!(s.bite, (18, 29));
-    assert_eq!(stats("boar", 2).max_hp, 84);
-    assert_eq!(stats("wolf", 4).bite, (10, 16));
-    // softer and slower than a boar of its level, short-sighted, a homebody
-    let w = stats("wolpertinger", 10);
-    assert_eq!((w.max_hp, w.bite, w.aggro, w.size, w.respawn), (1560, (35, 54), 16.0, 1.6, 300.0));
-    let m = stats("maggot", 3);
-    assert_eq!((m.max_hp, m.bite), (64, (5, 8)));
-    assert_eq!((m.aggro, m.run, m.roam), (3.0, 3.5, 3.0));
-    let m = stats("maggot", 2);
-    assert_eq!((m.max_hp, m.bite), (50, (4, 6)));
-    let f = stats("fuerst", 15);
-    assert_eq!((f.max_hp, f.bite), (11100, (83, 127)));
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Example {
+        kind: String,
+        level: u32,
+        max_hp: i32,
+        hit: (u32, u32),
+        aggro: f64,
+        run: f64,
+        roam: f64,
+        respawn: f64,
+        size: f64,
+    }
+
+    let cases: Vec<Example> = serde_json::from_str(include_str!("../../tests/beast-stats.json")).unwrap();
+    for c in cases {
+        let s = stats(&c.kind, c.level);
+        assert_eq!(
+            (s.max_hp, s.bite, s.aggro, s.run, s.roam, s.respawn, s.size),
+            (c.max_hp, c.hit, c.aggro, c.run, c.roam, c.respawn, c.size),
+            "{} level {}", c.kind, c.level
+        );
+    }
 }
 
 #[test]

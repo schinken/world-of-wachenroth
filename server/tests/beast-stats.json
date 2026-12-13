@@ -1,0 +1,17 @@
+[
+  {"kind":"boar","level":2,"maxHp":84,"hit":[6,10],"aggro":9,"run":6.4,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"boar","level":19,"maxHp":458,"hit":[40,61],"aggro":9,"run":6.4,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"wolf","level":4,"maxHp":128,"hit":[10,16],"aggro":13,"run":7.2,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"wolf","level":17,"maxHp":414,"hit":[36,55],"aggro":13,"run":7.2,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"keiler","level":6,"maxHp":602,"hit":[18,29],"aggro":16,"run":6.4,"roam":14,"respawn":60,"size":1.6},
+  {"kind":"maggot","level":2,"maxHp":50,"hit":[4,6],"aggro":3,"run":3.5,"roam":3,"respawn":60,"size":0.8},
+  {"kind":"maggot","level":3,"maxHp":64,"hit":[5,8],"aggro":3,"run":3.5,"roam":3,"respawn":60,"size":0.8},
+  {"kind":"buck","level":6,"maxHp":172,"hit":[14,22],"aggro":9,"run":6.4,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"alpha","level":12,"maxHp":1216,"hit":[39,60],"aggro":16,"run":7.6,"roam":14,"respawn":90,"size":1.6},
+  {"kind":"fuerst","level":15,"maxHp":11100,"hit":[83,127],"aggro":20,"run":7.6,"roam":4,"respawn":300,"size":2.2},
+  {"kind":"dieb","level":5,"maxHp":195,"hit":[13,21],"aggro":10,"run":6.4,"roam":6,"respawn":120,"size":0.8},
+  {"kind":"waschbaer","level":4,"maxHp":128,"hit":[10,16],"aggro":9,"run":6.4,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"bursche","level":4,"maxHp":128,"hit":[10,16],"aggro":9,"run":6.4,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"geist","level":5,"maxHp":150,"hit":[12,19],"aggro":9,"run":6.4,"roam":14,"respawn":25,"size":0.8},
+  {"kind":"wolpertinger","level":10,"maxHp":1560,"hit":[35,54],"aggro":16,"run":7.6,"roam":4,"respawn":300,"size":1.6}
+]

@@ -169,6 +169,8 @@ It also has the operational numbers (`server/src/ops.rs`):
 [broadcast.rs](../server/src/world/broadcast.rs) queues messages and filters snapshots for each player.
 For offline play, see [beast stats](../src/data/beasts.js) for the values by kind
 and [beast behaviour](../src/game/beasts.js) for spawning, movement and boss abilities.
+The Node and Rust tests both check [the same stat examples](../server/tests/beast-stats.json).
+Add an example for each new kind and update both implementations when rebalancing.
 Offline beasts bite within `3.6 + size − 0.4` m, using the hero's
 [melee reach](../src/game/combat.js) minus 0.4 m. The server uses the shorter
 range described below.

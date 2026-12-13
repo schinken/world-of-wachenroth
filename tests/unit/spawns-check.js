@@ -7,12 +7,13 @@ import {MAP} from '../../map.js';
 import {DENS, ITEM_DENS, RIDE} from '../../src/data/spawns.js';
 import {QUESTS} from '../../src/quests.js';
 
-test('spawns and beast stats', () => {
+test('shared spawns and the ride to the Wolpertinger', () => {
   // The server can be deployed first with new kinds the current client
   // doesn't use yet. Every local kind must already exist online, except
   // for the sword, which stays personal to each hero.
   const spawns = JSON.parse(fs.readFileSync(new URL('../../server/spawns.json', import.meta.url), 'utf8'));
-  for (const {kind, quest} of DENS) {
+  for (const den of DENS) {
+    const {kind, quest, x, y} = den;
     assert.ok(Object.hasOwn(BEASTS, kind), `missing beast definition: ${kind}`);
     if (quest) {
       assert.ok(
@@ -20,21 +21,21 @@ test('spawns and beast stats', () => {
         `unknown quest for ${kind}: ${quest}`,
       );
     }
-    assert.ok(
-      spawns.dens.some(d => d.kind === kind && d.quest === quest),
-      `missing server den: ${kind} (${quest || 'always'})`,
-    );
+    const online = spawns.dens.find(d => d.kind === kind && d.x === x && d.y === y);
+    assert.ok(online, `missing server den: ${kind} at ${x},${y}`);
+    const {spots, ...definition} = online;
+    assert.deepEqual(definition, den);
+    assert.ok(spots.length >= den.n, `too few spawn spots for ${kind}`);
   }
-  for (const {what} of ITEM_DENS) {
+  assert.equal(new Set(spawns.items.map(i => i.id)).size, spawns.items.length, 'unique server item IDs');
+  const counts = new Map();
+  for (const {what, n} of ITEM_DENS) {
     assert.ok(Object.hasOwn(GATHERABLES, what), `missing gathering definition: ${what}`);
-    if (what !== 'sword') {
-      assert.ok(
-        spawns.items.some(i => i.what === what),
-        `missing server gathering spot: ${what}`,
-      );
-    }
+    counts.set(what, (counts.get(what) || 0) + n);
   }
-  assert.ok(!spawns.items.some(i => i.what === 'sword'), 'the sword stays local');
+  for (const [what, n] of counts) {
+    assert.equal(spawns.items.filter(i => i.what === what).length, what === 'sword' ? 0 : n, `server gathering count: ${what}`);
+  }
 
   // The ride to the Wolpertinger runs from the Förster to its den, on tracks.
   const den = DENS.find(d => d.kind === 'wolpertinger');
@@ -46,15 +47,17 @@ test('spawns and beast stats', () => {
     );
     assert.ok(on, `ride point ${RIDE[i]},${RIDE[i + 1]} is on a track`);
   }
+});
 
-  // Same examples as stats_match_the_game in server/src/world.rs.
-  for (const [kind, level, hp, hit] of [
-    ['keiler', 6, 602, [18, 29]],
-    ['maggot', 3, 64, [5, 8]],
-    ['wolpertinger', 10, 1560, [35, 54]],
-    ['fuerst', 15, 11100, [83, 127]],
-  ]) {
-    const stats = beastStats(kind, level);
-    assert.deepEqual([stats.maxHp, stats.hit], [hp, hit], kind);
+test('client beast stats match the shared server examples', () => {
+  const cases = JSON.parse(fs.readFileSync(new URL('../../server/tests/beast-stats.json', import.meta.url), 'utf8'));
+  for (const kind of Object.keys(BEASTS))
+    assert.ok(
+      cases.some(c => c.kind === kind),
+      `missing example for ${kind}`,
+    );
+  for (const {kind, level, ...expected} of cases) {
+    const {maxHp, hit, aggro, run, roam, respawn, size} = beastStats(kind, level);
+    assert.deepEqual({maxHp, hit, aggro, run, roam, respawn, size}, expected, `${kind} level ${level}`);
   }
 });
