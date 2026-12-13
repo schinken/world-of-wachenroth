@@ -12,10 +12,10 @@ import {beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
+import {actionBarState} from './game/action-bar.js';
 import {FURY, advanceBeast, pickDenSpot, spawnBeast} from './game/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
-  GLOBAL_COOLDOWN,
   HEAVY,
   distance,
   hitBeast,
@@ -23,19 +23,18 @@ import {
   isEnemy,
   meleeDamage,
   nearestTarget,
-  reach,
   revive,
   startAutoSwing,
   startHeavyBlow,
 } from './game/combat.js';
-import {POTION_COOLDOWN, drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
+import {drinkPotion, equip, readScroll, unequip} from './game/inventory.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
 import {beginGathering, collectGathered, wantsItem} from './game/gathering.js';
 import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
-import {BANDAGE, advanceCombatTimers, startBandage} from './game/recovery.js';
+import {advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
@@ -1949,55 +1948,6 @@ function drawBeast(m, d, dt) {
 }
 
 /**
- * What a slot of the action bar shows: icon, cooldown, whether it can be used.
- * @param {!Array<string>} slot [kind, id]
- * @param {?Object} t The target.
- * @param {boolean} hasTarget A beast to fight.
- * @param {number} away How far it is.
- * @return {!Object}
- */
-function slotState([kind, id], t, hasTarget, away) {
-  if (kind === 'skill') {
-    const sk = SP.SKILLS.find(k => k.id === id);
-    const far = hasTarget && away > reach(t);
-    switch (id) {
-      case 'attack':
-        return {...sk, left: 0, total: 1, ok: hasTarget, active: me.auto, far};
-      case 'heavy':
-        return {...sk, left: Math.max(me.gcd, me.strikeCd), total: HEAVY.cooldown, ok: hasTarget && me.rage >= HEAVY.rage, far};
-      case 'heim':
-        return {...sk, left: me.cds.heim || 0, total: sk.cd, ok: !me.dead, active: !!me.cast?.home};
-      default:
-        return {...sk, left: me.bandageCd, total: BANDAGE.cooldown, ok: me.hp < me.maxHp};
-    }
-  }
-  if (kind === 'spell') {
-    const sp = SP.spell(id);
-    const on = sp.friendly ? (me.target && me.target.player ? me.target : me) : t;
-    return {
-      ...sp,
-      left: Math.max(me.gcd, me.cds[id] || 0),
-      total: sp.cd || GLOBAL_COOLDOWN,
-      ok: me.mana >= sp.mana && (!sp.range || sp.friendly || hasTarget),
-      far: !!sp.range && !!on && on !== me && distTo(on) > sp.range,
-      mana: me.mana < sp.mana,
-    };
-  }
-  const it = L.ITEMS[id];
-  const n = L.count(me.bag, id);
-  return {
-    item: id,
-    icon: it.icon,
-    name: it.name,
-    text: 'Aus dem Rucksack',
-    left: it.kind === 'potion' ? me.potionCd : 0,
-    total: POTION_COOLDOWN,
-    ok: n > 0,
-    count: n,
-  };
-}
-
-/**
  * Name plates, unit frames, action bar, minimap.
  * @param {number} now
  */
@@ -2027,9 +1977,7 @@ function drawHud(now) {
     },
   );
   hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
-  const hasTarget = isEnemy(t);
-  const away = hasTarget ? distTo(t) : 0;
-  hud.actions(me.bar.map(slot => slot && slotState(slot, t, hasTarget, away)));
+  hud.actions(actionBarState(me));
   hud.freeSlots(me.bag.filter(s => !s).length);
   hud.buffs(Object.entries(me.buffs).map(([id, left]) => ({icon: SP.spell(id).icon, name: SP.spell(id).name, left})));
   hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
