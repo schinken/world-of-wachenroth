@@ -58,7 +58,7 @@ import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
 import {createEffects} from './rendering/effects.js';
 import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
-import {drawPlayerHud} from './rendering/hud-update.js';
+import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
 import {createLighting} from './rendering/lighting.js';
 import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
 import * as trees from './trees.js';
@@ -483,8 +483,6 @@ for (const den of ITEM_DENS) {
     items.push(it);
   }
 }
-// How near a herb shows on the minimap.
-const HERB_SEEN = 90;
 const wanted = what => wantsItem(me.log, what);
 
 // ----------------------------------------------------------------- camera
@@ -1947,40 +1945,6 @@ function drawBeast(m, d, dt) {
   animate(m.model, dt, m.speed);
 }
 
-/**
- * Name plates, unit frames, action bar, minimap.
- */
-function drawHud() {
-  drawPlayerHud(hud, me, inGuild() ? Q.GUILD.name : '');
-  const t = me.target;
-  for (const n of npcs) {
-    const d = distTo(n);
-    hud.place(n.plate, d < 70 ? screenAt(n.x, n.y, n.model.height) : null, {
-      mark: Q.mark(me.log, n.id),
-      selected: t === n,
-    });
-  }
-  for (const m of mobs) {
-    const d = distTo(m);
-    hud.place(m.plate, !m.dead && !m.out && d < 45 ? screenAt(m.x, m.y, m.model.height * (m.elite ? 1.8 : 1)) : null, {
-      hp: m.hp / m.maxHp,
-      selected: t === m,
-      tapped: !!m.tag && m.tag !== net.id(),
-    });
-  }
-  for (const it of items) {
-    hud.place(it.plate, it.model.visible && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
-  }
-  hud.minimap(me.x, me.y, me.face, [
-    // quest things wherever they are; herbs only near enough, in their colour
-    ...items
-      .filter(it => it.model.visible && (L.ITEMS[it.what]?.kind !== 'herb' || distTo(it) < HERB_SEEN))
-      .map(it => ({x: it.x, y: it.y, mark: L.ITEMS[it.what]?.kind === 'herb' ? it.what : 'item'})),
-    ...npcs.map(n => ({x: n.x, y: n.y, mark: Q.mark(me.log, n.id)})),
-    ...[...net.players.values()].filter(p => p.snaps.length).map(p => ({x: p.x, y: p.y, mark: 'player'})),
-  ]);
-}
-
 let last;
 let lastCap;
 let nextFrame = 0;
@@ -2101,7 +2065,8 @@ function frame(now) {
     ambient.update(dt);
     soundscape.update(dt);
     placeCamera();
-    drawHud();
+    drawPlayerHud(hud, me, inGuild() ? Q.GUILD.name : '');
+    drawWorldHud(hud, me, screenAt, {npcs, mobs, items, players: net.players.values(), playerId: net.id()});
     saved += dt;
     if (saved > 5) {
       saved = 0;
