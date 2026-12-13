@@ -97,8 +97,9 @@ Beim Laufen schwenkt die Kamera von selbst hinter den Helden zurück.
 dem Zauberbuch (P), Tränke und alles andere aus dem Rucksack (B) auf ein Feld
 ziehen. Felder untereinander tauschen, oder von der Leiste ziehen, dann ist
 das Feld frei. Ausrüstung ziehst du aus dem Rucksack an den Körper im
-Charakterfenster (C) und zurück. Am Händler verkauft ein Klick im Rucksack.
-Die Leiste merkt sich der Server.
+Charakterfenster (C) und zurück. Beim Händler verkaufst du einen Gegenstand
+per Klick im Rucksack. Über die Aktionsleiste kannst du ihn auch während
+des Handels benutzen. Die Leiste merkt sich der Server.
 
 | Taste | Was sie tut |
 |---|---|
@@ -169,6 +170,8 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 |---|---|
 | `src/main.js` | Startbildschirm, Spielschleife und Koordination der Spielaktionen |
 | `src/interactions/conversation.js` | Gespräche im Dorf, Questdialoge und Anzeige der Belohnungen |
+| `src/interactions/inventory.js` | Rucksack und Charakterfenster, Gegenstände benutzen, verschieben und wegwerfen |
+| `src/interactions/shortcuts.js` | Zauberbuch, Schriftrollen und Tastenzuordnung auf der Aktionsleiste |
 | `src/interactions/trading.js` | Händlerfenster, Verkauf aus dem Rucksack und Tränke brauen |
 | `src/interactions/loot.js` | Beutefenster, einzelne Gegenstände oder alles auf einmal nehmen |
 | `src/net.js` | WebSocket, Mitspieler, Chat und flüssige Bewegung zwischen Servermeldungen |
@@ -183,7 +186,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
 | `src/game/action-bar.js` | Verfügbarkeit, Reichweite, Abklingzeiten und Stückzahlen auf der Aktionsleiste |
 | `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
-| `src/game/inventory.js` | Ausrüstung wechseln, Tränke trinken und Zauber aus Schriftrollen lernen |
+| `src/game/inventory.js` | Rucksackplätze tauschen, Gegenstände wegwerfen, Ausrüstung wechseln, Tränke trinken und Zauber lernen |
 | `src/game/interaction.js` | Auswahl des nächsten Ziels und der passenden Aktion für die F-Taste |
 | `src/game/looting.js` | Beute auswürfeln, einsammeln und für Quests anrechnen |
 | `src/game/quest-actions.js` | Quests annehmen, Lieferungen abgeben und Belohnungen erhalten |
