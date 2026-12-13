@@ -203,6 +203,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
 | `src/game/movement.js` | Steuerung, Laufen, Springen, Verfolgen, Auf- und Absteigen |
 | `src/game/beasts.js` | Platzierung und Verhalten der Gegner im lokalen Spiel, Angriffe des Grauen Fürsten |
+| `src/game/critters.js` | Umherstreifen und Flucht der friedlichen Wildtiere |
 | `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
 | `src/game/action-bar.js` | Verfügbarkeit, Reichweite, Abklingzeiten und Stückzahlen auf der Aktionsleiste |
 | `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |

@@ -26,6 +26,7 @@ import {
   startAutoSwing,
   startHeavyBlow,
 } from './game/combat.js';
+import {advanceCritter} from './game/critters.js';
 import {nearestInteraction} from './game/interaction.js';
 import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
@@ -326,28 +327,7 @@ function moveCritters(dt) {
     if (!updateVisibility(c, d, camera)) {
       continue;
     }
-    c.speed = 0;
-    if (d < c.den.shy && !me.dead) {
-      // run straight away from the hero for a while
-      const a = Math.atan2(c.x - me.x, c.y - me.y) + (Math.random() - 0.5) * 0.6;
-      c.tx = c.x + Math.sin(a) * 12;
-      c.ty = c.y + Math.cos(a) * 12;
-      c.flee = 1.5;
-    }
-    if (c.flee > 0) {
-      c.flee -= dt;
-      walkTowards(c, c.tx, c.ty, c.den.kind === 'crow' ? 7 : c.den.kind === 'frog' ? 2.5 : 6, dt);
-    } else if ((c.wait -= dt) <= 0) {
-      if (Math.hypot(c.tx - c.x, c.ty - c.y) < 0.3) {
-        const a = Math.random() * TAU;
-        const far = Math.random() * c.den.r;
-        c.tx = c.den.x + Math.sin(a) * far;
-        c.ty = c.den.y + Math.cos(a) * far;
-        c.wait = 2 + Math.random() * 6;
-      } else {
-        walkTowards(c, c.tx, c.ty, c.den.kind === 'frog' ? 0.8 : 1.2, dt);
-      }
-    }
+    advanceCritter(c, me, dt, d);
     drawGroundActor(c, dt, c.speed);
   }
 }
