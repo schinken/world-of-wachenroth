@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, dress, lod, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
+import {animate, dress, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {bindControls} from './controls.js';
@@ -61,6 +61,7 @@ import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt a
 import * as Q from './quests.js';
 import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
+import {drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
 import {createEffects} from './rendering/effects.js';
 import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
@@ -297,28 +298,6 @@ for (const den of CRITTER_DENS) {
   }
 }
 
-// Beyond this many metres from the hero, beasts, critters and villagers are
-// not drawn at all.
-const SHOW = 150;
-
-/**
- * Shows a model only near the hero, and cheaper the further it is from the
- * camera.
- * @param {!Object} model
- * @param {number} x
- * @param {number} y
- * @param {number} d From the hero.
- * @return {boolean} Whether it shows.
- */
-function seen(model, x, y, d) {
-  const show = d < SHOW;
-  model.root.visible = show;
-  if (show) {
-    lod(model, Math.hypot(x - camera.position.x, y - camera.position.z));
-  }
-  return show;
-}
-
 /**
  * A hidden model (a beast or villager far off, with all its bones) stops
  * working out its matrices until it shows again: three.js would otherwise
@@ -344,7 +323,7 @@ function freezeHidden() {
 function moveCritters(dt) {
   for (const c of critters) {
     const d = distTo(c);
-    if (!seen(c.model, c.x, c.y, d)) {
+    if (!updateVisibility(c, d, camera)) {
       continue;
     }
     c.speed = 0;
@@ -1287,7 +1266,7 @@ function drawBeast(m, d, dt) {
   if (m.dead) {
     m.model.fallen = Math.min(1, m.model.fallen + dt * 3);
   }
-  if (m.out || !seen(m.model, m.x, m.y, d)) {
+  if (m.out || !updateVisibility(m, d, camera)) {
     return;
   }
   m.model.root.visible = !m.dead || m.deadFor < 10 || !!m.loot;
@@ -1323,32 +1302,11 @@ function frame(now) {
       it.away = Math.max(0, it.away - dt);
       updateItemModel(it, isGatherableVisible(me.log, it), now);
     }
-    for (const n of npcs) {
-      const d = distTo(n);
-      if (!seen(n.model, n.x, n.y, d)) {
-        continue;
-      }
-      if (d < 12) {
-        n.face +=
-          Math.atan2(Math.sin(Math.atan2(me.x - n.x, me.y - n.y) - n.face), Math.cos(Math.atan2(me.x - n.x, me.y - n.y) - n.face)) *
-          Math.min(1, dt * 4);
-      }
-      n.model.root.position.set(n.x, groundAt(n.x, n.y), n.y);
-      n.model.root.rotation.y = n.face;
-      animate(n.model, dt, 0);
-    }
+    drawVillagers(npcs, me, camera, dt);
     conversation.closeIfDistant();
     tradeWindow.closeIfDistant();
     lootWindow.closeIfDistant();
-    me.model.root.position.set(me.x, groundAt(me.x, me.y) + me.lift, me.y);
-    if (me.mount) {
-      // on its seat: sitting, he is 0.45 above his feet (actors.js act())
-      me.model.root.position.copy(vehicles.ride(me.mount, me.x, me.y, Math.PI / 2 - me.face, me.speed));
-      me.model.root.position.y -= 0.45;
-    }
-    me.model.root.rotation.y = me.face;
-    // sitting, the legs keep still
-    animate(me.model, dt, me.mount ? 0 : me.speed);
+    drawHero(me, dt);
     effects.update(dt, me, mobs, flames);
     // the village sounds warmer than the woods and fields around it
     music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
