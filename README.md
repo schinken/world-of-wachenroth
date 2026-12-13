@@ -130,6 +130,7 @@ npm run lint         # prüft Spiel, Tests und Werkzeuge mit ESLint
 npm run format       # formatiert Spiel, Werkzeuge und Tests mit Prettier
 npm run format:check # prüft die Formatierung, ohne Dateien zu ändern
 npm run build        # erstellt den Produktionsbuild in _site/
+npm run perf         # misst Start und Bildzeiten des Produktionsbuilds in Chrome
 ```
 
 Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten

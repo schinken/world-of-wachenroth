@@ -1,47 +1,52 @@
-// Loads the game in headless Chrome and reports load time and frame times.
-//   node tools/perf.js
+// Run directly for the development page, or use npm run perf for a fresh bundle.
 import {chromium} from 'playwright-core';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
+import {startBrowserServer} from './browser-server.js';
 
-const root = path.resolve(import.meta.dirname, '..');
-const server = http
-  .createServer((req, res) => {
-    let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    if (p.endsWith('/')) p += 'index.html';
-    fs.readFile(path.join(root, p), (err, data) => {
-      if (err) {
-        res.writeHead(404).end();
-        return;
-      }
-      res.writeHead(200, {'content-type': p.endsWith('.html') ? 'text/html' : 'text/javascript'});
-      res.end(data);
-    });
-  })
-  .listen(0);
-const browser = await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
-const tab = await browser.newPage({viewport: {width: 1280, height: 760}});
-tab.on('pageerror', e => console.log('PAGE ERROR:', e.message));
-const t0 = Date.now();
-await tab.goto(`http://127.0.0.1:${server.address().port}/index.html`);
-await tab.waitForSelector('#play');
-await tab.waitForFunction(() => window.wow, null, {timeout: 60000});
-console.log('loaded in', Date.now() - t0, 'ms');
-await tab.fill('#name', 'Gromsch');
-await tab.click('#play');
-const ms = await tab.evaluate(async () => {
-  const times = [];
-  let last = performance.now();
-  for (let i = 0; i < 60; i++) {
-    await new Promise(r => requestAnimationFrame(r));
-    const now = performance.now();
-    times.push(now - last);
-    last = now;
-  }
-  times.sort((a, b) => a - b);
-  return times[30];
-});
-console.log('median frame', ms.toFixed(1), 'ms (software rendering)');
-await browser.close();
-server.close();
+const path = process.argv.includes('--production') ? '/_site/index.html' : '/index.html';
+const server = await startBrowserServer();
+let browser;
+try {
+  browser = await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+  const page = await browser.newPage({viewport: {width: 1280, height: 760}});
+  const errors = [];
+  page.on('pageerror', error => errors.push(error));
+  await page.goto(`http://127.0.0.1:${server.address().port}${path}`);
+  const firstFrame = await page.waitForFunction(() => window.wow?.renderer.info.render.calls > 0 && performance.now(), null, {
+    timeout: 120000,
+  });
+  await page.fill('#name', 'Gromsch');
+  await page.click('#play');
+  await page.waitForSelector('#unit .name');
+  const times = await page.evaluate(async () => {
+    const {render} = window.wow.renderer.info;
+    const intervals = [];
+    const start = performance.now();
+    let last;
+    let frame = render.frame;
+    // The game can skip browser callbacks to respect its frame rate cap.
+    while (intervals.length < 60) {
+      await new Promise(requestAnimationFrame);
+      const now = performance.now();
+      if (now - (last ?? start) > 10000) throw new Error('No game frame in 10 seconds');
+      if (frame === render.frame) continue;
+      frame = render.frame;
+      if (last !== undefined) intervals.push(now - last);
+      last = now;
+    }
+    return intervals.sort((a, b) => a - b);
+  });
+  if (errors.length) throw errors[0];
+  const mid = times.length / 2;
+  console.log(
+    JSON.stringify({
+      path,
+      firstFrameMs: Math.round(await firstFrame.jsonValue()),
+      samples: times.length,
+      medianMs: Number(((times[mid - 1] + times[mid]) / 2).toFixed(2)),
+      p95Ms: Number(times[Math.ceil(times.length * 0.95) - 1].toFixed(2)),
+    }),
+  );
+} finally {
+  await browser?.close();
+  server.close();
+}

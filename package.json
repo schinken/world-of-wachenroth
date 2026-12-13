@@ -12,6 +12,7 @@
     "test:integration": "npm run build && node tests/integration/controls-check.js && node tests/integration/session-check.js && node tests/integration/preview-check.js && env -u MP_SERVER node tests/integration/mp-check.js",
     "format": "prettier --write src tools tests eslint.config.js index.html package.json .prettierrc.json",
     "format:check": "prettier --check src tools tests eslint.config.js index.html package.json .prettierrc.json",
+    "perf": "npm run build && node tools/perf.js --production",
     "serve": "python3 -m http.server 8790"
   },
   "devDependencies": {

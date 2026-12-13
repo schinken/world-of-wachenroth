@@ -44,6 +44,15 @@ The game now targets a 30 Hz shadow refresh, with immediate updates on large cam
 - **HUD and gathering items.** The original measurements showed **0.2–0.3 ms** per stationary frame in the three views. Nameplates and the minimap now share one quest marker calculation per villager per frame. Hidden gathering items skip terrain-height lookups but keep rotating so their animation stays continuous. Profile during movement before considering a longer-lived marker cache. [HUD updates](src/rendering/hud-update.js) · [Gathering models](src/rendering/gatherable-models.js) · [Quest marker calculation](src/quests.js#L1181)
 - **Multiplayer tick.** Mob messages already use distance filtering, but the server still builds a JSON row for every mob each tick and checks every row against each placed player. Player snapshots also serialize all other placed players for each recipient at 10 Hz. Use the existing tick metrics under a representative player load before changing the protocol. If this path is hot, build typed mob snapshots and serialize only relevant rows, then consider a spatial index. Preserve the 170 m enter radius, 185 m leave radius and periodic full refresh. [Server tick](server/src/main.rs#L146) · [Snapshot loops](server/src/world/broadcast.rs) · [Tick metrics](server/src/ops.rs#L72)
 
+## Measuring a local build
+
+Run `npm run perf` with Chrome installed to build and measure the production page.
+Use `node tools/perf.js` for the development page. Each run starts a fresh browser
+context at 1280 × 760. The JSON result reports elapsed time from navigation until
+the first observed draw, then the median and 95th percentile of 60 game frame
+intervals after starting play. These include the frame cap and browser scheduling.
+Run on an idle machine and compare several runs on the same hardware.
+
 ## Measurement details
 
 The measurements use local headless Chrome with hardware-accelerated ANGLE/Metal on an Apple M1 Pro. The baseline uses the unbundled game at commit `33cf942`, fixed daylight at 14:00, and three stationary views at 1280 × 760 and render scale 1, with the frame cap disabled. The implementation's movement test uses the 60 fps cap. Render scale comparisons use the stationary street view and WebGL GPU timer queries. Startup timings include local module loading and synchronous generation, and the first-render figure measures the return from the render call. All resources were served locally. Mobile, production download time, and server load remain unmeasured.
