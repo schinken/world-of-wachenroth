@@ -11,6 +11,7 @@ import * as hud from '../hud.js';
 import * as net from '../net.js';
 import {credit} from '../quests.js';
 import {spell} from '../spells.js';
+import {createCombatTimers} from './combat-timers.js';
 
 const COMBAT_ERRORS = {
   unknown: 'Diesen Zauber kennst du noch nicht',
@@ -35,6 +36,8 @@ export function createCombat(
   mobs,
   {select, targetNearest, dismount, screenAt, effects, tip, gainXp, showQuestProgress, goHome, finishGathering},
 ) {
+  const timers = createCombatTimers();
+
   /**
    * Starts the fight with the target: the hero runs up to it by himself and
    * swings whenever it is in reach, until told otherwise.
@@ -118,11 +121,11 @@ export function createCombat(
     }
     chainTargets(mobs, target, sp.jumps).forEach((beast, i) => {
       const jump = i + 1;
-      setTimeout(() => {
+      timers.after(200 * jump, () => {
         if (!beast.dead) {
           hurt(beast, spellHitDamage(me, sp, jump), true, true);
         }
-      }, 200 * jump);
+      });
     });
   }
 
@@ -161,8 +164,6 @@ export function createCombat(
     hud.log('Du legst einen Verband an.', 'combat');
   }
 
-  let hitAt = -1e9; // when the last hit went to the server
-
   /**
    * Hits a beast.
    * @param {!Object} m
@@ -180,12 +181,9 @@ export function createCombat(
     const {amount: n, crit} = hit;
     playHit(m, crit || special);
     if (m.id) {
-      // The server's beast: the number shows when the server took the hit. It
-      // takes one hit per 0.7 s, so a blow right after a swing waits a little.
+      // Show damage only once the server confirms the hit.
       m.blow = special;
-      const wait = Math.max(0, hitAt + 750 - performance.now());
-      hitAt = performance.now() + wait;
-      setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit, spell}), wait);
+      timers.serverHit(() => net.send({t: 'hit', mob: m.id, dmg: n, crit, spell}));
       return;
     }
     showDamage(m, n, crit, special);
@@ -313,6 +311,7 @@ export function createCombat(
   }
 
   return {
+    cancelPending: timers.cancel,
     attack,
     heavyBlow,
     bandage,

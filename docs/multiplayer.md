@@ -24,6 +24,8 @@ for persistence and accounts.
   reconnecting and the server build check. On the first connection it loads
   the server hero, starts fresh for `hero: null`, or uses the local save if
   an older server omits `hero`. On reconnect it saves the hero played offline.
+  Changing worlds cancels delayed hits and chain spells so they cannot affect
+  a different beast with the same server ID.
 - [src/multiplayer/messages.js](../src/multiplayer/messages.js) routes gameplay
   updates and applies combat and gathering results through the game actions
   wired in `src/main.js`.

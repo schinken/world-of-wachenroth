@@ -974,6 +974,7 @@ const session = createSession(me, sharedWorld, {
   phase,
   look,
   handleGameMessage,
+  cancelCombat: combat.cancelPending,
 });
 
 const enterGame = showTitle(session, start);

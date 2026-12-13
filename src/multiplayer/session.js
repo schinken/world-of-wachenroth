@@ -41,7 +41,11 @@ function renew(save) {
   }, 10000);
 }
 
-export function createSession(me, sharedWorld, {scene, running, heroName, start, select, save, phase, look, handleGameMessage}) {
+export function createSession(
+  me,
+  sharedWorld,
+  {scene, running, heroName, start, select, save, phase, look, handleGameMessage, cancelCombat},
+) {
   let server = ''; // where we play online, '' offline
   let refused = ''; // why the server sent us away
 
@@ -110,6 +114,7 @@ export function createSession(me, sharedWorld, {scene, running, heroName, start,
       return;
     }
     if (was) {
+      cancelCombat();
       sharedWorld.leave();
       if (me.target && !me.target.poi) {
         select(null);
@@ -144,6 +149,7 @@ export function createSession(me, sharedWorld, {scene, running, heroName, start,
     if (msg.build > BUILD) {
       renew(save);
     }
+    cancelCombat();
     sharedWorld.enter(msg);
     if (me.target && !me.target.poi) {
       select(null);
@@ -173,6 +179,7 @@ export function createSession(me, sharedWorld, {scene, running, heroName, start,
   function disconnect() {
     clearTimeout(retry);
     server = '';
+    cancelCombat();
     net.close();
   }
 
