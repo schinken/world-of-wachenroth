@@ -18,8 +18,18 @@ for persistence and accounts.
 - `server/spawns.json`: where beasts and gathering spots are. Exported from the
   game by `tools/export-spawns.js` (it needs the game's map to find free spots),
   committed to the repo, baked into the image.
-- `src/net.js`: the client side. `src/main.js` switches between its own beasts
-  (offline) and the server's (online).
+- [src/net.js](../src/net.js) manages the socket, other players, chat and
+  motion between server updates.
+- [src/multiplayer/session.js](../src/multiplayer/session.js) handles joining,
+  reconnecting and the server build check. On the first connection it loads
+  the server hero, starts fresh for `hero: null`, or uses the local save if
+  an older server omits `hero`. On reconnect it saves the hero played offline.
+- [src/multiplayer/messages.js](../src/multiplayer/messages.js) routes gameplay
+  updates and applies combat and gathering results through the game actions
+  wired in `src/main.js`.
+- [src/multiplayer/world.js](../src/multiplayer/world.js) switches between local
+  and shared beasts and gathering spots. It looks up server objects by ID and
+  keeps the personal quest sword available in both modes.
 
 The public address is `wss://realm.world-of-wachenroth.de/ws`. The title
 screen tries it: when it answers, the button reads "Beitreten" and joins it,
@@ -192,7 +202,7 @@ for 15 s. It plays on with its own beasts and tries again after 2, 4, 8 ...
 browser is back online.
 
 `build` in `welcome` is `BUILD` in `server/src/world.rs`; the game has its
-own `BUILD` in `src/main.js`. Raise both together when a deploy of the
+own `BUILD` in `src/multiplayer/session.js`. Raise both together when a deploy of the
 server needs the new game. A game that meets a higher build than its own
 warns, saves and reloads the page after 10 s, at most once in five minutes
 per tab, so a page that stays old does not reload for ever. The game is

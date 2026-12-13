@@ -138,10 +138,14 @@ Die Browsertests starten Chrome und einen lokalen Webserver. Wenn die
 installierte Three.js-Version zur Seite passt, laden sie Three.js direkt
 aus `node_modules`. Für den Mehrspielertest ohne `MP_SERVER` startet
 das Skript einen eigenen Testserver. Der Steuerungstest prüft Tastatur und
-Maus im Quellcode und im frisch erstellten Produktionsbuild.
+Maus im Quellcode und im frisch erstellten Produktionsbuild. Der Sitzungstest
+prüft im Produktionsbuild, welchen Spielstand der Client beim Beitritt und
+nach einer Verbindungsunterbrechung verwendet.
 
 ```sh
-npm run build && node tools/controls-check.js
+npm run build
+node tools/controls-check.js
+node tools/session-check.js
 node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
 node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
 node tools/shot.js --js "$(cat tools/quests-test.js)" --out shots/quests.png
@@ -161,7 +165,11 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielschleife, Spielaktionen, Beute, Händlerfenster und Servernachrichten |
+| `src/main.js` | Spielschleife, Spielaktionen, Beute, Händlerfenster und Startbildschirm |
+| `src/net.js` | WebSocket, Mitspieler, Chat und flüssige Bewegung zwischen Servermeldungen |
+| `src/multiplayer/session.js` | Beitritt, Spielstand, Verbindungsabbruch und erneute Anmeldung |
+| `src/multiplayer/world.js` | Wechsel zwischen lokalen und gemeinsamen Gegnern und Sammelstellen |
+| `src/multiplayer/messages.js` | Servermeldungen zu Gegnern, Kampfergebnissen, Zaubern und Sammelstellen |
 | `src/controls.js` | Tastatur und Maus, Kamerasteuerung und Eingaben für die Bewegung |
 | `src/binds.js` | Tastenbelegung und Beschriftung der Tasten |
 | `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
