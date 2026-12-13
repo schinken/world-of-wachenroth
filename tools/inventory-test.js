@@ -53,11 +53,25 @@ if (me.gear.weapon !== 'schwert' || bag[3]?.[0] !== 'axt' || me.maxHp !== 205) {
   throw new Error('Equipping should swap gear and update health limits');
 }
 key('KeyC');
-const weapon = () => [...document.querySelectorAll('#character button')].find(el => el.textContent.includes('Schwert'));
-drag(weapon(), slot(3));
+const gearSlot = label => [...document.querySelectorAll('#character button')].find(el => el.textContent.includes(label));
+drag(gearSlot('Waffe'), slot(3));
 if (saved().gear.weapon !== 'axt' || bag[3]?.[0] !== 'schwert' || me.maxHp !== 155) {
   throw new Error('Dropping worn gear on a matching item should swap and save it');
 }
+drag(slot(3), gearSlot('Kopf'));
+if (me.gear.weapon !== 'axt' || bag[3]?.[0] !== 'schwert') {
+  throw new Error('Dropping an item on the wrong gear slot should leave it in the bag');
+}
+drag(slot(3), gearSlot('Waffe'));
+if (saved().gear.weapon !== 'schwert' || bag[3]?.[0] !== 'axt') {
+  throw new Error('Dropping a bag item on the matching gear slot should equip it');
+}
+gearSlot('Waffe').click();
+if (saved().gear.weapon || bag[1]?.[0] !== 'schwert') {
+  throw new Error('Clicking worn gear should put it in the first empty bag slot');
+}
+slot(3).click();
+drag(slot(1), slot(3));
 
 // A shop changes the meaning of a bag click, but shortcuts still use items.
 const waltraud = wow.npcs.find(n => n.id === 'waltraud');
@@ -87,5 +101,19 @@ drag(slot(3), slot(5));
 [...shop.querySelectorAll('button')].find(el => el.textContent.includes('Rostige Axt')).click();
 if (bag[5] || bag[3]?.[0] !== 'rolle_heil' || me.copper !== copper + 5) {
   throw new Error('Selling after a swap should sell the displayed item');
+}
+
+key('KeyP');
+const bookEntry = name => [...document.querySelectorAll('#spellbook button')].find(el => el.textContent.includes(name));
+if (!bookEntry('Heilende Woge').textContent.includes('[7]') || bookEntry('Flammenschock').draggable) {
+  throw new Error('The book should show the moved shortcut and keep unknown spells unavailable');
+}
+drag(bookEntry('Heilende Woge'), action(5));
+if (saved().bar[5]?.join() !== 'spell,heal') {
+  throw new Error('Dragging a known spell from the book should save its shortcut');
+}
+bookEntry('Heilende Woge').click();
+if (me.cast?.spell !== 'heal') {
+  throw new Error('Clicking a known spell should begin casting it');
 }
 return 'inventory ok';
