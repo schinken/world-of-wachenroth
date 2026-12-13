@@ -227,7 +227,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/rendering/hud-update.js` | Aktualisiert Helden- und Zielanzeige, Leisten, Namensschilder und Minikarte pro Bild |
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
 | `src/spells.js` | Zauber, Fähigkeiten und Aktionsleiste |
-| `src/hud.js` | Zeichnet die Minikarte und verwaltet die HTML-Elemente für Anzeigen, Fenster und Tipps |
+| `src/hud.js` | Öffentliche Schnittstelle für Anzeigen, Fenster und Eingaben der Spieloberfläche |
+| `src/hud/elements.js`, `src/hud/status.js` | Gemeinsame HTML-Bausteine, Statusanzeigen, Fortschrittsbalken und Namensschilder |
+| `src/hud/notifications.js`, `src/hud/minimap.js` | Tipps, Chat, Meldungen, schwebende Zahlen und Minikarte |
 | `src/world.js` | Einstiegspunkt für die Spielwelt, Darstellung von Gelände, Wasser und Himmel |
 | `src/world/geometry.js` | Kartendaten, Flächen, Abstände und Gebäudesuche |
 | `src/world/heights.js` | Höhenraster, ebene Hausböden, Flussbetten und Teiche |

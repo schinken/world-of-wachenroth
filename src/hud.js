@@ -1,101 +1,14 @@
-/**
- * @fileoverview The screen around the world: unit frames, the action bar,
- * the quest tracker, the minimap, name plates, combat text and dialogs.
- */
-
+// Public HUD functions used by the game and its interaction handlers.
 import * as binds from './binds.js';
 import {DAY_MINUTES} from './daylight.js';
-import {ITEMS, SLOTS, STATS, buyPrice, coins} from './loot.js';
+import {ITEMS, SLOTS, STATS, buyPrice} from './loot.js';
 import * as sfx from './sfx.js';
-import {ground, onGround, PX} from './world.js';
+import {$, add, money, setText} from './hud/elements.js';
 
-const $ = id => document.getElementById(id);
-
-export const isOpen = id => !$(id).hidden;
-
-// The frames, bars and plates are refreshed every frame; these only touch the
-// page when something changed, so the browser does not lay it out again.
-
-/**
- * @param {!Element} el
- * @param {string} text
- */
-function setText(el, text) {
-  if (el.textContent !== text) {
-    el.textContent = text;
-  }
-}
-
-/**
- * @param {!Element} el
- * @param {string} name
- * @param {string} value
- */
-function setStyle(el, name, value) {
-  if (el.style[name] !== value) {
-    el.style[name] = value;
-  }
-}
-
-/**
- * Fills a unit frame: name, level, health and rage.
- * @param {string} id 'unit' or 'target'
- * @param {?Object} u name, level, hp, maxHp, rage (optional), kind
- */
-export function frame(id, u) {
-  const el = $(id);
-  if (el.hidden !== !u) {
-    el.hidden = !u;
-  }
-  if (!u) {
-    return;
-  }
-  const cls = `frame ${u.hostile ? 'hostile' : 'friendly'} ${u.elite ? 'elite' : ''}`;
-  if (el.className !== cls) {
-    el.className = cls;
-  }
-  setText(el.querySelector('.name'), u.name);
-  const guild = el.querySelector('.guild');
-  if (guild) {
-    setText(guild, u.guild ? `<${u.guild}>` : '');
-  }
-  setText(el.querySelector('.lvl'), u.elite ? `${u.level}+` : `${u.level}`);
-  setText(el.querySelector('.portrait'), u.icon);
-  bar(el.querySelector('.hp'), u.hp, u.maxHp);
-  const rage = el.querySelector('.rage');
-  if (rage.hidden !== (u.rage === undefined)) {
-    rage.hidden = u.rage === undefined;
-  }
-  if (u.rage !== undefined) {
-    bar(rage, u.rage, 100);
-  }
-  const mana = el.querySelector('.mana');
-  if (mana) {
-    bar(mana, u.mana, Math.round(u.maxMana));
-  }
-}
-
-/**
- * Sets a bar's fill and number.
- * @param {!Element} el
- * @param {number} v
- * @param {number} max
- */
-function bar(el, v, max) {
-  setStyle(el.firstElementChild, 'width', `${+((100 * Math.max(0, v)) / max).toFixed(1)}%`);
-  setText(el.lastElementChild, `${Math.max(0, Math.ceil(v))} / ${max}`);
-}
-
-/**
- * The purple experience bar along the bottom.
- * @param {number} xp
- * @param {number} need
- * @param {number} level
- */
-export function xp(xp, need, level) {
-  bar($('xp'), xp, need);
-  setText($('xp').lastElementChild, `Stufe ${level} · ${xp} / ${need} EP`);
-}
+export {isOpen} from './hud/elements.js';
+export {buffs, cast, dead, frame, place, plate, xp} from './hud/status.js';
+export {banner, float, log, tip, typing, warn} from './hud/notifications.js';
+export {bigMap, minimap} from './hud/minimap.js';
 
 // ------------------------------------------------------- drag and drop
 
@@ -327,179 +240,6 @@ export function freeSlots(n) {
 }
 
 /**
- * The buffs on the hero, under their frame: icon and seconds left.
- * @param {!Array<{icon: string, name: string, left: number}>} list
- */
-export function buffs(list) {
-  const el = $('buffs');
-  const text = list.map(b => `${b.icon} ${Math.ceil(b.left)}`).join('  ');
-  setText(el, text);
-  el.title = list.map(b => b.name).join(', ');
-}
-
-let tipsBack = null;
-
-/**
- * A tip on parchment, with a button that turns tips off for good.
- * @param {?string} text Or null to close.
- * @param {function()=} off
- */
-export function tip(text, off) {
-  const el = $('tip');
-  el.hidden = !text;
-  if (!text) {
-    return;
-  }
-  el.innerHTML = '';
-  add(el, 'b', 'Tipp');
-  add(el, 'p', text);
-  const row = add(el, 'div', '', 'buttons');
-  add(row, 'button', 'Verstanden').onclick = () => (el.hidden = true);
-  add(row, 'button', 'Keine Tipps mehr', 'plain').onclick = () => {
-    el.hidden = true;
-    off();
-  };
-  sfx.play('open');
-}
-
-/**
- * What the settings offer to bring the tips back.
- * @param {function()} fn
- */
-export function onTipsBack(fn) {
-  tipsBack = fn;
-}
-
-/**
- * A line in the chat box.
- * @param {string} text
- * @param {string=} kind 'quest', 'xp', 'combat', 'system'
- */
-export function log(text, kind = 'system') {
-  if (kind === 'say' || kind === 'guild') {
-    sfx.play('chat');
-  }
-  const line = document.createElement('div');
-  line.className = kind;
-  line.textContent = text;
-  const chat = $('chat');
-  chat.append(line);
-  while (chat.children.length > 40) {
-    chat.firstChild.remove();
-  }
-  chat.scrollTop = chat.scrollHeight;
-}
-
-/**
- * Opens or closes the chat line over the chat box.
- * @param {boolean} show
- */
-export function typing(show) {
-  const el = $('say');
-  el.hidden = !show;
-  if (show) {
-    el.focus();
-    return;
-  }
-  el.value = '';
-  el.blur();
-}
-
-let warnTimer = 0;
-/**
- * Yellow or red text in the middle of the screen, like "Zu weit entfernt".
- * @param {string} text
- * @param {boolean=} error
- */
-export function warn(text, error = false) {
-  if (error) {
-    sfx.play('error');
-  }
-  const el = $('warn');
-  el.textContent = text;
-  el.className = error ? 'error show' : 'show';
-  clearTimeout(warnTimer);
-  warnTimer = setTimeout(() => (el.className = ''), 2200);
-}
-
-/**
- * Big golden words: a zone name or a new level.
- * @param {string} text
- * @param {string=} sub
- */
-export function banner(text, sub = '') {
-  const el = $('banner');
-  el.innerHTML = '';
-  const big = document.createElement('b');
-  big.textContent = text;
-  const small = document.createElement('span');
-  small.textContent = sub;
-  el.append(big, small);
-  el.classList.remove('show');
-  void el.offsetWidth;
-  el.classList.add('show');
-}
-
-/**
- * A number or word that floats up from a spot on the screen.
- * @param {number} x
- * @param {number} y
- * @param {string} text
- * @param {string} kind 'hit', 'crit', 'hurt', 'heal', 'xp'
- */
-export function float(x, y, text, kind) {
-  const el = document.createElement('div');
-  el.className = `float ${kind}`;
-  el.textContent = text;
-  el.style.left = `${x + (Math.random() - 0.5) * 40}px`;
-  el.style.top = `${y}px`;
-  $('plates').append(el);
-  setTimeout(() => el.remove(), 1300);
-}
-
-/**
- * A name plate over somebody's head.
- * @param {string} name
- * @param {string} kind 'npc', 'hostile', 'item'
- * @param {string=} title
- * @return {!Element}
- */
-export function plate(name, kind, title = '') {
-  const el = document.createElement('div');
-  el.className = `plate ${kind}`;
-  el.innerHTML = '<i class="mark"></i><b></b><small></small><div class="hp"><i></i></div>';
-  el.querySelector('b').textContent = name;
-  el.querySelector('small').textContent = title ? `<${title}>` : '';
-  $('plates').append(el);
-  return el;
-}
-
-/**
- * Puts a name plate on the screen, or hides it.
- * @param {!Element} el
- * @param {?Array<number>} at Screen x, y, or null to hide.
- * @param {!Object=} o mark ('take', 'ready', 'busy'), hp fraction, selected,
- *     tapped (another player owns the kill)
- */
-export function place(el, at, o = {}) {
-  if (!at) {
-    setStyle(el, 'display', 'none');
-    return;
-  }
-  setStyle(el, 'display', '');
-  el.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`;
-  if (el.dataset.mark !== (o.mark || '')) {
-    el.dataset.mark = o.mark || '';
-  }
-  el.classList.toggle('selected', !!o.selected);
-  el.classList.toggle('tapped', !!o.tapped);
-  el.classList.toggle('hurt', o.hp !== undefined && o.hp < 1);
-  if (o.hp !== undefined) {
-    setStyle(el.querySelector('.hp i'), 'width', `${+(o.hp * 100).toFixed(1)}%`);
-  }
-}
-
-/**
  * The quests under way, on the right side of the screen.
  * @param {!Array<{title: string, line: string, ready: boolean}>} list
  */
@@ -572,133 +312,12 @@ export function dialog(d) {
   row.firstChild.focus();
 }
 
-/**
- * The cast bar while gathering or bandaging.
- * @param {?Object} c label, t (seconds done), total
- */
-let casting = null;
-let castEnd = 0;
-
-export function cast(c) {
-  const el = $('cast');
-  const now = performance.now();
-  if (c) {
-    casting = c;
-    castEnd = 0;
-    el.className = 'bar';
-    el.hidden = false;
-    setStyle(el.firstElementChild, 'width', `${+((100 * c.t) / c.total).toFixed(1)}%`);
-    setText(el.lastElementChild, c.label);
-    return;
-  }
-  if (casting) {
-    // it ended: green if it went through, red if it was broken off
-    const done = casting.t >= casting.total - 0.08;
-    el.className = `bar ${done ? 'done' : 'broken'}`;
-    setStyle(el.firstElementChild, 'width', '100%');
-    setText(el.lastElementChild, done ? casting.label : 'Unterbrochen');
-    casting = null;
-    castEnd = now;
-  }
-  if (castEnd && now - castEnd > 600) {
-    castEnd = 0;
-    el.hidden = true;
-  }
-}
-
-/**
- * The death screen.
- * @param {boolean} show
- */
-export function dead(show) {
-  $('dead').hidden = !show;
-}
-
-const mini = $('minimap').querySelector('canvas');
-const mg = mini.getContext('2d');
-let drawn = '';
-// How many metres the map shows across.
-let span = 260;
-
-/**
- * Switches between the round map in the corner and a big one that shows
- * more of the land.
- */
-export function bigMap() {
-  const big = $('minimap').classList.toggle('big');
-  mini.width = mini.height = big ? 520 : 170;
-  span = big ? 1200 : 260;
-  drawn = '';
-}
-/**
- * The round map in the corner: the painted ground around you, north up,
- * with quest givers, the things a quest wants, the other players and your
- * arrow.
- * @param {number} x
- * @param {number} y
- * @param {number} face Your heading, in the scene's turn.
- * @param {!Array<{x: number, y: number, mark: string}>} pins `mark` is a
- *     quest giver's mark ('' for none), 'item' or 'player'.
- */
-export function minimap(x, y, face, pins) {
-  const key = `${x.toFixed(1)} ${y.toFixed(1)} ${face.toFixed(2)} ${pins.map(p => `${p.mark}${p.x.toFixed(0)},${p.y.toFixed(0)}`).join()}`;
-  if (key === drawn) {
-    return;
-  }
-  drawn = key;
-  const size = mini.width;
-  const [gx, gy] = onGround(x, y);
-  const s = span * PX;
-  // past the edge of the land there is nothing to draw
-  mg.fillStyle = '#241a12';
-  mg.fillRect(0, 0, size, size);
-  mg.drawImage(ground, gx - s / 2, gy - s / 2, s, s, 0, 0, size, size);
-  const k = size / span;
-  mg.font = 'bold 18px Georgia, serif';
-  mg.textAlign = 'center';
-  mg.textBaseline = 'middle';
-  for (const p of pins) {
-    let px = size / 2 + (p.x - x) * k;
-    let py = size / 2 + (p.y - y) * k;
-    const d = Math.hypot(px - size / 2, py - size / 2);
-    const max = size / 2 - 10;
-    if (d > max) {
-      px = size / 2 + ((px - size / 2) * max) / d;
-      py = size / 2 + ((py - size / 2) * max) / d;
-    }
-    mg.lineWidth = 3;
-    mg.strokeStyle = '#000';
-    mg.fillStyle = PIN[p.mark] || (p.mark ? '#ffd200' : '#7fdc4a');
-    const sign = p.mark === 'take' ? '!' : ['', 'item', 'player', 'kraut', 'pilz'].includes(p.mark) ? '•' : '?';
-    mg.strokeText(sign, px, py);
-    mg.fillText(sign, px, py);
-  }
-  mg.save();
-  mg.translate(size / 2, size / 2);
-  mg.rotate(-face + Math.PI);
-  mg.beginPath();
-  mg.moveTo(0, -9);
-  mg.lineTo(6, 7);
-  mg.lineTo(0, 3);
-  mg.lineTo(-6, 7);
-  mg.closePath();
-  mg.fillStyle = '#ffe27a';
-  mg.strokeStyle = '#000';
-  mg.lineWidth = 1.5;
-  mg.fill();
-  mg.stroke();
-  mg.restore();
-}
-
 // ---------------------------------------------------------------- windows
 
 // The windows a key opens; one at a time.
 const WINDOWS = ['roster', 'questlog', 'who', 'settings', 'bag', 'loot', 'vendor', 'character', 'spellbook'];
 // The action waiting for its new key in the settings, if any.
 let waiting = null;
-
-// The colour of a pin on the minimap that is not a quest sign.
-const PIN = {player: '#6ab8ff', busy: '#b0b0b0', kraut: '#9aff4a', pilz: '#d0884a'};
 
 /**
  * Closes whichever window is open.
@@ -738,22 +357,6 @@ function toggle(id) {
   }
   el.innerHTML = '';
   el.hidden = false;
-  return el;
-}
-
-/**
- * Adds an element with a text to another.
- * @param {!Element} to
- * @param {string} tag
- * @param {string} text
- * @param {string=} cls
- * @return {!Element}
- */
-function add(to, tag, text, cls = '') {
-  const el = document.createElement(tag);
-  el.textContent = text;
-  el.className = cls;
-  to.append(el);
   return el;
 }
 
@@ -802,26 +405,6 @@ export function questLog(active, done, redraw = false) {
   if (done.length) {
     add(el, 'h3', 'Abgeschlossen');
     add(el, 'p', done.join(' · '), 'done');
-  }
-}
-
-/**
- * Money in coins: gold, silver and copper, each only from the first one that
- * is not nought.
- * @param {!Element} to
- * @param {number} copper
- */
-function money(to, copper) {
-  const box = add(to, 'span', '', 'money');
-  const {g, s, c} = coins(copper);
-  for (const [n, cls] of [
-    [g, 'gold'],
-    [s, 'silver'],
-    [c, 'copper'],
-  ]) {
-    if (n || cls === 'copper' || box.childElementCount) {
-      add(box, 'span', `${n}`, cls);
-    }
   }
 }
 
@@ -1110,6 +693,16 @@ export function who(list) {
   for (const p of list || []) {
     add(el, 'div', `${p.name} · Stufe ${p.level}${p.guild ? ` · <${p.guild}>` : ''}`, 'member');
   }
+}
+
+let tipsBack = null;
+
+/**
+ * What the settings offer to bring the tips back.
+ * @param {function()} fn
+ */
+export function onTipsBack(fn) {
+  tipsBack = fn;
 }
 
 /**
