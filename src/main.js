@@ -4,7 +4,7 @@
  */
 
 import * as THREE from 'three';
-import {animate, dress, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
+import {dress, makeCritter, makeOrc, makeVillager, shimmer, strike} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {bindControls} from './controls.js';
@@ -29,12 +29,13 @@ import {
 import {advanceCritter} from './game/critters.js';
 import {nearestInteraction} from './game/interaction.js';
 import {rollLoot} from './game/looting.js';
-import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
+import {dismountPlayer, mountPlayer, movePlayer} from './game/movement.js';
 import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
 import {isGatherableVisible, wantsItem} from './game/gathering.js';
 import {advanceCombatTimers, startBandage} from './game/recovery.js';
+import {advanceRunner} from './game/runners.js';
 import * as homes from './landmark-homes.js';
 import * as houses from './houses.js';
 import * as murk from './landmark-murk.js';
@@ -64,7 +65,7 @@ import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
 import {drawBeast, drawGroundActor, drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
 import {createEffects} from './rendering/effects.js';
-import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
+import {drawRunner, itemModel, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
 import {createLighting} from './rendering/lighting.js';
 import {createFrameClock} from './rendering/timing.js';
@@ -334,75 +335,20 @@ function moveCritters(dt) {
 
 // ------------------------------------------------------- things to gather
 
-/**
- * Michi's hens peck about, dart off when the hero comes close and then have
- * to catch their breath: that is the moment to grab one. The butcher's sow
- * runs on and on, and is caught only up against a wall, a fence or a tree.
- * Each game moves its own runners, so two players see them in
- * different spots; the server would have to move them to change that.
- * @param {number} dt
- */
+// Even in multiplayer, each client moves its own hens and sow.
 function moveRunners(dt) {
-  for (const h of items) {
-    const r = h.runner;
-    if (!r) {
+  for (const item of items) {
+    if (!item.runner) {
       continue;
     }
-    if (h.away || !wanted(h.what)) {
-      // caught or not looked for: back on its spot
-      Object.assign(h, {x: h.hx, y: h.hy, tx: h.hx, ty: h.hy, flee: 0, puff: 0});
+    const result = advanceRunner(item, me, dt, world.blocked);
+    if (result === 'inactive') {
       continue;
     }
-    const [x, y] = [h.x, h.y];
-    const d = distTo(h);
-    h.speed = 0;
-    if (h.flee > 0) {
-      walkTowards(h, h.tx, h.ty, r.speed, dt);
-      if ((h.flee -= dt) <= 0) {
-        h.puff = r.puff;
-      }
-    } else if (h.puff > 0) {
-      h.puff -= dt;
-    } else if (d < r.shy && !me.dead) {
-      // away from the hero; where its leash ends, across its patch instead
-      const turn = Math.random() - 0.5;
-      let a = Math.atan2(x - me.x, y - me.y) + turn;
-      [h.tx, h.ty] = [x + Math.sin(a) * 10, y + Math.cos(a) * 10];
-      if (Math.hypot(h.tx - h.hx, h.ty - h.hy) > r.leash) {
-        a = Math.atan2(h.hx - me.x, h.hy - me.y) + turn;
-        [h.tx, h.ty] = [h.hx + Math.sin(a) * r.leash, h.hy + Math.cos(a) * r.leash];
-      }
-      h.flee = 1.2;
-    } else if ((h.wait -= dt) <= 0) {
-      if (Math.hypot(h.tx - x, h.ty - y) < 0.3) {
-        const a = Math.random() * TAU;
-        [h.tx, h.ty] = [h.hx + Math.sin(a) * 4, h.hy + Math.cos(a) * 4];
-        h.wait = 2 + Math.random() * 4;
-      } else {
-        walkTowards(h, h.tx, h.ty, 1.2, dt);
-      }
-    }
-    if (world.blocked(h.x, h.y, 0.5)) {
-      // against a wall: cornered, unless it can slip away along it
-      Object.assign(h, {x, y, tx: x, ty: y});
-      const side = Math.random() < 0.5 ? r.slip : -r.slip;
-      for (const a of r.slip ? [h.face + side, h.face - side] : []) {
-        if (
-          !world.blocked(x + Math.sin(a) * 1.5, y + Math.cos(a) * 1.5, 0.5) &&
-          Math.hypot(x + Math.sin(a) * 8 - h.hx, y + Math.cos(a) * 8 - h.hy) < r.leash
-        ) {
-          [h.tx, h.ty] = [x + Math.sin(a) * 8, y + Math.cos(a) * 8];
-          break;
-        }
-      }
-    }
-    if (me.cast?.item === h && d > r.shy) {
-      me.cast = null;
+    if (result === 'escaped') {
       hud.warn('Entwischt!', true);
     }
-    h.model.position.set(h.x, groundAt(h.x, h.y), h.y);
-    h.model.rotation.y = h.face;
-    animate(h.model.userData.rig, dt, Math.min(h.speed, r.gait));
+    drawRunner(item, dt);
   }
 }
 

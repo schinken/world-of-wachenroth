@@ -1,7 +1,7 @@
 // Each gathering spot gets its own model. Hens and the sow also keep their
-// rig on the root so moveRunners can animate them.
+// rig on the root so drawRunner can animate them.
 import * as THREE from 'three';
-import {makeBoar, makeCritter} from '../actors.js';
+import {animate, makeBoar, makeCritter} from '../actors.js';
 import {fire, standAt as groundAt} from '../props.js';
 
 const TAU = Math.PI * 2;
@@ -33,6 +33,12 @@ const MODELS = {
 export function itemModel(what) {
   // A newer server may already have items this client doesn't know yet.
   return Object.hasOwn(MODELS, what) ? MODELS[what]() : sheaf();
+}
+
+export function drawRunner({model, x, y, face, speed, runner}, dt) {
+  model.position.set(x, groundAt(x, y), y);
+  model.rotation.y = face;
+  animate(model.userData.rig, dt, Math.min(speed, runner.gait));
 }
 
 export function updateItemModel({model, what, x, y}, visible, now) {

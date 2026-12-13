@@ -212,6 +212,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/looting.js` | Beute auswürfeln, einsammeln und für Quests anrechnen |
 | `src/game/quest-actions.js` | Quests annehmen, Lieferungen abgeben und Belohnungen erhalten |
 | `src/game/gathering.js` | Sammeln, benötigte Gegenstände und Fortschritt bei Sammelaufgaben |
+| `src/game/runners.js` | Flucht, Erholung und Einfangen von Michis Hühnern und der Sau Rosi |
 | `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände und Startposition des Helden |
 | `src/game/progression.js` | Erfahrungspunkte und Stufenaufstiege |
 | `src/game/recovery.js` | Abklingzeiten, Verbände, laufende Zaubereffekte und Erholung |
