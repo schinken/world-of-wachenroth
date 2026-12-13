@@ -230,6 +230,8 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/hud.js` | Öffentliche Schnittstelle für Anzeigen, Fenster und Eingaben der Spieloberfläche |
 | `src/hud/elements.js`, `src/hud/status.js` | Gemeinsame HTML-Bausteine, Statusanzeigen, Fortschrittsbalken und Namensschilder |
 | `src/hud/notifications.js`, `src/hud/minimap.js` | Tipps, Chat, Meldungen, schwebende Zahlen und Minikarte |
+| `src/hud/windows.js`, `src/hud/settings.js` | Fensterwechsel, Dialoge, Questlog, Spielerliste, Tastenbelegung, Grafik und Lautstärke |
+| `src/hud/pointer.js` | Gemeinsame Maussteuerung für Ziehen, Ablegen und Einblenden der Tooltips |
 | `src/world.js` | Einstiegspunkt für die Spielwelt, Darstellung von Gelände, Wasser und Himmel |
 | `src/world/geometry.js` | Kartendaten, Flächen, Abstände und Gebäudesuche |
 | `src/world/heights.js` | Höhenraster, ebene Hausböden, Flussbetten und Teiche |

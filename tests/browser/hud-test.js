@@ -23,3 +23,21 @@ const chat = document.getElementById('chat');
 if (chat.childElementCount !== 40 || chat.firstChild.textContent !== '1' || chat.lastChild.textContent !== '40') {
   throw new Error('Chat should keep the last 40 lines in order');
 }
+
+// Each graphics choice redraws settings. Both choices survive closing the window.
+const gear = document.getElementById('gear');
+const choice = text => [...document.querySelectorAll('#settings .key button')].find(button => button.textContent === text);
+gear.click();
+choice('30').click();
+choice('75 %').click();
+gear.click();
+gear.click();
+if (
+  hud.fpsCap() !== 30 ||
+  hud.renderScale() !== 0.75 ||
+  !choice('30').classList.contains('on') ||
+  choice('75 %').getAttribute('aria-pressed') !== 'true'
+) {
+  throw new Error('The active graphics settings should match the renderer');
+}
+hud.dismiss();

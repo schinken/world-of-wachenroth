@@ -29,6 +29,10 @@ async function checkControls(page) {
   assert.ok(await visible('questlog'));
   await keyboard.press('l');
   assert.equal(await visible('questlog'), false);
+  await page.click('#gear');
+  assert.equal(await page.locator('#settings .waiting').count(), 0, 'reopening settings cancels the pending binding');
+  await keyboard.press('Escape');
+  assert.equal(await visible('settings'), false);
 
   // Step into talking range and aim at Flo's torso to exercise picking.
   const [x, y] = await page.evaluate(async () => {
