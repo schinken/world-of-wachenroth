@@ -149,6 +149,7 @@ node tools/controls-check.js
 node tools/session-check.js
 node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
 node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
+node tools/shot.js --js "$(cat tools/loot-test.js)" --out shots/loot.png
 node tools/shot.js --js "$(cat tools/quests-test.js)" --out shots/quests.png
 node tools/shot.js --js "$(cat tools/combat-test.js)" --out shots/combat.png
 node tools/shot.js --js "$(cat tools/fight-test.js)" --out shots/fight.png
@@ -166,7 +167,10 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielschleife, Spielaktionen, Beute, Händlerfenster und Startbildschirm |
+| `src/main.js` | Startbildschirm, Spielschleife und Koordination der Spielaktionen |
+| `src/interactions/conversation.js` | Gespräche im Dorf, Questdialoge und Anzeige der Belohnungen |
+| `src/interactions/trading.js` | Händlerfenster, Verkauf aus dem Rucksack und Tränke brauen |
+| `src/interactions/loot.js` | Beutefenster, einzelne Gegenstände oder alles auf einmal nehmen |
 | `src/net.js` | WebSocket, Mitspieler, Chat und flüssige Bewegung zwischen Servermeldungen |
 | `src/multiplayer/session.js` | Beitritt, Spielstand, Verbindungsabbruch und erneute Anmeldung |
 | `src/multiplayer/world.js` | Wechsel zwischen lokalen und gemeinsamen Gegnern und Sammelstellen |
@@ -180,12 +184,14 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/action-bar.js` | Verfügbarkeit, Reichweite, Abklingzeiten und Stückzahlen auf der Aktionsleiste |
 | `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
 | `src/game/inventory.js` | Ausrüstung wechseln, Tränke trinken und Zauber aus Schriftrollen lernen |
+| `src/game/interaction.js` | Auswahl des nächsten Ziels und der passenden Aktion für die F-Taste |
+| `src/game/looting.js` | Beute auswürfeln, einsammeln und für Quests anrechnen |
 | `src/game/quest-actions.js` | Quests annehmen, Lieferungen abgeben und Belohnungen erhalten |
 | `src/game/gathering.js` | Sammeln, benötigte Gegenstände und Fortschritt bei Sammelaufgaben |
 | `src/game/persistence.js` | Spielstände im Browser und auf dem Server, Übernahme älterer Spielstände |
 | `src/game/progression.js` | Erfahrungspunkte und Stufenaufstiege |
 | `src/game/recovery.js` | Abklingzeiten, Verbände, laufende Zaubereffekte und Erholung |
-| `src/game/trade.js` | Kauf, Verkauf, Rucksackerweiterungen und Tränke brauen |
+| `src/game/trade.js` | Warenangebot je nach Queststand, Kauf, Verkauf, Rucksackerweiterungen und Braurezepte |
 | `src/data/tips.js` | Tipps für den Einstieg |
 | `src/quests.js` | Leute im Dorf, ihre Quests und Regeln für das Questlog |
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
