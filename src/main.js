@@ -48,6 +48,7 @@ import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
 import {createConversation} from './interactions/conversation.js';
+import {createGuild} from './interactions/guild.js';
 import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
 import {createShortcuts} from './interactions/shortcuts.js';
@@ -504,6 +505,7 @@ function toggleAutorun() {
   }
 }
 
+const guild = createGuild(me);
 const shortcuts = createShortcuts(me, {useSkill, castSpell, save});
 const inventory = createInventory(me, {shortcuts, save, showGear, showQuestProgress, tip});
 const {bagFull, redrawBag, tradeWindow} = inventory;
@@ -524,7 +526,7 @@ const actions = {
   interact: interactNearest,
   character: inventory.character,
   spellbook: shortcuts.spellbook,
-  guild: () => hud.roster(inGuild() ? Q.GUILD : null),
+  guild: guild.roster,
   map: hud.bigMap,
   quests: questLog,
   bag: inventory.toggleBag,
@@ -560,7 +562,7 @@ function showPlayers() {
     [me, ...net.players.values()].map(p => ({
       name: p.name,
       level: p.level,
-      guild: p === me ? (inGuild() ? Q.GUILD.name : '') : p.guild,
+      guild: p === me ? guild.name() : p.guild,
     })),
   );
 }
@@ -986,12 +988,7 @@ function onLevelUp(level) {
     tip('group');
   }
   hud.banner(`Stufe ${level}`, 'Du bist stärker geworden!');
-  if (inGuild()) {
-    setTimeout(
-      () => guildSay(['Gratz!', 'GZ! Des gibt a Runde!', 'Perkele, scho wieder a Stufe!'][(Math.random() * 3) | 0]),
-      1500 + Math.random() * 2000,
-    );
-  }
+  guild.celebrateLevel();
   hud.log(`Glückwunsch, du hast Stufe ${level} erreicht!`, 'quest');
   effects.levelUp();
 }
@@ -1065,7 +1062,7 @@ const conversation = createConversation(me, tradeWindow, {
   refreshQuests,
   showExperience,
   onLevelUp,
-  celebrateQuest,
+  celebrateQuest: guild.celebrateQuest,
 });
 
 hud.onTipsBack(() => {
@@ -1206,66 +1203,6 @@ function dismount() {
   if (dismountPlayer(me, vehicles, world)) {
     me.model.act = '';
   }
-}
-
-// ------------------------------------------------------------------ guild
-
-// What the Schwallclub says in guild chat now and then.
-const GUILD_TALK = [
-  ['Pasi', 'Wer kommt heut Abend auf a K1 vorbei?'],
-  ['Mara', 'In der Marktschänke is des Fass grad frisch o’gstochen.'],
-  ['Michi', 'Hat irgendwer meine Hühner g’sehn? Scho wieder ausgebüxt.'],
-  ['Bernhard', 'Wer an Dampfbuggy kaputt hat: ab in die Werkstatt.'],
-  ['Josef', 'Brauch no zwei Mann für’n Maibaum. Freiwillige?'],
-  ['Flo', 'Die Wildsäu werden immer frecher. Haltet die Augen offen.'],
-  ['Pasi', 'Perkele! Der Keiler hat mir mei Seidla umg’schmissen.'],
-  ['Mara', 'Kerwa is nimmer weit. Wer hilft beim Zelt?'],
-  ['Michi', 'Mama Doris fragt, wer ihr Kuchenblech hat.'],
-  ['Bernhard', 'Der Röckelein-Mischer qualmt scho wieder wie a Drache.'],
-];
-let guildClock = 30;
-
-/** @return {boolean} Whether the hero is in the Schwallclub. */
-const inGuild = () => me.log.done.includes('schwallclub');
-
-/**
- * A line in guild chat, from a member (random if not given).
- * @param {string} text
- * @param {string=} who
- */
-function guildSay(text, who) {
-  const name = who || Q.GUILD.members[(Math.random() * Q.GUILD.members.length) | 0][0];
-  hud.log(`[Gilde] [${name}]: ${text}`, 'guild');
-}
-
-function celebrateQuest(joinedGuild) {
-  if (joinedGuild) {
-    joinGuild();
-  } else if (inGuild() && Math.random() < 0.5) {
-    guildSay(['GZ zur Quest!', 'Sauber!', 'Des hast fei gut g’macht.'][(Math.random() * 3) | 0]);
-  }
-}
-
-/** The hero joins the Schwallclub. */
-function joinGuild() {
-  sfx.play('guild');
-  hud.log(`Du bist der Gilde <${Q.GUILD.name}> beigetreten.`, 'guild');
-  hud.banner(`<${Q.GUILD.name}>`, `Willkommen in der Gilde! (${binds.label(binds.code('guild'))}: Mitglieder)`);
-  setTimeout(() => guildSay(`Servus ${me.name}! Willkommen im Club!`, 'Mara'), 2000);
-  setTimeout(() => guildSay('Perkele! Die erste Runde geht auf dich.', 'Pasi'), 4500);
-}
-
-/**
- * Guild chat now and then.
- * @param {number} dt
- */
-function guildChat(dt) {
-  if (!inGuild() || (guildClock -= dt) > 0) {
-    return;
-  }
-  guildClock = 60 + Math.random() * 90;
-  const [who, text] = GUILD_TALK[(Math.random() * GUILD_TALK.length) | 0];
-  guildSay(text, who);
 }
 
 /** Keeps the hero in the browser, and on the server while online. */
@@ -1485,7 +1422,7 @@ function frame(now) {
     moveRunners(dt);
     // Zul'mok's brew shows the ghosts: where they are, the world turns violet
     document.body.classList.toggle('spirit', 'gebraeu' in me.log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
-    guildChat(dt);
+    guild.update(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
       updateItemModel(it, isGatherableVisible(me.log, it), now);
@@ -1524,7 +1461,7 @@ function frame(now) {
     ambient.update(dt);
     soundscape.update(dt);
     placeCamera();
-    drawPlayerHud(hud, me, inGuild() ? Q.GUILD.name : '');
+    drawPlayerHud(hud, me, guild.name());
     drawWorldHud(hud, me, screenAt, {npcs, mobs, items, players: net.players.values(), playerId: net.id()});
     saved += dt;
     if (saved > 5) {
