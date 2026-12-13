@@ -234,7 +234,12 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/houses.js`, `src/props.js`, `src/trees.js` | Häuser, Gegenstände und Bäume |
 | `src/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/prop-village.js`, `src/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
-| `src/actors.js` | Ork, Dorfleute, Tiere |
+| `src/actors.js` | Öffentliche Schnittstelle für Figuren und Animationen |
+| `src/actor-kit.js`, `src/actors/rig.js` | Geometrie und Texturen, wiederverwendbare Modelle und ein eigenes Skelett pro Figur |
+| `src/actors/orcs.js`, `src/actors/villagers.js` | Modelle für Orks und Dorfleute |
+| `src/actors/beasts.js`, `src/actors/critters.js`, `src/actors/quadrupeds.js` | Tiermodelle und gemeinsame Bauteile für Vierbeiner |
+| `src/actors/orc-shape.js`, `src/actors/gear.js`, `src/actors/held-items.js` | Körpermaße der Orks, passende Ausrüstung und Gegenstände in den Händen |
+| `src/actors/animation.js` | Bewegungen, Posen und Detailstufen nach Entfernung |
 | `src/vehicles.js` | Fahrzeuge, Routen, Sitzplätze und Hindernisse durch geparkte Fahrzeuge |
 | `server/src/` | der Server: Welt, Tiere, Datenbank |
 | `map.js` | die Karte, geteilt mit [Grand Theft Wachenroth](https://github.com/schinken/grand-theft-wachenroth) |
