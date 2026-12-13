@@ -12,7 +12,6 @@ import {beastType} from './data/beasts.js';
 import {gatherable} from './data/gatherables.js';
 import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {actionBarState} from './game/action-bar.js';
 import {FURY, advanceBeast, pickDenSpot, spawnBeast} from './game/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from './game/casting.js';
 import {
@@ -59,6 +58,7 @@ import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
 import {createEffects} from './rendering/effects.js';
 import {itemModel} from './rendering/gatherable-models.js';
+import {drawPlayerHud} from './rendering/hud-update.js';
 import {createLighting} from './rendering/lighting.js';
 import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
 import * as trees from './trees.js';
@@ -1952,35 +1952,8 @@ function drawBeast(m, d, dt) {
  * @param {number} now
  */
 function drawHud(now) {
-  hud.frame('unit', {
-    name: me.name,
-    guild: inGuild() ? Q.GUILD.name : '',
-    level: me.level,
-    hp: me.hp,
-    maxHp: me.maxHp,
-    rage: me.rage,
-    mana: me.mana,
-    maxMana: me.maxMana,
-    icon: '🪓',
-  });
+  drawPlayerHud(hud, me, inGuild() ? Q.GUILD.name : '');
   const t = me.target;
-  hud.frame(
-    'target',
-    t && {
-      name: t.name,
-      level: t.player ? t.level : t.poi ? '' : t.level,
-      hp: t.poi || t.player ? 100 : t.hp,
-      maxHp: t.poi || t.player ? 100 : t.maxHp,
-      hostile: !t.poi && !t.player,
-      elite: t.elite,
-      icon: t.player ? '🧌' : t.poi ? '🧑' : beastType(t.kind).icon,
-    },
-  );
-  hud.xp(me.xp, Q.xpToLevel(me.level), me.level);
-  hud.actions(actionBarState(me));
-  hud.freeSlots(me.bag.filter(s => !s).length);
-  hud.buffs(Object.entries(me.buffs).map(([id, left]) => ({icon: SP.spell(id).icon, name: SP.spell(id).name, left})));
-  hud.cast(me.cast && {label: me.cast.label, t: me.cast.t, total: me.cast.total});
   for (const n of npcs) {
     const d = distTo(n);
     hud.place(n.plate, d < 70 ? screenAt(n.x, n.y, n.model.height) : null, {

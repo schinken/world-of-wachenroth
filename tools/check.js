@@ -9,6 +9,7 @@ import './server-world-check.js';
 import './server-messages-check.js';
 import './inventory-check.js';
 import './action-bar-check.js';
+import './hud-check.js';
 import './trade-check.js';
 import './quest-actions-check.js';
 import './gathering-check.js';
