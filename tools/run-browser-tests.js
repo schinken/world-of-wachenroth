@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {readdirSync, readFileSync} from 'node:fs';
 import {chromium} from 'playwright-core';
+import {rng} from '../src/world-math.js';
 import {startBrowserServer} from './browser-server.js';
 
 const directory = new URL('../tests/browser/', import.meta.url);
@@ -25,16 +26,26 @@ async function run(page, name) {
   page.on('console', message => {
     if (message.type() === 'error') console.log(message.text());
   });
+  if (name === 'ambient') {
+    // Seed world generation before the game modules load.
+    await page.addInitScript({content: `Math.random = (${rng})(42);`});
+  }
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
   await page.waitForFunction(() => window.wow, null, {timeout: 60000});
+  if (name === 'ambient') {
+    const result = await page.evaluate(async () => {
+      const {check} = await import('/tests/browser/ambient-check.js');
+      return check();
+    });
+    assert.equal(result, 'ok');
+  }
   if (name !== 'lod' && name !== 'save') {
     await page.fill('#name', 'Gromsch');
     await page.click('#play');
   }
   await page.waitForTimeout(1500);
   if (name === 'ambient') {
-    const result = await page.evaluate(async () => (await import('/tests/browser/ambient-check.js')).check());
-    assert.equal(result, 'ok');
+    await page.evaluate(async () => (await import('/tests/browser/ambient-check.js')).checkFrames());
   } else {
     const source = readFileSync(new URL(name + suffix, directory), 'utf8');
     const result = await page.evaluate(`(async () => { const world = await import('/src/world.js'); ${source} })()`);

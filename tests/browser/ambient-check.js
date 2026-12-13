@@ -3,26 +3,29 @@
 //   node tools/shot.js --js "return (await import('/tests/browser/ambient-check.js')).check()" --out shots/x.png
 // It returns 'ok' or a list of problems.
 
-/**
- * @return {!Promise<string|!Array<string>>}
- */
-export async function check() {
-  const amb = await import('/src/ambient.js');
-  const world = await import('/src/world.js');
+import * as amb from '/src/ambient.js';
+import {rand, setRandomSource} from '/src/ambient/common.js';
+import {rng} from '/src/world-math.js';
+import * as traffic from '/src/vehicles/vehicles.js';
+import * as world from '/src/world.js';
+
+// Keep the walk synchronous so real frames never interleave simulation steps.
+export function check() {
+  const previous = rand;
+  try {
+    setRandomSource(rng(317));
+    return simulate();
+  } finally {
+    setRandomSource(previous);
+  }
+}
+
+function simulate() {
   const {agents, hens} = amb.AMBIENT;
   const problems = [];
-  // The console interface is optional. Exercise real frames before fast-forwarding.
   const game = window.wow;
-  const before = agents[0].chatIn;
-  try {
-    delete window.wow;
-    for (let i = 0; i < 10 && agents[0].chatIn === before; i++) {
-      await new Promise(requestAnimationFrame);
-    }
-    if (agents[0].chatIn === before) problems.push('villagers stopped without the console interface');
-  } finally {
-    window.wow = game;
-  }
+  const drivers = traffic.VEHICLES.filter(v => v.route);
+  const odometers = drivers.map(v => v.dist);
   const start = new Map(agents.map(a => [a, [a.x, a.y, a.phase, a.trip]]));
   // how far each has gone
   const went = new Map(agents.map(a => [a, 0]));
@@ -35,15 +38,17 @@ export async function check() {
     [1270, 890],
     [1480, 1000],
   ];
-  for (let t = 0; t < 300; t += 1 / 20) {
-    const k = (t / 300) * (route.length - 1);
+  const steps = 300 * 20;
+  for (let step = 0; step < steps; step++) {
+    const k = (step / steps) * (route.length - 1);
     const [a, b] = [route[Math.floor(k)], route[Math.min(route.length - 1, Math.floor(k) + 1)]];
     game.me.x = a[0] + (b[0] - a[0]) * (k % 1);
     game.me.y = a[1] + (b[1] - a[1]) * (k % 1);
     const was = agents.map(o => [o.x, o.y]);
+    traffic.update(1 / 20, game.me);
     amb.update(1 / 20, game);
     agents.forEach((o, i) => went.set(o, went.get(o) + Math.hypot(o.x - was[i][0], o.y - was[i][1])));
-    if (Math.round(t * 20) % 40) {
+    if (step % 40) {
       continue;
     }
     for (const a of agents) {
@@ -73,8 +78,29 @@ export async function check() {
       problems.push(`${a.def.name || a.def.title} (${a.def.job}) never got going`);
     }
   }
+  if (!drivers.length) problems.push('no traffic');
+  drivers.forEach((v, i) => {
+    if (!Number.isFinite(v.x + v.y + v.dist) || v.dist - odometers[i] < 10)
+      problems.push(`${v.name} (#${i}) stopped or has invalid coordinates`);
+  });
   if (!hens.length) {
     problems.push('no hens');
   }
   return problems.length ? [...new Set(problems)] : 'ok';
+}
+
+// Real frames after starting play must work without the console interface.
+export async function checkFrames() {
+  const {agents} = amb.AMBIENT;
+  const game = window.wow;
+  const before = agents[0].chatIn;
+  try {
+    delete window.wow;
+    for (let i = 0; i < 10 && agents[0].chatIn === before; i++) {
+      await new Promise(requestAnimationFrame);
+    }
+    if (agents[0].chatIn === before) throw new Error('villagers stopped without the console interface');
+  } finally {
+    window.wow = game;
+  }
 }

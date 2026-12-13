@@ -5,6 +5,12 @@ export const TAU = Math.PI * 2;
 export const SHOW = 150;
 export const NEAR = 60;
 
-export const rand = Math.random;
+// Keep simulation choices independent of random draws made by the renderer.
+export let rand = Math.random;
+
+export function setRandomSource(random) {
+  rand = random;
+}
+
 export const pick = list => list[Math.floor(rand() * list.length)];
 export const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {advanceVehicle, tow} from '../../src/game/driving.js';
-import {shuttle} from '../../src/vehicles/routes.js';
+import {drive, shuttle, TOWN_ROADS} from '../../src/vehicles/routes.js';
 
 function mixer() {
   const vehicle = {m: {len: 4, wid: 2}, speed: 0, steer: 0, dist: 0};
@@ -49,4 +49,20 @@ test('a trailing wagon stays one drawbar length from the tractor hitch', () => {
   assert.ok(Math.abs(Math.hypot(wagon.x - 12, wagon.y - 5) - 4) < 1e-9);
   assert.equal(wagon.dist, 10.3);
   assert.equal(wagon.speed, tractor.speed);
+});
+
+test('the same starting junction gives repeatable routes through town', () => {
+  function trip() {
+    const v = {x: 1505, y: 985, m: {len: 4, wid: 2}, speed: 0, steer: 0, dist: 0};
+    drive(v, TOWN_ROADS, 5.5, 260);
+    const points = [];
+    for (let step = 1; step <= 1200; step++) {
+      advanceVehicle(v, 0.05, null, [v], []);
+      if (step % 100 === 0) points.push([v.x, v.y, v.route.node]);
+    }
+    assert.ok(v.dist > 100);
+    assert.ok(new Set(points.map(p => p[2])).size > 1, 'driver advances to another junction');
+    return points;
+  }
+  assert.deepEqual(trip(), trip());
 });

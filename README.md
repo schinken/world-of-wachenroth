@@ -165,7 +165,9 @@ starten einen lokalen Webserver und laden Three.js aus `node_modules`, wenn
 die installierte Version zur Seite passt. Jedes Szenario in `tests/browser/`
 läuft in einem eigenen Browserkontext. Neue Dateien mit der Endung
 `-test.js` werden automatisch erkannt. Die Tests `save` und `lod` beginnen
-auf dem Startbildschirm. Für einzelne Screenshots gibt es weiterhin
+auf dem Startbildschirm. `ambient` simuliert dort mit festen Zufallswerten
+fünf Minuten Dorfleben und Straßenverkehr und prüft danach im laufenden Spiel,
+ob sich die Figuren auch ohne `window.wow` bewegen. Für einzelne Screenshots gibt es weiterhin
 `tools/shot.js`.
 
 ```sh
