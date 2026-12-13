@@ -137,8 +137,9 @@ die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.ht
 Die Browsertests starten Chrome und einen lokalen Webserver. Wenn die
 installierte Three.js-Version zur Seite passt, laden sie Three.js direkt
 aus `node_modules`. Für den Mehrspielertest ohne `MP_SERVER` startet
-das Skript einen eigenen Testserver. Der Steuerungstest prüft Tastatur und
-Maus im Quellcode und im frisch erstellten Produktionsbuild. Der Sitzungstest
+das Skript einen eigenen Testserver. Der Steuerungstest prüft Tastatur, Maus,
+Zielanzeige und Aktionsleiste sowohl in der Entwicklungsversion als auch
+im frisch erstellten Produktionsbuild. Der Sitzungstest
 prüft im Produktionsbuild, welchen Spielstand der Client beim Beitritt und
 nach einer Verbindungsunterbrechung verwendet.
 
@@ -176,6 +177,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/movement.js` | Steuerung, Laufen, Springen, Verfolgen, Auf- und Absteigen |
 | `src/game/beasts.js` | Platzierung und Verhalten der Gegner im lokalen Spiel, Angriffe des Grauen Fürsten |
 | `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
+| `src/game/action-bar.js` | Verfügbarkeit, Reichweite, Abklingzeiten und Stückzahlen auf der Aktionsleiste |
 | `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
 | `src/game/inventory.js` | Ausrüstung wechseln, Tränke trinken und Zauber aus Schriftrollen lernen |
 | `src/game/quest-actions.js` | Quests annehmen, Lieferungen abgeben und Belohnungen erhalten |
@@ -189,9 +191,10 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
 | `src/rendering/` | Kamera, Erkennung angeklickter Objekte, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
+| `src/rendering/hud-update.js` | Aktualisiert Helden- und Zielanzeige, Leisten, Namensschilder und Minikarte pro Bild |
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
 | `src/spells.js` | Zauber, Fähigkeiten und Aktionsleiste |
-| `src/hud.js` | Fenster, Leisten, Minikarte, Tipps |
+| `src/hud.js` | Zeichnet die Minikarte und verwaltet die HTML-Elemente für Anzeigen, Fenster und Tipps |
 | `src/world.js`, `src/houses.js`, `src/props.js`, `src/trees.js` | Land, Häuser, Kram, Bäume |
 | `src/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/prop-village.js`, `src/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
