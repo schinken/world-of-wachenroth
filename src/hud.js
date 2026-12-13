@@ -945,13 +945,15 @@ export function character(c, off, redraw = false) {
  * The spellbook: every spell, how to cast it, and where to learn those not
  * yet known. A click on a known one casts it. Toggles.
  * @param {!Array<!Object>} list
- * @param {function(string)} cast
+ * @param {function(string, string)} cast
+ * @param {boolean=} redraw Refresh the open book without toggling it.
  */
-export function spellbook(list, cast) {
-  const el = toggle('spellbook');
+export function spellbook(list, cast, redraw = false) {
+  const el = redraw ? $('spellbook') : toggle('spellbook');
   if (!el) {
     return;
   }
+  el.innerHTML = '';
   add(el, 'h2', 'Zauberbuch');
   for (const sp of list) {
     const row = add(el, 'button', '', `loot ${sp.known ? 'common' : 'poor'}`);

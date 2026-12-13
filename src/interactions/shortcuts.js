@@ -27,11 +27,15 @@ export function createShortcuts(player, {useSkill, castSpell, save}) {
     } else {
       dropOnBar(player.bar, source, slot);
     }
+    spellbook(true);
     save();
   }
 
   /** The spellbook: every spell, known or where to learn it. */
-  function spellbook() {
+  function spellbook(redraw = false) {
+    if (redraw && !hud.isOpen('spellbook')) {
+      return;
+    }
     hud.spellbook(
       [
         ...SKILLS.map(sk => ({...sk, kind: 'skill', known: true, key: actionKey('skill', sk.id)})),
@@ -44,6 +48,7 @@ export function createShortcuts(player, {useSkill, castSpell, save}) {
         })),
       ],
       useAbility,
+      redraw,
     );
   }
 
@@ -62,6 +67,7 @@ export function createShortcuts(player, {useSkill, castSpell, save}) {
       hud.warn(error === 'level' ? `Erst ab Stufe ${level}` : 'Schriftrolle fehlt im Rucksack', true);
       return false;
     }
+    spellbook(true);
     sfx.play('quest-done');
     hud.banner(
       sp.name,

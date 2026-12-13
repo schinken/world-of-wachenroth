@@ -4,6 +4,7 @@ const {me, bag, bar} = wow;
 const key = code => dispatchEvent(new KeyboardEvent('keydown', {code, bubbles: true}));
 const slot = i => document.querySelectorAll('#bag .slot')[i];
 const action = i => document.getElementById('bar').children[i];
+const bookEntry = name => [...document.querySelectorAll('#spellbook button')].find(el => el.textContent.includes(name));
 const saved = () => JSON.parse(localStorage.getItem('world-of-wachenroth'));
 function drag(from, to) {
   const dataTransfer = new DataTransfer();
@@ -35,16 +36,23 @@ if (bag[2][1] !== 2 || me.spells.includes('heal')) {
   throw new Error('A low level hero should keep the scroll');
 }
 wow.gainXp(450);
+key('KeyP');
 slot(2).click();
 slot(2).click();
 const learned = saved();
 if (bag[2][1] !== 1 || learned.spells.join() !== 'bolt,heal' || learned.bar[4]?.join() !== 'spell,heal') {
   throw new Error('Learning should use one scroll and save one spell on the bar');
 }
+if (!bookEntry('Heilende Woge').draggable || !bookEntry('Heilende Woge').textContent.includes('[5]')) {
+  throw new Error('Learning from the bag should unlock the spell in the open book');
+}
 
 drag(slot(2), slot(5));
 drag(slot(5), action(6));
 drag(action(6), action(4));
+if (!bookEntry('Heilende Woge').textContent.includes('[7]')) {
+  throw new Error('Moving a shortcut should update the open book');
+}
 if (bag[2] || bag[5]?.[0] !== 'rolle_heil' || bar[4]?.join() !== 'item,rolle_heil' || bar[6]?.join() !== 'spell,heal') {
   throw new Error('Moving bag items and swapping shortcuts should keep both actions');
 }
@@ -104,7 +112,6 @@ if (bag[5] || bag[3]?.[0] !== 'rolle_heil' || me.copper !== copper + 5) {
 }
 
 key('KeyP');
-const bookEntry = name => [...document.querySelectorAll('#spellbook button')].find(el => el.textContent.includes(name));
 if (!bookEntry('Heilende Woge').textContent.includes('[7]') || bookEntry('Flammenschock').draggable) {
   throw new Error('The book should show the moved shortcut and keep unknown spells unavailable');
 }
