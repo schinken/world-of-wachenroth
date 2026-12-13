@@ -50,6 +50,7 @@ import * as vehicles from './vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
+import {createGameHandler} from './multiplayer/messages.js';
 import {createServerWorld} from './multiplayer/world.js';
 import * as net from './net.js';
 import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt as groundAt} from './props.js';
@@ -1005,7 +1006,7 @@ function hurt(m, dmg, special = false, spell = false) {
     return;
   }
   const {amount: n, crit} = hit;
-  sfx.play(crit || special ? 'crit' : 'hit', m.x, m.y);
+  playHit(m, crit || special);
   if (m.id) {
     // The server's beast: the number shows when the server took the hit. It
     // takes one hit per 0.7 s, so a blow right after a swing waits a little.
@@ -1015,13 +1016,30 @@ function hurt(m, dmg, special = false, spell = false) {
     setTimeout(() => net.send({t: 'hit', mob: m.id, dmg: n, crit, spell}), wait);
     return;
   }
-  const at = screenAt(m.x, m.y, m.model.height);
-  if (at) {
-    hud.float(at[0], at[1], crit ? `${n}!` : `${n}`, crit || special ? 'crit' : 'hit');
-  }
+  showDamage(m, n, crit, special);
   if (m.hp <= 0) {
     die(m);
   }
+}
+
+function playHit(m, crit) {
+  sfx.play(crit ? 'crit' : 'hit', m.x, m.y);
+}
+
+function showDamage(m, amount, crit, special) {
+  const at = screenAt(m.x, m.y, m.model.height);
+  if (at) {
+    hud.float(at[0], at[1], crit ? `${amount}!` : `${amount}`, crit || special ? 'crit' : 'hit');
+  }
+}
+
+function playDeath(m) {
+  sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
+}
+
+function showBite(m) {
+  strike(m.model);
+  sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);
 }
 
 const SPELL_NAMES = {heulen: 'Heulen des Grauen Fürsten', frost: 'Frostbiss des Grauen Fürsten'};
@@ -1058,7 +1076,7 @@ function spellHit(m, dmg, spell) {
 function die(m) {
   m.dead = true;
   m.state = 'dead';
-  sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
+  playDeath(m);
   m.hp = 0;
   me.auto = false;
   const gain = killExperience(me, m);
@@ -1131,8 +1149,7 @@ function hitMe(m, damage) {
     }
     me.auto = me.target === m;
   }
-  strike(m.model);
-  sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);
+  showBite(m);
   sfx.play('hurt');
   const at = screenAt(me.x, me.y, 2.6);
   if (at) {
@@ -2325,54 +2342,27 @@ const sharedWorld = createServerWorld(mobs, items, {
   aggro: (m, x, y) => sfx.play(`${voiceOf(m.kind)}-aggro`, x, y),
 });
 
-/**
- * What the server says about the beasts and the things to gather.
- * @param {!Object} msg
- */
+const handleGameMessage = createGameHandler(sharedWorld, me, {
+  takeSpell,
+  collect,
+  howl,
+  showDamage,
+  playHit,
+  showBite,
+  spellHit,
+  hitMe,
+  die,
+  playDeath,
+});
+
 function onNet(msg) {
-  switch (msg.t) {
-    case 'buff':
-      takeSpell(msg.spell, msg.name);
-      break;
-    case 'welcome':
-      welcome(msg);
-      return;
-    case 'mobs':
-      sharedWorld.updateMobs(msg);
-      return;
-    case 'spawn':
-      sharedWorld.spawn(msg.mob);
-      return;
-    case 'mobcast': {
-      const m = sharedWorld.mob(msg.mob);
-      if (m) {
-        howl(m, msg.time);
-      }
-      return;
-    }
-    case 'mobhit':
-      mobHit(msg);
-      return;
-    case 'bite':
-      bite(msg);
-      return;
-    case 'kill':
-      kill(msg);
-      return;
-    case 'item':
-      sharedWorld.updateItem(msg);
-      return;
-    case 'gathered': {
-      const it = sharedWorld.item(msg.item);
-      if (it) {
-        collect(it);
-      }
-      return;
-    }
-    case 'error':
-      refused = msg.text;
-      hud.log(`Server: ${msg.text}`, 'system');
-      return;
+  if (msg.t === 'welcome') {
+    welcome(msg);
+  } else if (msg.t === 'error') {
+    refused = msg.text;
+    hud.log(`Server: ${msg.text}`, 'system');
+  } else {
+    handleGameMessage(msg, net.id());
   }
 }
 
@@ -2409,69 +2399,6 @@ function welcome(msg) {
   hud.log(`Verbunden mit dem Server: ${net.count()} Spieler online.`, 'system');
   if (msg.motd) {
     hud.log(msg.motd, 'system');
-  }
-}
-
-/**
- * The server took a hit: the number shows for the hero's own.
- * @param {!Object} msg
- */
-function mobHit(msg) {
-  const m = sharedWorld.mob(msg.mob);
-  if (!m) {
-    return;
-  }
-  m.hp = msg.hp;
-  if (msg.by !== net.id()) {
-    // somebody else's blow; the hero's own sounded when swung
-    sfx.play(msg.crit ? 'crit' : 'hit', m.x, m.y);
-  }
-  const at = msg.by === net.id() && screenAt(m.x, m.y, m.model.height);
-  if (at) {
-    hud.float(at[0], at[1], msg.crit ? `${msg.dmg}!` : `${msg.dmg}`, msg.crit || m.blow ? 'crit' : 'hit');
-  }
-}
-
-/**
- * A server beast bites: the hero, or somebody else.
- * @param {!Object} msg
- */
-function bite(msg) {
-  const m = sharedWorld.mob(msg.mob);
-  if (!m) {
-    return;
-  }
-  if (msg.target === net.id() && !me.dead) {
-    msg.spell ? spellHit(m, msg.dmg, msg.spell) : hitMe(m, msg.dmg);
-  } else {
-    strike(m.model);
-    sfx.play(`${voiceOf(m.kind)}-bite`, m.x, m.y);
-  }
-}
-
-/**
- * A server beast dies: experience and quest credit for who tagged it.
- * @param {!Object} msg
- */
-function kill(msg) {
-  const m = sharedWorld.mob(msg.mob);
-  if (!m) {
-    return;
-  }
-  if (!m.dead) {
-    m.deadFor = 0;
-    m.model.fallen = 0;
-  }
-  if (msg.by === net.id() || (msg.with || []).includes(net.id())) {
-    die(m);
-    return;
-  }
-  if (!m.dead) {
-    sfx.play(`${voiceOf(m.kind)}-die`, m.x, m.y);
-  }
-  Object.assign(m, {dead: true, state: 'dead', hp: 0});
-  if (me.target === m) {
-    me.auto = false;
   }
 }
 
