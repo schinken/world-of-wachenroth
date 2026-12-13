@@ -137,9 +137,11 @@ die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.ht
 Die Browsertests starten Chrome und einen lokalen Webserver. Wenn die
 installierte Three.js-Version zur Seite passt, laden sie Three.js direkt
 aus `node_modules`. Für den Mehrspielertest ohne `MP_SERVER` startet
-das Skript einen eigenen Testserver.
+das Skript einen eigenen Testserver. Der Steuerungstest prüft Tastatur und
+Maus im Quellcode und im frisch erstellten Produktionsbuild.
 
 ```sh
+npm run build && node tools/controls-check.js
 node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
 node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
 node tools/shot.js --js "$(cat tools/quests-test.js)" --out shots/quests.png
@@ -159,7 +161,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielschleife, Eingaben, Beute, Händlerfenster und Servernachrichten |
+| `src/main.js` | Spielschleife, Spielaktionen, Beute, Händlerfenster und Servernachrichten |
+| `src/controls.js` | Tastatur und Maus, Kamerasteuerung und Eingaben für die Bewegung |
+| `src/binds.js` | Tastenbelegung und Beschriftung der Tasten |
 | `src/game/player.js` | Zustand und Werte des Helden, Schaden, Leben und Mana |
 | `src/game/movement.js` | Steuerung, Laufen, Springen, Verfolgen, Auf- und Absteigen |
 | `src/game/beasts.js` | Platzierung und Verhalten der Gegner im lokalen Spiel, Angriffe des Grauen Fürsten |
@@ -176,7 +180,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/quests.js` | Leute im Dorf, ihre Quests und Regeln für das Questlog |
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
-| `src/rendering/` | Kamera, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
+| `src/rendering/` | Kamera, Erkennung angeklickter Objekte, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
 | `src/spells.js` | Zauber, Fähigkeiten und Aktionsleiste |
 | `src/hud.js` | Fenster, Leisten, Minikarte, Tipps |
