@@ -7,7 +7,21 @@
 
 import * as THREE from 'three';
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
+// Sides of rods that look this way are left out.
+export const UP = [0, 1, 0];
+export const DOWN = [0, -1, 0];
+
+/**
+ * A unit vector in the plane.
+ * @param {number} x
+ * @param {number} y
+ * @return {!Array<number>}
+ */
+export function norm2(x, y) {
+  const l = Math.hypot(x, y) || 1;
+  return [x / l, y / l];
+}
 export const WHITE = [1, 1, 1];
 
 /** The tiles of both atlases by name, set by useTiles(). */

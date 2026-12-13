@@ -256,7 +256,10 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/world/surface.js` | Minikarte und Verteilung der Bodentexturen |
 | `src/buildings/`, `src/props/`, `src/trees/`, `src/vehicles/` | Häuser und Wahrzeichen, Gegenstände, Bäume und Fahrzeuge, jeweils mit ihren gemalten Texturen |
 | `src/audio/` | Musik, Geräusche und Lautstärke |
-| `src/buildings/houses.js`, `src/props/props.js`, `src/trees/trees.js` | Häuser, Gegenstände und Bäume |
+| `src/buildings/houses.js` | Häuser in Gruppen zusammenfassen, Detailstufen und Sichtbarkeit steuern |
+| `src/buildings/house-site.js`, `house-geometry.js` | Grundrisse, Straßen und Türdurchgänge ermitteln und einzelne Häuser zusammensetzen |
+| `src/buildings/house-style.js`, `house-roofs.js`, `house-walls.js`, `house-details.js` | Baustile, Dächer, Wände und Verzierungen |
+| `src/props/props.js`, `src/trees/trees.js` | Gegenstände und Bäume |
 | `src/props/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/props/prop-village.js`, `src/props/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
 | `src/actors.js` | Öffentliche Schnittstelle für Figuren und Animationen |
