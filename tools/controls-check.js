@@ -1,0 +1,85 @@
+// Run after npm run build. Exercise the same controls through both entry points.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {startBrowserServer} from './browser-server.js';
+
+async function checkControls(page) {
+  const {keyboard, mouse} = page;
+  const visible = id => page.locator('#' + id).isVisible();
+  await page.waitForFunction(() => window.wow, null, {timeout: 60000});
+  await page.fill('#name', 'Gromsch');
+  await page.click('#play');
+
+  // A saved binding and the menu button must still open the same bag.
+  await keyboard.press('b');
+  assert.equal(await visible('bag'), false);
+  await keyboard.press('i');
+  assert.ok(await visible('bag'));
+  await page.click('#micro [data-action=bag]');
+  assert.equal(await visible('bag'), false);
+  await keyboard.press('Escape');
+  assert.ok(await visible('settings'));
+  await keyboard.press('Escape');
+  assert.equal(await visible('settings'), false);
+
+  // Step into talking range and aim at Flo's torso to exercise picking.
+  const [x, y] = await page.evaluate(async () => {
+    const flo = wow.npcs.find(n => n.id === 'flo');
+    wow.me.x = flo.x + 4;
+    wow.me.y = flo.y + 3;
+    await new Promise(requestAnimationFrame);
+    const point = flo.model.root.position.clone();
+    point.y += 1.4;
+    point.project(wow.camera);
+    return [((1 + point.x) * innerWidth) / 2, ((1 - point.y) * innerHeight) / 2];
+  });
+  await mouse.click(x, y, {button: 'right'});
+  assert.equal(await page.evaluate(() => wow.me.target?.id), 'flo');
+  // Escape closes the dialog first, then windows, then the target.
+  assert.ok(await visible('dialog'));
+  await keyboard.press('i');
+  await keyboard.press('Escape');
+  assert.equal(await visible('dialog'), false);
+  assert.ok(await visible('bag'));
+  await keyboard.press('Escape');
+  assert.equal(await visible('bag'), false);
+  assert.equal(await page.evaluate(() => wow.me.target?.id), 'flo');
+
+  const yaw = await page.evaluate(() => wow.view.yaw);
+  await mouse.move(400, 300);
+  await mouse.down();
+  await mouse.move(440, 300);
+  await mouse.up();
+  assert.ok(Math.abs((await page.evaluate(() => wow.view.yaw)) - yaw + 0.24) < 1e-6);
+  assert.equal(await page.evaluate(() => wow.me.target?.id), 'flo', 'dragging must not click');
+  await keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => wow.me.target), null);
+  await mouse.wheel(0, 100);
+  await page.waitForFunction(() => wow.view.dist > 11);
+
+  await keyboard.down('w');
+  await page.waitForFunction(() => wow.me.speed > 0);
+  await page.evaluate(() => dispatchEvent(new Event('blur')));
+  await page.waitForFunction(() => wow.me.speed === 0);
+  await keyboard.up('w');
+}
+
+const server = await startBrowserServer();
+let browser;
+try {
+  browser = await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
+  for (const path of ['/index.html', '/_site/index.html']) {
+    const page = await browser.newPage({viewport: {width: 1280, height: 760}});
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.addInitScript(() => localStorage.setItem('world-of-wachenroth-keys', JSON.stringify({bag: 'KeyI'})));
+    await page.goto(`http://127.0.0.1:${server.address().port}${path}`);
+    await checkControls(page);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log(`controls ok (${path})`);
+  }
+} finally {
+  await browser?.close();
+  server.close();
+}
