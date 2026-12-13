@@ -1,7 +1,7 @@
 /**
  * @fileoverview Money, loot, gear, potions and the bag. Coins as in the old
  * days: 100 copper make a silver, 100 silver a gold. No drawing here, so
- * tools/check.js can run it in Node.
+ * tests/unit/check.js can run it in Node.
  */
 
 // Where gear is worn, and what the character window calls it.

@@ -1222,6 +1222,6 @@ export function build(scene) {
   window.plants = group;
   // for tools: fill the rings round another point
   group.userData.around = around;
-  // read-only, for tools/clear-test.js
+  // read-only, for tests/browser/clear-test.js
   group.userData.beds = beds;
 }

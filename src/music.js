@@ -3,7 +3,7 @@
  * pads, a plucked lute, a wandering flute and a low bass, all in D dorian. In
  * the village it is warmer and brighter; out in the woods and fields it turns
  * darker and a Horde drum joins in. The notes come from `bar()`, which needs no
- * browser, so tools/check.js can test them.
+ * browser, so tests/unit/check.js can test them.
  */
 
 import * as volume from './volume.js';

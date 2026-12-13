@@ -1,5 +1,5 @@
 // The light of the game's own day: where the sun or the moon stands and
-// what colours the hour has. No three.js in here, so tools/check.js can run it.
+// what colours the hour has. No three.js in here, so tests/unit/check.js can run it.
 
 // A day of the game lasts this many minutes: five minutes an hour, so an
 // evening of play sees sun, dusk and night (the old World of Warcraft follows

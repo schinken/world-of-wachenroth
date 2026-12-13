@@ -393,7 +393,7 @@ export function blocked(x, y, r) {
 
 // The ground in front of every door, kept clear of trees, fences and props.
 const DOORS = new Map();
-// read-only, for tools/clear-test.js
+// read-only, for tests/browser/clear-test.js
 export {DOORS, TRUNKS};
 
 /**

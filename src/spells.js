@@ -1,7 +1,7 @@
 /**
  * @fileoverview The hero's spells: what each costs and does. The Blitzschlag
  * is known from the start; the others are learnt from scrolls (loot.js).
- * No drawing here, so tools/check.js can run it in Node.
+ * No drawing here, so tests/unit/check.js can run it in Node.
  */
 
 // id, name, icon, the key's action (binds.js), mana, cast time and cooldown

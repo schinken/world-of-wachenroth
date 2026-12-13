@@ -1,6 +1,6 @@
 /**
  * @fileoverview Who lives in Wachenroth, what they want done, and the quest
- * log. No drawing here, so tools/check.js can run it in Node.
+ * log. No drawing here, so tests/unit/check.js can run it in Node.
  */
 
 // Quest givers: where they stand (a place of the map), how they look, and

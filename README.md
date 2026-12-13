@@ -146,17 +146,17 @@ nach einer Verbindungsunterbrechung verwendet.
 
 ```sh
 npm run build
-node tools/controls-check.js
-node tools/session-check.js
-node tools/shot.js --js "$(cat tools/inventory-test.js)" --out shots/inventory.png
-node tools/shot.js --js "$(cat tools/bag-test.js)" --out shots/bag.png
-node tools/shot.js --js "$(cat tools/loot-test.js)" --out shots/loot.png
-node tools/shot.js --js "$(cat tools/quests-test.js)" --out shots/quests.png
-node tools/shot.js --js "$(cat tools/combat-test.js)" --out shots/combat.png
-node tools/shot.js --js "$(cat tools/fight-test.js)" --out shots/fight.png
-node tools/shot.js --js "$(cat tools/fuerst-test.js)" --out shots/fuerst.png
-node tools/shot.js --js "$(cat tools/mount-test.js)" --out shots/mount.png
-env -u MP_SERVER node tools/mp-check.js
+node tests/integration/controls-check.js
+node tests/integration/session-check.js
+node tools/shot.js --js "$(cat tests/browser/inventory-test.js)" --out shots/inventory.png
+node tools/shot.js --js "$(cat tests/browser/bag-test.js)" --out shots/bag.png
+node tools/shot.js --js "$(cat tests/browser/loot-test.js)" --out shots/loot.png
+node tools/shot.js --js "$(cat tests/browser/quests-test.js)" --out shots/quests.png
+node tools/shot.js --js "$(cat tests/browser/combat-test.js)" --out shots/combat.png
+node tools/shot.js --js "$(cat tests/browser/fight-test.js)" --out shots/fight.png
+node tools/shot.js --js "$(cat tests/browser/fuerst-test.js)" --out shots/fuerst.png
+node tools/shot.js --js "$(cat tests/browser/mount-test.js)" --out shots/mount.png
+env -u MP_SERVER node tests/integration/mp-check.js
 ```
 
 Jeder Push auf `master` geht über GitHub Pages live auf

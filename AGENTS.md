@@ -22,7 +22,7 @@
 - Run `npm run check` and `npm run build` before finishing.
 - For gameplay changes, run the relevant browser tests listed in `README.md`.
   Use the local multiplayer test server by default with
-  `env -u MP_SERVER node tools/mp-check.js`.
+  `env -u MP_SERVER node tests/integration/mp-check.js`.
 - Add regression tests for bugs you find.
 
 ## Compatibility and documentation
