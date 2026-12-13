@@ -18,8 +18,13 @@ for (let i = 0; i < bag.length; i++) {
   bag[i] = ['zahn', 1];
 }
 
+dispatchEvent(new KeyboardEvent('keydown', {code: 'KeyB'}));
 interact();
 panel.querySelector('.all').click();
+const backpack = document.getElementById('bag');
+if (backpack.hidden || backpack.querySelector('.slot small')?.textContent !== '2') {
+  throw new Error('Taking loot should update the stack in the open bag');
+}
 if (me.copper !== 35 || bag[0][1] !== 2 || me.log.active.diebe || beast.loot.items.join() !== 'diebesgut') {
   throw new Error('Taking all should keep the blocked quest item and collect coins and stackable loot');
 }
@@ -28,8 +33,8 @@ if (panel.hidden || panel.querySelectorAll('button.loot').length !== 1) {
 }
 beast.x += 8;
 await new Promise(r => setTimeout(r, 250));
-if (!panel.hidden) {
-  throw new Error('Moving out of range should close the loot window');
+if (!panel.hidden || backpack.hidden) {
+  throw new Error('Moving out of range should close only the loot window');
 }
 if (!beast.model.root.visible) {
   throw new Error('The boar should remain visible while it still has loot');
