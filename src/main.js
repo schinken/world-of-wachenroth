@@ -27,11 +27,10 @@ import {
   startHeavyBlow,
 } from './game/combat.js';
 import {nearestInteraction} from './game/interaction.js';
-import {canDiscard, discardStack, drinkPotion, equip, readScroll, swapBagSlots, unequip} from './game/inventory.js';
 import {rollLoot} from './game/looting.js';
 import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movement.js';
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
-import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
+import {createPlayer} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
 import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from './game/gathering.js';
 import {advanceCombatTimers, startBandage} from './game/recovery.js';
@@ -49,8 +48,8 @@ import * as hud from './hud.js';
 import * as L from './loot.js';
 import * as SP from './spells.js';
 import {createConversation} from './interactions/conversation.js';
+import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
-import {createTradeWindow} from './interactions/trading.js';
 import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
@@ -504,6 +503,9 @@ function toggleAutorun() {
   }
 }
 
+const inventory = createInventory(me, {save, showGear, showQuestProgress, tip});
+const {bagFull, redrawBag, tradeWindow} = inventory;
+
 const actions = {
   click,
   running: () => running,
@@ -518,12 +520,12 @@ const actions = {
   },
   target: targetNearest,
   interact: interactNearest,
-  character,
+  character: inventory.character,
   spellbook,
   guild: () => hud.roster(inGuild() ? Q.GUILD : null),
   map: hud.bigMap,
   quests: questLog,
-  bag: () => drawBag(false),
+  bag: inventory.toggleBag,
   who: showPlayers,
   openChat() {
     if (!net.online()) {
@@ -563,7 +565,7 @@ function showPlayers() {
 
 // a click on the action bar does what its key does
 hud.onBarClick(i => running && useBar(i));
-hud.onDropped((what, where) => running && putDown(what, where));
+hud.onDropped((what, where) => running && inventory.drop(what, where));
 
 // Shortcuts belong to slots. A skill or spell can move to another slot.
 function actionKey(kind, id) {
@@ -589,7 +591,7 @@ function useBar(i) {
       castSpell(id);
       break;
     default:
-      useItem(id);
+      inventory.useItem(id);
   }
 }
 
@@ -645,138 +647,6 @@ function goHome(stone) {
   select(null);
   sfx.play('quest-take');
   hud.log('Du bist daheim im Grünen Baum.', 'system');
-}
-
-function drawBag(redraw = true) {
-  hud.bag(me.bag, me.copper, redraw, clickSlot);
-}
-
-// Shop rows refer to bag slots, so a swap or shortcut can change what they sell.
-function redrawBag() {
-  drawBag();
-  tradeWindow.redrawIfOpen();
-}
-
-// Only direct bag clicks sell. Shortcuts and equipment drops always use the item.
-function clickSlot(i) {
-  if (!me.dead && me.bag[i] && !tradeWindow.sellFromBag(i)) {
-    useSlot(i);
-  }
-}
-
-/**
- * Uses the first of an item in the bag, as a click on it would.
- * @param {string} id
- */
-function useItem(id) {
-  const i = me.bag.findIndex(s => s && s[0] === id);
-  if (i < 0) {
-    hud.warn(`Kein ${L.ITEMS[id].name} im Rucksack`, true);
-    return;
-  }
-  useSlot(i);
-}
-
-/**
- * Something dragged was dropped: on the action bar, in the bag, on the
- * body, or nowhere (off the bar, it leaves it).
- * @param {!Object} what From hud.js: from 'bar', 'bag', 'gear' or 'book'.
- * @param {?Object} where To 'bar', 'bag' or 'gear', or null.
- */
-function putDown(what, where) {
-  if (!where) {
-    if (what.from === 'bar') {
-      me.bar[what.slot] = null;
-    }
-    if (what.from === 'bag') {
-      discard(what.slot);
-    }
-  } else if (where.to === 'bar') {
-    SP.dropOnBar(me.bar, what, where.slot);
-  } else if (where.to === 'bag') {
-    toBag(what, where.slot);
-  } else if (what.from === 'bag') {
-    if (L.ITEMS[what.id].slot !== where.where) {
-      hud.warn('Das passt da nicht hin', true);
-      return;
-    }
-    useSlot(what.slot);
-  }
-  redrawBag();
-  character(true);
-  save();
-}
-
-/**
- * Out of the bag and onto the ground: thrown away for good, after asking.
- * @param {number} i Bag slot.
- */
-function discard(i) {
-  const s = me.bag[i];
-  if (!s) {
-    return;
-  }
-  if (!canDiscard(s)) {
-    hud.warn('Das brauchst du noch', true);
-    return;
-  }
-  const name = `[${L.ITEMS[s[0]].name}]${s[1] > 1 ? ` ×${s[1]}` : ''}`;
-  hud.dialog({
-    title: 'Wegwerfen?',
-    text: `${name} ist dann für immer weg.`,
-    // keeping comes first: a key meant for the game presses the first button
-    buttons: [
-      {label: 'Behalten'},
-      {
-        label: 'Wegwerfen',
-        act: () => {
-          hud.dialog(null);
-          if (!discardStack(me, s)) {
-            return;
-          }
-          hud.log(`Weggeworfen: ${name}.`, 'system');
-          redrawBag();
-          save();
-        },
-      },
-    ],
-  });
-}
-
-/** Says the bag is full, and the first time what to do about it. */
-function bagFull() {
-  hud.warn('Dein Rucksack ist voll', true);
-  tip('full');
-}
-
-/**
- * Into a slot of the bag: from the bag it swaps, from the body it is taken
- * off there (or put on in its place, if that fits the same spot).
- * @param {!Object} what
- * @param {number} i
- */
-function toBag(what, i) {
-  if (what.from === 'bag') {
-    swapBagSlots(me, what.slot, i);
-    return;
-  }
-  if (what.from !== 'gear') {
-    return;
-  }
-  showGearChange(unequip(me, what.where, i));
-}
-
-function showGearChange({error, level}) {
-  if (error === 'full') {
-    bagFull();
-    return false;
-  }
-  if (error) {
-    hud.warn(error === 'level' ? `Erst ab Stufe ${level}` : 'Das kann man nicht anlegen', true);
-    return false;
-  }
-  showGear();
-  return true;
 }
 
 /**
@@ -1201,7 +1071,6 @@ function showQuestProgress(quests) {
 
 const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
 const lootWindow = createLootWindow(me, {...interactionActions, dismount, tip});
-const tradeWindow = createTradeWindow(me, {bagFull, showQuestProgress, drawBag, tip, save});
 const conversation = createConversation(me, tradeWindow, {
   ...interactionActions,
   dismount,
@@ -1211,111 +1080,6 @@ const conversation = createConversation(me, tradeWindow, {
   onLevelUp,
   celebrateQuest,
 });
-
-/**
- * Use a bag item from a click, a shortcut or an equipment drop.
- * @param {number} i
- */
-function useSlot(i) {
-  const id = me.bag[i]?.[0];
-  if (!id || me.dead) {
-    return;
-  }
-  const kind = L.kindOf(id);
-  switch (kind) {
-    case 'gear': {
-      if (!showGearChange(equip(me, i))) {
-        return;
-      }
-      sfx.play('open');
-      hud.log(`Angelegt: [${L.ITEMS[id].name}].`, 'system');
-      break;
-    }
-    case 'potion': {
-      const {error, item} = drinkPotion(me, id);
-      if (error) {
-        hud.warn(error === 'unavailable' ? 'Noch nicht bereit' : `Du hast keinen ${L.ITEMS[id].name}`, true);
-        return;
-      }
-      sfx.play('gathered');
-      hud.log(`Du trinkst einen ${item.name}.`, 'combat');
-      break;
-    }
-    case 'scroll':
-      if (!learn(id)) {
-        return;
-      }
-      break;
-    default:
-      hud.warn(kind === 'quest' ? 'Das gehört zu einer Quest' : 'Das kauft dir ein Händler ab', true);
-      return;
-  }
-  redrawBag();
-  if (kind !== 'potion') {
-    character(true);
-  }
-  save();
-}
-
-/**
- * Reads a scroll: its spell is the hero's from now on.
- * @param {string} id Scroll item.
- * @return {boolean} Whether it was learnt.
- */
-function learn(id) {
-  const {error, level, spell: sp, slot} = readScroll(me, id);
-  if (error === 'known') {
-    hud.warn('Diesen Zauber kennst du schon', true);
-    return false;
-  }
-  if (error) {
-    hud.warn(error === 'level' ? `Erst ab Stufe ${level}` : 'Schriftrolle fehlt im Rucksack', true);
-    return false;
-  }
-  sfx.play('quest-done');
-  hud.banner(
-    sp.name,
-    slot < 0
-      ? 'Neuer Zauber! Zieh ihn aus dem Zauberbuch (P) auf die Leiste.'
-      : `Neuer Zauber! Taste ${binds.label(binds.code(`slot${slot + 1}`))}`,
-  );
-  hud.log(`Du hast ${sp.name} gelernt.`, 'quest');
-  return true;
-}
-
-/**
- * The character window: what is worn and what it makes of the hero.
- * @param {boolean=} redraw Only if it is open.
- */
-function character(redraw = false) {
-  const s = playerStats(me);
-  const dmg = weaponDamage(me, s);
-  const magic = spellDamage(me, s);
-  hud.character(
-    {
-      name: me.name,
-      level: me.level,
-      gear: me.gear,
-      rows: [
-        ['Schaden', `${dmg[0]}–${dmg[1]}`],
-        ['Zauberschaden', `${magic[0]}–${magic[1]}`],
-        ['Gesundheit', `${me.maxHp}`],
-        ['Mana', `${me.maxMana}`],
-        ...L.STATS.map(([k, name]) => [name, `${s[k]}`]),
-        ['Schutz gegen Stufe ' + me.level, `${Math.round(100 * L.armorCut(s.armor, me.level))} %`],
-      ],
-    },
-    where => {
-      if (!showGearChange(unequip(me, where))) {
-        return;
-      }
-      redrawBag();
-      character(true);
-      save();
-    },
-    redraw,
-  );
-}
 
 /** The spellbook: every spell, known or where to learn it. */
 function spellbook() {
