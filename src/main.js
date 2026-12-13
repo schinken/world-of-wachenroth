@@ -31,7 +31,7 @@ import {dismountPlayer, mountPlayer, movePlayer, walkTowards} from './game/movem
 import {forgetLocalHero, heroSave, playerFromSave, readLocalHero, writeLocalHero} from './game/persistence.js';
 import {createPlayer, playerStats, spellDamage, weaponDamage} from './game/player.js';
 import {awardExperience, killExperience} from './game/progression.js';
-import {beginGathering, collectGathered, wantsItem} from './game/gathering.js';
+import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from './game/gathering.js';
 import {acceptQuest, completeQuest, deliverTo} from './game/quest-actions.js';
 import {advanceCombatTimers, startBandage} from './game/recovery.js';
 import {brewPotion, buyItem, recipesFor, sellJunk, sellStack} from './game/trade.js';
@@ -57,7 +57,7 @@ import * as Q from './quests.js';
 import {beastModel} from './rendering/beast-models.js';
 import {createCamera} from './rendering/camera.js';
 import {createEffects} from './rendering/effects.js';
-import {itemModel} from './rendering/gatherable-models.js';
+import {itemModel, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud} from './rendering/hud-update.js';
 import {createLighting} from './rendering/lighting.js';
 import {FRAME_SLACK, advanceDeadline} from './rendering/timing.js';
@@ -1949,9 +1949,8 @@ function drawBeast(m, d, dt) {
 
 /**
  * Name plates, unit frames, action bar, minimap.
- * @param {number} now
  */
-function drawHud(now) {
+function drawHud() {
   drawPlayerHud(hud, me, inGuild() ? Q.GUILD.name : '');
   const t = me.target;
   for (const n of npcs) {
@@ -1970,14 +1969,7 @@ function drawHud(now) {
     });
   }
   for (const it of items) {
-    // the stolen maypole lies with the lads till it is home, to be found by;
-    // picked up only with its quest (gather asks wanted())
-    const show = !it.away && (wanted(it.what) || (it.what === 'maibaum' && !me.log.done.includes('maibaum')));
-    it.model.visible = show;
-    hud.place(it.plate, show && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
-    // a little turn catches the eye; not for 18 m of maypole
-    it.model.rotation.y += it.what === 'maibaum' ? 0 : 0.01;
-    it.model.position.y = groundAt(it.x, it.y) + (it.what === 'carp' ? 0.1 + Math.sin(now / 300) * 0.1 : 0);
+    hud.place(it.plate, it.model.visible && distTo(it) < 25 ? screenAt(it.x, it.y, 1.6) : null);
   }
   hud.minimap(me.x, me.y, me.face, [
     // quest things wherever they are; herbs only near enough, in their colour
@@ -2064,6 +2056,7 @@ function frame(now) {
     guildChat(dt);
     for (const it of items) {
       it.away = Math.max(0, it.away - dt);
+      updateItemModel(it, isGatherableVisible(me.log, it), now);
     }
     for (const n of npcs) {
       const d = distTo(n);
@@ -2108,7 +2101,7 @@ function frame(now) {
     ambient.update(dt);
     soundscape.update(dt);
     placeCamera();
-    drawHud(now);
+    drawHud();
     saved += dt;
     if (saved > 5) {
       saved = 0;

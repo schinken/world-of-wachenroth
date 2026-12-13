@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
-import {beginGathering, collectGathered, wantsItem} from '../src/game/gathering.js';
+import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from '../src/game/gathering.js';
 import {createPlayer} from '../src/game/player.js';
 import {completeQuest} from '../src/game/quest-actions.js';
 import {count} from '../src/loot.js';
 import {quest} from '../src/quests.js';
 
 const fisher = createPlayer();
+const pole = {what: 'maibaum'};
+assert.ok(isGatherableVisible(fisher.log, pole));
+assert.equal(wantsItem(fisher.log, pole.what), false);
+fisher.log.done.push('maibaum');
+assert.equal(isGatherableVisible(fisher.log, pole), false);
+assert.equal(isGatherableVisible(fisher.log, {what: 'kraut', away: Infinity}), false);
 const pond = {what: 'carp', x: 8, y: 0};
+assert.equal(isGatherableVisible(fisher.log, pond), false);
 assert.equal(beginGathering(fisher, pond).error, 'inactive');
 fisher.log.active.carp = 4;
+assert.ok(isGatherableVisible(fisher.log, pond));
 assert.equal(beginGathering(fisher, pond).error, 'range');
 pond.x = 7;
 assert.equal(beginGathering(fisher, {...pond, away: 1}).error, 'inactive');

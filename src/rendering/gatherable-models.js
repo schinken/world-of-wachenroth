@@ -2,7 +2,7 @@
 // rig on the root so moveRunners can animate them.
 import * as THREE from 'three';
 import {makeBoar, makeCritter} from '../actors.js';
-import {fire} from '../props.js';
+import {fire, standAt as groundAt} from '../props.js';
 
 const TAU = Math.PI * 2;
 const MODELS = {
@@ -33,6 +33,18 @@ const MODELS = {
 export function itemModel(what) {
   // A newer server may already have items this client doesn't know yet.
   return Object.hasOwn(MODELS, what) ? MODELS[what]() : sheaf();
+}
+
+export function updateItemModel({model, what, x, y}, visible, now) {
+  model.visible = visible;
+  // Keep the spin continuous through respawns. The 18 m maypole stays still.
+  if (what !== 'maibaum') {
+    model.rotation.y += 0.01;
+  }
+  if (visible) {
+    const bob = what === 'carp' ? 0.1 + Math.sin(now / 300) * 0.1 : 0;
+    model.position.y = groundAt(x, y) + bob;
+  }
 }
 
 /**

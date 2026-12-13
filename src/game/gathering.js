@@ -18,6 +18,11 @@ export function wantsItem(log, what) {
   return ITEMS[what]?.kind === 'herb' || !!wantedGoal(log, what);
 }
 
+// The stolen maypole can be seen before its quest, but only collected during it.
+export function isGatherableVisible(log, {what, away}) {
+  return !away && (wantsItem(log, what) || (what === 'maibaum' && !log.done.includes('maibaum')));
+}
+
 function gatheringRequirements({log, bag}, what) {
   const thing = ITEMS[what];
   const herb = thing?.kind === 'herb';
