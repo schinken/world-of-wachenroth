@@ -226,7 +226,12 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
 | `src/spells.js` | Zauber, Fähigkeiten und Aktionsleiste |
 | `src/hud.js` | Zeichnet die Minikarte und verwaltet die HTML-Elemente für Anzeigen, Fenster und Tipps |
-| `src/world.js`, `src/houses.js`, `src/props.js`, `src/trees.js` | Land, Häuser, Kram, Bäume |
+| `src/world.js` | Einstiegspunkt für die Spielwelt, Darstellung von Gelände, Wasser und Himmel |
+| `src/world/geometry.js` | Kartendaten, Flächen, Abstände und Gebäudesuche |
+| `src/world/heights.js` | Höhenraster, ebene Hausböden, Flussbetten und Teiche |
+| `src/world/collision.js` | Räumliche Suche nach Hindernissen, freien Plätzen und Türen |
+| `src/world/surface.js` | Minikarte und Verteilung der Bodentexturen |
+| `src/houses.js`, `src/props.js`, `src/trees.js` | Häuser, Gegenstände und Bäume |
 | `src/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/prop-village.js`, `src/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
 | `src/actors.js` | Ork, Dorfleute, Tiere |
