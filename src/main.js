@@ -10,14 +10,13 @@ import {bindControls} from './controls.js';
 import {DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
 import {FURY, advanceBeast} from './game/beasts.js';
-import {HEAVY, distance, nearestTarget, revive} from './game/combat.js';
+import {distance, revive} from './game/combat.js';
 import {advanceCritter} from './game/critters.js';
-import {nearestInteraction} from './game/interaction.js';
 import {dismountPlayer, mountPlayer, movePlayer} from './game/movement.js';
 import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
 import {awardExperience} from './game/progression.js';
-import {isGatherableVisible, wantsItem} from './game/gathering.js';
+import {isGatherableVisible} from './game/gathering.js';
 import {advanceRunner} from './game/runners.js';
 import * as homes from './buildings/landmark-homes.js';
 import * as houses from './buildings/houses.js';
@@ -40,6 +39,7 @@ import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
 import {createQuestDisplay} from './interactions/quest-display.js';
 import {createShortcuts} from './interactions/shortcuts.js';
+import {createTargeting} from './interactions/targeting.js';
 import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
@@ -129,8 +129,6 @@ function moveRunners(dt) {
   }
 }
 
-const wanted = what => wantsItem(me.log, what);
-
 // ----------------------------------------------------------------- camera
 
 function placeCamera() {
@@ -152,6 +150,41 @@ const guild = createGuild(me);
 const shortcuts = createShortcuts(me, {useSkill, castSpell: id => combat.castSpell(id), save});
 const inventory = createInventory(me, {shortcuts, save, showGear, showQuestProgress, tip});
 const {bagFull, redrawBag, tradeWindow} = inventory;
+
+const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
+const gathering = createGathering(me, {
+  ...interactionActions,
+  dismount,
+  tip,
+  relocate(item) {
+    [item.x, item.y] = inDen(item.den);
+    item.model.position.set(item.x, groundAt(item.x, item.y), item.y);
+  },
+});
+const lootWindow = createLootWindow(me, {...interactionActions, dismount, tip});
+const conversation = createConversation(me, tradeWindow, {
+  ...interactionActions,
+  dismount,
+  phase,
+  refreshQuests,
+  showExperience,
+  onLevelUp,
+  celebrateQuest: guild.celebrateQuest,
+});
+
+const {click, select, targetNearest, interactNearest} = createTargeting(
+  me,
+  {npcs, mobs, items, players: net.players, view, pick},
+  {
+    actionKey: shortcuts.actionKey,
+    attack: () => combat.attack(),
+    gather: gathering.start,
+    loot: lootWindow.open,
+    talk: conversation.talk,
+    mount,
+    dismount,
+  },
+);
 
 const actions = {
   click,
@@ -281,87 +314,6 @@ function goHome(stone) {
   hud.log('Du bist daheim im Grünen Baum.', 'system');
 }
 
-/**
- * Select or interact with the object under the pointer.
- * @param {number} x
- * @param {number} y
- * @param {boolean} right Right click acts at once: attack, talk, gather.
- */
-function click(x, y, right) {
-  const owner = pick(x, y, [
-    ...npcs,
-    ...net.players.values(),
-    ...mobs.filter(m => !m.dead || m.loot),
-    ...items.filter(i => !i.away && wanted(i.what)),
-  ]);
-  if (!owner) {
-    if (!right) {
-      select(null);
-    }
-    return;
-  }
-  if (owner.what) {
-    gathering.start(owner);
-    return;
-  }
-  if (owner.player) {
-    select(owner);
-    return;
-  }
-  if (owner.dead) {
-    lootWindow.open(owner);
-    return;
-  }
-  select(owner);
-  if (owner.poi) {
-    conversation.talk(owner);
-  } else if (right) {
-    combat.attack();
-  }
-}
-
-// -------------------------------------------------------------- targeting
-
-/**
- * Picks a target, or none.
- * @param {?Object} o
- */
-function select(o) {
-  if (me.target !== o) {
-    me.auto = false;
-    me.chase = false;
-  }
-  me.target = o;
-  if (o && !o.poi && !taught) {
-    taught = true;
-    const attackKey = shortcuts.actionKey('skill', 'attack');
-    const bolt = shortcuts.actionKey('spell', 'bolt');
-    const heavy = shortcuts.actionKey('skill', 'heavy');
-    const bandage = shortcuts.actionKey('skill', 'bandage');
-    hud.log(
-      [
-        `Kampf: Rechtsklick auf den Gegner${attackKey ? ' oder ' + attackKey : ''}, dann läuft dein Held hin und schlägt von selbst zu.`,
-        bolt && `${bolt}: Blitzschlag aus der Ferne.`,
-        heavy && `${heavy}: Wuchtschlag, wenn du ${HEAVY.rage} Wut hast.`,
-        bandage && `${bandage}: Verband.`,
-      ]
-        .filter(Boolean)
-        .join(' '),
-      'quest',
-    );
-  }
-}
-// whether this session has heard how fighting works
-let taught = false;
-
-/** Targets the nearest living beast in front, as Tab does. */
-function targetNearest() {
-  const best = nearestTarget(me, mobs, view.yaw);
-  if (best) {
-    select(best);
-  }
-}
-
 const distTo = o => distance(me, o);
 
 /**
@@ -408,27 +360,6 @@ document.querySelector('#dead button').onclick = () => {
   hud.log('Du erwachst am Friedhof.', 'system');
 };
 
-const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
-const gathering = createGathering(me, {
-  ...interactionActions,
-  dismount,
-  tip,
-  relocate(item) {
-    [item.x, item.y] = inDen(item.den);
-    item.model.position.set(item.x, groundAt(item.x, item.y), item.y);
-  },
-});
-const lootWindow = createLootWindow(me, {...interactionActions, dismount, tip});
-const conversation = createConversation(me, tradeWindow, {
-  ...interactionActions,
-  dismount,
-  phase,
-  refreshQuests,
-  showExperience,
-  onLevelUp,
-  celebrateQuest: guild.celebrateQuest,
-});
-
 hud.onTipsBack(() => {
   me.tips = {off: false, seen: []};
   save();
@@ -449,31 +380,6 @@ function tip(id) {
     save();
   });
   save();
-}
-
-/** F: dismount or interact with the closest available target. */
-function interactNearest() {
-  if (me.mount) {
-    dismount();
-    return;
-  }
-  const rides = vehicles.VEHICLES.filter(vehicles.canRide);
-  const near = nearestInteraction(me, {npcs, items, mobs, rides});
-  if (!near) {
-    hud.warn('Niemand in der Nähe', true);
-    return;
-  }
-  const {action, target} = near;
-  if (action === 'mount') {
-    mount(target);
-  } else if (action === 'loot') {
-    lootWindow.open(target);
-  } else if (action === 'gather') {
-    gathering.start(target);
-  } else if (action === 'talk') {
-    select(target);
-    conversation.talk(target);
-  }
 }
 
 function mount(v) {

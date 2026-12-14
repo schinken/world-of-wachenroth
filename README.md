@@ -216,6 +216,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/interactions/inventory.js` | Rucksack und Charakterfenster, Gegenstände benutzen, verschieben und wegwerfen |
 | `src/interactions/quest-display.js` | Questfortschritt, Aufgabenliste, Questlog und Sichtbarkeit des Maibaums |
 | `src/interactions/shortcuts.js` | Zauberbuch, Schriftrollen und Tastenzuordnung auf der Aktionsleiste |
+| `src/interactions/targeting.js` | Zielwahl und Aktionen per Mausklick, Tab und Interaktionstaste |
 | `src/interactions/trading.js` | Händlerfenster, Verkauf aus dem Rucksack und Tränke brauen |
 | `src/interactions/loot.js` | Beutefenster, einzelne Gegenstände oder alles auf einmal nehmen |
 | `src/net.js` | WebSocket, Mitspieler, Chat und flüssige Bewegung zwischen Servermeldungen |
