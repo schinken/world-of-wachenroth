@@ -4,14 +4,13 @@
  */
 
 import * as THREE from 'three';
-import {dress, makeCritter, makeOrc, makeVillager, shimmer} from './actors.js';
+import {dress, makeOrc, shimmer} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {bindControls} from './controls.js';
-import {gatherable} from './data/gatherables.js';
-import {CRITTER_DENS, DENS, ITEM_DENS} from './data/spawns.js';
+import {DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {FURY, advanceBeast, pickDenSpot, spawnBeast} from './game/beasts.js';
+import {FURY, advanceBeast} from './game/beasts.js';
 import {HEAVY, distance, nearestTarget, revive} from './game/combat.js';
 import {advanceCritter} from './game/critters.js';
 import {nearestInteraction} from './game/interaction.js';
@@ -45,113 +44,27 @@ import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
 import * as net from './net.js';
-import {SPOTS, banner, brazier, build as buildProps, show as showProp, standAt as groundAt} from './props/props.js';
+import {SPOTS, show as showProp, standAt as groundAt} from './props/props.js';
 import * as Q from './quests.js';
-import {beastModel} from './rendering/beast-models.js';
-import {createCamera} from './rendering/camera.js';
+import {createEntities, inDen, label, spawn} from './rendering/entities.js';
+import {createScene, freezeHidden} from './rendering/scene.js';
 import {drawBeast, drawGroundActor, drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
 import {createEffects} from './rendering/effects.js';
-import {drawRunner, itemModel, updateItemModel} from './rendering/gatherable-models.js';
+import {drawRunner, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
-import {createLighting} from './rendering/lighting.js';
-import {createFrameClock} from './rendering/timing.js';
 import {heroName, showTitle} from './title.js';
-import * as trees from './trees/trees.js';
 import * as world from './world.js';
 
 const {POI} = world;
-const TAU = Math.PI * 2;
 
-// ------------------------------------------------------------------ scene
-
-const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
-const frameTime = createFrameClock({
-  renderScale: hud.renderScale,
-  deviceRatio: () => devicePixelRatio,
-  setPixelRatio: ratio => renderer.setPixelRatio(ratio),
-});
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.autoUpdate = false;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.domElement.addEventListener('webglcontextrestored', () => (renderer.shadowMap.needsUpdate = true));
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-document.getElementById('game').append(renderer.domElement);
-
-const scene = new THREE.Scene();
-// the scene itself never moves: left to update, it would make every object
-// below it work out its matrices anew each frame
-scene.matrixAutoUpdate = false;
-const {camera, view, follow, screenAt, pick} = createCamera();
-const lighting = createLighting(scene, renderer, camera);
-// Once a second keeps the sun's movement small without making shadows shimmer.
-setInterval(lighting.updateDaylight, 1000);
-
-homes.claim();
-village.claim();
-murk.claim();
-/**
- * The loading screen: says what is built next and how far we are, then waits
- * for the page to paint it.
- * @param {string} text
- * @param {number} done 0 to 1.
- * @return {!Promise}
- */
-function loading(text, done) {
-  const el = document.getElementById('loading');
-  el.firstChild.textContent = text;
-  el.lastChild.value = done;
-  // a hidden tab paints nothing and has no frames: build on without waiting
-  return new Promise(go => {
-    requestAnimationFrame(() => setTimeout(go));
-    setTimeout(go, document.hidden ? 0 : 200);
-  });
-}
-
-// Each part tags what it adds, so tools/count.js can count per part. A part
-// marked still never moves its meshes: their matrices are worked out once.
-const PARTS = [
-  ['world', world.build, 'Hügel aufschütten …'],
-  ['houses', houses.build, 'Häuser zimmern …', true],
-  ['landmarks', homes.build, 'Das Rathaus richten …', true],
-  ['landmarks', village.build, 'Den Laden einräumen …', true],
-  ['landmarks', murk.build, 'Die Halle aufstellen …'],
-  ['landmarks', worksYard.build, 'Den Werkshof pflastern …'],
-  ['trees', trees.build, 'Bäume pflanzen …'],
-  ['props', buildProps, 'Fässer rollen, Brücken schlagen …'],
-  ['vehicles', vehicles.build, 'Karren abstellen …'],
-  ['ambient', ambient.build, 'Die Dorfleut wecken …'],
-];
-for (const [i, [part, build, text, still]] of PARTS.entries()) {
-  await loading(text, i / PARTS.length);
-  const before = scene.children.length;
-  build(scene);
-  for (const o of scene.children.slice(before)) {
-    o.userData.part = part;
-    // meshes only: a part's lights and smoke may still move
-    if (still && (o.isGroup || o.isMesh)) {
-      o.updateMatrixWorld(true);
-      o.traverse(c => (c.matrixAutoUpdate = false));
-      o.userData.still = true;
-    }
-  }
-}
-await loading('Wildsäu aufscheuchen …', 1);
-
-/** Fits the picture to the window. */
-function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.updateProjectionMatrix();
-}
-addEventListener('resize', resize);
-resize();
+const {scene, renderer, frameTime, camera, view, follow, screenAt, pick, lighting} = await createScene(hud.renderScale);
 
 // ------------------------------------------------------------------- hero
 
 const me = createPlayer();
 me.model = makeOrc();
 scene.add(me.model.root);
+const {npcs, flames, mobs, critters, items, beast, makeItem} = createEntities(scene);
 
 /** Tells the server what the hero wears. */
 function look(gear = equippedIds()) {
@@ -171,74 +84,7 @@ function showGear() {
   look(ids);
 }
 
-// ------------------------------------------------------------ villagers
-
-const flames = [];
-// Around a quest giver: where their banner and brazier may stand.
-const BESIDE = [
-  [2.5, 1],
-  [-2.5, -1.5],
-  [1, 2.5],
-  [-1.5, 2.5],
-  [2.5, -1.5],
-  [-2.5, 1],
-  [1, -2.5],
-  [-1, -2.5],
-];
-
-/**
- * A free spot beside a quest giver, off the road, not taken yet.
- * @param {number} x
- * @param {number} y
- * @param {!Array<!Array<number>>} taken
- * @return {!Array<number>}
- */
-function beside(x, y, taken) {
-  for (const [dx, dy] of BESIDE) {
-    const p = world.freeSpot(x + dx, y + dy, 0.6);
-    if (!trees.onRoad(...p) && taken.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 1.2)) {
-      taken.push(p);
-      return p;
-    }
-  }
-  return world.freeSpot(x + BESIDE[taken.length][0], y + BESIDE[taken.length][1], 0.6);
-}
-
-const npcs = Q.NPCS.map(d => {
-  const [x, y] = world.freeSpot(...(d.at || POI[d.poi]), 1.5);
-  const model = makeVillager(d.look);
-  scene.add(model.root);
-  const taken = [];
-  const [bx, by] = beside(x, y, taken);
-  scene.add(banner(bx, by));
-  const [fx, fy] = beside(x, y, taken);
-  const fire = brazier(fx, fy);
-  flames.push(fire.userData.flame);
-  scene.add(fire);
-  const npc = {...d, poi: d.poi || 'street', x, y, face: 0, model, plate: hud.plate(d.name, 'npc', d.title)};
-  model.root.userData.owner = npc;
-  return npc;
-});
-
 // ----------------------------------------------------------------- beasts
-
-// Critters, gathering spots and the spawn exporter use the same map.
-const inDen = den => pickDenSpot(den, world);
-
-function spawn(m) {
-  spawnBeast(m, world);
-  m.model.fallen = 0;
-  m.model.root.visible = true;
-  label(m);
-}
-
-/**
- * Writes a beast's name and level on its plate.
- * @param {!Object} m
- */
-function label(m) {
-  m.plate.querySelector('b').textContent = `${m.name} (${m.level}${m.elite ? '+' : ''})`;
-}
 
 const SPIRITS = DENS.find(d => d.kind === 'geist');
 // The quests that have beasts of their own (a den's `quest`).
@@ -247,61 +93,6 @@ const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
 /** Tells the server which of those quests are under way. */
 function phase() {
   net.send({t: 'phase', quests: PHASED.filter(id => id in me.log.active)});
-}
-
-/**
- * A new beast in the scene, with its name plate, not yet placed.
- * @param {string} kind
- * @return {!Object}
- */
-function beast(kind) {
-  const model = beastModel(kind);
-  const m = {kind, model, face: Math.random() * TAU, speed: 0};
-  m.plate = hud.plate('', 'hostile');
-  model.root.userData.owner = m;
-  scene.add(model.root);
-  return m;
-}
-
-// The beasts in play: our own offline, the server's online.
-const mobs = [];
-for (const den of DENS) {
-  for (let i = 0; i < den.n; i++) {
-    const m = beast(den.kind);
-    m.den = den;
-    spawn(m);
-    mobs.push(m);
-  }
-}
-
-// ------------------------------------------------------- critters
-
-const critters = [];
-for (const den of CRITTER_DENS) {
-  for (let i = 0; i < den.n; i++) {
-    const [x, y] = inDen(den);
-    const model = makeCritter(den.kind);
-    scene.add(model.root);
-    critters.push({den, model, x, y, tx: x, ty: y, face: Math.random() * TAU, wait: Math.random() * 5, flee: 0, speed: 0});
-  }
-}
-
-/**
- * A hidden model (a beast or villager far off, with all its bones) stops
- * working out its matrices until it shows again: three.js would otherwise
- * do it for every part of it every frame.
- */
-function freezeHidden() {
-  for (const o of scene.children) {
-    if (o.userData.still) {
-      continue;
-    }
-    const frozen = !o.visible;
-    if (frozen !== !!o.userData.frozen) {
-      o.userData.frozen = frozen;
-      o.traverse(c => (c.matrixAutoUpdate = !frozen));
-    }
-  }
 }
 
 /**
@@ -338,47 +129,6 @@ function moveRunners(dt) {
   }
 }
 
-/**
- * Something to gather, in the scene with its name plate.
- * @param {string} what
- * @param {number} x
- * @param {number} y
- * @return {!Object}
- */
-function makeItem(what, x, y) {
-  const model = itemModel(what);
-  const {name, runner} = gatherable(what);
-  const item = {what, x, y, model, away: 0, name, runner};
-  if (runner) {
-    Object.assign(item, {hx: x, hy: y, tx: x, ty: y, face: Math.random() * TAU, speed: 0, wait: 0, flee: 0, puff: 0});
-  }
-  model.position.set(x, groundAt(x, y), y);
-  model.rotation.y = Math.random() * TAU;
-  model.userData.owner = item;
-  item.plate = hud.plate(item.name, 'item');
-  scene.add(model);
-  return item;
-}
-
-// The things to gather in play: our own offline, the server's (and our own
-// sword) online.
-const items = [];
-for (const den of ITEM_DENS) {
-  for (let i = 0; i < den.n; i++) {
-    let x;
-    let y;
-    if (den.what === 'carp') {
-      // spread over the pond
-      const a = (i / den.n) * TAU;
-      [x, y] = [den.x + Math.cos(a) * 18, den.y + Math.sin(a) * 9];
-    } else {
-      [x, y] = inDen(den);
-    }
-    const it = makeItem(den.what, x, y);
-    it.den = den;
-    items.push(it);
-  }
-}
 const wanted = what => wantsItem(me.log, what);
 
 // ----------------------------------------------------------------- camera
@@ -940,7 +690,7 @@ function frame(now) {
   village.update(me.x, me.y);
   murk.update(me.x, me.y);
   world.update(dt, camera);
-  freezeHidden();
+  freezeHidden(scene);
   lighting.refreshShadows(now);
   renderer.render(scene, camera);
   requestAnimationFrame(frame);

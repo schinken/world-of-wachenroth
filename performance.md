@@ -21,7 +21,7 @@ In a separate browser A/B trial with two runs per version, the blur fell from **
 
 Reducing the initial size of [house mesh lists](src/buildings/house-mesh.js) from 4096 to 512 vertices reduced their combined buffer capacity from **390 MB to 288 MB** at the end of house construction. This measures allocated array capacity. Browser memory use also depends on garbage collection and the GPU. With direct position writes, two local trials took **0.78–0.81 s** from the start of geometry generation through chunk assembly, down from **0.90–0.92 s**. These measurements exclude atlas painting.
 
-In the original profile, houses spent **0.67 s** building individual meshes, **0.34 s** painting atlases and **0.20 s** assembling the chunk meshes. Compare the CPU saved with the transfer and decode costs. If precomputing house geometry, preserve the building collision, doorway and interior data produced during setup. [Terrain texture creation](src/world.js#L244) · [House generation](src/buildings/houses.js) · [Startup build order](src/main.js#L113)
+In the original profile, houses spent **0.67 s** building individual meshes, **0.34 s** painting atlases and **0.20 s** assembling the chunk meshes. Compare the CPU saved with the transfer and decode costs. If precomputing house geometry, preserve the building collision, doorway and interior data produced during setup. [Terrain texture creation](src/world.js#L244) · [House generation](src/buildings/houses.js) · [Startup build order](src/rendering/scene.js)
 
 The baseline production bundle is **2.19 MB** minified, **779 kB** gzip or **653 kB** Brotli in a local build. The map contributes **634 kB** of minified JavaScript and Three.js contributes **595 kB**. Include a cold-cache run over a throttled connection before choosing which generated data to ship. [Map data](map.js) · [Build script](package.json) · [Bundle caching](tools/stamp.js)
 
@@ -29,7 +29,7 @@ The baseline production bundle is **2.19 MB** minified, **779 kB** gzip or **653
 
 At 1920 × 1080 CSS pixels in the street view, switching from render scale **1.5** to **1.0** reduced median GPU time from **7.86 ms to 4.71 ms** with full shadow refreshes. At 1280 × 760, switching from **1.0 to 0.75** reduced median GPU time from **5.24–5.53 ms to 4.52–4.70 ms** across two samples at each scale. The **3D-Auflösung** setting now offers automatic scaling and fixed scales of **75%, 100%, and 150%**. Automatic mode can step down to 75% after sustained slow frames. Switching back to automatic starts it at the device pixel ratio, capped at 150%. [Graphics settings](src/hud/settings.js#L108) · [Automatic scaling](src/rendering/timing.js#L35)
 
-The old 60 fps cap waited for a gap of at least **14.17 ms** between rendered frames. On a steady 144 Hz display, that meant rendering every third refresh at **48 fps**. The loop now advances a deadline by whole frame intervals, carrying the fractional timing over to the next frame. Synthetic browser timestamps at **60, 90, 120, and 144 Hz** produced the expected frame counts at both caps and in unlimited mode. The simulation still uses elapsed time between rendered frames. The title fly-over also runs at a consistent speed across refresh rates. [Frame loop](src/main.js#L887)
+The old 60 fps cap waited for a gap of at least **14.17 ms** between rendered frames. On a steady 144 Hz display, that meant rendering every third refresh at **48 fps**. The loop now advances a deadline by whole frame intervals, carrying the fractional timing over to the next frame. Synthetic browser timestamps at **60, 90, 120, and 144 Hz** produced the expected frame counts at both caps and in unlimited mode. The simulation still uses elapsed time between rendered frames. The title fly-over also runs at a consistent speed across refresh rates. [Frame loop](src/main.js)
 
 ## 3. Refresh the shadow map less often
 
@@ -41,7 +41,7 @@ The original 2048 × 2048 directional shadow map redrew every frame. Reusing the
 | Meadow | 2.2 ms | 1.7 ms | 86,000 |
 | Above the village | 2.6 ms | 2.0 ms | 119,000 |
 
-The game now targets a 30 Hz shadow refresh, with immediate updates on large camera or shadow-center moves, sun direction changes, and WebGL context restoration. On a repeatable 10.4 m run at 60 fps, refreshes fell from **78 to 39** over 78 rendered frames. Mean CPU render time fell from **2.50–2.55 ms to 2.29–2.30 ms** over two runs per mode. Browser checks verified first-frame refresh after a 90° turn, teleport, and sun direction change, and confirmed the cached projection was held between updates. [Render loop](src/main.js#L887) · [Sun direction updates](src/rendering/lighting.js#L46)
+The game now targets a 30 Hz shadow refresh, with immediate updates on large camera or shadow-center moves, sun direction changes, and WebGL context restoration. On a repeatable 10.4 m run at 60 fps, refreshes fell from **78 to 39** over 78 rendered frames. Mean CPU render time fell from **2.50–2.55 ms to 2.29–2.30 ms** over two runs per mode. Browser checks verified first-frame refresh after a 90° turn, teleport, and sun direction change, and confirmed the cached projection was held between updates. [Render loop](src/main.js) · [Sun direction updates](src/rendering/lighting.js#L46)
 
 ## Lower priority
 

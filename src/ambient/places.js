@@ -8,7 +8,7 @@ import {nearestRoad} from './roads.js';
 // the square between church and town hall
 export const SQUARE = [(POI.church[0] + POI.townhall[0]) / 2, (POI.church[1] + POI.townhall[1]) / 2];
 
-// Quest givers' spots, worked out as main.js does.
+// Quest givers' spots, worked out as rendering/entities.js does.
 export let givers = [];
 const SPOT_CACHE = new Map();
 
