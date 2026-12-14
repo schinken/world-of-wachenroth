@@ -304,6 +304,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/vehicles/vehicles.js`, `src/vehicles/fleet.js` | Einstiegspunkt und gemeinsame Fahrzeugliste in fester Reihenfolge für den Mehrspielermodus |
 | `src/vehicles/routes.js`, `src/game/driving.js` | Straßennetz, Fahrspuren, Lenkung, Bremsen und Anhänger |
 | `src/vehicles/parking.js` | Aufstellung, Sitzplätze und Hindernisse durch geparkte Fahrzeuge |
+| `src/vehicles/vehicle-models.js`, `src/vehicles/models/` | Modellauswahl und Skalierung sowie je ein Modul pro Fahrzeugtyp |
 | `src/vehicles/vehicle-kit.js`, `src/vehicles/vehicle-material.js` | Grundformen, Detailstufen und Material für die Fahrzeugtexturen |
 | `src/vehicles/vehicle-parts.js`, `src/vehicles/wheels.js` | Wiederverwendbare Bauteile, Räder und Schwungräder |
 | `src/vehicles/rendering.js` | Gemeinsames Zeichnen der Fahrzeugmodelle, Detailstufen, Scheinwerfer und Rauch |
