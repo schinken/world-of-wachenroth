@@ -32,7 +32,7 @@ export const count = () => players.size + 1;
  * @param {!Object} options Scene and callbacks for this connection.
  */
 export function connect(url, hello, {scene, onGame, onDrop}) {
-  close();
+  forget();
   transport.connect(url, hello, {
     onMessage: msg => receive(msg, onGame, scene),
     onDrop() {

@@ -4,35 +4,43 @@
 // sends every beast at least every 5 s).
 const SILENCE = 15000;
 
-let socket = null;
+// A connection attempt also owns its pending timeout, even if opening the
+// socket failed. Only the current attempt may notify the game.
+let current = null;
 
-// when the server was last heard
-let heard = 0;
-
-/**
- * Sends a message, if connected.
- * @param {!Object} msg
- */
 export function send(msg) {
+  const socket = current?.socket;
   if (socket && socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(msg));
   }
 }
 
 export function connect(url, hello, {onMessage, onDrop}) {
-  let ws;
+  close();
+  const attempt = {socket: null, timer: null, heard: 0, onDrop};
+  current = attempt;
+  function dropped() {
+    if (current !== attempt) return;
+    clearTimeout(attempt.timer);
+    current = null;
+    onDrop();
+  }
+
   try {
-    ws = new WebSocket(url);
+    attempt.socket = new WebSocket(url);
   } catch {
-    setTimeout(onDrop);
+    attempt.timer = setTimeout(dropped);
     return;
   }
-  socket = ws;
-  // no welcome within 5 s: give up
-  const timer = setTimeout(() => ws.close(), 5000);
-  ws.onopen = () => ws.send(JSON.stringify(hello));
+  const ws = attempt.socket;
+  // No welcome within 5 s: give up.
+  attempt.timer = setTimeout(() => ws.close(), 5000);
+  ws.onopen = () => {
+    if (current === attempt) ws.send(JSON.stringify(hello));
+  };
   ws.onmessage = e => {
-    heard = performance.now();
+    if (current !== attempt) return;
+    attempt.heard = performance.now();
     let msg;
     try {
       msg = JSON.parse(e.data);
@@ -40,27 +48,20 @@ export function connect(url, hello, {onMessage, onDrop}) {
       return;
     }
     if (msg.t === 'welcome') {
-      clearTimeout(timer);
+      clearTimeout(attempt.timer);
     }
     onMessage(msg);
   };
-  ws.onclose = () => {
-    clearTimeout(timer);
-    if (socket !== ws) {
-      return;
-    }
-    socket = null;
-    onDrop();
-  };
+  ws.onclose = dropped;
 }
 
 export function checkConnection(now) {
-  if (!socket) return false;
-  if (now - heard > SILENCE) {
-    // a line gone dead does not always say so: hang up, so the game tries anew
-    const ws = socket;
-    ws.onclose();
-    ws.close();
+  if (!current?.socket) return false;
+  if (now - current.heard > SILENCE) {
+    // Notify the game immediately, even if the socket never reports its close.
+    const {onDrop} = current;
+    close();
+    onDrop();
     return false;
   }
   return true;
@@ -103,9 +104,9 @@ export function reach(url, yes) {
 
 /** Closes the connection without telling the game. */
 export function close() {
-  const ws = socket;
-  socket = null;
-  if (ws) {
-    ws.close();
-  }
+  if (!current) return;
+  const {socket, timer} = current;
+  current = null;
+  clearTimeout(timer);
+  socket?.close();
 }
