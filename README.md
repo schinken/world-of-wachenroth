@@ -298,7 +298,8 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/props/prop-land.js`, `prop-bridges.js`, `prop-placement.js` | Freie Flächen suchen, Brücken und Stege bauen und Gegenstände platzieren |
 | `src/props/prop-batch.js`, `prop-effects.js` | Modelle nach Entfernung zeichnen, Feuer und Rauch animieren |
 | `src/props/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
-| `src/props/prop-village.js`, `src/props/prop-village-placement.js` | Wie die Gegenstände aussehen und wo sie stehen |
+| `src/props/prop-village.js`, `src/props/prop-village-placement.js` | Modellvarianten, Sichtweiten und Standorte der Gegenstände im Dorf |
+| `src/props/village/` | Modelle für Karren, Landwirtschaft, Möbel, Schmuck und kleine Bauwerke sowie gemeinsame Bauteile |
 | `src/actors.js` | Öffentliche Schnittstelle für Figuren und Animationen |
 | `src/actors/actor-kit.js`, `src/actors/rig.js` | Geometrie und Texturen, wiederverwendbare Modelle und ein eigenes Skelett pro Figur |
 | `src/actors/orcs.js`, `src/actors/villagers.js` | Modelle für Orks und Dorfleute |
