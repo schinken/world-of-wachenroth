@@ -3,7 +3,7 @@ import {strike} from '../actors.js';
 import * as sfx from '../audio/sfx.js';
 import {beastType} from '../data/beasts.js';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from '../game/casting.js';
-import {distance, hitBeast, hitPlayer, isEnemy, meleeDamage, retaliate, startAutoSwing, startHeavyBlow} from '../game/combat.js';
+import {distance, hitBeast, hitPlayer, isEnemy, meleeDamage, retaliate, revive, startAutoSwing, startHeavyBlow} from '../game/combat.js';
 import {rollLoot} from '../game/looting.js';
 import {killExperience} from '../game/progression.js';
 import {advanceCombatTimers, startBandage} from '../game/recovery.js';
@@ -29,6 +29,14 @@ const voiceOf = kind => beastType(kind).voice ?? kind;
 
 export function playAggro(m, x, y) {
   sfx.play(`${voiceOf(m.kind)}-aggro`, x, y);
+}
+
+export function respawn(me, world) {
+  [me.x, me.y] = world.freeSpot(...world.POI.cemetery, 0.7);
+  revive(me);
+  me.model.fallen = 0;
+  hud.dead(false);
+  hud.log('Du erwachst am Friedhof.', 'system');
 }
 
 export function createCombat(

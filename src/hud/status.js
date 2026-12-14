@@ -147,6 +147,10 @@ export function cast(c) {
   }
 }
 
+export function onRespawn(fn) {
+  $('dead').querySelector('button').onclick = fn;
+}
+
 /**
  * The death screen.
  * @param {boolean} show

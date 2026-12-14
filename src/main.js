@@ -10,19 +10,17 @@ import {bindControls} from './controls.js';
 import {DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
 import {FURY, advanceBeast} from './game/beasts.js';
-import {distance, revive} from './game/combat.js';
+import {distance} from './game/combat.js';
 import {advanceCritter} from './game/critters.js';
 import {dismountPlayer, mountPlayer, movePlayer} from './game/movement.js';
 import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
-import {awardExperience} from './game/progression.js';
 import {isGatherableVisible} from './game/gathering.js';
 import {advanceRunner} from './game/runners.js';
 import * as homes from './buildings/landmark-homes.js';
 import * as houses from './buildings/houses.js';
 import * as murk from './buildings/landmark-murk.js';
 import * as music from './audio/music.js';
-import * as sfx from './audio/sfx.js';
 import * as soundscape from './audio/soundscape.js';
 import * as volume from './audio/volume.js';
 import * as worksYard from './buildings/works-yard.js';
@@ -30,13 +28,14 @@ import * as village from './buildings/landmark-village.js';
 import * as vehicles from './vehicles/vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
-import {createCombat, playAggro} from './interactions/combat.js';
+import {createCombat, playAggro, respawn} from './interactions/combat.js';
 import {createConversation} from './interactions/conversation.js';
 import {createGathering} from './interactions/gathering.js';
 import {createGuild} from './interactions/guild.js';
 import {createHomeTravel} from './interactions/home.js';
 import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
+import {createProgression} from './interactions/progression.js';
 import {createQuestDisplay} from './interactions/quest-display.js';
 import {createShortcuts} from './interactions/shortcuts.js';
 import {createTargeting} from './interactions/targeting.js';
@@ -147,6 +146,8 @@ function toggleAutorun() {
 
 const {showQuestProgress, refreshQuests, questLog} = createQuestDisplay(me, scene);
 const guild = createGuild(me);
+const effects = createEffects(scene, FURY.howlR);
+const {gainXp, showExperience, onLevelUp} = createProgression(me, {screenAt, tip, save, guild, effects});
 const shortcuts = createShortcuts(me, {
   skills: {
     attack: () => combat.attack(),
@@ -261,49 +262,7 @@ hud.onDropped((what, where) => running && inventory.drop(what, where));
 
 const distTo = o => distance(me, o);
 
-/**
- * Experience, and maybe a new level.
- * @param {number} n
- */
-function gainXp(n) {
-  if (!n) {
-    return;
-  }
-  showExperience(n);
-  awardExperience(me, n, onLevelUp);
-  save();
-}
-
-function showExperience(n) {
-  const at = screenAt(me.x, me.y, 3);
-  if (at) {
-    hud.float(at[0], at[1] - 30, `+${n} EP`, 'xp');
-  }
-}
-
-function onLevelUp(level) {
-  net.send({t: 'level', level});
-  sfx.play('levelup');
-  if (level === 3) {
-    tip('spells');
-  }
-  if (level === 10) {
-    tip('group');
-  }
-  hud.banner(`Stufe ${level}`, 'Du bist stärker geworden!');
-  guild.celebrateLevel();
-  hud.log(`Glückwunsch, du hast Stufe ${level} erreicht!`, 'quest');
-  effects.levelUp();
-}
-
-document.querySelector('#dead button').onclick = () => {
-  // back at the churchyard, a bit shaky
-  [me.x, me.y] = world.freeSpot(...POI.cemetery, 0.7);
-  revive(me);
-  me.model.fallen = 0;
-  hud.dead(false);
-  hud.log('Du erwachst am Friedhof.', 'system');
-};
+hud.onRespawn(() => respawn(me, world));
 
 hud.onTipsBack(() => {
   me.tips = {off: false, seen: []};
@@ -350,7 +309,6 @@ function save() {
 // ------------------------------------------------------------------- loop
 
 let running = false;
-const effects = createEffects(scene, FURY.howlR);
 const combat = createCombat(me, mobs, {
   select,
   targetNearest,
