@@ -53,7 +53,8 @@ export function lin(hex, f = 1) {
  * @return {!Object}
  */
 export function list() {
-  const n = 1 << 12;
+  // Each chunk starts several lists, many of which stay small or empty.
+  const n = 512;
   return {p: new Float32Array(n * 3), u: new Float32Array(n * 2), c: new Float32Array(n * 4), n: 0};
 }
 
@@ -73,7 +74,9 @@ function vert(m, p, uv, c, a) {
       m[k] = bigger;
     }
   }
-  m.p.set(p, m.n * 3);
+  m.p[m.n * 3] = p[0];
+  m.p[m.n * 3 + 1] = p[1];
+  m.p[m.n * 3 + 2] = p[2];
   m.u[m.n * 2] = uv[0];
   m.u[m.n * 2 + 1] = uv[1];
   m.c[m.n * 4] = c[0];
