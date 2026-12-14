@@ -7,8 +7,12 @@ async function checkControls(page) {
   const {keyboard, mouse} = page;
   const visible = id => page.locator('#' + id).isVisible();
   await page.waitForFunction(() => window.wow, null, {timeout: 60000});
+  // At short viewport heights the key hints used to intercept Play.
+  const viewport = page.viewportSize();
+  await page.setViewportSize({width: 640, height: 400});
   await page.fill('#name', 'Gromsch');
   await page.click('#play');
+  await page.setViewportSize(viewport);
 
   // A saved binding and the menu button must still open the same bag.
   await keyboard.press('b');
