@@ -535,6 +535,36 @@ export const ITEMS = {
     lvl: 10,
     lore: 'Knistert, wenn man sie aufrollt.',
   },
+  rolle_urquell: {
+    name: 'Schriftrolle: Urquell',
+    icon: '📜',
+    quality: 'epic',
+    price: 1500,
+    kind: 'scroll',
+    spell: 'renew',
+    lvl: 14,
+    lore: 'Feucht. Immer. Egal, wie lange sie in der Sonne liegt.',
+  },
+  rolle_schild: {
+    name: 'Schriftrolle: Ahnenschild',
+    icon: '📜',
+    quality: 'epic',
+    price: 2000,
+    kind: 'scroll',
+    spell: 'ward',
+    lvl: 16,
+    lore: 'Zul’moks Großvater hat sie unterschrieben. Mit dem Daumen.',
+  },
+  rolle_sturm: {
+    name: 'Schriftrolle: Feuersturm',
+    icon: '📜',
+    quality: 'epic',
+    price: 2500,
+    kind: 'scroll',
+    spell: 'storm',
+    lvl: 18,
+    lore: 'Am besten nicht in der Scheune lesen.',
+  },
 };
 
 // What a trader sells, by the villager's id. A quest's thing is on the
@@ -542,7 +572,17 @@ export const ITEMS = {
 export const SHOPS = {
   groenert: ['knueppel', 'mistgabel', 'hackl', 'stab', 'kappe', 'wams', 'lederhose', 'haferl', 'stiefel', 'kettenhemd', 'nos'],
   claudia: ['heiltrank', 'manatrank'],
-  zulmok: ['rolle_heil', 'rolle_regen', 'rolle_flamme', 'rolle_kraft', 'rolle_stein', 'rolle_kette'],
+  zulmok: [
+    'rolle_heil',
+    'rolle_regen',
+    'rolle_flamme',
+    'rolle_kraft',
+    'rolle_stein',
+    'rolle_kette',
+    'rolle_urquell',
+    'rolle_schild',
+    'rolle_sturm',
+  ],
   waltraud: ['beutel'],
 };
 

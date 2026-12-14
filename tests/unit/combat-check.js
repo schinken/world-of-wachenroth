@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {advanceCast, applyFriendlySpell, beginSpell, chainTargets, releaseSpell, spellHitDamage} from '../../src/game/casting.js';
-import {spell} from '../../src/spells.js';
+import {SPELLS, spell} from '../../src/spells.js';
+import {ITEMS} from '../../src/data/items.js';
 import {hitBeast, hitPlayer, meleeDamage, nearestTarget, retaliate, revive, startAutoSwing, startHeavyBlow} from '../../src/game/combat.js';
-import {createPlayer} from '../../src/game/player.js';
+import {createPlayer, spellDamage} from '../../src/game/player.js';
 import {advanceCombatTimers, startBandage} from '../../src/game/recovery.js';
 
 test('retaliation keeps the selected enemy and leaves riders in control', () => {
@@ -171,4 +172,21 @@ test('combat', () => {
     spellHitDamage(caster, bolt, 0, () => 0),
     15,
   );
+});
+
+test('a critical spell with the most intelligence stays under the server hit cap', () => {
+  const best = {};
+  Object.values(ITEMS)
+    .filter(item => item.int)
+    .forEach(item => (best[item.slot] = Math.max(best[item.slot] || 0, item.int)));
+  const int = Object.values(best).reduce((a, b) => a + b, 0);
+  const hero = createPlayer();
+  for (hero.level = 1; hero.level <= 20; hero.level++) {
+    // server/src/world/commands.rs on_hit
+    const cap = 5.5 * (12 + 4 * hero.level) + 70;
+    for (const sp of SPELLS.filter(s => s.hit)) {
+      const hit = 2 * (spellDamage(hero, {int})[1] * sp.hit + 4);
+      assert.ok(hit <= cap, `${sp.id} at level ${hero.level}: ${hit} > ${cap}`);
+    }
+  }
 });

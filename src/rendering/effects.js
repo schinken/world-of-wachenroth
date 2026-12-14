@@ -23,7 +23,7 @@ export function createEffects(scene, howlRadius) {
   function zap(spell, target) {
     flashT = 0.25;
     flashAt = target;
-    flash.material.color.set(spell === 'flame' ? '#ff9a3a' : '#cfeaff');
+    flash.material.color.set(spell === 'flame' || spell === 'storm' ? '#ff9a3a' : '#cfeaff');
   }
 
   /**
