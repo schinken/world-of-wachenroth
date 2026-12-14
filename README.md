@@ -213,9 +213,10 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/interactions/combat.js` | Kampfaktionen, Zauber und Treffer im lokalen und gemeinsamen Spiel, Rückmeldung und Belohnungen |
 | `src/interactions/gathering.js` | Sammelvorgang, lokale Funde, Serverbestätigung und Rückmeldung im Spiel |
 | `src/interactions/guild.js` | Gildenmitgliedschaft, Mitgliederliste und Nachrichten im Gildenchat |
+| `src/interactions/home.js` | Stammtischstein benutzen und bei der Rückkehr ins Wirtshaus das Ziel abwählen |
 | `src/interactions/inventory.js` | Rucksack und Charakterfenster, Gegenstände benutzen, verschieben und wegwerfen |
 | `src/interactions/quest-display.js` | Questfortschritt, Aufgabenliste, Questlog und Sichtbarkeit des Maibaums |
-| `src/interactions/shortcuts.js` | Zauberbuch, Schriftrollen und Tastenzuordnung auf der Aktionsleiste |
+| `src/interactions/shortcuts.js` | Zauberbuch, Schriftrollen, Tastenzuordnung und Aktionen der Aktionsleiste |
 | `src/interactions/targeting.js` | Zielwahl und Aktionen per Mausklick, Tab und Interaktionstaste |
 | `src/interactions/trading.js` | Händlerfenster, Verkauf aus dem Rucksack und Tränke brauen |
 | `src/interactions/loot.js` | Beutefenster, einzelne Gegenstände oder alles auf einmal nehmen |
@@ -236,7 +237,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/critters.js` | Umherstreifen und Flucht der friedlichen Wildtiere |
 | `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
 | `src/game/action-bar.js` | Verfügbarkeit, Reichweite, Abklingzeiten und Stückzahlen auf der Aktionsleiste |
-| `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
+| `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung, Heimkehr und gemeinsame Zeitmessung für Zauber und Sammeln |
 | `src/game/bag.js` | Rucksack laden, erweitern und Gegenstände stapeln oder entnehmen |
 | `src/game/equipment.js` | Ausrüstung aus dem Spielstand laden, Werte und Rüstungsschutz berechnen |
 | `src/game/inventory.js` | Rucksackplätze tauschen, Gegenstände wegwerfen, Ausrüstung wechseln, Tränke trinken und Zauber lernen |

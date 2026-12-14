@@ -30,11 +30,11 @@ import * as village from './buildings/landmark-village.js';
 import * as vehicles from './vehicles/vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
-import * as SP from './spells.js';
 import {createCombat, playAggro} from './interactions/combat.js';
 import {createConversation} from './interactions/conversation.js';
 import {createGathering} from './interactions/gathering.js';
 import {createGuild} from './interactions/guild.js';
+import {createHomeTravel} from './interactions/home.js';
 import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
 import {createQuestDisplay} from './interactions/quest-display.js';
@@ -147,7 +147,17 @@ function toggleAutorun() {
 
 const {showQuestProgress, refreshQuests, questLog} = createQuestDisplay(me, scene);
 const guild = createGuild(me);
-const shortcuts = createShortcuts(me, {useSkill, castSpell: id => combat.castSpell(id), save});
+const shortcuts = createShortcuts(me, {
+  skills: {
+    attack: () => combat.attack(),
+    heavy: () => combat.heavyBlow(),
+    bandage: () => combat.bandage(),
+    heim: () => home.start(),
+  },
+  castSpell: id => combat.castSpell(id),
+  useItem: id => inventory.useItem(id),
+  save,
+});
 const inventory = createInventory(me, {shortcuts, save, showGear, showQuestProgress, tip});
 const {bagFull, redrawBag, tradeWindow} = inventory;
 
@@ -186,10 +196,12 @@ const {click, select, targetNearest, interactNearest} = createTargeting(
   },
 );
 
+const home = createHomeTravel(me, npcs, {dismount, select, freeSpot: world.freeSpot});
+
 const actions = {
   click,
   running: () => running,
-  useBar,
+  useBar: shortcuts.useBar,
   autorun: toggleAutorun,
   stopAutorun() {
     me.autorun = false;
@@ -244,75 +256,8 @@ function showPlayers() {
 }
 
 // a click on the action bar does what its key does
-hud.onBarClick(i => running && useBar(i));
+hud.onBarClick(i => running && shortcuts.useBar(i));
 hud.onDropped((what, where) => running && inventory.drop(what, where));
-
-function useBar(i) {
-  const slot = me.bar[i];
-  if (!slot) {
-    return;
-  }
-  const [kind, id] = slot;
-  if (kind === 'item') {
-    inventory.useItem(id);
-  } else {
-    shortcuts.useAbility(kind, id);
-  }
-}
-
-/**
- * One of the hero's own moves.
- * @param {string} id
- */
-function useSkill(id) {
-  switch (id) {
-    case 'attack':
-      combat.attack();
-      break;
-    case 'heavy':
-      combat.heavyBlow();
-      break;
-    case 'heim':
-      homeStone();
-      break;
-    default:
-      combat.bandage();
-  }
-}
-
-/**
- * The stone every hero has: after standing still for its cast, home at the
- * inn. A step or a bite breaks it off, like gathering.
- * ponytail: the cooldown is forgotten when the page loads anew; keep when
- * it is over in the save if that gets used to cheat.
- */
-function homeStone() {
-  if (me.dead || me.cast?.home) {
-    return;
-  }
-  if (me.cds.heim > 0) {
-    hud.warn(`Noch nicht bereit: ${Math.ceil(me.cds.heim / 60)} min`, true);
-    return;
-  }
-  dismount();
-  me.auto = false;
-  const stone = SP.SKILLS.find(k => k.id === 'heim');
-  me.cast = {home: stone, t: 0, total: stone.cast, label: stone.name};
-}
-
-/**
- * The stone's cast is through: the hero stands at the inn.
- * @param {!Object} stone The skill.
- */
-function goHome(stone) {
-  const inn = npcs.find(n => n.id === 'wirtin');
-  // within the server's HOME_R of the inn, or it takes the jump for a cheat
-  [me.x, me.y] = world.freeSpot(inn.x + 3, inn.y + 3, 0.7);
-  me.cds.heim = stone.cd;
-  select(null);
-  sfx.play('quest-take');
-  hud.log('Du bist daheim im Grünen Baum.', 'system');
-}
 
 const distTo = o => distance(me, o);
 
@@ -415,7 +360,7 @@ const combat = createCombat(me, mobs, {
   tip,
   gainXp,
   showQuestProgress,
-  goHome,
+  goHome: home.finish,
   finishGathering: gathering.finish,
 });
 

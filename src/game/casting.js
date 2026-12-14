@@ -1,4 +1,4 @@
-import {spell} from '../spells.js';
+import {SKILLS, spell} from '../spells.js';
 import {GLOBAL_COOLDOWN, distance, isEnemy, roll} from './combat.js';
 import {spellDamage, updatePools} from './player.js';
 
@@ -15,6 +15,27 @@ export function advanceCast(player, dt) {
   }
   player.cast = null;
   return cast;
+}
+
+// The stone uses the shared cast timer. Moving or taking damage interrupts
+// the cast, so only a completed trip starts the cooldown.
+export function beginHome(player) {
+  if (player.dead || player.cast?.home) {
+    return {error: 'unavailable'};
+  }
+  if (player.cds.heim > 0) {
+    return {error: 'cooldown', remaining: player.cds.heim};
+  }
+  const stone = SKILLS.find(skill => skill.id === 'heim');
+  player.auto = false;
+  player.cast = {home: stone, t: 0, total: stone.cast, label: stone.name};
+  return {};
+}
+
+export function finishHome(player, stone, inn, freeSpot) {
+  // Stay within the server's HOME_R of the inn.
+  [player.x, player.y] = freeSpot(inn.x + 3, inn.y + 3, 0.7);
+  player.cds.heim = stone.cd;
 }
 
 // Validate resources before changing selection. For hostile spells the caller

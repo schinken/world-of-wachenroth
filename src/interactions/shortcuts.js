@@ -5,16 +5,24 @@ import {ITEMS} from '../data/items.js';
 import * as sfx from '../audio/sfx.js';
 import {SKILLS, SPELLS, actionSlot, dropOnBar} from '../spells.js';
 
-export function createShortcuts(player, {useSkill, castSpell, save}) {
+export function createShortcuts(player, {skills, castSpell, useItem, save}) {
   // Shortcuts belong to slots. A skill or spell can move to another slot.
   function actionKey(kind, id) {
     const slot = actionSlot(player.bar, kind, id);
     return slot < 0 ? '' : binds.label(binds.code(`slot${slot + 1}`));
   }
 
+  // A click and a key press both use the current contents of the slot.
+  function useBar(i) {
+    const slot = player.bar[i];
+    if (slot) useAbility(...slot);
+  }
+
   function useAbility(kind, id) {
     if (kind === 'skill') {
-      useSkill(id);
+      skills[id]();
+    } else if (kind === 'item') {
+      useItem(id);
     } else {
       castSpell(id);
     }
@@ -79,5 +87,5 @@ export function createShortcuts(player, {useSkill, castSpell, save}) {
     return true;
   }
 
-  return {actionKey, useAbility, drop, spellbook, learn};
+  return {actionKey, useBar, drop, spellbook, learn};
 }
