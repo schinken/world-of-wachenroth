@@ -294,6 +294,8 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/buildings/house-style.js`, `house-roofs.js`, `house-walls.js`, `house-details.js` | Baustile, Dächer, Wände und Verzierungen |
 | `src/trees/trees.js` | Aufbau der Vegetation in der Spielwelt |
 | `src/trees/tree-land.js`, `src/trees/tree-placement.js` | Gelände- und Abstandsabfragen, Verteilung von Bäumen, Sträuchern und Zäunen |
+| `src/trees/tree-shapes.js`, `tree-kit.js`, `tree-models.js`, `undergrowth.js`, `timber.js` | Modellvarianten und Geometrie für Bäume, Unterholz, Bodenbewuchs und Palisaden |
+| `src/trees/tree-material.js`, `tree-impostors.js` | Pflanzenmaterial, Windbewegung und vorberechnete Ansichten für entfernte Pflanzen |
 | `src/trees/tree-rendering.js`, `src/trees/ground-cover.js` | Detailstufen und Sichtbarkeit der Pflanzen, Bodenbewuchs rund um die Kamera |
 | `src/props/props.js` | Aufbau der Gegenstände und Schnittstelle für Spiel und Vorschau |
 | `src/props/prop-templates.js`, `prop-camp.js`, `prop-gear.js`, `prop-market.js`, `prop-wild.js` | Modellvarianten für Lager, Ausrüstung, Markt und Landschaft |
