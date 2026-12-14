@@ -258,6 +258,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/world/heights.js` | Höhenraster, ebene Hausböden, Flussbetten und Teiche |
 | `src/world/collision.js` | Räumliche Suche nach Hindernissen, freien Plätzen und Türen |
 | `src/world/surface.js` | Minikarte und Verteilung der Bodentexturen |
+| `src/world/noise.js` | Kachelbare Rausch- und Voronoi-Muster für Bodentexturen |
 | `src/buildings/`, `src/props/`, `src/trees/`, `src/vehicles/` | Häuser und Wahrzeichen, Gegenstände, Bäume und Fahrzeuge, jeweils mit ihren gemalten Texturen |
 | `src/audio/` | Musik, Geräusche und Lautstärke |
 | `src/buildings/houses.js` | Häuser in Gruppen zusammenfassen, Detailstufen und Sichtbarkeit steuern |

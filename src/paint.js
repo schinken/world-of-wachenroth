@@ -6,6 +6,9 @@
 
 import * as THREE from 'three';
 import {hash, rng} from './world-math.js';
+import {smooth, tileNoise, voronoi} from './world/noise.js';
+
+export {tileNoise};
 
 const TAU = Math.PI * 2;
 // Pixels across one tile.
@@ -44,51 +47,7 @@ function tiled(x, y, reach, draw, n = N) {
   }
 }
 
-/**
- * Tileable value noise with octaves, in [0, 1].
- * @param {number} n Pixels across.
- * @param {number} cells Lattice cells across for the first octave.
- * @param {number} octaves
- * @param {number} seed
- * @return {!Float32Array}
- */
-export function tileNoise(n, cells, octaves, seed) {
-  const out = new Float32Array(n * n);
-  let amp = 1;
-  let total = 0;
-  for (let o = 0; o < octaves; o++) {
-    const c = cells << o;
-    const s = seed * 131 + o * 17;
-    for (let y = 0; y < n; y++) {
-      const fy = (y / n) * c;
-      const j = Math.floor(fy);
-      const v = (fy - j) * (fy - j) * (3 - 2 * (fy - j));
-      const j0 = (j % c) + s * 977;
-      const j1 = ((j + 1) % c) + s * 977;
-      for (let x = 0; x < n; x++) {
-        const fx = (x / n) * c;
-        const i = Math.floor(fx);
-        const u = (fx - i) * (fx - i) * (3 - 2 * (fx - i));
-        const i0 = i % c;
-        const i1 = (i + 1) % c;
-        const a = hash(i0, j0);
-        const b = hash(i1, j0);
-        const d = hash(i0, j1);
-        const e = hash(i1, j1);
-        out[y * n + x] += amp * (a + (b - a) * u + (d - a) * v + (a - b - d + e) * u * v);
-      }
-    }
-    total += amp;
-    amp *= 0.5;
-  }
-  for (let i = 0; i < out.length; i++) {
-    out[i] /= total;
-  }
-  return out;
-}
-
 const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
-const smooth = t => t * t * (3 - 2 * t);
 
 /**
  * Parses a colour into 0..255 channels.
@@ -298,68 +257,6 @@ function cracks(g, r, count, len, color, width) {
 }
 
 /**
- * Cells of a tileable Voronoi pattern: for every pixel the distance to the
- * nearest and second nearest seed, and which seed is nearest.
- * @param {number} cells Seeds across.
- * @param {number} seed
- * @return {!Object} {f1, f2, id, dx, dy} Distances in pixels, offset to the
- *     nearest seed.
- */
-function voronoi(cells, seed) {
-  const f1 = new Float32Array(N * N);
-  const f2 = new Float32Array(N * N);
-  const id = new Uint32Array(N * N);
-  const dx = new Float32Array(N * N);
-  const dy = new Float32Array(N * N);
-  const size = N / cells;
-  const pts = [];
-  for (let j = 0; j < cells; j++) {
-    for (let i = 0; i < cells; i++) {
-      pts.push([(i + 0.15 + hash(i + seed, j) * 0.7) * size, (j + 0.15 + hash(j + seed, i + 77) * 0.7) * size]);
-    }
-  }
-  for (let y = 0; y < N; y++) {
-    const cj = Math.floor(y / size);
-    for (let x = 0; x < N; x++) {
-      const ci = Math.floor(x / size);
-      let a = 1e9;
-      let b = 1e9;
-      let best = 0;
-      let bx = 0;
-      let by = 0;
-      for (let oj = -1; oj <= 1; oj++) {
-        for (let oi = -1; oi <= 1; oi++) {
-          const i = ci + oi;
-          const j = cj + oj;
-          const wi = ((i % cells) + cells) % cells;
-          const wj = ((j % cells) + cells) % cells;
-          const p = pts[wj * cells + wi];
-          const px = p[0] + (i - wi) * size;
-          const py = p[1] + (j - wj) * size;
-          const d = Math.hypot(x - px, y - py);
-          if (d < a) {
-            b = a;
-            a = d;
-            best = wj * cells + wi;
-            bx = px - x;
-            by = py - y;
-          } else if (d < b) {
-            b = d;
-          }
-        }
-      }
-      const k = y * N + x;
-      f1[k] = a;
-      f2[k] = b;
-      id[k] = best;
-      dx[k] = bx;
-      dy[k] = by;
-    }
-  }
-  return {f1, f2, id, dx, dy};
-}
-
-/**
  * Makes a repeating texture of a canvas.
  * @param {!HTMLCanvasElement} c
  * @return {!THREE.Texture}
@@ -409,8 +306,8 @@ export function dirt() {
  */
 export function rockTop() {
   const [c, g] = sheet();
-  const v = voronoi(6, 31);
-  const fine = voronoi(16, 32);
+  const v = voronoi(N, 6, 31);
+  const fine = voronoi(N, 16, 32);
   const grain = tileNoise(N, 32, 3, 5);
   const big = tileNoise(N, 4, 3, 6);
   const wx = tileNoise(N, 5, 3, 7);
@@ -611,7 +508,7 @@ export function redEarth() {
   const r = rng(17);
   mottle(g, '#8e4a2a', '#bb7444', 5, 5);
   blots(g, r, 200, 40, 120, ['200,140,90', '120,60,30', '170,100,60'], 0.3);
-  const v = voronoi(6, 57);
+  const v = voronoi(N, 6, 57);
   const img = g.getImageData(0, 0, N, N);
   for (let k = 0; k < N * N; k++) {
     const edge = v.f2[k] - v.f1[k];
@@ -635,7 +532,7 @@ export function redEarth() {
  * @return {!THREE.Texture}
  */
 export function cobbles() {
-  const v = voronoi(11, 91);
+  const v = voronoi(N, 11, 91);
   const grain = tileNoise(N, 40, 3, 21);
   const big = tileNoise(N, 3, 3, 22);
   const wx = tileNoise(N, 7, 2, 23);
