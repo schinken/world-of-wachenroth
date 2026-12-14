@@ -3,7 +3,6 @@
  * beasts, fighting, quests and the game loop.
  */
 
-import * as THREE from 'three';
 import {dress, makeOrc, shimmer} from './actors.js';
 import * as ambient from './ambient.js';
 import * as binds from './binds.js';
@@ -39,12 +38,13 @@ import {createGathering} from './interactions/gathering.js';
 import {createGuild} from './interactions/guild.js';
 import {createInventory} from './interactions/inventory.js';
 import {createLootWindow} from './interactions/loot.js';
+import {createQuestDisplay} from './interactions/quest-display.js';
 import {createShortcuts} from './interactions/shortcuts.js';
 import {createGameHandler} from './multiplayer/messages.js';
 import {createSession} from './multiplayer/session.js';
 import {createServerWorld} from './multiplayer/world.js';
 import * as net from './net.js';
-import {SPOTS, show as showProp, standAt as groundAt} from './props/props.js';
+import {standAt as groundAt} from './props/props.js';
 import * as Q from './quests.js';
 import {createEntities, inDen, label, spawn} from './rendering/entities.js';
 import {createScene, freezeHidden} from './rendering/scene.js';
@@ -147,6 +147,7 @@ function toggleAutorun() {
   }
 }
 
+const {showQuestProgress, refreshQuests, questLog} = createQuestDisplay(me, scene);
 const guild = createGuild(me);
 const shortcuts = createShortcuts(me, {useSkill, castSpell: id => combat.castSpell(id), save});
 const inventory = createInventory(me, {shortcuts, save, showGear, showQuestProgress, tip});
@@ -407,23 +408,6 @@ document.querySelector('#dead button').onclick = () => {
   hud.log('Du erwachst am Friedhof.', 'system');
 };
 
-// ----------------------------------------------------------------- quests
-
-// One action can advance several quests. Redraw the tracker once for all of them.
-function showQuestProgress(quests) {
-  if (!quests.length) {
-    return;
-  }
-  for (const q of quests) {
-    const n = Q.done(me.log, q);
-    hud.warn(`${q.goal.label}: ${n}/${q.goal.n}`);
-    if (n >= q.goal.n) {
-      hud.log(`${q.title} abgeschlossen. Zurück zu ${Q.NPCS.find(p => p.id === q.ender).name}!`, 'quest');
-    }
-  }
-  refreshQuests();
-}
-
 const interactionActions = {bagFull, showQuestProgress, redrawBag, save};
 const gathering = createGathering(me, {
   ...interactionActions,
@@ -465,61 +449,6 @@ function tip(id) {
     save();
   });
   save();
-}
-
-// The maypole on the square is gone, stolen, until the hero has brought it
-// home: till then only its foot is left.
-const [poleX, poleY] = SPOTS.maypole[0];
-const poleFoot = new THREE.Mesh(
-  new THREE.CylinderGeometry(0.34, 0.6, 0.7, 8),
-  new THREE.MeshLambertMaterial({color: '#b8a888', flatShading: true}),
-);
-poleFoot.position.set(poleX, groundAt(poleX, poleY) + 0.35, poleY);
-poleFoot.name = 'poleFoot';
-poleFoot.castShadow = true;
-poleFoot.visible = false;
-scene.add(poleFoot);
-
-/** Redraws the quest tracker, and the square with or without its maypole. */
-function refreshQuests() {
-  const active = underWay();
-  hud.tracker(active);
-  questLog(active, true);
-  const home = me.log.done.includes('maibaum');
-  showProp('maypole', home);
-  poleFoot.visible = !home;
-}
-
-/**
- * The quests under way, as the tracker and the quest log show them.
- * @return {!Array<!Object>}
- */
-function underWay() {
-  return Object.keys(me.log.active).map(id => {
-    const q = Q.quest(id);
-    const ready = Q.isReady(me.log, q);
-    const end = Q.NPCS.find(n => n.id === q.ender).name;
-    return {
-      title: q.title,
-      text: q.text,
-      xp: q.xp,
-      ready,
-      line: ready ? `Zurück zu ${end}` : q.goal.kind === 'talk' ? q.task : `${q.goal.label}: ${Q.done(me.log, q)}/${q.goal.n}`,
-    };
-  });
-}
-
-/**
- * Toggles the quest log or refreshes an already open log.
- * @param {!Array<!Object>=} active
- * @param {boolean=} redraw
- */
-function questLog(active = underWay(), redraw = false) {
-  hud.questLog(
-    active,
-    me.log.done.map(id => Q.quest(id).title),
-    redraw,
-  );
 }
 
 /** F: dismount or interact with the closest available target. */
