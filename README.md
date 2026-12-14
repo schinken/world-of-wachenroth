@@ -284,7 +284,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/world/surface.js` | Minikarte und Verteilung der Bodentexturen |
 | `src/world/noise.js` | Kachelbare Rausch- und Voronoi-Muster für Bodentexturen |
 | `src/buildings/`, `src/props/`, `src/trees/`, `src/vehicles/` | Häuser und Wahrzeichen, Gegenstände, Bäume und Fahrzeuge, jeweils mit ihren gemalten Texturen |
-| `src/audio/` | Musik, Geräusche und Lautstärke |
+| `src/audio/` | Musik, Umgebungsgeräusche und Lautstärke |
+| `src/audio/sfx.js`, `sfx-settings.js`, `sfx-mixer.js` | Räumliche Wiedergabe, Lautstärke und Reichweite der Geräusche, getrennte Mixer für Spiel und Vorschau |
+| `src/audio/sfx-synth.js`, `sfx-effects.js`, `sfx-beds.js` | Klangerzeugung, einzelne Effekte und dauerhafte Hintergrundgeräusche |
 | `src/buildings/houses.js` | Häuser in Gruppen zusammenfassen, Detailstufen und Sichtbarkeit steuern |
 | `src/buildings/house-site.js`, `house-geometry.js` | Grundrisse, Straßen und Türdurchgänge ermitteln und einzelne Häuser zusammensetzen |
 | `src/buildings/house-style.js`, `house-roofs.js`, `house-walls.js`, `house-details.js` | Baustile, Dächer, Wände und Verzierungen |
