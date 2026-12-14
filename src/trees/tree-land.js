@@ -166,10 +166,12 @@ export function wetAt(x, y) {
 // Where the beech was felled for La Vite's oven (ITEM_DENS in data/spawns.js: the
 // logs lie within 20 m of it), so nothing hides the logs; and where the
 // Wolpertinger lives (DENS in data/spawns.js), so it can be seen and fought;
-// and along the ride that leads there (RIDE), 12 m either side.
+// round the Graue Fürst and his Leitwölfe (data/spawns.js), so a group can
+// find and fight them; and along the ride that leads there (RIDE), 12 m either side.
 const FELLED = [
   [783, 760, 23],
   [2240, 400, 32],
+  [1207, 68, 30],
 ];
 export const felled = (x, y) => FELLED.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r) || onRide(x, y, 12);
 

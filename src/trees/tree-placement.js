@@ -135,7 +135,8 @@ function tree(beds, kind, x, y, h, r) {
   const w = h * girth(kind) * (0.88 + r() * 0.24);
   const tint = kind === 'steppe2' ? [1.2, 0.98, 0.62] : kind === 'dead' ? [0.9, 0.9, 0.95] : undefined;
   if (plant(beds, kind, x, y, w, h, r, tint) && kind !== 'bramble') {
-    fileTrunk(x, y, kind === 'palm' ? 0.4 : w * 0.06 + 0.1);
+    // as thick as the trunk shows: a fir's is slimmer for its width
+    fileTrunk(x, y, kind === 'palm' ? 0.4 : w * (girth(kind) < 0.6 ? 0.035 : 0.06) + 0.1);
   }
   return true;
 }
@@ -167,7 +168,7 @@ export function trees(beds) {
       case 'forest':
         sow(
           a.p,
-          9,
+          13,
           0.8,
           r,
           (x, y) => woods(x, y) && free(x, y, 3) && room(x, y) && tree(beds, woodsTree(r, x, y), x, y, (12 + r() * 9) * room(x, y), r),
