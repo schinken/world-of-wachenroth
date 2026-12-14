@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {geometryOf} from '../rendering/atlas-geometry.js';
 import {groundAt, hash, lampAt} from '../world.js';
 import {SMOKE, fireBag, fireMesh, flame, putFire, smokeMesh} from './prop-effects.js';
 import {TAU, at, bag, put, withDetail} from './prop-kit.js';
@@ -53,69 +54,6 @@ export function material() {
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vTile.y;');
   };
   return propMaterial;
-}
-
-/**
- * Turns every triangle whose corners run the wrong way round for its
- * normals, so lighting does not flip on two-sided faces.
- * @param {!Object} b
- */
-function windings(b) {
-  const p = b.pos;
-  const swap = (list, i, n) => {
-    for (let k = 0; k < n; k++) {
-      const a = (i + 1) * n + k;
-      const c = (i + 2) * n + k;
-      [list[a], list[c]] = [list[c], list[a]];
-    }
-  };
-  for (let t = 0; t < p.length / 9; t++) {
-    const i = t * 9;
-    const ux = p[i + 3] - p[i];
-    const uy = p[i + 4] - p[i + 1];
-    const uz = p[i + 5] - p[i + 2];
-    const vx = p[i + 6] - p[i];
-    const vy = p[i + 7] - p[i + 1];
-    const vz = p[i + 8] - p[i + 2];
-    const nx = uy * vz - uz * vy;
-    const ny = uz * vx - ux * vz;
-    const nz = ux * vy - uy * vx;
-    const n = b.nor;
-    const dot = nx * (n[i] + n[i + 3] + n[i + 6]) + ny * (n[i + 1] + n[i + 4] + n[i + 7]) + nz * (n[i + 2] + n[i + 5] + n[i + 8]);
-    if (dot < 0) {
-      swap(b.pos, 3 * t, 3);
-      swap(b.nor, 3 * t, 3);
-      swap(b.col, 3 * t, 3);
-      swap(b.uv, 3 * t, 2);
-      swap(b.tile, 3 * t, 2);
-    }
-  }
-}
-
-/**
- * Turns a bag into a geometry for the props material.
- * @param {!Object} b
- * @param {?function(number, number, number): number} height Height over the
- *     ground of a corner, for darkening near the ground, or null for none.
- * @return {!THREE.BufferGeometry}
- */
-function geometryOf(b, height) {
-  windings(b);
-  const n = b.pos.length / 3;
-  const tile = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) {
-    tile[3 * i] = b.tile[2 * i];
-    tile[3 * i + 1] = b.tile[2 * i + 1];
-    tile[3 * i + 2] = height ? height(b.pos[3 * i], b.pos[3 * i + 1], b.pos[3 * i + 2]) : 99;
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(b.nor, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(b.uv, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-  geo.setAttribute('tileGlow', new THREE.BufferAttribute(tile, 3));
-  geo.computeBoundingSphere();
-  return geo;
 }
 
 /**

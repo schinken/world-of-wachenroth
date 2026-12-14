@@ -4,7 +4,10 @@ import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js';
 import {lumpy} from '../mesh.js';
 import {REP, T} from './prop-textures.js';
 import {hash} from '../world-math.js';
+import {WHITE, at, bag, corner, put, tint} from '../rendering/atlas-geometry.js';
 
+export {WHITE, at, bag, put, tint};
+export {face} from '../rendering/atlas-geometry.js';
 export const TAU = Math.PI * 2;
 // Tiles that hold one picture rather than a repeating pattern.
 const PICTURES = [
@@ -28,7 +31,7 @@ const PICTURES = [
   T.NAMES_B,
   T.KEG,
 ];
-export const WHITE = [1, 1, 1];
+
 // While true the kit builds the far version of a prop: fewer sides, coarser
 // paths and balls, no ropes and lashings.
 let LOW = false;
@@ -69,85 +72,6 @@ function sidesOf(n, r, least = 3) {
  * @return {!Array}
  */
 const thin = list => (LOW && list.length > 3 ? list.filter((_, i) => i % 2 === 0 || i === list.length - 1) : list);
-
-// ------------------------------------------------------------------- kit
-
-/**
- * An empty bag of triangles: corners, normals, texture coordinates, tints
- * and the tile and glow of each corner.
- * @return {!Object}
- */
-export const bag = () => ({pos: [], nor: [], uv: [], col: [], tile: []});
-
-/**
- * Adds one corner.
- * @param {!Object} b
- * @param {!THREE.Vector3} p
- * @param {!THREE.Vector3} n
- * @param {number} u
- * @param {number} v
- * @param {!Array<number>} c
- * @param {number} tile
- * @param {number} glow
- */
-function corner(b, p, n, u, v, c, tile, glow) {
-  b.pos.push(p.x, p.y, p.z);
-  b.nor.push(n.x, n.y, n.z);
-  b.uv.push(u, v);
-  b.col.push(c[0], c[1], c[2]);
-  b.tile.push(tile, glow);
-}
-
-/**
- * A tint as linear RGB from a hex colour, times a factor.
- * @param {string} hex
- * @param {number=} f
- * @return {!Array<number>}
- */
-export function tint(hex, f = 1) {
-  const c = new THREE.Color().setStyle(hex, THREE.LinearSRGBColorSpace);
-  return [c.r * f, c.g * f, c.b * f];
-}
-
-/**
- * Copies a bag into another through a matrix.
- * @param {!Object} dst
- * @param {!Object} src
- * @param {!THREE.Matrix4} m
- */
-export function put(dst, src, m) {
-  const nm = new THREE.Matrix3().getNormalMatrix(m);
-  const p = new THREE.Vector3();
-  const n = new THREE.Vector3();
-  for (let i = 0; i < src.pos.length; i += 3) {
-    p.set(src.pos[i], src.pos[i + 1], src.pos[i + 2]).applyMatrix4(m);
-    n.set(src.nor[i], src.nor[i + 1], src.nor[i + 2])
-      .applyMatrix3(nm)
-      .normalize();
-    dst.pos.push(p.x, p.y, p.z);
-    dst.nor.push(n.x, n.y, n.z);
-    dst.col.push(src.col[i], src.col[i + 1], src.col[i + 2]);
-  }
-  dst.uv.push(...src.uv);
-  dst.tile.push(...src.tile);
-}
-
-/**
- * A matrix from a position, a turn about the up axis, a lean and a scale.
- * @param {number} x
- * @param {number} y Height.
- * @param {number} z
- * @param {number=} turn
- * @param {number=} s
- * @param {number=} tx Lean about x.
- * @param {number=} tz Lean about z.
- * @return {!THREE.Matrix4}
- */
-export function at(x, y, z, turn = 0, s = 1, tx = 0, tz = 0) {
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(tx, turn, tz, 'YXZ'));
-  const sc = Array.isArray(s) ? new THREE.Vector3(...s) : new THREE.Vector3(s, s, s);
-  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), q, sc);
-}
 
 /**
  * Adds a box w wide (x), h high (y, from 0 up) and d deep (z). Wood grain
@@ -506,23 +430,6 @@ export function blob(b, m, detail, lump, seed, tile, c = WHITE, glow = 0) {
       const v = ax === 1 ? pv.z : -pv.y;
       corner(b, pv, nv, u / rep, v / rep, c, tile, glow);
     }
-  }
-}
-
-/**
- * Adds a flat four-cornered face with its own texture coordinates.
- * @param {!Object} b
- * @param {!Array<!Array<number>>} p Four corners in order.
- * @param {!Array<!Array<number>>} uv Four texture coordinates in tiles.
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {number=} glow
- */
-export function face(b, p, uv, tile, c = WHITE, glow = 0) {
-  const v = p.map(q => new THREE.Vector3(...q));
-  const n = new THREE.Vector3().crossVectors(v[1].clone().sub(v[0]), v[2].clone().sub(v[0])).normalize();
-  for (const k of [0, 1, 2, 0, 2, 3]) {
-    corner(b, v[k], n, uv[k][0], uv[k][1], c, tile, glow);
   }
 }
 
