@@ -277,7 +277,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/hud/pointer.js` | Gemeinsame Maussteuerung für Ziehen, Ablegen und Einblenden der Tooltips |
 | `src/hud/inventory.js` | Rucksack, Ausrüstung, Beute, Handel und Trankrezepte |
 | `src/hud/shortcuts.js`, `src/hud/tooltips.js` | Aktionsleiste, Zauberbuch und Beschreibungen von Gegenständen und Fähigkeiten |
-| `src/world.js` | Einstiegspunkt für die Spielwelt, Darstellung von Gelände, Wasser und Himmel |
+| `src/world.js` | Öffentliche Schnittstelle der Spielwelt, Aufbau und Aktualisierung der Szene |
+| `src/world/terrain.js`, `water.js`, `sky.js` | Geländedetails nach Entfernung, Flüsse und Teiche, Himmel und Wolken |
+| `src/world/lighting.js`, `uniforms.js` | Sonnenstand, Tageslicht und Lampen sowie gemeinsame Shaderdaten für Höhe, Horizont und Zeit |
 | `src/world/geometry.js` | Kartendaten, Flächen, Abstände und Gebäudesuche |
 | `src/world/heights.js` | Höhenraster, ebene Hausböden, Flussbetten und Teiche |
 | `src/world/collision.js` | Räumliche Suche nach Hindernissen, freien Plätzen und Türen |
