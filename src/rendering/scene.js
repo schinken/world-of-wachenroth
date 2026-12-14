@@ -98,7 +98,31 @@ export async function createScene(renderScale) {
   }
   addEventListener('resize', resize);
   resize();
-  return {scene, renderer, frameTime, camera, view, follow, screenAt, pick, lighting};
+
+  function placeCamera(me, running) {
+    const head = follow(me, running);
+    lighting.followCamera(head, view.yaw);
+  }
+
+  function animateScenery(me, npcs, dt) {
+    worksYard.update(dt);
+    vehicles.update(dt, me);
+    ambient.update(dt, {me, npcs, camera, renderer});
+  }
+
+  function renderWorld(me, dt, now) {
+    // also behind the title: without it every level of detail is drawn at once
+    houses.update(me.x, me.y);
+    homes.update(me.x, me.y);
+    village.update(me.x, me.y);
+    murk.update(me.x, me.y);
+    world.update(dt, camera);
+    freezeHidden(scene);
+    lighting.refreshShadows(now);
+    renderer.render(scene, camera);
+  }
+
+  return {scene, renderer, frameTime, camera, view, screenAt, pick, placeCamera, animateScenery, renderWorld};
 }
 
 /**
@@ -106,7 +130,7 @@ export async function createScene(renderScale) {
  * working out its matrices until it shows again: three.js would otherwise
  * do it for every part of it every frame.
  */
-export function freezeHidden(scene) {
+function freezeHidden(scene) {
   for (const o of scene.children) {
     if (o.userData.still) {
       continue;

@@ -41,7 +41,7 @@ The original 2048 × 2048 directional shadow map redrew every frame. Reusing the
 | Meadow | 2.2 ms | 1.7 ms | 86,000 |
 | Above the village | 2.6 ms | 2.0 ms | 119,000 |
 
-The game now targets a 30 Hz shadow refresh, with immediate updates on large camera or shadow-center moves, sun direction changes, and WebGL context restoration. On a repeatable 10.4 m run at 60 fps, refreshes fell from **78 to 39** over 78 rendered frames. Mean CPU render time fell from **2.50–2.55 ms to 2.29–2.30 ms** over two runs per mode. Browser checks verified first-frame refresh after a 90° turn, teleport, and sun direction change, and confirmed the cached projection was held between updates. [Render loop](src/main.js) · [Sun direction updates](src/rendering/lighting.js#L46)
+The game now targets a 30 Hz shadow refresh, with immediate updates on large camera or shadow-center moves, sun direction changes, and WebGL context restoration. On a repeatable 10.4 m run at 60 fps, refreshes fell from **78 to 39** over 78 rendered frames. Mean CPU render time fell from **2.50–2.55 ms to 2.29–2.30 ms** over two runs per mode. Browser checks verified first-frame refresh after a 90° turn, teleport, and sun direction change, and confirmed the cached projection was held between updates. [World rendering](src/rendering/scene.js) · [Sun direction updates](src/rendering/lighting.js#L46)
 
 ## Lower priority
 

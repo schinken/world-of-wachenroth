@@ -4,7 +4,6 @@
  */
 
 import {dress, makeOrc, shimmer} from './actors.js';
-import * as ambient from './ambient.js';
 import * as binds from './binds.js';
 import {bindControls} from './controls.js';
 import {DENS, ITEM_DENS} from './data/spawns.js';
@@ -17,14 +16,9 @@ import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/per
 import {createPlayer} from './game/player.js';
 import {isGatherableVisible} from './game/gathering.js';
 import {advanceRunner} from './game/runners.js';
-import * as homes from './buildings/landmark-homes.js';
-import * as houses from './buildings/houses.js';
-import * as murk from './buildings/landmark-murk.js';
 import * as music from './audio/music.js';
 import * as soundscape from './audio/soundscape.js';
 import * as volume from './audio/volume.js';
-import * as worksYard from './buildings/works-yard.js';
-import * as village from './buildings/landmark-village.js';
 import * as vehicles from './vehicles/vehicles.js';
 import * as hud from './hud.js';
 import * as L from './loot.js';
@@ -46,7 +40,7 @@ import * as net from './net.js';
 import {standAt as groundAt} from './props/props.js';
 import * as Q from './quests.js';
 import {createEntities, inDen, label, spawn} from './rendering/entities.js';
-import {createScene, freezeHidden} from './rendering/scene.js';
+import {createScene} from './rendering/scene.js';
 import {drawBeast, drawGroundActor, drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
 import {createEffects} from './rendering/effects.js';
 import {drawRunner, updateItemModel} from './rendering/gatherable-models.js';
@@ -56,7 +50,9 @@ import * as world from './world.js';
 
 const {POI} = world;
 
-const {scene, renderer, frameTime, camera, view, follow, screenAt, pick, lighting} = await createScene(hud.renderScale);
+const {scene, renderer, frameTime, camera, view, screenAt, pick, placeCamera, animateScenery, renderWorld} = await createScene(
+  hud.renderScale,
+);
 
 // ------------------------------------------------------------------- hero
 
@@ -126,13 +122,6 @@ function moveRunners(dt) {
     }
     drawRunner(item, dt);
   }
-}
-
-// ----------------------------------------------------------------- camera
-
-function placeCamera() {
-  const head = follow(me, running);
-  lighting.followCamera(head, view.yaw);
 }
 
 // ------------------------------------------------------------------ input
@@ -405,11 +394,9 @@ function frame(now) {
     effects.update(dt, me, mobs, flames);
     // the village sounds warmer than the woods and fields around it
     music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
-    worksYard.update(dt);
-    vehicles.update(dt, me);
-    ambient.update(dt, {me, npcs, camera, renderer});
+    animateScenery(me, npcs, dt);
     soundscape.update(dt, {me, view, mobs, critters});
-    placeCamera();
+    placeCamera(me, running);
     drawPlayerHud(hud, me, guild.name());
     drawWorldHud(hud, me, screenAt, {npcs, mobs, items, players: net.players.values(), playerId: net.id()});
     saved += dt;
@@ -420,17 +407,9 @@ function frame(now) {
   } else {
     // The fly-over turns at the same speed at every frame rate.
     view.yaw += dt * 0.09;
-    placeCamera();
+    placeCamera(me, running);
   }
-  // also behind the title: without it every level of detail is drawn at once
-  houses.update(me.x, me.y);
-  homes.update(me.x, me.y);
-  village.update(me.x, me.y);
-  murk.update(me.x, me.y);
-  world.update(dt, camera);
-  freezeHidden(scene);
-  lighting.refreshShadows(now);
-  renderer.render(scene, camera);
+  renderWorld(me, dt, now);
   requestAnimationFrame(frame);
 }
 
@@ -499,7 +478,7 @@ me.x = POI.church[0];
 me.y = POI.church[1];
 view.dist = 160;
 view.pitch = 0.45;
-placeCamera();
+placeCamera(me, running);
 requestAnimationFrame(frame);
 
 // for testing from the console

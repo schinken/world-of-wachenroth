@@ -258,7 +258,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
 | `src/rendering/` | Kamera, Erkennung angeklickter Objekte, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
-| `src/rendering/scene.js` | Renderer, Kamera und Licht einrichten, Welt in der richtigen Reihenfolge aufbauen und statische Objekte markieren |
+| `src/rendering/scene.js` | Spielwelt aufbauen und zeichnen, Kamera und Licht nachführen, Sichtbarkeit und Detailstufen aktualisieren |
 | `src/rendering/entities.js` | Dorfleute, Gegner, Wildtiere und Sammelobjekte mit ihren Modellen und Namensschildern erzeugen |
 | `src/rendering/characters.js` | Platzierung, Animation, Sichtweite und Detailstufen von Held, Dorfleuten, Tieren und Gegnern |
 | `src/rendering/timing.js` | Bildratenbegrenzung, Zeitschritte und automatische Anpassung der Auflösung |
