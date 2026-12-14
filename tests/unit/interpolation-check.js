@@ -1,6 +1,18 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {follow, track} from '../../src/multiplayer/interpolation.js';
+import {follow, followBeast, track} from '../../src/multiplayer/interpolation.js';
+
+test('a shared beast uses its interpolated position and stays still after death', () => {
+  const hero = {x: 1, y: 1};
+  const beast = {dead: false, deadFor: 0};
+  track(beast, 4, 5, 0, 7);
+  assert.equal(followBeast(beast, hero, 0.5), 5);
+  assert.deepEqual([beast.speed, beast.deadFor], [7, 0]);
+  beast.dead = true;
+  followBeast(beast, hero, 0.5);
+  followBeast(beast, hero, 0.25);
+  assert.deepEqual([beast.speed, beast.deadFor], [0, 0.75]);
+});
 
 test('movement lags by one tick and turns the short way across the angle boundary', t => {
   let now = 0;

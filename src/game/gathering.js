@@ -23,6 +23,12 @@ export function isGatherableVisible(log, {what, away}) {
   return !away && (wantsItem(log, what) || (what === 'maibaum' && !log.done.includes('maibaum')));
 }
 
+// Server-owned spots stay away indefinitely until a server message restores them.
+export function advanceGatherable(item, log, dt) {
+  item.away = Math.max(0, item.away - dt);
+  return isGatherableVisible(log, item);
+}
+
 function gatheringRequirements({log, bag}, what) {
   const thing = ITEMS[what];
   const herb = thing?.kind === 'herb';

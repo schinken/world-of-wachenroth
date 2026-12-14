@@ -1,5 +1,17 @@
+import {distance} from '../game/combat.js';
+
 // Others are drawn this many milliseconds in the past, between two updates.
 const DELAY = 100;
+
+// The server supplies movement, but the client times the death animation.
+export function followBeast(beast, player, dt) {
+  follow(beast);
+  if (beast.dead) {
+    beast.speed = 0;
+    beast.deadFor += dt;
+  }
+  return distance(player, beast);
+}
 
 /**
  * Remembers where the server says something is now.

@@ -8,14 +8,11 @@ import * as binds from './binds.js';
 import {bindControls} from './controls.js';
 import {DENS, ITEM_DENS} from './data/spawns.js';
 import {TIPS} from './data/tips.js';
-import {FURY, advanceBeast} from './game/beasts.js';
-import {distance} from './game/combat.js';
-import {advanceCritter} from './game/critters.js';
+import {FURY} from './game/beasts.js';
+import {createEntityUpdates} from './entity-update.js';
 import {dismountPlayer, mountPlayer, movePlayer} from './game/movement.js';
 import {heroSave, readLocalHero, restorePlayer, writeLocalHero} from './game/persistence.js';
 import {createPlayer} from './game/player.js';
-import {isGatherableVisible} from './game/gathering.js';
-import {advanceRunner} from './game/runners.js';
 import * as music from './audio/music.js';
 import * as soundscape from './audio/soundscape.js';
 import * as volume from './audio/volume.js';
@@ -41,9 +38,8 @@ import {standAt as groundAt} from './props/props.js';
 import * as Q from './quests.js';
 import {createEntities, inDen, label, spawn} from './rendering/entities.js';
 import {createScene} from './rendering/scene.js';
-import {drawBeast, drawGroundActor, drawHero, drawVillagers, updateVisibility} from './rendering/characters.js';
+import {drawHero, drawVillagers} from './rendering/characters.js';
 import {createEffects} from './rendering/effects.js';
-import {drawRunner, updateItemModel} from './rendering/gatherable-models.js';
 import {drawPlayerHud, drawWorldHud} from './rendering/hud-update.js';
 import {heroName, showTitle} from './title.js';
 import * as world from './world.js';
@@ -88,40 +84,6 @@ const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
 /** Tells the server which of those quests are under way. */
 function phase() {
   net.send({t: 'phase', quests: PHASED.filter(id => id in me.log.active)});
-}
-
-/**
- * Critters wander about their den and run off when the hero comes close.
- * @param {number} dt
- */
-function moveCritters(dt) {
-  for (const c of critters) {
-    const d = distTo(c);
-    if (!updateVisibility(c, d, camera)) {
-      continue;
-    }
-    advanceCritter(c, me, dt, d);
-    drawGroundActor(c, dt, c.speed);
-  }
-}
-
-// ------------------------------------------------------- things to gather
-
-// Even in multiplayer, each client moves its own hens and sow.
-function moveRunners(dt) {
-  for (const item of items) {
-    if (!item.runner) {
-      continue;
-    }
-    const result = advanceRunner(item, me, dt, world.blocked);
-    if (result === 'inactive') {
-      continue;
-    }
-    if (result === 'escaped') {
-      hud.warn('Entwischt!', true);
-    }
-    drawRunner(item, dt);
-  }
 }
 
 // ------------------------------------------------------------------ input
@@ -249,8 +211,6 @@ function showPlayers() {
 hud.onBarClick(i => running && shortcuts.useBar(i));
 hud.onDropped((what, where) => running && inventory.drop(what, where));
 
-const distTo = o => distance(me, o);
-
 hud.onRespawn(() => respawn(me, world));
 
 hud.onTipsBack(() => {
@@ -333,31 +293,11 @@ const beastEvents = {
   },
 };
 
-function moveBeasts(dt) {
-  for (const m of mobs) {
-    const d = advanceBeast(m, me, dt, beastEvents);
-    if (m.asleep) {
-      m.model.root.visible = false;
-      continue;
-    }
-    drawBeast(m, d, camera, dt);
-  }
-}
-
-/**
- * Online: the server's beasts glide to where it says they are.
- * @param {number} dt
- */
-function followBeasts(dt) {
-  for (const m of mobs) {
-    net.follow(m);
-    if (m.dead) {
-      m.speed = 0;
-      m.deadFor += dt;
-    }
-    drawBeast(m, distTo(m), camera, dt);
-  }
-}
+const {moveBeasts, moveCritters, moveRunners, updateGatherables} = createEntityUpdates(
+  me,
+  {mobs, critters, items},
+  {camera, beastEvents, blocked: world.blocked, escaped: () => hud.warn('Entwischt!', true)},
+);
 
 let saved = 0;
 
@@ -371,21 +311,14 @@ function frame(now) {
   if (running) {
     moveHero(dt);
     combat.update(dt);
-    if (net.online()) {
-      followBeasts(dt);
-    } else {
-      moveBeasts(dt);
-    }
+    moveBeasts(dt, net.online());
     net.update(dt, me, camera);
     moveCritters(dt);
     moveRunners(dt);
     // Zul'mok's brew shows the ghosts: where they are, the world turns violet
     document.body.classList.toggle('spirit', 'gebraeu' in me.log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
     guild.update(dt);
-    for (const it of items) {
-      it.away = Math.max(0, it.away - dt);
-      updateItemModel(it, isGatherableVisible(me.log, it), now);
-    }
+    updateGatherables(dt, now);
     drawVillagers(npcs, me, camera, dt);
     conversation.closeIfDistant();
     tradeWindow.closeIfDistant();

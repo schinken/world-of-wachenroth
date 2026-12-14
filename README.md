@@ -209,6 +209,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/ambient.js`, `src/ambient/` | Dorfleben ohne Quests. Der Einstiegspunkt verbindet Orte und Ausstattung, Tagesabläufe, Bewegung, Gespräche und Darstellung. |
 | `src/ambient/roads.js`, `src/game/pathfinding.js` | Begehbare Straßen, Wegpunkte und kürzeste Wege mit A* |
 | `src/title.js` | Startbildschirm mit Namenseingabe, Serverstatus und Auswahl des Spielmodus |
+| `src/entity-update.js` | Bewegung und Modellaktualisierung für Gegner, Wildtiere und Sammelstellen koordinieren |
 | `src/interactions/conversation.js` | Gespräche im Dorf, Questdialoge und Anzeige der Belohnungen |
 | `src/interactions/combat.js` | Kampfaktionen, Zauber und Treffer im lokalen und gemeinsamen Spiel, Rückmeldung, Belohnungen und Wiederbelebung |
 | `src/interactions/gathering.js` | Sammelvorgang, lokale Funde, Serverbestätigung und Rückmeldung im Spiel |

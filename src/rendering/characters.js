@@ -22,6 +22,10 @@ export function drawGroundActor({model, x, y, face}, dt, speed) {
 
 export function drawBeast(beast, distanceToHero, camera, dt) {
   const {model, dead} = beast;
+  if (beast.asleep) {
+    model.root.visible = false;
+    return;
+  }
   if (dead) {
     model.fallen = Math.min(1, model.fallen + dt * 3);
   }

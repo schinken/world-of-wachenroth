@@ -1,10 +1,22 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {beginGathering, collectGathered, isGatherableVisible, wantsItem} from '../../src/game/gathering.js';
+import {advanceGatherable, beginGathering, collectGathered, isGatherableVisible, wantsItem} from '../../src/game/gathering.js';
 import {createPlayer} from '../../src/game/player.js';
 import {completeQuest} from '../../src/game/quest-actions.js';
 import {count} from '../../src/loot.js';
 import {quest} from '../../src/quests.js';
+
+test('local gathering spots reappear on expiry while shared ones wait for the server', () => {
+  const {log} = createPlayer();
+  const herb = {what: 'kraut', away: 0.75};
+  assert.equal(advanceGatherable(herb, log, 0.5), false);
+  assert.equal(herb.away, 0.25);
+  assert.equal(advanceGatherable(herb, log, 0.5), true);
+  assert.equal(herb.away, 0);
+  herb.away = Infinity;
+  assert.equal(advanceGatherable(herb, log, 60), false);
+  assert.equal(herb.away, Infinity);
+});
 
 test('gathering', () => {
   const fisher = createPlayer();
