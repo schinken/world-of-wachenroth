@@ -77,7 +77,6 @@ function showGear() {
 
 // ----------------------------------------------------------------- beasts
 
-const SPIRITS = DENS.find(d => d.kind === 'geist');
 // The quests that have beasts of their own (a den's `quest`).
 const PHASED = DENS.filter(d => d.quest).map(d => d.quest);
 
@@ -95,7 +94,7 @@ function toggleAutorun() {
   }
 }
 
-const {showQuestProgress, refreshQuests, questLog} = createQuestDisplay(me, scene);
+const {showQuestProgress, refreshQuests, questLog, updateSpiritTint} = createQuestDisplay(me, scene);
 const guild = createGuild(me);
 const effects = createEffects(scene, FURY.howlR);
 const {gainXp, showExperience, onLevelUp} = createProgression(me, {screenAt, tip, save, guild, effects});
@@ -299,7 +298,46 @@ const {moveBeasts, moveCritters, moveRunners, updateGatherables} = createEntityU
   {camera, beastEvents, blocked: world.blocked, escaped: () => hud.warn('Entwischt!', true)},
 );
 
-let saved = 0;
+function updateGameplay(dt, now) {
+  moveHero(dt);
+  combat.update(dt);
+  moveBeasts(dt, net.online());
+  // A disconnect here can replace server beasts and items with local ones.
+  net.update(dt, me, camera);
+  moveCritters(dt);
+  moveRunners(dt);
+  updateSpiritTint();
+  guild.update(dt);
+  updateGatherables(dt, now);
+}
+
+function updateScene(dt) {
+  drawVillagers(npcs, me, camera, dt);
+  conversation.closeIfDistant();
+  tradeWindow.closeIfDistant();
+  lootWindow.closeIfDistant();
+  drawHero(me, dt);
+  effects.update(dt, me, mobs, flames);
+  // the village sounds warmer than the woods and fields around it
+  music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
+  animateScenery(me, npcs, dt);
+  soundscape.update(dt, {me, view, mobs, critters});
+}
+
+function updateHud() {
+  drawPlayerHud(hud, me, guild.name());
+  drawWorldHud(hud, me, screenAt, {npcs, mobs, items, players: net.players.values(), playerId: net.id()});
+}
+
+let autosaveElapsed = 0;
+
+function autosave(dt) {
+  autosaveElapsed += dt;
+  if (autosaveElapsed > 5) {
+    autosaveElapsed = 0;
+    save();
+  }
+}
 
 function frame(now) {
   const dt = frameTime(now, hud.fpsCap(), running);
@@ -309,38 +347,18 @@ function frame(now) {
   }
   shimmer(now / 1000);
   if (running) {
-    moveHero(dt);
-    combat.update(dt);
-    moveBeasts(dt, net.online());
-    net.update(dt, me, camera);
-    moveCritters(dt);
-    moveRunners(dt);
-    // Zul'mok's brew shows the ghosts: where they are, the world turns violet
-    document.body.classList.toggle('spirit', 'gebraeu' in me.log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
-    guild.update(dt);
-    updateGatherables(dt, now);
-    drawVillagers(npcs, me, camera, dt);
-    conversation.closeIfDistant();
-    tradeWindow.closeIfDistant();
-    lootWindow.closeIfDistant();
-    drawHero(me, dt);
-    effects.update(dt, me, mobs, flames);
-    // the village sounds warmer than the woods and fields around it
-    music.setMood(Math.hypot(me.x - POI.church[0], me.y - POI.church[1]) < 380 ? 'village' : 'wild');
-    animateScenery(me, npcs, dt);
-    soundscape.update(dt, {me, view, mobs, critters});
-    placeCamera(me, running);
-    drawPlayerHud(hud, me, guild.name());
-    drawWorldHud(hud, me, screenAt, {npcs, mobs, items, players: net.players.values(), playerId: net.id()});
-    saved += dt;
-    if (saved > 5) {
-      saved = 0;
-      save();
-    }
+    updateGameplay(dt, now);
+    updateScene(dt);
   } else {
-    // The fly-over turns at the same speed at every frame rate.
+    // The title fly-over turns at the same speed at every frame rate.
     view.yaw += dt * 0.09;
-    placeCamera(me, running);
+  }
+
+  // Project name plates with the same camera that draws the world.
+  placeCamera(me, running);
+  if (running) {
+    updateHud();
+    autosave(dt);
   }
   renderWorld(me, dt, now);
   requestAnimationFrame(frame);

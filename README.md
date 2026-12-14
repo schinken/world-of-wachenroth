@@ -205,7 +205,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 
 | Datei | Was drin ist |
 |---|---|
-| `src/main.js` | Spielstart, Spielschleife und Koordination der Spielaktionen. Das Spiel übergibt die benötigten Daten direkt an die Module. `window.wow` dient der Konsole und den Tests. |
+| `src/main.js` | Spielstart und Spielschleife. Pro Bild folgen Spiellogik, Szene, Kamera, HUD und Weltzeichnung aufeinander. Auf dem Startbildschirm laufen nur Kameraflug und Darstellung. `window.wow` dient der Konsole und den Tests. |
 | `src/ambient.js`, `src/ambient/` | Dorfleben ohne Quests. Der Einstiegspunkt verbindet Orte und Ausstattung, Tagesabläufe, Bewegung, Gespräche und Darstellung. |
 | `src/ambient/roads.js`, `src/game/pathfinding.js` | Begehbare Straßen, Wegpunkte und kürzeste Wege mit A* |
 | `src/title.js` | Startbildschirm mit Namenseingabe, Serverstatus und Auswahl des Spielmodus |
@@ -217,7 +217,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/interactions/home.js` | Stammtischstein benutzen und bei der Rückkehr ins Wirtshaus das Ziel abwählen |
 | `src/interactions/inventory.js` | Rucksack und Charakterfenster, Gegenstände benutzen, verschieben und wegwerfen |
 | `src/interactions/progression.js` | Erfahrung anzeigen und Stufenaufstiege an Spieler, Gilde und Server melden |
-| `src/interactions/quest-display.js` | Questfortschritt, Aufgabenliste, Questlog und Sichtbarkeit des Maibaums |
+| `src/interactions/quest-display.js` | Questfortschritt, Aufgabenliste, Questlog, Maibaum und Geistereffekt |
 | `src/interactions/shortcuts.js` | Zauberbuch, Schriftrollen, Tastenzuordnung und Aktionen der Aktionsleiste |
 | `src/interactions/targeting.js` | Zielwahl und Aktionen per Mausklick, Tab und Interaktionstaste |
 | `src/interactions/trading.js` | Händlerfenster, Verkauf aus dem Rucksack und Tränke brauen |

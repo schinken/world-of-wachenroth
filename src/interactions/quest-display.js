@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import {DENS} from '../data/spawns.js';
 import * as hud from '../hud.js';
 import {SPOTS, show as showProp, standAt as groundAt} from '../props/props.js';
 import * as Q from '../quests.js';
+
+const SPIRITS = DENS.find(d => d.kind === 'geist');
 
 // The tracker, log and maypole all reflect the same live quest log.
 // Restoring a hero can replace me.log, so read it at every refresh.
@@ -75,5 +78,11 @@ export function createQuestDisplay(me, scene) {
       redraw,
     );
   }
-  return {showQuestProgress, refreshQuests, questLog};
+
+  // Zul'mok's brew turns the world violet near the ghosts.
+  function updateSpiritTint() {
+    document.body.classList.toggle('spirit', 'gebraeu' in me.log.active && Math.hypot(me.x - SPIRITS.x, me.y - SPIRITS.y) < 70);
+  }
+
+  return {showQuestProgress, refreshQuests, questLog, updateSpiritTint};
 }
