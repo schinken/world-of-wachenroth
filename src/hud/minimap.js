@@ -2,7 +2,7 @@ import {ground, onGround, PX} from '../world.js';
 import {$} from './elements.js';
 
 // The colour of a pin on the minimap that is not a quest sign.
-const PIN = {player: '#6ab8ff', busy: '#b0b0b0', kraut: '#9aff4a', pilz: '#d0884a'};
+const PIN = {boss: '#ff5a3c', player: '#6ab8ff', busy: '#b0b0b0', kraut: '#9aff4a', pilz: '#d0884a'};
 
 const mini = $('minimap').querySelector('canvas');
 const mg = mini.getContext('2d');
@@ -23,13 +23,13 @@ export function bigMap() {
 
 /**
  * The round map in the corner: the painted ground around you, north up,
- * with quest givers, the things a quest wants, the other players and your
- * arrow.
+ * with quest givers, the things a quest wants, bosses, the other players
+ * and your arrow.
  * @param {number} x
  * @param {number} y
  * @param {number} face Your heading, in the scene's turn.
  * @param {!Array<{x: number, y: number, mark: string}>} pins `mark` is a
- *     quest giver's mark ('' for none), 'item' or 'player'.
+ *     quest giver's mark ('' for none), 'item', 'boss' or 'player'.
  */
 export function minimap(x, y, face, pins) {
   const key = `${x.toFixed(1)} ${y.toFixed(1)} ${face.toFixed(2)} ${pins.map(p => `${p.mark}${p.x.toFixed(0)},${p.y.toFixed(0)}`).join()}`;
@@ -60,7 +60,7 @@ export function minimap(x, y, face, pins) {
     mg.lineWidth = 3;
     mg.strokeStyle = '#000';
     mg.fillStyle = PIN[p.mark] || (p.mark ? '#ffd200' : '#7fdc4a');
-    const sign = p.mark === 'take' ? '!' : ['', 'item', 'player', 'kraut', 'pilz'].includes(p.mark) ? '•' : '?';
+    const sign = p.mark === 'boss' ? '☠' : p.mark === 'take' ? '!' : ['', 'item', 'player', 'kraut', 'pilz'].includes(p.mark) ? '•' : '?';
     mg.strokeText(sign, px, py);
     mg.fillText(sign, px, py);
   }

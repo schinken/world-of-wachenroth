@@ -64,6 +64,13 @@ export function drawWorldHud(hud, player, screenAt, {npcs, mobs, items, players,
     pins.push({x: npc.x, y: npc.y, mark: marker});
   }
 
+  // A boss is marked across the map, so he can be found in the woods.
+  for (const mob of mobs) {
+    if (!mob.dead && beastType(mob.kind).boss) {
+      pins.push({x: mob.x, y: mob.y, mark: 'boss'});
+    }
+  }
+
   for (const other of players) {
     if (other.snaps.length) {
       pins.push({x: other.x, y: other.y, mark: 'player'});
