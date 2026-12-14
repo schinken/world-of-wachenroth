@@ -2,7 +2,7 @@
 import {beastType} from '../data/beasts.js';
 import {actionBarState} from '../game/action-bar.js';
 import {distance} from '../game/combat.js';
-import {ITEMS} from '../loot.js';
+import {ITEMS} from '../data/items.js';
 import {mark, xpToLevel} from '../quests.js';
 import {spell} from '../spells.js';
 

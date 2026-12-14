@@ -47,6 +47,9 @@ their IDs to track progress across saves.
 
 ## Items and rewards
 
+- Define items, shop stock and recipes in [items.js](../src/data/items.js).
+  Use the item IDs in [drops.js](../src/data/drops.js) for regular drops. Set
+  `questDrop` in [beasts.js](../src/data/beasts.js) for quest-specific drops.
 - `src/quests.js` tracks objectives. Use `src/game/quest-actions.js` to update the hero and
   the log together. All delivery items must fit before acceptance. A recipient can accept
   multiple deliveries at once. Apply XP, coins and items before saving a completed quest.

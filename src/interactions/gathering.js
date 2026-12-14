@@ -1,6 +1,6 @@
 import {beginGathering, collectGathered, wantsItem} from '../game/gathering.js';
 import * as hud from '../hud.js';
-import {ITEMS} from '../loot.js';
+import {ITEMS} from '../data/items.js';
 import {send} from '../net.js';
 import * as sfx from '../audio/sfx.js';
 

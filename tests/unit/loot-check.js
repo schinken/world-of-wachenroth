@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {BEASTS} from '../../src/data/beasts.js';
+import {DROPS, STRAY} from '../../src/data/drops.js';
 import * as L from '../../src/loot.js';
+
+test('drops, shops and recipes reference known items', () => {
+  function checkItem(id) {
+    assert.ok(Object.hasOwn(L.ITEMS, id), 'Unknown item ' + id);
+  }
+
+  for (const [kind, drop] of Object.entries(DROPS)) {
+    assert.ok(Object.hasOwn(BEASTS, kind), 'Unknown beast ' + kind);
+    for (const [id] of drop.items) checkItem(id);
+    for (const id of drop.one || []) checkItem(id);
+  }
+  for (const [id] of STRAY) checkItem(id);
+  for (const beast of Object.values(BEASTS)) {
+    if (beast.questDrop) checkItem(beast.questDrop[0]);
+  }
+  for (const stock of Object.values(L.SHOPS)) {
+    for (const id of stock) checkItem(id);
+  }
+  for (const recipe of L.RECIPES) {
+    checkItem(recipe.make);
+    for (const [id] of recipe.needs) checkItem(id);
+  }
+});
 
 test('loot', () => {
   // money and loot

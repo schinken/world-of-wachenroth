@@ -237,9 +237,11 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/combat.js` | Zielwahl, Nahkampf, Wut, Treffer, Rüstung und Wiederbelebung |
 | `src/game/action-bar.js` | Verfügbarkeit, Reichweite, Abklingzeiten und Stückzahlen auf der Aktionsleiste |
 | `src/game/casting.js` | Zauberziele, Manakosten, Zauberwirkung und gemeinsame Zeitmessung für Zauber, Sammeln und Heimkehr |
+| `src/game/bag.js` | Rucksack laden, erweitern und Gegenstände stapeln oder entnehmen |
+| `src/game/equipment.js` | Ausrüstung aus dem Spielstand laden, Werte und Rüstungsschutz berechnen |
 | `src/game/inventory.js` | Rucksackplätze tauschen, Gegenstände wegwerfen, Ausrüstung wechseln, Tränke trinken und Zauber lernen |
 | `src/game/interaction.js` | Auswahl des nächsten Ziels und der passenden Aktion für die F-Taste |
-| `src/game/looting.js` | Beute auswürfeln, einsammeln und für Quests anrechnen |
+| `src/game/looting.js` | Questbeute ergänzen, Beute einsammeln und für Quests anrechnen |
 | `src/game/quest-actions.js` | Quests annehmen, Lieferungen abgeben und Belohnungen erhalten |
 | `src/game/gathering.js` | Sammeln, benötigte Gegenstände und Fortschritt bei Sammelaufgaben |
 | `src/game/runners.js` | Flucht, Erholung und Einfangen von Michis Hühnern und der Sau Rosi |
@@ -259,7 +261,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/rendering/characters.js` | Platzierung, Animation, Sichtweite und Detailstufen von Held, Dorfleuten, Tieren und Gegnern |
 | `src/rendering/timing.js` | Bildratenbegrenzung, Zeitschritte und automatische Anpassung der Auflösung |
 | `src/rendering/hud-update.js` | Aktualisiert Helden- und Zielanzeige, Leisten, Namensschilder und Minikarte pro Bild |
-| `src/loot.js` | Gegenstände, Ausrüstung, Geld, Rucksack, Rezepte, Läden |
+| `src/data/items.js` | Gegenstände, Ausrüstungsplätze, Werte, Rezepte und Läden |
+| `src/data/drops.js` | Beutetabellen der Gegner |
+| `src/loot.js` | Beute auswürfeln, Preise und Geldbeträge |
 | `src/spells.js` | Zauber, Fähigkeiten und Aktionsleiste |
 | `src/hud.js` | Öffentliche Schnittstelle für Anzeigen, Fenster und Eingaben der Spieloberfläche |
 | `src/hud/elements.js`, `src/hud/status.js` | Gemeinsame HTML-Bausteine, Statusanzeigen, Fortschrittsbalken und Namensschilder |

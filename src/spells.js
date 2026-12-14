@@ -1,6 +1,6 @@
 /**
  * @fileoverview The hero's spells: what each costs and does. The Blitzschlag
- * is known from the start; the others are learnt from scrolls (loot.js).
+ * is known from the start; the others are learnt from scrolls (data/items.js).
  * No drawing here, so tests/unit/action-bar-check.js can run it in Node.
  */
 
@@ -137,7 +137,7 @@ export const SKILLS = [
 ];
 
 // The action bar: twelve slots on 1 to 0, - and =, as in the old game. A
-// slot holds [kind, id]: 'skill', 'spell' or 'item' (an item of loot.js), or
+// slot holds [kind, id]: 'skill', 'spell' or 'item' (an item of data/items.js), or
 // null when empty.
 export const BAR_SIZE = 12;
 

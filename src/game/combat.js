@@ -1,4 +1,4 @@
-import {armorCut} from '../loot.js';
+import {armorCut} from './equipment.js';
 import {playerStats, weaponDamage} from './player.js';
 
 export const GLOBAL_COOLDOWN = 1.5;

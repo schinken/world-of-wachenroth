@@ -1,5 +1,5 @@
 // Gathering spots can have different names from the things in the bag.
-import {ITEMS} from '../loot.js';
+import {ITEMS} from './items.js';
 
 // Cast time in seconds and distance in metres.
 function spot(name, action = 'Sammeln', options = {}) {

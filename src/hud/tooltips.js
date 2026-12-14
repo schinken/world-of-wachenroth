@@ -1,4 +1,4 @@
-import {ITEMS, SLOTS, STATS} from '../loot.js';
+import {ITEMS, SLOTS, STATS} from '../data/items.js';
 import {add, money} from './elements.js';
 
 /**
