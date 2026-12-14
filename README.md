@@ -168,8 +168,12 @@ läuft in einem eigenen Browserkontext. Neue Dateien mit der Endung
 `-test.js` werden automatisch erkannt. Die Tests `save` und `lod` beginnen
 auf dem Startbildschirm. `ambient` simuliert dort mit festen Zufallswerten
 fünf Minuten Dorfleben und Straßenverkehr und prüft danach im laufenden Spiel,
-ob sich die Figuren auch ohne `window.wow` bewegen. Für einzelne Screenshots gibt es weiterhin
-`tools/shot.js`.
+ob sich die Figuren auch ohne `window.wow` bewegen.
+
+`tools/shot.js` erstellt Screenshots des Spiels. Für die Vorschauseiten verwenden
+`tools/hshot.js`, `tools/vshot.js` und `tools/yshot.js` gemeinsam `tools/preview-shots.js`.
+Die Vorschauen, Tests und Benchmarks starten ihren lokalen Webserver über
+`tools/browser-server.js`.
 
 ```sh
 node tools/shot.js --js "$(cat tests/browser/inventory-test.js)" --out shots/inventory.png
