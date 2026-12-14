@@ -171,7 +171,7 @@ export function wetAt(x, y) {
 const FELLED = [
   [783, 760, 23],
   [2240, 400, 32],
-  [1207, 68, 30],
+  [1207, 68, 50],
 ];
 export const felled = (x, y) => FELLED.some(([fx, fy, r]) => Math.hypot(x - fx, y - fy) < r) || onRide(x, y, 12);
 
