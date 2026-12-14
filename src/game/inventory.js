@@ -42,6 +42,12 @@ export function drinkPotion(player, id) {
   return {item};
 }
 
+/** @return {boolean} Whether the hero can learn from this item now. */
+export function canLearn(player, id) {
+  const scroll = ITEMS[id];
+  return scroll?.kind === 'scroll' && !player.spells.includes(scroll.spell) && player.level >= scroll.lvl;
+}
+
 // A full action bar still leaves the new spell available in the book.
 export function readScroll(player, id) {
   const scroll = ITEMS[id];

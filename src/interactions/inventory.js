@@ -1,4 +1,4 @@
-import {canDiscard, discardStack, drinkPotion, equip, swapBagSlots, unequip} from '../game/inventory.js';
+import {canDiscard, canLearn, discardStack, drinkPotion, equip, swapBagSlots, unequip} from '../game/inventory.js';
 import {playerStats, spellDamage, weaponDamage} from '../game/player.js';
 import * as hud from '../hud.js';
 import {ITEMS, STATS, armorCut, kindOf} from '../loot.js';
@@ -22,9 +22,13 @@ export function createInventory(player, {shortcuts, save, showGear, showQuestPro
     tradeWindow.redrawIfOpen();
   }
 
-  // Only direct bag clicks sell. Shortcuts and equipment drops always use the item.
+  // Only direct bag clicks sell. Shortcuts and equipment drops always use the
+  // item, and a scroll the hero can learn is read, not sold.
   function clickSlot(i) {
-    if (!player.dead && player.bag[i] && !tradeWindow.sellFromBag(i)) {
+    if (player.dead || !player.bag[i]) {
+      return;
+    }
+    if (canLearn(player, player.bag[i][0]) || !tradeWindow.sellFromBag(i)) {
       useSlot(i);
     }
   }

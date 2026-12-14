@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {canDiscard, discardStack, drinkPotion, equip, readScroll, swapBagSlots, unequip} from '../../src/game/inventory.js';
+import {canDiscard, canLearn, discardStack, drinkPotion, equip, readScroll, swapBagSlots, unequip} from '../../src/game/inventory.js';
 import {createPlayer} from '../../src/game/player.js';
 import {advanceCombatTimers} from '../../src/game/recovery.js';
 import {actionSlot, dropOnBar, placeSpell} from '../../src/spells.js';
@@ -51,13 +51,18 @@ test('scrolls', () => {
   const learner = createPlayer();
   learner.bag[0] = ['rolle_heil', 2];
   assert.deepEqual(readScroll(learner, 'rolle_heil'), {error: 'level', level: 3});
+  assert.ok(!canLearn(learner, 'rolle_heil'));
   learner.level = 5;
+  assert.ok(canLearn(learner, 'rolle_heil'));
+  assert.ok(!canLearn(learner, 'heiltrank'));
   assert.equal(readScroll(learner, 'rolle_flamme').error, 'missing');
   const learned = readScroll(learner, 'rolle_heil');
   assert.equal(learned.spell.id, 'heal');
   assert.equal(learned.slot, 4);
   assert.deepEqual(learner.bar[4], ['spell', 'heal']);
   assert.equal(readScroll(learner, 'rolle_heil').error, 'known');
+  // known now: a shop click sells it again
+  assert.ok(!canLearn(learner, 'rolle_heil'));
   assert.deepEqual(learner.bag[0], ['rolle_heil', 1]);
   learner.bar = learner.bar.map(s => s || ['item', 'heiltrank']);
   const full = structuredClone(learner.bar);

@@ -61,9 +61,17 @@ slots()[0].click();
 if (bag[0] || !bag[1] || wow.copper !== 148) {
   throw new Error('selling a stack or protecting a quest item failed');
 }
+// a scroll to read below; selling junk redraws the bag with it
+me.level = 5;
+bag[4] = ['rolle_heil', 1];
 button('vendor', 'Allen Plunder verkaufen').click();
 if (bag[2] || !bag[1] || !bag[3] || wow.copper !== 166) {
   throw new Error('selling junk changed the wrong items or balance');
+}
+// A scroll the hero can learn is read, not sold, even with the shop open.
+slots()[4].click();
+if (bag[4] || !wow.spells.includes('heal') || wow.copper !== 166) {
+  throw new Error('a learnable scroll was sold instead of read');
 }
 
 async function visit(id, action) {
