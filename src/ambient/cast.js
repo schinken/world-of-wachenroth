@@ -76,7 +76,7 @@ const CENTRE = ['church', 'townhall', 'market', 'market', 'adler', 'inn', 'maras
 //   camp.
 export const CAST = [
   // the Schwallclub, the hero's guild (Pasi, Michi, Bernhard and Josef give
-  // quests, as do Claudia and the Grönert: they are in quests.js)
+  // quests, as do Claudia and the Grönert: they are in data/npcs.js)
   {
     name: 'Mara',
     title: 'Schwallclub',

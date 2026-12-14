@@ -1,7 +1,7 @@
 import {MAP} from '../../map.js';
 import {circles, tow} from '../game/driving.js';
 import {LODS as PROP_LODS} from '../props/props.js';
-import {NPCS} from '../quests.js';
+import {NPCS} from '../data/npcs.js';
 import {POI, blocked, fileTrunk, freeSpot, rng, unfileTrunk} from '../world.js';
 import {make, spec} from './fleet.js';
 import {FIELD_ROADS, ROADS_DRIVEN, TOWN_ROADS, drive, isJunction, laneOffset, nearestRoad, shuttle} from './routes.js';

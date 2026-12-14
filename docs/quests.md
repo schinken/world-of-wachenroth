@@ -2,6 +2,10 @@
 
 Rules we agreed on while building quests. Check a new quest against all of them.
 
+Define villagers in [npcs.js](../src/data/npcs.js) and add quests to
+[quests.js](../src/data/quests.js). The [quest log](../src/quests.js) uses
+their IDs to track progress across saves.
+
 ## Where to go and what is there
 
 1. **Who a quest sends you to is there.** Beasts or people of a quest stand at their spot while

@@ -248,7 +248,9 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/game/recovery.js` | Abklingzeiten, Verbände, laufende Zaubereffekte und Erholung |
 | `src/game/trade.js` | Warenangebot je nach Queststand, Kauf, Verkauf, Rucksackerweiterungen und Braurezepte |
 | `src/data/tips.js` | Tipps für den Einstieg |
-| `src/quests.js` | Leute im Dorf, ihre Quests und Regeln für das Questlog |
+| `src/data/npcs.js` | Questgeber und Gildenmitglieder |
+| `src/data/quests.js` | Quests, Dialoge, Ziele und Belohnungen |
+| `src/quests.js` | Questlog, Fortschritt, verfügbare Quests und Markierungen |
 | `src/data/spawns.js` | Gebiete für Gegner, Sammelobjekte und Tiere |
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
 | `src/rendering/` | Kamera, Erkennung angeklickter Objekte, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |

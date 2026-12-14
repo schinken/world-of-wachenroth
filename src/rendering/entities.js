@@ -4,7 +4,7 @@ import {CRITTER_DENS, DENS, ITEM_DENS} from '../data/spawns.js';
 import {pickDenSpot, spawnBeast} from '../game/beasts.js';
 import * as hud from '../hud.js';
 import {banner, brazier, standAt as groundAt} from '../props/props.js';
-import {NPCS} from '../quests.js';
+import {NPCS} from '../data/npcs.js';
 import * as trees from '../trees/trees.js';
 import * as world from '../world.js';
 import {beastModel} from './beast-models.js';

@@ -1,6 +1,6 @@
 import {MAP} from '../../map.js';
 import {CAMPS, SPOTS, standAt} from '../props/props.js';
-import {NPCS} from '../quests.js';
+import {NPCS} from '../data/npcs.js';
 import {POI, blocked, freeSpot, groundAt, inWater, pip} from '../world.js';
 import {TAU, rand} from './common.js';
 import {nearestRoad} from './roads.js';

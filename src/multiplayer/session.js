@@ -3,7 +3,7 @@ import {heroSave, readLocalHero} from '../game/persistence.js';
 import {MAX_LEVEL} from '../game/progression.js';
 import * as hud from '../hud.js';
 import * as net from '../net.js';
-import {GUILD} from '../quests.js';
+import {GUILD} from '../data/npcs.js';
 
 // The server's build this game was made for (BUILD in server/src/world.rs).
 const BUILD = 4;

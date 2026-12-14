@@ -1,5 +1,5 @@
 import {MAP} from '../../map.js';
-import {NPCS} from '../quests.js';
+import {NPCS} from '../data/npcs.js';
 import {H, POI, W, blocked, clamp, fileTrunk, freeSpot, groundAt, hash, pip, rng} from '../world.js';
 import {banner, onSpot, place} from './prop-batch.js';
 import {BRIDGES, bridge, dock, findBridges} from './prop-bridges.js';
