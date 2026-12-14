@@ -297,7 +297,8 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/trees/tree-rendering.js`, `src/trees/ground-cover.js` | Detailstufen und Sichtbarkeit der Pflanzen, Bodenbewuchs rund um die Kamera |
 | `src/props/props.js` | Aufbau der Gegenstände und Schnittstelle für Spiel und Vorschau |
 | `src/props/prop-templates.js`, `prop-camp.js`, `prop-gear.js`, `prop-market.js`, `prop-wild.js` | Modellvarianten für Lager, Ausrüstung, Markt und Landschaft |
-| `src/props/prop-land.js`, `prop-bridges.js`, `prop-placement.js` | Freie Flächen suchen, Brücken und Stege bauen und Gegenstände platzieren |
+| `src/props/prop-land.js`, `prop-bridges.js` | Freie Flächen suchen, Brücken und Stege bauen |
+| `src/props/prop-placement.js`, `src/props/placement/` | Reihenfolge und Zufallsfolgen für die Platzierung in Lagern, an Straßen, im Dorf und in der Wildnis |
 | `src/props/prop-batch.js`, `prop-effects.js` | Modelle nach Entfernung zeichnen, Feuer und Rauch animieren |
 | `src/props/prop-kit.js` | Gemeinsame Bauteile für die Gegenstände im Dorf |
 | `src/props/prop-village.js`, `src/props/prop-village-placement.js` | Modellvarianten, Sichtweiten und Standorte der Gegenstände im Dorf |

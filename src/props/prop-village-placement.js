@@ -1,8 +1,10 @@
 // Where the village props stand, from shop signs to hay bales.
 import {MAP} from '../../map.js';
 import {POI, fileTrunk, pip} from '../world.js';
+import {place} from './prop-batch.js';
+import {TAU} from './prop-kit.js';
+import {VILLAGE_WAYS, along, built, claim, facing, free, nearestRoad, pointsIn} from './prop-land.js';
 
-const TAU = Math.PI * 2;
 // The shops: their place on the map and the index of their name.
 const SHOPS = [
   ['butcher', 0],
@@ -14,15 +16,13 @@ const SHOPS = [
   ['club', 6],
 ];
 
-// Use the same road, collision and placement helpers as the rest of the
-// props. Keep the door index local to this pass through the village.
-export function dress(r, {along, built, claim, facing, free, nearestRoad, place, pointsIn}) {
+// Keep the door index local to this pass through the village.
+export function dress(r) {
   // Ground kept clear in front of each door, by cells of 16 m: x, y, r.
   const DOORWAYS = new Map();
   const CELL = 16;
   // The square between the church and the town hall.
   const SQUARE = [(POI.church[0] + POI.townhall[0]) / 2, (POI.church[1] + POI.townhall[1]) / 2];
-  const VILLAGE_WAYS = ['residential', 'living_street', 'tertiary', 'secondary', 'unclassified'];
   const MAIN_WAYS = ['secondary', 'tertiary'];
   const TRACKS = ['track', 'unclassified', 'tertiary', 'secondary'];
 
