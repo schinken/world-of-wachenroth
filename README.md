@@ -260,6 +260,7 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/data/beasts.js`, `src/data/gatherables.js` | Werte der Gegner und Regeln fürs Sammeln |
 | `src/rendering/` | Kamera, Erkennung angeklickter Objekte, Licht, Schatten, Effekte und Modelle der Gegner und Sammelobjekte |
 | `src/rendering/atlas-geometry.js` | Dreiecke, Transformationen und Geometriepuffer für Gegenstände und Fahrzeuge |
+| `src/rendering/atlas-shapes.js` | Gemeinsame Geometrie und Texturkoordinaten für Quader, Rohre, Drehkörper und unregelmäßige Formen |
 | `src/rendering/scene.js` | Spielwelt aufbauen und zeichnen, Kamera und Licht nachführen, Sichtbarkeit und Detailstufen aktualisieren |
 | `src/rendering/entities.js` | Dorfleute, Gegner, Wildtiere und Sammelobjekte mit ihren Modellen und Namensschildern erzeugen |
 | `src/rendering/characters.js` | Platzierung, Animation, Sichtweite und Detailstufen von Held, Dorfleuten, Tieren und Gegnern |

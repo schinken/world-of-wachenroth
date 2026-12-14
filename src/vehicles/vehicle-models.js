@@ -13,6 +13,7 @@ import * as THREE from 'three';
 import {CELL, GRID, PAD, PICTURES, REP, T, atlas} from './vehicle-textures.js';
 import {rng} from '../world-math.js';
 import {WHITE, at, bag, corner, face as quad, geometryOf as atlasGeometry, put, tint} from '../rendering/atlas-geometry.js';
+import {createAtlasShapes, projectFaces} from '../rendering/atlas-shapes.js';
 
 export {at, tint};
 
@@ -20,6 +21,7 @@ const TAU = Math.PI * 2;
 
 // While true the kit builds the far version: fewer sides, no small bits.
 let LOW = false;
+const shapes = createAtlasShapes(REP, PICTURES);
 
 /**
  * Adds a box w long (x), h high (y, from 0 up) and d wide (z).
@@ -36,48 +38,7 @@ function box(b, m, w, h, d, tile, c = WHITE, glow = 0) {
   if (LOW && [w, h, d].sort((p, q) => p - q)[1] < 0.09) {
     return;
   }
-  const nm = new THREE.Matrix3().getNormalMatrix(m);
-  const pic = PICTURES.includes(tile);
-  const rep = REP[tile];
-  const faces = [
-    [[1, 0, 0], [0, 0, -1], [0, -1, 0], d, h],
-    [[-1, 0, 0], [0, 0, 1], [0, -1, 0], d, h],
-    [[0, 1, 0], [1, 0, 0], [0, 0, 1], w, d],
-    [[0, -1, 0], [1, 0, 0], [0, 0, -1], w, d],
-    [[0, 0, 1], [1, 0, 0], [0, -1, 0], w, h],
-    [[0, 0, -1], [-1, 0, 0], [0, -1, 0], w, h],
-  ];
-  const half = [w / 2, h / 2, d / 2];
-  for (const [nn, uu, vv, du, dv] of faces) {
-    // the underside never shows
-    if (nn[1] < 0) {
-      continue;
-    }
-    const n = new THREE.Vector3(...nn).applyMatrix3(nm).normalize();
-    const pts = [];
-    for (const [su, sv] of [
-      [-1, -1],
-      [1, -1],
-      [1, 1],
-      [-1, 1],
-    ]) {
-      const p = new THREE.Vector3(
-        nn[0] * half[0] + uu[0] * su * half[0] + vv[0] * sv * half[0],
-        nn[1] * half[1] + uu[1] * su * half[1] + vv[1] * sv * half[1] + h / 2,
-        nn[2] * half[2] + uu[2] * su * half[2] + vv[2] * sv * half[2],
-      ).applyMatrix4(m);
-      let u = (su + 1) / 2;
-      let v = (sv + 1) / 2;
-      if (!pic) {
-        u *= du / rep;
-        v *= dv / rep;
-      }
-      pts.push([p, u, v]);
-    }
-    for (const k of [0, 1, 2, 0, 2, 3]) {
-      corner(b, pts[k][0], n, pts[k][1], pts[k][2], c, tile, glow);
-    }
-  }
+  shapes.box(b, m, w, h, d, tile, c, glow, {omitBottom: true});
 }
 
 /**
@@ -167,78 +128,7 @@ function tube(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
   if (LOW) {
     sides = Math.max(4, Math.round(sides * 0.6));
   }
-  const pts = path.map(p => new THREE.Vector3(...p));
-  const n = pts.length;
-  const tan = pts.map((p, i) =>
-    pts[Math.min(i + 1, n - 1)]
-      .clone()
-      .sub(pts[Math.max(i - 1, 0)])
-      .normalize(),
-  );
-  const ref = Math.abs(tan[0].y) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
-  const nor = [new THREE.Vector3().crossVectors(tan[0], ref).normalize()];
-  for (let i = 1; i < n; i++) {
-    const q = nor[i - 1].clone().sub(tan[i].clone().multiplyScalar(nor[i - 1].dot(tan[i])));
-    nor.push(q.lengthSq() > 1e-9 ? q.normalize() : nor[i - 1].clone());
-  }
-  const dist = [0];
-  for (let i = 1; i < n; i++) {
-    dist.push(dist[i - 1] + pts[i].distanceTo(pts[i - 1]));
-  }
-  const big = Math.max(...radii);
-  const around = Math.max(1, Math.round((TAU * big) / REP[tile]));
-  const ring = (i, k) => {
-    const a = (k / sides) * TAU;
-    const bi = new THREE.Vector3().crossVectors(tan[i], nor[i]);
-    const dir = nor[i]
-      .clone()
-      .multiplyScalar(Math.cos(a))
-      .add(bi.multiplyScalar(Math.sin(a)));
-    const i0 = Math.max(i - 1, 0);
-    const i1 = Math.min(i + 1, n - 1);
-    const slope = (radii[i1] - radii[i0]) / (dist[i1] - dist[i0] || 1);
-    const normal = dir.clone().sub(tan[i].clone().multiplyScalar(slope)).normalize();
-    return [pts[i].clone().add(dir.multiplyScalar(radii[i])), normal, (k / sides) * around, -dist[i] / REP[tile]];
-  };
-  for (let i = 0; i + 1 < n; i++) {
-    for (let k = 0; k < sides; k++) {
-      const q = [ring(i, k), ring(i, k + 1), ring(i + 1, k + 1), ring(i + 1, k)];
-      for (const j of [0, 2, 1, 0, 3, 2]) {
-        corner(b, q[j][0], q[j][1], q[j][2], q[j][3], c, tile, glow);
-      }
-    }
-  }
-  if (cap === null) {
-    return;
-  }
-  for (const [i, s] of [
-    [0, -1],
-    [n - 1, 1],
-  ]) {
-    if (radii[i] < 0.001) {
-      continue;
-    }
-    const normal = tan[i].clone().multiplyScalar(s);
-    const bi = new THREE.Vector3().crossVectors(tan[i], nor[i]);
-    const pic = PICTURES.includes(cap);
-    const f = pic ? 0.5 : radii[i] / REP[cap];
-    for (let k = 0; k < sides; k++) {
-      const tri = [null, k, k + 1].map(kk => {
-        if (kk === null) {
-          return [pts[i], pic ? 0.5 : 0, pic ? 0.5 : 0];
-        }
-        const a = (kk / sides) * TAU;
-        const p = pts[i]
-          .clone()
-          .add(nor[i].clone().multiplyScalar(Math.cos(a) * radii[i]))
-          .add(bi.clone().multiplyScalar(Math.sin(a) * radii[i]));
-        return [p, (pic ? 0.5 : 0) + Math.cos(a) * f, (pic ? 0.5 : 0) + Math.sin(a) * f * s];
-      });
-      for (const j of s > 0 ? [0, 1, 2] : [0, 2, 1]) {
-        corner(b, tri[j][0], normal, tri[j][1], tri[j][2], c, cap, glow);
-      }
-    }
-  }
+  shapes.tube(b, path, radii, sides, tile, c, cap, glow, {repeatAlongPath: true, mirrorStartCap: true});
 }
 
 /**
@@ -273,67 +163,7 @@ function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 0, capB
   if (LOW) {
     sides = Math.max(5, Math.round(sides * 0.6));
   }
-  const part = bag();
-  const n = profile.length;
-  const pic = PICTURES.includes(tile);
-  const big = Math.max(...profile.map(([r]) => r));
-  const around = pic ? 1 : Math.max(1, Math.round((TAU * big) / REP[tile]));
-  const dist = [0];
-  for (let i = 1; i < n; i++) {
-    dist.push(dist[i - 1] + Math.hypot(profile[i][0] - profile[i - 1][0], profile[i][1] - profile[i - 1][1]));
-  }
-  const total = dist[n - 1] || 1;
-  const norm = profile.map((_, i) => {
-    const a = profile[Math.max(i - 1, 0)];
-    const e = profile[Math.min(i + 1, n - 1)];
-    const len = Math.hypot(e[0] - a[0], e[1] - a[1]) || 1;
-    return [(e[1] - a[1]) / len, -(e[0] - a[0]) / len];
-  });
-  const vert = (i, k) => {
-    const a = (k / sides) * TAU;
-    const [r, y] = profile[i];
-    const [nr, ny] = norm[i];
-    return [
-      new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r),
-      new THREE.Vector3(Math.cos(a) * nr, ny, Math.sin(a) * nr),
-      (k / sides) * around,
-      pic ? 1 - dist[i] / total : -dist[i] / REP[tile],
-    ];
-  };
-  for (let i = 0; i + 1 < n; i++) {
-    for (let k = 0; k < sides; k++) {
-      const q = [vert(i, k), vert(i, k + 1), vert(i + 1, k + 1), vert(i + 1, k)];
-      for (const j of [0, 2, 1, 0, 3, 2]) {
-        corner(part, q[j][0], q[j][1], q[j][2], q[j][3], c, tile, glow);
-      }
-    }
-  }
-  for (const [i, t, s] of [
-    [n - 1, cap, 1],
-    [0, capBottom, -1],
-  ]) {
-    if (t === null) {
-      continue;
-    }
-    const [r, y] = profile[i];
-    const capPic = PICTURES.includes(t);
-    const up = new THREE.Vector3(0, s, 0);
-    const uvOf = (x, z) => (capPic ? [0.5 + x / (2 * r), 0.5 + z / (2 * r)] : [x / REP[t], z / REP[t]]);
-    for (let k = 0; k < sides; k++) {
-      const a0 = (k / sides) * TAU;
-      const a1 = ((k + 1) / sides) * TAU;
-      const pts = [
-        [0, 0],
-        [Math.cos(a1) * r, Math.sin(a1) * r],
-        [Math.cos(a0) * r, Math.sin(a0) * r],
-      ];
-      for (const [x, z] of s > 0 ? pts : [pts[0], pts[2], pts[1]]) {
-        const [u, v] = uvOf(x, z);
-        corner(part, new THREE.Vector3(x, y, z), up, u, v, c, t, glow);
-      }
-    }
-  }
-  put(b, part, m);
+  shapes.lathe(b, m, profile, sides, tile, c, cap, glow, capBottom);
 }
 
 /**
@@ -358,28 +188,7 @@ function blob(b, m, detail, lump, seed, tile, c = WHITE) {
     // a flat bottom, so it sits on what carries it
     p.setXYZ(i, p.getX(i) * k, Math.max(p.getY(i) * k, -0.35), p.getZ(i) * k);
   }
-  geo.applyMatrix4(m);
-  geo.computeVertexNormals();
-  geo = geo.toNonIndexed();
-  const p2 = geo.attributes.position;
-  const nn = geo.attributes.normal;
-  const pv = new THREE.Vector3();
-  const nv = new THREE.Vector3();
-  const rep = REP[tile];
-  for (let i = 0; i < p2.count; i += 3) {
-    // the texture laid on from the side the triangle faces most
-    const a = new THREE.Vector3().fromBufferAttribute(p2, i);
-    const f = new THREE.Vector3()
-      .fromBufferAttribute(p2, i + 1)
-      .sub(a)
-      .cross(new THREE.Vector3().fromBufferAttribute(p2, i + 2).sub(a));
-    const ax = Math.abs(f.x) > Math.abs(f.y) && Math.abs(f.x) > Math.abs(f.z) ? 0 : Math.abs(f.y) > Math.abs(f.z) ? 1 : 2;
-    for (let k = 0; k < 3; k++) {
-      pv.fromBufferAttribute(p2, i + k);
-      nv.fromBufferAttribute(nn, i + k);
-      corner(b, pv, nv, (ax === 0 ? pv.z : pv.x) / rep, (ax === 1 ? pv.z : -pv.y) / rep, c, tile, 0);
-    }
-  }
+  projectFaces(b, geo, m, REP[tile], tile, c, 0);
 }
 
 /**
