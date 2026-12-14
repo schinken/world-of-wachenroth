@@ -6,6 +6,7 @@ import * as murk from '../buildings/landmark-murk.js';
 import * as village from '../buildings/landmark-village.js';
 import {standAt as groundAt} from '../props/props.js';
 import {indoors} from '../world.js';
+import {projectPoint} from './projection.js';
 
 export function createCamera() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 2100);
@@ -52,11 +53,7 @@ export function createCamera() {
    * @return {?Array<number>}
    */
   function screenAt(x, y, up) {
-    const v = new THREE.Vector3(x, groundAt(x, y) + up, y).project(camera);
-    if (v.z > 1) {
-      return null;
-    }
-    return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight];
+    return projectPoint(x, y, up, camera);
   }
 
   // Hits land on individual meshes. Walk up to the actor or item owning

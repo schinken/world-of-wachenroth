@@ -219,7 +219,12 @@ zwischen Spiel und Server in [docs/multiplayer.md](docs/multiplayer.md).
 | `src/interactions/targeting.js` | Zielwahl und Aktionen per Mausklick, Tab und Interaktionstaste |
 | `src/interactions/trading.js` | Händlerfenster, Verkauf aus dem Rucksack und Tränke brauen |
 | `src/interactions/loot.js` | Beutefenster, einzelne Gegenstände oder alles auf einmal nehmen |
-| `src/net.js` | WebSocket, Mitspieler, Chat und flüssige Bewegung zwischen Servermeldungen |
+| `src/net.js` | Servermeldungen verteilen und die eigene Bewegung senden |
+| `src/multiplayer/transport.js` | WebSocket, Serverabfrage und Zeitlimits |
+| `src/multiplayer/players.js` | Mitspieler, Namensschilder und Fahrzeuge darstellen |
+| `src/multiplayer/chat.js` | Chat-Eingabe und Sprechblasen |
+| `src/multiplayer/interpolation.js` | Bewegung von Mitspielern und Gegnern zwischen Servermeldungen glätten |
+| `src/rendering/projection.js` | Weltpositionen auf Bildschirmkoordinaten abbilden |
 | `src/multiplayer/session.js` | Beitritt, Spielstand, Verbindungsabbruch und erneute Anmeldung |
 | `src/multiplayer/world.js` | Wechsel zwischen lokalen und gemeinsamen Gegnern und Sammelstellen |
 | `src/multiplayer/messages.js` | Servermeldungen zu Gegnern, Kampfergebnissen, Zaubern und Sammelstellen |

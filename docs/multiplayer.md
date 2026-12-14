@@ -18,8 +18,12 @@ for persistence and accounts.
 - `server/spawns.json`: where beasts and gathering spots are. Exported from the
   game by `tools/export-spawns.js` (it needs the game's map to find free spots),
   committed to the repo, baked into the image.
-- [src/net.js](../src/net.js) manages the socket, other players, chat and
-  motion between server updates.
+- [src/net.js](../src/net.js) routes incoming messages and sends movement.
+  [transport.js](../src/multiplayer/transport.js) owns the WebSocket, server
+  probes and timeouts. [players.js](../src/multiplayer/players.js) manages
+  other players and their models, while [chat.js](../src/multiplayer/chat.js)
+  handles chat input and speech bubbles. Players and beasts both use
+  [interpolation.js](../src/multiplayer/interpolation.js) to smooth movement.
 - [src/multiplayer/session.js](../src/multiplayer/session.js) handles joining,
   reconnecting and the server build check. On the first connection it loads
   the server hero, starts fresh for `hero: null`, or uses the local save if
