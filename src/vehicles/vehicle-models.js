@@ -10,652 +10,19 @@
  */
 
 import * as THREE from 'three';
-import {CELL, GRID, PAD, PICTURES, REP, T, atlas} from './vehicle-textures.js';
 import {rng} from '../world-math.js';
-import {WHITE, at, bag, corner, face as quad, geometryOf as atlasGeometry, put, tint} from '../rendering/atlas-geometry.js';
-import {createAtlasShapes, projectFaces} from '../rendering/atlas-shapes.js';
+import {T} from './vehicle-textures.js';
+import {TAU, WHITE, at, bag, bar, blob, box, face, isLow, lathe, plank, prism, put, tint, tube, withDetail} from './vehicle-kit.js';
+import {DARK, IRON, SHINE, board, boilerUp, cab, fender, frame, headLamp, plaque, seat, stack, steering} from './vehicle-parts.js';
+import {wheelBag, wheelPart} from './wheels.js';
 
 export {at, tint};
+export {geometryOf, material} from './vehicle-material.js';
 
-const TAU = Math.PI * 2;
-
-// While true the kit builds the far version: fewer sides, no small bits.
-let LOW = false;
-const shapes = createAtlasShapes(REP, PICTURES);
-
-/**
- * Adds a box w long (x), h high (y, from 0 up) and d wide (z).
- * @param {!Object} b
- * @param {!THREE.Matrix4} m
- * @param {number} w
- * @param {number} h
- * @param {number} d
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {number=} glow
- */
-function box(b, m, w, h, d, tile, c = WHITE, glow = 0) {
-  if (LOW && [w, h, d].sort((p, q) => p - q)[1] < 0.09) {
-    return;
-  }
-  shapes.box(b, m, w, h, d, tile, c, glow, {omitBottom: true});
-}
-
-/**
- * Adds a side outline (x, y) pushed out d wide along z: car bodies, cabs,
- * skips. The two sides take the tile laid flat, the rim runs around.
- * @param {!Object} b
- * @param {!THREE.Matrix4} m
- * @param {!Array<!Array<number>>} outline Corners, counter-clockwise.
- * @param {number} d
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {number=} rimTile
- * @param {!Array<number>=} rimC
- */
-function prism(b, m, outline, d, tile, c = WHITE, rimTile = tile, rimC = c) {
-  const part = bag();
-  const rep = REP[tile];
-  const pts = outline.map(([x, y]) => new THREE.Vector2(x, y));
-  const tris = THREE.ShapeUtils.triangulateShape(pts, []);
-  for (const s of [1, -1]) {
-    const n = new THREE.Vector3(0, 0, s);
-    for (const t of tris) {
-      const order = s > 0 ? t : [t[0], t[2], t[1]];
-      for (const k of order) {
-        const [x, y] = outline[k];
-        corner(part, new THREE.Vector3(x, y, (s * d) / 2), n, (s * x) / rep, -y / rep, c, tile, 0);
-      }
-    }
-  }
-  let run = 0;
-  const rr = REP[rimTile];
-  for (let i = 0; i < outline.length; i++) {
-    const [x0, y0] = outline[i];
-    const [x1, y1] = outline[(i + 1) % outline.length];
-    const len = Math.hypot(x1 - x0, y1 - y0);
-    const n = new THREE.Vector3(y1 - y0, -(x1 - x0), 0).normalize();
-    const q = [
-      [x0, y0, d / 2, run, 0],
-      [x1, y1, d / 2, run + len, 0],
-      [x1, y1, -d / 2, run + len, d],
-      [x0, y0, -d / 2, run, d],
-    ];
-    for (const k of [0, 2, 1, 0, 3, 2]) {
-      corner(part, new THREE.Vector3(q[k][0], q[k][1], q[k][2]), n, q[k][3] / rr, q[k][4] / rr, rimC, rimTile, 0);
-    }
-    run += len;
-  }
-  put(b, part, m);
-}
-
-/**
- * Adds a board from a to e, w wide (across, level) and h thick.
- * @param {!Object} b
- * @param {!Array<number>} a
- * @param {!Array<number>} e
- * @param {number} w
- * @param {number} h
- * @param {number} tile
- * @param {!Array<number>=} c
- */
-function plank(b, a, e, w, h, tile, c = WHITE) {
-  const dir = new THREE.Vector3(e[0] - a[0], e[1] - a[1], e[2] - a[2]);
-  const len = dir.length();
-  dir.normalize();
-  const side = new THREE.Vector3().crossVectors(dir, new THREE.Vector3(0, 1, 0)).normalize();
-  const up = new THREE.Vector3().crossVectors(side, dir);
-  const m = new THREE.Matrix4().makeBasis(dir, up, side);
-  m.setPosition((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, (a[2] + e[2]) / 2);
-  box(b, m.multiply(new THREE.Matrix4().makeTranslation(0, -h / 2, 0)), len, h, w, tile, c);
-}
-
-/**
- * Sweeps a ring along a line of points: pipes, rails, bars, rims.
- * @param {!Object} b
- * @param {!Array<!Array<number>>} path
- * @param {!Array<number>} radii
- * @param {number} sides
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {?number=} cap Tile for the ends, or null for open ends.
- * @param {number=} glow
- */
-function tube(b, path, radii, sides, tile, c = WHITE, cap = null, glow = 0) {
-  if (LOW && Math.max(...radii) < 0.045) {
-    return;
-  }
-  if (LOW) {
-    sides = Math.max(4, Math.round(sides * 0.6));
-  }
-  shapes.tube(b, path, radii, sides, tile, c, cap, glow, {repeatAlongPath: true, mirrorStartCap: true});
-}
-
-/**
- * A straight round bar from a to e.
- * @param {!Object} b
- * @param {!Array<number>} a
- * @param {!Array<number>} e
- * @param {number} r
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {number=} sides
- * @param {?number=} cap
- */
-function bar(b, a, e, r, tile, c = WHITE, sides = 6, cap = null) {
-  tube(b, [a, e], [r, r], sides, tile, c, cap);
-}
-
-/**
- * Turns a profile of [radius, height] pairs about the up axis, the last
- * ring closed with a cap if asked.
- * @param {!Object} b
- * @param {!THREE.Matrix4} m
- * @param {!Array<!Array<number>>} profile
- * @param {number} sides
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {?number=} cap
- * @param {number=} glow
- * @param {?number=} capBottom Tile of a cap on the first ring.
- */
-function lathe(b, m, profile, sides, tile, c = WHITE, cap = null, glow = 0, capBottom = null) {
-  if (LOW) {
-    sides = Math.max(5, Math.round(sides * 0.6));
-  }
-  shapes.lathe(b, m, profile, sides, tile, c, cap, glow, capBottom);
-}
-
-/**
- * Adds a lumpy ball: hay, gravel heaps, sacks.
- * @param {!Object} b
- * @param {!THREE.Matrix4} m
- * @param {number} detail 0 or 1.
- * @param {number} lump
- * @param {number} seed
- * @param {number} tile
- * @param {!Array<number>=} c
- */
-function blob(b, m, detail, lump, seed, tile, c = WHITE) {
-  let geo = new THREE.IcosahedronGeometry(1, LOW ? 0 : detail);
-  geo.deleteAttribute('uv');
-  geo.deleteAttribute('normal');
-  geo = mergeCorners(geo);
-  const p = geo.attributes.position;
-  const r = rng(seed);
-  for (let i = 0; i < p.count; i++) {
-    const k = 1 + (r() - 0.5) * 2 * lump;
-    // a flat bottom, so it sits on what carries it
-    p.setXYZ(i, p.getX(i) * k, Math.max(p.getY(i) * k, -0.35), p.getZ(i) * k);
-  }
-  projectFaces(b, geo, m, REP[tile], tile, c, 0);
-}
-
-/**
- * Welds coinciding corners of a geometry, so a lumpy ball stays closed.
- * @param {!THREE.BufferGeometry} geo
- * @return {!THREE.BufferGeometry}
- */
-function mergeCorners(geo) {
-  const p = geo.attributes.position;
-  const keys = new Map();
-  const index = [];
-  const pos = [];
-  for (let i = 0; i < p.count; i++) {
-    const k = [p.getX(i), p.getY(i), p.getZ(i)].map(v => Math.round(v * 1e4)).join(',');
-    if (!keys.has(k)) {
-      keys.set(k, pos.length / 3);
-      pos.push(p.getX(i), p.getY(i), p.getZ(i));
-    }
-    index.push(keys.get(k));
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  out.setIndex(index);
-  return out;
-}
-
-/**
- * Adds a flat four-cornered face, the tile's picture laid on once.
- * @param {!Object} b
- * @param {!Array<!Array<number>>} p Four corners in order.
- * @param {number} tile
- * @param {!Array<number>=} c
- * @param {number=} glow
- */
-function face(b, p, tile, c = WHITE, glow = 0) {
-  const uv = [
-    [0, 1],
-    [1, 1],
-    [1, 0],
-    [0, 0],
-  ];
-  quad(b, p, uv, tile, c, glow);
-}
-
-// ------------------------------------------------------------ material
-
-let MATERIAL = null;
-
-/**
- * The one material of all machines: the atlas, repeated per tile in the
- * shader, tinted by the corner colours, glowing where a corner says so,
- * darker near the ground.
- * @return {!THREE.Material}
- */
-export function material() {
-  if (MATERIAL) {
-    return MATERIAL;
-  }
-  const tex = new THREE.CanvasTexture(atlas());
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.flipY = false;
-  tex.anisotropy = 8;
-  MATERIAL = new THREE.MeshLambertMaterial({map: tex, vertexColors: true, side: THREE.DoubleSide});
-  MATERIAL.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader
-      .replace('void main() {', 'attribute vec3 tileGlow;\nflat varying vec2 vTile;\nvoid main() {\nvTile = tileGlow.xy;')
-      .replace(
-        '#include <beginnormal_vertex>',
-        'vColor.rgb *= 0.6 + 0.4 * clamp(tileGlow.z / 0.9, 0.0, 1.0);\n#include <beginnormal_vertex>',
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace('void main() {', 'flat varying vec2 vTile;\nvoid main() {')
-      .replace(
-        '#include <map_fragment>',
-        `float tileNo = floor(vTile.x + 0.5);
-        vec2 cellXY = vec2(mod(tileNo, ${GRID}.0), floor(tileNo / ${GRID}.0));
-        vec2 dx = dFdx(vMapUv) * ${CELL - 2 * PAD}.0;
-        vec2 dy = dFdy(vMapUv) * ${CELL - 2 * PAD}.0;
-        float lod = clamp(0.5 * log2(max(dot(dx, dx), dot(dy, dy))), 0.0, 4.0);
-        vec2 st = (cellXY * ${CELL}.0 + ${PAD}.0 + fract(vMapUv) * ${CELL - 2 * PAD}.0) / ${GRID * CELL}.0;
-        diffuseColor *= textureLod(map, st, lod);`,
-      )
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vTile.y;');
-  };
-  return MATERIAL;
-}
-
-/**
- * Turns a bag into a geometry for the material.
- * @param {!Object} b
- * @param {boolean} shadeFeet Darken corners near y 0.
- * @return {!THREE.BufferGeometry}
- */
-export function geometryOf(b, shadeFeet) {
-  return atlasGeometry(b, shadeFeet ? (x, y) => y : () => 9);
-}
-
-// ---------------------------------------------------------- common bits
-
-const IRON = tint('#8a8a90');
-const DARK = tint('#5a5658');
-// Thin brass rings catch the dark end of the brass tile; lift them.
-const SHINE = [1.5, 1.35, 1.1];
-
-/**
- * A smoke stack with a flared, crowned top, standing at x, y, z.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {number} h
- * @param {number} r
- * @param {number=} tile
- */
-function stack(b, x, y, z, h, r, tile = T.SOOT) {
-  lathe(
-    b,
-    at(x, y, z),
-    [
-      [r * 1.15, 0],
-      [r, 0.12],
-      [r, h * 0.8],
-      [r * 1.9, h * 0.96],
-      [r * 1.7, h],
-    ],
-    8,
-    tile,
-    WHITE,
-    T.SOOT,
-  );
-  lathe(
-    b,
-    at(x, y + h * 0.3, z),
-    [
-      [r * 1.12, 0],
-      [r * 1.12, 0.08],
-    ],
-    8,
-    T.BRASS,
-    SHINE,
-  );
-  if (!LOW) {
-    // the crown's points
-    for (let k = 0; k < 6; k++) {
-      const a = (k / 6) * TAU;
-      tube(
-        b,
-        [
-          [x + Math.cos(a) * r * 1.75, y + h, z + Math.sin(a) * r * 1.75],
-          [x + Math.cos(a) * r * 1.95, y + h + r * 0.8, z + Math.sin(a) * r * 1.95],
-        ],
-        [r * 0.25, 0],
-        4,
-        T.SOOT,
-      );
-    }
-  }
-}
-
-/**
- * An upright boiler with brass bands and a domed top.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y Foot.
- * @param {number} z
- * @param {number} r
- * @param {number} h
- * @param {number} tile
- * @param {!Array<number>} c
- */
-function boilerUp(b, x, y, z, r, h, tile, c) {
-  lathe(
-    b,
-    at(x, y, z),
-    [
-      [r, 0],
-      [r, h],
-      [r * 0.85, h + r * 0.35],
-      [r * 0.45, h + r * 0.6],
-      [0.001, h + r * 0.66],
-    ],
-    10,
-    tile,
-    c,
-  );
-  for (const f of [0.15, 0.55, 0.92]) {
-    lathe(
-      b,
-      at(x, y + h * f, z),
-      [
-        [r * 1.04, 0],
-        [r * 1.04, 0.09],
-      ],
-      8,
-      T.BRASS,
-      SHINE,
-    );
-  }
-}
-
-/**
- * A round brass head lamp looking forward (+x), glowing.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {number} r
- */
-function headLamp(b, x, y, z, r) {
-  tube(
-    b,
-    [
-      [x - r * 1.2, y, z],
-      [x, y, z],
-    ],
-    [r * 0.7, r],
-    8,
-    T.BRASS,
-    WHITE,
-    null,
-  );
-  tube(
-    b,
-    [
-      [x, y, z],
-      [x + 0.02, y, z],
-    ],
-    [r, r],
-    8,
-    T.BRASS,
-    WHITE,
-    T.LAMP,
-    0.9,
-  );
-}
-
-/**
- * A mudguard arching over a wheel at x, z.
- * @param {!Object} b
- * @param {number} x
- * @param {number} z
- * @param {number} r Wheel radius.
- * @param {number} w Width.
- * @param {!Array<number>} c
- * @param {number=} from Start angle from the front.
- * @param {number=} to End angle.
- */
-function fender(b, x, z, r, w, c, from = 0.25, to = Math.PI - 0.15) {
-  const n = LOW ? 3 : 6;
-  const rr = r + 0.1;
-  const pts = [];
-  for (let k = 0; k <= n; k++) {
-    const a = from + ((to - from) * k) / n;
-    pts.push([x + Math.cos(a) * rr, r + Math.sin(a) * rr]);
-  }
-  for (let k = 0; k < n; k++) {
-    const [x0, y0] = pts[k];
-    const [x1, y1] = pts[k + 1];
-    face(
-      b,
-      [
-        [x0, y0, z - w / 2],
-        [x1, y1, z - w / 2],
-        [x1, y1, z + w / 2],
-        [x0, y0, z + w / 2],
-      ],
-      T.PAINT,
-      c,
-    );
-  }
-  // a brass edge along the outside
-  if (!LOW) {
-    tube(
-      b,
-      pts.map(([px, py]) => [px, py + 0.01, z + (Math.sign(z || 1) * w) / 2]),
-      pts.map(() => 0.03),
-      4,
-      T.BRASS,
-    );
-  }
-}
-
-/**
- * A leather seat with a back, facing +x.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y
- * @param {number} z
- * @param {number} w Width along z.
- */
-function seat(b, x, y, z, w) {
-  // where the hero sits when he rides it
-  b.seat = [x, y + 0.16, z];
-  box(b, at(x, y, z), 0.5, 0.16, w, T.LEATHER);
-  box(b, at(x - 0.25, y + 0.05, z, 0, 1, 0, 0.18), 0.12, 0.55, w, T.LEATHER);
-}
-
-/**
- * A steering column and wheel for a driver sitting at x, z, facing +x.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y Foot of the column.
- * @param {number} z
- * @param {number} h
- */
-function steering(b, x, y, z, h) {
-  bar(b, [x, y, z], [x - 0.2, y + h, z], 0.03, T.IRON, IRON);
-  tube(
-    b,
-    [
-      [x - 0.26, y + h - 0.03, z],
-      [x - 0.14, y + h + 0.03, z],
-    ],
-    [0.2, 0.2],
-    10,
-    T.BRASS,
-    WHITE,
-    null,
-  );
-}
-
-/**
- * A chassis frame: two side beams and cross beams, from x0 to x1.
- * @param {!Object} b
- * @param {number} x0
- * @param {number} x1
- * @param {number} y
- * @param {number} half Half the distance between the beams.
- */
-function frame(b, x0, x1, y, half) {
-  for (const s of [-1, 1]) {
-    box(b, at((x0 + x1) / 2, y, s * half), x1 - x0, 0.2, 0.14, T.IRON, IRON);
-  }
-  for (const x of [x0 + 0.1, x1 - 0.1]) {
-    box(b, at(x, y + 0.02, 0), 0.14, 0.16, half * 2, T.IRON, IRON);
-  }
-}
-
-/**
- * A plate with a picture on both sides, standing along x at side z.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y Bottom.
- * @param {number} z
- * @param {number} w
- * @param {number} h
- * @param {number} tile
- */
-function plaque(b, x, y, z, w, h, tile) {
-  const s = Math.sign(z) || 1;
-  const zz = z + s * 0.012;
-  const p = [
-    [x - w / 2, y, zz],
-    [x + w / 2, y, zz],
-    [x + w / 2, y + h, zz],
-    [x - w / 2, y + h, zz],
-  ];
-  // seen from outside the picture reads left to right
-  face(b, s > 0 ? p : [p[1], p[0], p[3], p[2]], tile);
-}
-
-/**
- * A board with a picture on its front, facing +x, standing on posts.
- * @param {!Object} b
- * @param {number} x
- * @param {number} y Bottom.
- * @param {number} w Width along z.
- * @param {number} h
- * @param {number} tile
- */
-function board(b, x, y, w, h, tile) {
-  box(b, at(x - 0.04, y - 0.02, 0), 0.06, h + 0.04, w + 0.04, T.PLANKS);
-  face(
-    b,
-    [
-      [x, y, w / 2],
-      [x, y, -w / 2],
-      [x, y + h, -w / 2],
-      [x, y + h, w / 2],
-    ],
-    tile,
-  );
-  for (const s of [-1, 1]) {
-    bar(b, [x - 0.05, y - 0.3, s * w * 0.35], [x - 0.05, y + 0.05, s * w * 0.35], 0.03, T.IRON, IRON, 4);
-  }
-}
-
-// --------------------------------------------------------------- wheels
-
-/**
- * A wheel about the z axis: a tyre band and two painted faces with spokes,
- * a brass hub poking out either side.
- * @param {number} r
- * @param {number} w
- * @param {string} color Paint of spokes and felloe.
- * @param {string} type 'spoke', 'cleat' (a tractor's driving wheel) or
- *     'fly' (a flywheel: thin, no tyre).
- * @return {!Object}
- */
-function wheelBag(r, w, color, type) {
-  const b = bag();
-  const c = tint(color);
-  const sides = r > 0.7 ? 14 : 10;
-  const band = type === 'cleat' ? T.CLEATS : type === 'fly' ? T.IRON : T.TREAD;
-  tube(
-    b,
-    [
-      [0, 0, -w / 2],
-      [0, 0, w / 2],
-    ],
-    [r, r],
-    sides,
-    band,
-    type === 'fly' ? c : WHITE,
-    T.WHEEL,
-  );
-  // recolour the faces: the band stays as painted, the picture is tinted
-  for (let i = 0; i < b.tile.length / 2; i++) {
-    if (b.tile[2 * i] === T.WHEEL) {
-      b.col.splice(3 * i, 3, ...c);
-    }
-  }
-  if (type === 'cleat' && !LOW) {
-    // the cleats stick out of the band
-    for (let k = 0; k < 10; k++) {
-      const a = (k / 10) * TAU;
-      box(b, at(Math.cos(a) * (r - 0.03), Math.sin(a) * (r - 0.03), 0, 0, 1, 0, a - Math.PI / 2), 0.1, 0.09, w * 0.95, T.IRON, DARK);
-    }
-  }
-  const hub = Math.max(0.08, r * 0.2);
-  for (const s of [-1, 1]) {
-    tube(
-      b,
-      [
-        [0, 0, (s * w) / 2],
-        [0, 0, s * (w / 2 + hub * 0.8)],
-      ],
-      [hub, hub * 0.55],
-      6,
-      T.BRASS,
-      WHITE,
-      T.COG,
-    );
-  }
-  return b;
-}
-
-// ---------------------------------------------------------------- models
 // Each model returns its body bag, its turning parts and where its smoke
 // comes out. A part: key of its shape, place [x, y, z] in the model, a
 // turn about y and a lean about z of its axis, how it spins ('road' with
 // the distance travelled, 'time' always), how fast, and whether it steers.
-
-/**
- * A wheel part.
- * @param {number} x
- * @param {number} z
- * @param {number} r
- * @param {number} w
- * @param {string} color
- * @param {string=} type
- * @param {boolean=} steer
- * @return {!Object}
- */
-function wheelPart(x, z, r, w, color, type = 'spoke', steer = false) {
-  return {key: `wheel:${r}:${w}:${color}:${type}`, at: [x, r, z], turn: 0, lean: 0, spin: 'road', rate: -1 / r, steer, r};
-}
 
 /**
  * A dwarf's steam buggy: a riveted tub with a leather bench, a brass
@@ -764,7 +131,7 @@ function buggy(color, seed) {
       T.CANVAS,
       tint('#6a5440'),
     );
-  } else if (extra === 2 && !LOW) {
+  } else if (extra === 2 && !isLow()) {
     put(b, wheelBag(0.42, 0.16, '#e8c870', 'spoke'), at(-1.62, 0.95, 0, Math.PI / 2));
   }
   // a whistle and a pennant on the stack's side
@@ -1014,83 +381,6 @@ function trailer(load) {
 }
 
 /**
- * The cab of a steam waggon, its boiler standing upright in the front, the
- * stack through the roof. From x0 forward 1.55 m.
- * @param {!Object} b
- * @param {number} x0
- * @param {!Array<number>} c
- * @param {number} sign Tile of the plates on the doors.
- */
-function cab(b, x0, c, sign, top = null) {
-  const x1 = x0 + 1.55;
-  // the boiler front: a rounded nose
-  prism(
-    b,
-    at(0, 0, 0),
-    [
-      [x1 - 0.55, 0.75],
-      [x1 + 0.05, 0.75],
-      [x1 + 0.1, 1.5],
-      [x1 - 0.05, 1.75],
-      [x1 - 0.55, 1.75],
-    ],
-    2.0,
-    T.PAINT,
-    c,
-  );
-  face(
-    b,
-    [
-      [x1 + 0.111, 0.85, 0.45],
-      [x1 + 0.111, 0.85, -0.45],
-      [x1 + 0.111, 1.3, -0.45],
-      [x1 + 0.111, 1.3, 0.45],
-    ],
-    T.GRILLE,
-    WHITE,
-    0.6,
-  );
-  boilerUp(b, x1 - 0.55, 1.75, 0, 0.42, 0.7, T.BRASS, WHITE);
-  // walls: low doors at the sides with the plates, posts, the back wall
-  for (const s of [-1, 1]) {
-    box(b, at(x0 + 0.5, 0.75, s * 0.96), 1.0, 0.85, 0.08, T.PAINT, c);
-    plaque(b, x0 + 0.5, 0.88, s * 1.0, 0.75, 0.55, sign);
-    for (const x of [x0 + 0.05, x1 - 0.1]) {
-      bar(b, [x, 1.6, s * 0.95], [x, 2.65, s * 0.95], 0.05, T.IRON, IRON, 5);
-    }
-  }
-  box(b, at(x0, 0.75, 0), 0.1, 1.95, 2.0, T.PAINT, c);
-  // the roof, its eaves curling up a little
-  prism(
-    b,
-    at(x0 + 0.7, 0, 0, Math.PI / 2),
-    [
-      [-1.15, 2.62],
-      [1.15, 2.62],
-      [1.2, 2.72],
-      [0.6, 2.82],
-      [-0.6, 2.82],
-      [-1.2, 2.72],
-    ],
-    1.95,
-    T.IRON,
-    IRON,
-    T.PAINT,
-    c.map(v => v * 0.75),
-  );
-  stack(b, x1 - 0.55, 2.5, 0, 1.3, 0.14);
-  if (top !== null) {
-    board(b, x1 - 0.02, 2.95, 1.9, 0.46, top);
-  }
-  seat(b, x0 + 0.45, 1.05, 0.25, 1.0);
-  steering(b, x0 + 0.95, 0.9, -0.5, 0.75);
-  box(b, at(x0 + 0.8, 0.7, 0), 1.6, 0.08, 1.9, T.PLANKS);
-  for (const s of [-1, 1]) {
-    headLamp(b, x1 + 0.1, 1.85, s * 0.7, 0.13);
-  }
-}
-
-/**
  * Röckelein's concrete mixer: a steam waggon with a great striped drum
  * leaning back over the rear wheels, a chute and a ladder.
  * @return {!Object}
@@ -1176,7 +466,7 @@ function drumBag() {
   ];
   lathe(part, at(0, 0, 0), profile, 12, T.DRUM, WHITE, T.CONCRETE, 0, T.COG);
   // spiral blades on the outside, the way a drum's fins show
-  for (let k = 0; k < 2 && !LOW; k++) {
+  for (let k = 0; k < 2 && !isLow(); k++) {
     const path = [];
     for (let i = 0; i <= 7; i++) {
       const t = i / 7;
@@ -1240,7 +530,7 @@ function lorry() {
       WHITE,
       T.PLANKS,
     );
-    if (!LOW) {
+    if (!isLow()) {
       for (const dz of [-0.25, 0.25]) {
         tube(
           b,
@@ -1419,7 +709,7 @@ function digger() {
     T.IRON,
     IRON,
   );
-  for (let k = 0; k < 4 && !LOW; k++) {
+  for (let k = 0; k < 4 && !isLow(); k++) {
     tube(
       b,
       [
@@ -1592,36 +882,29 @@ export const CAR_COLORS = ['#b8322a', '#2e7a3a', '#2a5aa8', '#c8902a', '#6a3a8a'
  * @return {!Object}
  */
 export function model(name, low) {
-  LOW = low;
+  return grown(withDetail(low, () => buildModel(name)));
+}
+
+function buildModel(name) {
   const [kind, arg] = name.split(':');
-  let out;
   switch (kind) {
     case 'buggy':
-      out = buggy(CAR_COLORS[+arg], 17 + +arg);
-      break;
+      return buggy(CAR_COLORS[+arg], 17 + +arg);
     case 'tractor':
-      out = tractor(+arg);
-      break;
+      return tractor(+arg);
     case 'trailer':
-      out = trailer(arg);
-      break;
+      return trailer(arg);
     case 'mixer':
-      out = mixer();
-      break;
+      return mixer();
     case 'lorry':
-      out = lorry();
-      break;
+      return lorry();
     case 'dumper':
-      out = dumper();
-      break;
+      return dumper();
     case 'digger':
-      out = digger();
-      break;
+      return digger();
     default:
-      out = fireEngine();
+      return fireEngine();
   }
-  LOW = false;
-  return grown(out);
 }
 
 // Everything is built a size too big, the way the world is: next to an orc
@@ -1657,15 +940,11 @@ function grown(out) {
  * @return {!Object}
  */
 export function partBag(key, low) {
-  LOW = low;
-  let out;
-  if (key === 'drum') {
-    out = drumBag();
-  } else {
+  const out = withDetail(low, () => {
+    if (key === 'drum') return drumBag();
     const [, r, w, color, type] = key.split(':');
-    out = wheelBag(+r, +w, color, type);
-  }
-  LOW = false;
+    return wheelBag(+r, +w, color, type);
+  });
   out.pos = out.pos.map(v => v * SCALE);
   return out;
 }
