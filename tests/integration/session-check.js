@@ -46,8 +46,10 @@ try {
     await page.addInitScript(hero => localStorage.setItem('world-of-wachenroth', JSON.stringify(hero)), local);
     await page.goto(url);
     await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'), null, {timeout: 60000});
-    await page.click('#play');
+    // Enter in the password field plays like the button
+    await (test.name === 'legacy' ? page.press('#password', 'Enter') : page.click('#play'));
     await page.waitForFunction(() => wow.net.online() && !document.getElementById('hud').hidden);
+    assert.notEqual(await page.evaluate(() => document.activeElement.id), 'say', 'Enter must not open the chat');
     assert.deepEqual([hello.name, hello.level, hello.save.copper], ['Arni', 3, 123]);
     assert.deepEqual(await page.evaluate(() => [wow.me.level, wow.copper]), test.expected, test.name);
 

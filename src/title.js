@@ -63,6 +63,12 @@ export function showTitle(session, start) {
     forgetLocalHero();
     session.join(ADDRESS);
   });
+  // Enter in the name or password field plays
+  document.getElementById('menu').onkeydown = e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+      document.getElementById('play').click();
+    }
+  };
   document.getElementById('offline').onclick = named(() => {
     session.disconnect();
     start(false);
