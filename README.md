@@ -166,9 +166,14 @@ Anlagen auf der Karte fest. `village-works.js` koordiniert den Aufbau der
 Hallen, Büros, Silos, des Mischturms und der Förderanlagen mit den Modulen
 in `works/`. Die vereinfachten Gebäude für die Fernansicht liegen in der
 Geometrieliste `plant.inner`. Die Dampfaustritte dienen auch als Tonquellen.
+
 Für den Werkshof legt `yard/layout.js` die Bereiche, Bodenplatten und
 Schüttguthaufen fest. `yard/placement.js` hält Zufahrten und Türen frei
 und verwendet für Kranstützen und Lichtmasten dieselben Positionen wie das Werk.
+`works-yard.js` baut die Bereiche in fester Reihenfolge auf, damit die
+Platzierung und die Zufallsfolge stabil bleiben. Die Module in `yard/` bauen
+Fertigteile, Lagerbestände, Geräte, Maschinen und Bodenmarkierungen.
+Die Animation von Mischertrommel, Krankette und Partikeln läuft in `works-yard.js`.
 
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`

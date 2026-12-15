@@ -21,3 +21,24 @@ for (const [x, near] of [
     if ((positions.getY(i) === -999) === near) throw new Error(`Wrong steam visibility at x=${x}`);
   }
 }
+
+const yard = await import('/src/buildings/works-yard.js');
+const group = wow.scene.getObjectByName('worksYard');
+const regions = group.children.filter(child => child.isLOD);
+if (regions.length !== 5) throw new Error('Missing yard regions');
+for (const region of regions) {
+  const [near, far] = region.levels;
+  if (!near.object.geometry.attributes.position.count || !(far.distance > near.distance)) throw new Error('Invalid yard detail levels');
+}
+const marks = group.children.find(child => child.isMesh && child.material.transparent);
+if (!marks || marks.material.depthWrite || marks.geometry.attributes.color.itemSize !== 4)
+  throw new Error('Missing transparent yard markings');
+
+const particles = group.children.find(child => child.isPoints).geometry.attributes.position;
+const before = particles.version;
+const pivots = group.children.filter(child => child.isGroup);
+const rotations = pivots.map(pivot => [pivot.rotation.clone(), pivot.children[0].rotation.clone()]);
+yard.update(0.1);
+if (!particles.count || particles.version === before) throw new Error('Yard particles stopped');
+if (!pivots.some((pivot, i) => !pivot.rotation.equals(rotations[i][0]))) throw new Error('Crane chain stopped');
+if (!pivots.some((pivot, i) => !pivot.children[0].rotation.equals(rotations[i][1]))) throw new Error('Mixer drum stopped');
