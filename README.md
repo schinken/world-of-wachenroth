@@ -153,6 +153,9 @@ Rathaus und die Wohnhäuser dieselben Holzbalken und Innenräume verwenden.
 
 Für Murk liegen das lokale Koordinatensystem und die Kollisionsflächen in
 `src/buildings/murk/site.js`, die gemeinsamen Formen in `murk/shapes.js`.
+`murk/store-plan.js` beschreibt den Grundriss und die begehbaren Bereiche.
+`murk/store.js` baut die Außenhülle des Bekleidungshauses, `murk/interior.js`
+richtet die Abteilungen und das Café mit den Möbeln aus `murk/fixtures.js` ein.
 
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`
