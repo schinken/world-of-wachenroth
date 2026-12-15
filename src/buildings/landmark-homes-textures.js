@@ -9,11 +9,10 @@
  * paint keeps its own colour.
  */
 
-import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {rng} from '../world-math.js';
+import {atlasTexture, createAtlas, tintedPixels} from './texture-atlas.js';
 
-const S = 2048;
 const TAU = Math.PI * 2;
 // Sandstone of the Rathaus: frames, pilasters, plinth.
 const SAND = '#c9b07a';
@@ -58,81 +57,6 @@ function tone(hex, f) {
       )
       .join('')
   );
-}
-
-/**
- * A canvas with a mask canvas beside it and a packer for tiles.
- * @return {!Object}
- */
-function surface() {
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    return c.getContext('2d', {willReadFrequently: true});
-  };
-  const g = make();
-  const mk = make();
-  mk.fillStyle = '#000';
-  mk.fillRect(0, 0, S, S);
-  return {g, mk, r: rng(23), sky: new Array(S / 64).fill(0), tiles: {}};
-}
-
-/**
- * Finds room for a tile (skyline packing in columns of 64 px) and remembers
- * its texture coordinates a few pixels inside, so mipmaps do not bleed.
- * @param {!Object} s
- * @param {string} name
- * @param {number} w
- * @param {number} h
- * @return {!Array<number>} x, y, w, h in pixels.
- */
-function place(s, name, w, h) {
-  const cols = w / 64;
-  let best = -1;
-  let top = Infinity;
-  for (let c = 0; c + cols <= s.sky.length; c++) {
-    const y = Math.max(...s.sky.slice(c, c + cols));
-    if (y < top) {
-      top = y;
-      best = c;
-    }
-  }
-  if (top + h > S) {
-    throw new Error(`homes atlas full at ${name}`);
-  }
-  s.sky.fill(top + h, best, best + cols);
-  const k = 3;
-  s.tiles[name] = [(best * 64 + k) / S, (top + k) / S, (best * 64 + w - k) / S, (top + h - k) / S];
-  const rect = [best * 64, top, w, h];
-  for (const g of [s.g, s.mk]) {
-    g.save();
-    g.beginPath();
-    g.rect(...rect);
-    g.clip();
-  }
-  return rect;
-}
-
-/**
- * Ends the clip of the last place().
- * @param {!Object} s
- */
-function done(s) {
-  s.g.restore();
-  s.mk.restore();
-}
-
-/**
- * Marks an area of the mask: tinted (true) or kept (false).
- * @param {!Object} s
- * @param {boolean} tint
- * @param {function(!CanvasRenderingContext2D)} path
- */
-function mask(s, tint, path) {
-  s.mk.fillStyle = tint ? '#fff' : '#000';
-  s.mk.beginPath();
-  path(s.mk);
-  s.mk.fill();
 }
 
 /**
@@ -220,7 +144,7 @@ function carved(s, path, base, line = 4) {
   g.beginPath();
   path(g);
   g.stroke();
-  mask(s, false, path);
+  s.maskPath(false, path);
 }
 
 /**
@@ -238,7 +162,7 @@ function plaster(s, box) {
   g.fillRect(x, y, w, h);
   dabs(s, box, (w * h) / 260, 4, 16, ['#fffdf8', '#e8e0d0', '#f2ecdf', '#ddd4c2'], 0.4);
   strokes(s, box, (w * h) / 420, 16, 4, -0.4, ['#ffffff', '#d8cfbe'], 0.3);
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -267,7 +191,7 @@ function ashlar(s, box, bh) {
     }
   }
   dabs(s, [x, y + h * 0.7, w, h * 0.3], w / 8, 4, 14, ['#7a6a48', '#6a7040'], 0.15);
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -302,7 +226,7 @@ function glass(s, x, y, w, h) {
   g.lineTo(x + w * 0.35, y + h);
   g.fill();
   g.restore();
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -337,7 +261,7 @@ function wood(s, box, base) {
   g.strokeStyle = shade(base, 0.25, 0.9);
   g.lineWidth = 2;
   g.strokeRect(x, y, w, h);
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -383,7 +307,7 @@ function casement(s, x, y, w, h) {
     g.fillRect(bx, by, bw, bh);
     g.strokeRect(bx, by, bw, bh);
   }
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -482,7 +406,7 @@ function earFrame(s, x, y, w, h, f) {
  * @param {boolean} grille Iron bars, as on the ground floor.
  */
 function rathausWindow(s, name, grille) {
-  const [x, y, w, h] = place(s, name, 320, 384);
+  const [x, y, w, h] = s.place(name, 320, 384);
   plaster(s, [x, y, w, h]);
   // a tall window, 0.95 by 1.8 m in a bay of 2.6 by 3.2 m
   const ww = 118;
@@ -508,7 +432,7 @@ function rathausWindow(s, name, grille) {
   s.g.fillRect(wx, wy, 8, wh);
   earFrame(s, wx, wy, ww, wh, 18);
   apron(s, wx + ww / 2, wy + wh + 15, ww + 30, 60);
-  done(s);
+  s.done();
 }
 
 /**
@@ -516,7 +440,7 @@ function rathausWindow(s, name, grille) {
  * @param {!Object} s
  */
 function armsBanner(s) {
-  const [x, y, w, h] = place(s, 'armsBanner', 256, 448);
+  const [x, y, w, h] = s.place('armsBanner', 256, 448);
   const {g, r} = s;
   g.fillStyle = '#9a1c14';
   g.fillRect(x, y, w, h);
@@ -534,8 +458,8 @@ function armsBanner(s) {
   g.lineWidth = 10;
   g.strokeRect(x + 16, y + 16, w - 32, h - 32);
   arms(s, x + w / 2, y + h * 0.42, 96);
-  mask(s, false, c => c.rect(x, y, w, h));
-  done(s);
+  s.maskPath(false, c => c.rect(x, y, w, h));
+  s.done();
 }
 
 /**
@@ -544,7 +468,7 @@ function armsBanner(s) {
  * @param {!Object} map MAP.
  */
 function villageMap(s, map) {
-  const [x, y, w, h] = place(s, 'villageMap', 384, 256);
+  const [x, y, w, h] = s.place('villageMap', 384, 256);
   const {g} = s;
   const fill = g.createRadialGradient(x + w / 2, y + h / 2, 20, x + w / 2, y + h / 2, w * 0.7);
   fill.addColorStop(0, '#f0dcb0');
@@ -598,8 +522,8 @@ function villageMap(s, map) {
   g.strokeStyle = '#5a3a1e';
   g.lineWidth = 6;
   g.strokeRect(x + 3, y + 3, w - 6, h - 6);
-  mask(s, false, c => c.rect(x, y, w, h));
-  done(s);
+  s.maskPath(false, c => c.rect(x, y, w, h));
+  s.done();
 }
 
 /**
@@ -608,7 +532,7 @@ function villageMap(s, map) {
  * @param {!Object} s
  */
 function rathausDoor(s) {
-  const [x, y, w, h] = place(s, 'thDoor', 320, 384);
+  const [x, y, w, h] = s.place('thDoor', 320, 384);
   const {g} = s;
   plaster(s, [x, y, w, h]);
   // the door is 1.6 m wide and 2.35 m high in a bay of 2.6 by 3.2 m
@@ -662,8 +586,8 @@ function rathausDoor(s) {
   // iron handle
   g.fillStyle = '#c8a050';
   g.fillRect(dx + dw / 2 - 16, dy + dh * 0.5, 10, 26);
-  mask(s, false, c => c.rect(dx - 6, dy - 6, dw + 12, dh + 6));
-  done(s);
+  s.maskPath(false, c => c.rect(dx - 6, dy - 6, dw + 12, dh + 6));
+  s.done();
 }
 
 /**
@@ -788,7 +712,7 @@ function arms(s, cx, cy, r) {
   g.closePath();
   g.stroke();
   g.restore();
-  mask(s, false, c => c.ellipse(cx, cy, r, r * 1.05, 0, 0, TAU));
+  s.maskPath(false, c => c.ellipse(cx, cy, r, r * 1.05, 0, 0, TAU));
 }
 
 /**
@@ -798,7 +722,7 @@ function arms(s, cx, cy, r) {
  * @param {!Object} s
  */
 function rathausGable(s) {
-  const [x, y, w, h] = place(s, 'thArch', 320, 256);
+  const [x, y, w, h] = s.place('thArch', 320, 256);
   plaster(s, [x, y, w, h]);
   const rim = 24;
   const shape = (c, inset) => {
@@ -819,7 +743,7 @@ function rathausGable(s) {
   s.g.clip();
   plaster(s, [x, y, w, h]);
   s.g.restore();
-  mask(s, true, c => shape(c, rim));
+  s.maskPath(true, c => shape(c, rim));
   arms(s, x + w / 2, y + h * 0.6, 56);
   // garlands either side of the medallion
   for (const sgn of [-1, 1]) {
@@ -835,7 +759,7 @@ function rathausGable(s) {
       2,
     );
   }
-  done(s);
+  s.done();
 }
 
 /**
@@ -844,7 +768,7 @@ function rathausGable(s) {
  * @param {!Object} s
  */
 function beaverTails(s) {
-  const [x, y, w, h] = place(s, 'roofRed', 512, 512);
+  const [x, y, w, h] = s.place('roofRed', 512, 512);
   const {g, r} = s;
   g.fillStyle = '#4a1a10';
   g.fillRect(x, y, w, h);
@@ -892,8 +816,8 @@ function beaverTails(s) {
       g.stroke();
     }
   }
-  mask(s, false, c => c.rect(x, y, w, h));
-  done(s);
+  s.maskPath(false, c => c.rect(x, y, w, h));
+  s.done();
 }
 
 /**
@@ -902,7 +826,7 @@ function beaverTails(s) {
  * @param {!Object} s
  */
 function slates(s) {
-  const [x, y, w, h] = place(s, 'roofSlate', 512, 512);
+  const [x, y, w, h] = s.place('roofSlate', 512, 512);
   const {g, r} = s;
   g.fillStyle = '#3a3c40';
   g.fillRect(x, y, w, h);
@@ -947,8 +871,8 @@ function slates(s) {
       cx += tw;
     }
   }
-  mask(s, true, c => c.rect(x, y, w, h));
-  done(s);
+  s.maskPath(true, c => c.rect(x, y, w, h));
+  s.done();
 }
 
 /**
@@ -957,7 +881,7 @@ function slates(s) {
  * @param {!Object} s
  */
 function solar(s) {
-  const [x, y, w, h] = place(s, 'solar', 192, 320);
+  const [x, y, w, h] = s.place('solar', 192, 320);
   const {g} = s;
   g.fillStyle = '#c0c4c8';
   g.fillRect(x, y, w, h);
@@ -983,8 +907,8 @@ function solar(s) {
   g.lineTo(x + w - 8, y + h * 0.42);
   g.lineTo(x + 8, y + h * 0.87);
   g.fill();
-  mask(s, false, c => c.rect(x, y, w, h));
-  done(s);
+  s.maskPath(false, c => c.rect(x, y, w, h));
+  s.done();
 }
 
 /**
@@ -992,7 +916,7 @@ function solar(s) {
  * @param {!Object} s
  */
 function dormer(s) {
-  const [x, y, w, h] = place(s, 'dormer', 192, 256);
+  const [x, y, w, h] = s.place('dormer', 192, 256);
   plaster(s, [x, y, w, h]);
   const ww = 96;
   const wh = 140;
@@ -1001,7 +925,7 @@ function dormer(s) {
   s.g.fillStyle = '#20160e';
   s.g.fillRect(wx - 5, wy - 5, ww + 10, wh + 10);
   casement(s, wx, wy, ww, wh);
-  done(s);
+  s.done();
 }
 
 /**
@@ -1011,7 +935,7 @@ function dormer(s) {
  * @param {number} tall Share of the storey the window takes.
  */
 function modernWindow(s, name, tall) {
-  const [x, y, w, h] = place(s, name, 256, 320);
+  const [x, y, w, h] = s.place(name, 256, 320);
   plaster(s, [x, y, w, h]);
   const {g} = s;
   const ww = 150;
@@ -1033,8 +957,8 @@ function modernWindow(s, name, tall) {
     g.fillRect(0, 0, 4, wh);
     g.restore();
   }
-  mask(s, false, c => c.rect(wx - 16, wy - 18, ww + 32, wh + 34));
-  done(s);
+  s.maskPath(false, c => c.rect(wx - 16, wy - 18, ww + 32, wh + 34));
+  s.done();
 }
 
 /**
@@ -1043,7 +967,7 @@ function modernWindow(s, name, tall) {
  * @param {!Object} s
  */
 function modernDoor(s) {
-  const [x, y, w, h] = place(s, 'modDoor', 256, 320);
+  const [x, y, w, h] = s.place('modDoor', 256, 320);
   plaster(s, [x, y, w, h]);
   const {g} = s;
   const dw = 104;
@@ -1072,8 +996,8 @@ function modernDoor(s) {
   g.fillStyle = '#d0c8b8';
   g.fillRect(dx + dw - 18, dy + dh * 0.45, 8, 50);
   glass(s, dx + dw + 14, dy + 6, 36, dh - 12);
-  mask(s, false, c => c.rect(dx - 8, dy - 8, dw + 64, dh + 8));
-  done(s);
+  s.maskPath(false, c => c.rect(dx - 8, dy - 8, dw + 64, dh + 8));
+  s.done();
 }
 
 /**
@@ -1082,7 +1006,7 @@ function modernDoor(s) {
  * @param {!Object} s
  */
 function garageGate(s) {
-  const [x, y, w, h] = place(s, 'garage', 320, 256);
+  const [x, y, w, h] = s.place('garage', 320, 256);
   plaster(s, [x, y, w, h]);
   const gx = x + 18;
   const gw = w - 36;
@@ -1097,8 +1021,8 @@ function garageGate(s) {
     s.g.fillStyle = '#2a2624';
     s.g.fillRect(fx, gy, 10, gh);
   }
-  mask(s, false, c => c.rect(gx - 8, gy - 8, gw + 16, gh + 8));
-  done(s);
+  s.maskPath(false, c => c.rect(gx - 8, gy - 8, gw + 16, gh + 8));
+  s.done();
 }
 
 /**
@@ -1111,7 +1035,7 @@ function garageGate(s) {
  * @param {boolean} bond Stones in running bond.
  */
 function paving(s, name, base, bw, bh, bond) {
-  const [x, y, w, h] = place(s, name, 256, 256);
+  const [x, y, w, h] = s.place(name, 256, 256);
   const {g, r} = s;
   g.fillStyle = shade(base, 0.55);
   g.fillRect(x, y, w, h);
@@ -1128,8 +1052,8 @@ function paving(s, name, base, bw, bh, bond) {
       dabs(s, [sx + 2, sy + 2, bw - 4, bh - 4], 3, 1, 4, [shade(base, 0.8), shade(base, 1.2)], 0.3);
     }
   }
-  mask(s, false, c => c.rect(x, y, w, h));
-  done(s);
+  s.maskPath(false, c => c.rect(x, y, w, h));
+  s.done();
 }
 
 /**
@@ -1140,7 +1064,7 @@ function paving(s, name, base, bw, bh, bond) {
  * @param {boolean} board Painted on planks, or straight on plaster.
  */
 function lettering(s, name, text, board) {
-  const [x, y, w, h] = place(s, name, 512, 128);
+  const [x, y, w, h] = s.place(name, 512, 128);
   const {g} = s;
   if (board) {
     for (let k = 0; k < 3; k++) {
@@ -1165,7 +1089,7 @@ function lettering(s, name, text, board) {
   g.fillStyle = board ? '#f0c050' : '#3a2a22';
   g.fillText(text, x + w / 2, y + h / 2 + 4);
   if (!board) {
-    mask(s, false, c => {
+    s.maskPath(false, c => {
       c.font = g.font;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -1173,7 +1097,7 @@ function lettering(s, name, text, board) {
       c.fillText(text, x + w / 2, y + h / 2 + 4);
     });
   }
-  done(s);
+  s.done();
 }
 
 /**
@@ -1182,7 +1106,7 @@ function lettering(s, name, text, board) {
  * @param {!Object} s
  */
 function notices(s) {
-  const [x, y, w, h] = place(s, 'notice', 256, 192);
+  const [x, y, w, h] = s.place('notice', 256, 192);
   const {g, r} = s;
   wood(s, [x, y, w, h], '#5a3a22');
   g.fillStyle = '#c8b088';
@@ -1207,7 +1131,7 @@ function notices(s) {
   }
   g.fillStyle = 'rgba(200,230,255,0.15)';
   g.fillRect(x + 16, y + 16, w - 32, h - 32);
-  done(s);
+  s.done();
 }
 
 /**
@@ -1215,7 +1139,7 @@ function notices(s) {
  * @return {{map: !THREE.DataTexture, tile: !Object<string, !Array<number>>, canvas: !HTMLCanvasElement}}
  */
 export function paintHomes() {
-  const s = surface();
+  const s = createAtlas('homes atlas', rng(23), {column: 64, clipMask: true});
   armsBanner(s);
   villageMap(s, MAP);
   beaverTails(s);
@@ -1228,12 +1152,12 @@ export function paintHomes() {
   modernWindow(s, 'modTall', 0.88);
   modernDoor(s);
   garageGate(s);
-  let rect = place(s, 'plaster', 256, 256);
+  let rect = s.place('plaster', 256, 256);
   plaster(s, rect);
-  done(s);
-  rect = place(s, 'sand', 256, 256);
+  s.done();
+  rect = s.place('sand', 256, 256);
   ashlar(s, rect, 42);
-  done(s);
+  s.done();
   dormer(s);
   solar(s);
   paving(s, 'pavers', '#9a9894', 32, 64, true);
@@ -1242,20 +1166,10 @@ export function paintHomes() {
   lettering(s, 'thName', 'Rathaus', false);
   lettering(s, 'hqSign', 'Flos Hauptquartier', true);
   notices(s);
-  rect = place(s, 'beam', 128, 64);
+  rect = s.place('beam', 128, 64);
   wood(s, rect, '#4a2e1c');
-  done(s);
-  const img = s.g.getImageData(0, 0, S, S).data;
-  const m = s.mk.getImageData(0, 0, S, S).data;
-  for (let i = 3; i < img.length; i += 4) {
-    img[i] = 128 + (m[i - 3] >> 1);
-  }
-  const map = new THREE.DataTexture(img, S, S);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.magFilter = THREE.LinearFilter;
-  map.minFilter = THREE.LinearMipmapLinearFilter;
-  map.generateMipmaps = true;
-  map.anisotropy = 8;
-  map.needsUpdate = true;
-  return {map, tile: s.tiles, canvas: s.g.canvas};
+  s.done();
+  const canvas = s.g.canvas;
+  const map = atlasTexture(tintedPixels(s), canvas.width, canvas.height);
+  return {map, tile: s.tiles, canvas};
 }

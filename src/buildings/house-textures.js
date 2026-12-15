@@ -6,13 +6,12 @@
  * Two atlases of 2048 px: WALLS for the wall bays and THINGS for roofs, wood
  * and trim. The alpha channel is a mask: 1 where the vertex colour tints the
  * paint (plaster, hide, cloth), 0.5 where the paint keeps its own colour
- * (timber, glass, iron). See tintedMaterial() in houses.js.
+ * (timber, glass, iron). See tintedMaterial() in house-mesh.js.
  */
 
-import * as THREE from 'three';
 import {rng} from '../world-math.js';
+import {atlasTexture, createAtlas, tintedPixels} from './texture-atlas.js';
 
-const S = 2048;
 const TAU = Math.PI * 2;
 
 // Timber colours: dark oak, red-brown, near black.
@@ -45,91 +44,6 @@ function rgbOf(hex) {
 function shade(hex, f, a = 1) {
   const [r, g, b] = rgbOf(hex).map(v => Math.min(255, Math.round(v * f)));
   return `rgba(${r},${g},${b},${a})`;
-}
-
-/**
- * A canvas with a mask canvas beside it and a shelf packer for tiles.
- * @param {number} seed
- * @return {!Object}
- */
-function surface(seed) {
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    return c.getContext('2d', {willReadFrequently: true});
-  };
-  const g = make();
-  const mk = make();
-  mk.fillStyle = '#000';
-  mk.fillRect(0, 0, S, S);
-  return {g, mk, r: rng(seed), sky: new Array(S / 64).fill(0), tiles: {}};
-}
-
-/**
- * Finds room for a tile and remembers its texture coordinates, a few pixels
- * inside so mipmaps do not bleed in from the neighbours.
- * @param {!Object} s
- * @param {string} name
- * @param {number} w
- * @param {number} h
- * @return {!Array<number>} x, y, w, h in pixels.
- */
-function place(s, name, w, h) {
-  // skyline packing in columns of 64 px: the lowest place the tile fits
-  const cols = w / 64;
-  let best = -1;
-  let top = Infinity;
-  for (let c = 0; c + cols <= s.sky.length; c++) {
-    const y = Math.max(...s.sky.slice(c, c + cols));
-    if (y < top) {
-      top = y;
-      best = c;
-    }
-  }
-  if (top + h > S) {
-    throw new Error(`atlas full at ${name}`);
-  }
-  s.sky.fill(top + h, best, best + cols);
-  const rect = [best * 64, top, w, h];
-  const k = 3;
-  s.tiles[name] = [(rect[0] + k) / S, (rect[1] + k) / S, (rect[0] + w - k) / S, (rect[1] + h - k) / S];
-  return rect;
-}
-
-/**
- * Limits drawing on both canvases to a rectangle until done() is called.
- * @param {!Object} s
- * @param {!Array<number>} rect
- */
-function clip(s, rect) {
-  for (const g of [s.g, s.mk]) {
-    g.save();
-    g.beginPath();
-    g.rect(...rect);
-    g.clip();
-  }
-}
-
-/**
- * Ends a clip().
- * @param {!Object} s
- */
-function done(s) {
-  s.g.restore();
-  s.mk.restore();
-}
-
-/**
- * Marks an area of the mask: tinted (true) or kept (false).
- * @param {!Object} s
- * @param {boolean} tint
- * @param {function(!CanvasRenderingContext2D)} path Draws the shape to fill.
- */
-function mask(s, tint, path) {
-  s.mk.fillStyle = tint ? '#fff' : '#000';
-  s.mk.beginPath();
-  path(s.mk);
-  s.mk.fill();
 }
 
 /**
@@ -440,7 +354,7 @@ function plaster(s, box, grime = 1) {
     }
     g.restore();
   }
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -476,7 +390,7 @@ function glass(s, x, y, w, h) {
   g.lineTo(x + w * 0.4, y + h);
   g.fill();
   g.restore();
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -509,7 +423,7 @@ function shutter(s, x, y, w, h, color) {
   g.restore();
   g.fillStyle = 'rgba(20,10,4,0.5)';
   g.fillRect(x + w, y + 4, 4, h);
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -528,7 +442,7 @@ function windowAt(s, cx, y, w, h, shutters, closed) {
   // deep shadowed recess
   g.fillStyle = '#20140c';
   g.fillRect(x - 6, y - 6, w + 12, h + 12);
-  mask(s, false, c => c.rect(x - 8, y - 8, w + 16, h + 16));
+  s.maskPath(false, c => c.rect(x - 8, y - 8, w + 16, h + 16));
   if (closed) {
     shutter(s, x, y, w / 2, h, closed);
     shutter(s, x + w / 2, y, w / 2, h, closed);
@@ -638,7 +552,7 @@ function strap(s, x0, y0, x1, y1, t) {
     Math.max(2, Math.round(len / 40)),
     t * 0.22,
   );
-  mask(s, false, c => {
+  s.maskPath(false, c => {
     c.save();
     c.translate(x0, y0);
     c.rotate(Math.atan2(y1 - y0, x1 - x0));
@@ -720,7 +634,7 @@ function stones(s, box, size, tint = true) {
       col += cw;
     }
   }
-  mask(s, tint, c => c.rect(x, y, w, h));
+  s.maskPath(tint, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -731,7 +645,7 @@ function stones(s, box, size, tint = true) {
 function plankWall(s, box) {
   const [x, y, w, h] = box;
   boards(s, box, 40, '#c8b8a0');
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
   for (let bx = x; bx <= x + w; bx += w / 3) {
     s.g.fillStyle = 'rgba(0,0,0,0.3)';
     s.g.fillRect(bx + 2, y, 6, h);
@@ -753,7 +667,7 @@ function logWall(s, box) {
     grain(s, w, 46, shade('#b0a088', 0.9 + s.r() * 0.2), 1.6);
     s.g.restore();
   }
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
   for (let ly = y - 10; ly < y + h; ly += 46) {
     strokes(s, [x, ly - 4, w, 8], 14, 14, 4, 0, ['#6a5a40', '#4a5a2a'], 0.6);
   }
@@ -799,7 +713,7 @@ function tribalBand(s, x, y, w, h) {
   g.restore();
   // weathered: plaster colour dabbed back over it
   dabs(s, [x, y, w, h], 14, 2, 6, ['#e6dac2', '#d8c8a8'], 0.7);
-  mask(s, false, c => c.rect(x, y, w, h));
+  s.maskPath(false, c => c.rect(x, y, w, h));
 }
 
 // --------------------------------------------------------------- wall bays
@@ -815,9 +729,8 @@ const BEAM = 42;
  * @param {string} kind
  */
 function bay(s, kind) {
-  const [x, y, w, h] = place(s, kind, BAY_W, BAY_H);
+  const [x, y, w, h] = s.place(kind, BAY_W, BAY_H);
   const {r} = s;
-  clip(s, [x, y, w, h]);
   const xr = x + w;
   const yb = y + h;
   const sill = yb - BEAM / 2;
@@ -928,14 +841,14 @@ function bay(s, kind) {
         s.g.beginPath();
         s.g.arc(dx + dw - 35, dy + 199, 16, Math.PI, TAU * 0.9);
         s.g.stroke();
-        mask(s, false, c => c.rect(dx, dy, dw, yb - dy));
+        s.maskPath(false, c => c.rect(dx, dy, dw, yb - dy));
       } else {
         // a dark doorway behind a hanging hide
         s.g.fillStyle = '#140c06';
         s.g.fillRect(dx, dy, dw, yb - dy);
-        mask(s, false, c => c.rect(dx, dy, dw, yb - dy));
+        s.maskPath(false, c => c.rect(dx, dy, dw, yb - dy));
         hidePiece(s, [dx + 8, dy + 4, dw - 40, yb - dy - 30], '#a07048', false);
-        mask(s, true, c => c.rect(dx + 8, dy + 4, dw - 40, yb - dy - 30));
+        s.maskPath(true, c => c.rect(dx + 8, dy + 4, dw - 40, yb - dy - 30));
       }
       timber(s, dx - 10, dy - 6, dx - 10, yb, 26);
       timber(s, dx + dw + 10, dy - 6, dx + dw + 10, yb, 26);
@@ -983,13 +896,13 @@ function bay(s, kind) {
         // a deep square hole with a log lintel and a rolled-up hide
         s.g.fillStyle = '#1a100a';
         s.g.fillRect(x + 70, wy0, w - 140, wy1 - wy0 - 40);
-        mask(s, false, c => c.rect(x + 70, wy0, w - 140, wy1 - wy0 - 40));
+        s.maskPath(false, c => c.rect(x + 70, wy0, w - 140, wy1 - wy0 - 40));
         s.g.fillStyle = 'rgba(0,0,0,0.3)';
         s.g.fillRect(x + 70, wy0, w - 140, 20);
         timber(s, x + 40, wy0 - 14, xr - 40, wy0 - 14, 30, '#5a3a20');
         timber(s, x + 50, wy1 - 32, xr - 50, wy1 - 32, 18, '#6a4424');
         hidePiece(s, [x + 64, wy0 + 2, w - 128, 30], '#b08050', false);
-        mask(s, true, c => c.rect(x + 64, wy0 + 2, w - 128, 30));
+        s.maskPath(true, c => c.rect(x + 64, wy0 + 2, w - 128, 30));
       }
       break;
     case 'planks':
@@ -1022,12 +935,12 @@ function bay(s, kind) {
         s.g.arc(x + w / 2, wy0 + 40, 26, Math.PI, TAU);
         s.g.lineTo(x + w / 2 + 26, wy1);
         s.g.fill();
-        mask(s, false, c => c.rect(x + w / 2 - 28, wy0 + 10, 56, wy1 - wy0));
+        s.maskPath(false, c => c.rect(x + w / 2 - 28, wy0 + 10, 56, wy1 - wy0));
         timber(s, x + w / 2 - 50, wy1 + 6, x + w / 2 + 50, wy1 + 6, 18, '#6a4424');
       }
       break;
   }
-  done(s);
+  s.done();
 }
 
 // ------------------------------------------------------------------- hides
@@ -1077,7 +990,7 @@ function hidePiece(s, box, base, stitch, pattern = 'plain') {
   fade.addColorStop(1, 'rgba(30,16,6,0.3)');
   g.fillStyle = fade;
   g.fillRect(x, y, w, h);
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
   if (!stitch) {
     return;
   }
@@ -1158,7 +1071,7 @@ function thatch(s, box) {
     }
     g.stroke();
   }
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -1183,7 +1096,7 @@ function shingles(s, box) {
       col += sw;
     }
   }
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -1250,7 +1163,7 @@ function scales(s, box) {
       g.stroke();
     }
   }
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
 }
 
 /**
@@ -1260,9 +1173,8 @@ function scales(s, box) {
  * @param {string} sign 'skull', 'axes' or 'claws'.
  */
 function banner(s, name, sign) {
-  const [x, y, w, h] = place(s, name, 256, 512);
+  const [x, y, w, h] = s.place(name, 256, 512);
   const {g, r} = s;
-  clip(s, [x, y, w, h]);
   g.fillStyle = '#e8d8c8';
   g.fillRect(x, y, w, h);
   strokes(s, [x, y, w, h], 400, 60, 3, Math.PI / 2, ['#f4ecdc', '#c8b8a4', '#d8c8b4'], 0.4);
@@ -1276,7 +1188,7 @@ function banner(s, name, sign) {
     g.fillStyle = fold;
     g.fillRect(fx - 26, y, 52, h);
   }
-  mask(s, true, c => c.rect(x, y, w, h));
+  s.maskPath(true, c => c.rect(x, y, w, h));
   // a dark border band
   g.strokeStyle = '#1c1210';
   g.lineWidth = 14;
@@ -1353,7 +1265,7 @@ function banner(s, name, sign) {
       }
       break;
   }
-  done(s);
+  s.done();
 }
 
 /**
@@ -1363,9 +1275,8 @@ function banner(s, name, sign) {
  * @param {number} style
  */
 function shield(s, name, style) {
-  const [x, y, w, h] = place(s, name, 256, 256);
+  const [x, y, w, h] = s.place(name, 256, 256);
   const {g} = s;
-  clip(s, [x, y, w, h]);
   boards(s, [x, y, w, h], 52, '#8a6038');
   const cx = x + w / 2;
   const cy = y + h / 2;
@@ -1382,7 +1293,7 @@ function shield(s, name, style) {
   g.fillStyle = 'rgba(230,220,210,0.8)';
   g.fillRect(x, y, w, h);
   g.restore();
-  mask(s, true, c => {
+  s.maskPath(true, c => {
     if (style === 0) {
       c.rect(x, y, w / 2, h);
     } else {
@@ -1413,12 +1324,12 @@ function shield(s, name, style) {
   g.beginPath();
   g.arc(cx, cy, 30, 0, TAU);
   g.fill();
-  mask(s, false, c => c.arc(cx, cy, 31, 0, TAU));
+  s.maskPath(false, c => c.arc(cx, cy, 31, 0, TAU));
   for (let k = 0; k < 8; k++) {
     const a = (k / 8) * TAU;
     rivets(s, cx + Math.cos(a) * 110, cy + Math.sin(a) * 110, cx + Math.cos(a) * 110, cy + Math.sin(a) * 110, 1, 5);
   }
-  done(s);
+  s.done();
 }
 
 /**
@@ -1429,9 +1340,8 @@ function shield(s, name, style) {
  * @param {boolean} bars
  */
 function litPane(s, name, bars) {
-  const [x, y, w, h] = place(s, name, 128, 192);
+  const [x, y, w, h] = s.place(name, 128, 192);
   const {g} = s;
-  clip(s, [x, y, w, h]);
   const glow = g.createRadialGradient(x + w / 2, y + h * 0.75, 4, x + w / 2, y + h * 0.6, h * 0.75);
   glow.addColorStop(0, '#ffe8a0');
   glow.addColorStop(0.45, '#f0a040');
@@ -1452,7 +1362,7 @@ function litPane(s, name, bars) {
   g.strokeStyle = 'rgba(40,20,8,0.9)';
   g.lineWidth = 14;
   g.strokeRect(x, y, w, h);
-  done(s);
+  s.done();
 }
 
 /**
@@ -1462,9 +1372,8 @@ function litPane(s, name, bars) {
  * @param {string} icon 'mug', 'meat' or 'bread'.
  */
 function sign(s, name, icon) {
-  const [x, y, w, h] = place(s, name, 256, 192);
+  const [x, y, w, h] = s.place(name, 256, 192);
   const {g} = s;
-  clip(s, [x, y, w, h]);
   boards(s, [x, y, w, h], 64, '#9a6a3c');
   g.strokeStyle = '#2a1a10';
   g.lineWidth = 16;
@@ -1518,7 +1427,7 @@ function sign(s, name, icon) {
       }
       break;
   }
-  done(s);
+  s.done();
 }
 
 /**
@@ -1529,9 +1438,8 @@ function sign(s, name, icon) {
  * @param {string=} kind 'beam', 'log' with bark, or 'plank' boards.
  */
 function woodTile(s, name, base, kind = 'beam') {
-  const [x, y, w, h] = place(s, name, 128, 512);
+  const [x, y, w, h] = s.place(name, 128, 512);
   const {g, r} = s;
-  clip(s, [x, y, w, h]);
   g.save();
   g.translate(x, y + h);
   g.rotate(-Math.PI / 2);
@@ -1576,7 +1484,7 @@ function woodTile(s, name, base, kind = 'beam') {
   for (const by of kind === 'banded' ? [y + 60, y + 440] : []) {
     strap(s, x, by, x + w, by, 34);
   }
-  done(s);
+  s.done();
 }
 
 /**
@@ -1585,7 +1493,7 @@ function woodTile(s, name, base, kind = 'beam') {
  * @return {!Object}
  */
 function paintThings() {
-  const s = surface(5);
+  const s = createAtlas('atlas', rng(5), {column: 64, clipMask: true});
   const hides = [
     ['hide0', '#e0c8a8', 'plain'],
     ['hide1', '#d8bc98', 'spots'],
@@ -1597,32 +1505,26 @@ function paintThings() {
     ['hide7', '#e0c4a0', 'plain'],
   ];
   for (const [name, base, pattern] of hides) {
-    const rect = place(s, name, 256, 256);
-    clip(s, rect);
+    const rect = s.place(name, 256, 256);
     hidePiece(s, rect, base, name < 'hide4' ? true : 'half', pattern);
-    done(s);
+    s.done();
   }
-  let rect = place(s, 'thatch', 512, 512);
-  clip(s, rect);
+  let rect = s.place('thatch', 512, 512);
   thatch(s, rect);
-  done(s);
-  rect = place(s, 'shingles', 512, 512);
-  clip(s, rect);
+  s.done();
+  rect = s.place('shingles', 512, 512);
   shingles(s, rect);
-  done(s);
-  rect = place(s, 'scales', 512, 512);
-  clip(s, rect);
+  s.done();
+  rect = s.place('scales', 512, 512);
   scales(s, rect);
-  done(s);
-  rect = place(s, 'rock', 512, 512);
-  clip(s, rect);
+  s.done();
+  rect = s.place('rock', 512, 512);
   stones(s, rect, 64);
-  done(s);
-  rect = place(s, 'floor', 512, 512);
-  clip(s, rect);
+  s.done();
+  rect = s.place('floor', 512, 512);
   boards(s, rect, 64, '#8a6038');
   rivets(s, rect[0], rect[1] + 20, rect[0] + 512, rect[1] + 20, 16, 3);
-  done(s);
+  s.done();
   woodTile(s, 'wood', '#5a361c');
   woodTile(s, 'woodDark', '#3e2412');
   woodTile(s, 'woodLight', '#8a6440');
@@ -1632,8 +1534,7 @@ function paintThings() {
   woodTile(s, 'logRope', '#6a4a30', 'rope');
   woodTile(s, 'postIron', '#3e2412', 'banded');
   // iron plate with rivets
-  rect = place(s, 'iron', 256, 256);
-  clip(s, rect);
+  rect = s.place('iron', 256, 256);
   {
     const [x, y, w, h] = rect;
     const fill = s.g.createLinearGradient(x, y, x + w, y + h);
@@ -1646,10 +1547,9 @@ function paintThings() {
     rivets(s, x + 16, y + 16, x + w - 16, y + 16, 7, 6);
     rivets(s, x + 16, y + h - 16, x + w - 16, y + h - 16, 7, 6);
   }
-  done(s);
+  s.done();
   // bone
-  rect = place(s, 'bone', 128, 256);
-  clip(s, rect);
+  rect = s.place('bone', 128, 256);
   {
     const [x, y, w, h] = rect;
     const fill = s.g.createLinearGradient(x, 0, x + w, 0);
@@ -1663,21 +1563,19 @@ function paintThings() {
       crack(s, x + s.r() * w, y + s.r() * h, 30, Math.PI / 2, 'rgba(120,100,70,0.6)');
     }
   }
-  done(s);
+  s.done();
   // fur rug, tinted
-  rect = place(s, 'fur', 256, 256);
-  clip(s, rect);
+  rect = s.place('fur', 256, 256);
   hidePiece(s, rect, '#d8c0a0', false, 'fur');
-  done(s);
+  s.done();
   // a woven rug with a zigzag border, the field tinted
-  rect = place(s, 'rug', 512, 256);
-  clip(s, rect);
+  rect = s.place('rug', 512, 256);
   {
     const [x, y, w, h] = rect;
     s.g.fillStyle = '#e0d0b8';
     s.g.fillRect(x, y, w, h);
     strokes(s, rect, 600, 10, 3, 0, ['#f0e4d0', '#c8b8a0'], 0.4);
-    mask(s, true, c => c.rect(x, y, w, h));
+    s.maskPath(true, c => c.rect(x, y, w, h));
     s.g.fillStyle = '#2a1a12';
     s.g.fillRect(x, y, w, 34);
     s.g.fillRect(x, y + h - 34, w, 34);
@@ -1701,15 +1599,14 @@ function paintThings() {
       s.g.lineTo(cx - 30, y + h / 2);
       s.g.fill();
     }
-    mask(s, false, c => {
+    s.maskPath(false, c => {
       c.rect(x, y, w, 56);
       c.rect(x, y + h - 56, w, 56);
     });
   }
-  done(s);
+  s.done();
   // a crate: boards in a frame with iron corners
-  rect = place(s, 'crate', 256, 256);
-  clip(s, rect);
+  rect = s.place('crate', 256, 256);
   {
     const [x, y, w, h] = rect;
     s.g.save();
@@ -1741,10 +1638,9 @@ function paintThings() {
       rivets(s, cx + 17, cy + 17, cx + 17, cy + 17, 1, 5);
     }
   }
-  done(s);
+  s.done();
   // barrel staves with iron hoops
-  rect = place(s, 'barrel', 256, 256);
-  clip(s, rect);
+  rect = s.place('barrel', 256, 256);
   {
     const [x, y, w, h] = rect;
     boards(s, rect, 32, '#8a5a32');
@@ -1752,43 +1648,43 @@ function paintThings() {
       strap(s, x, hy, x + w, hy, 22);
     }
   }
-  done(s);
-  rect = place(s, 'barrelTop', 128, 128);
-  clip(s, rect);
+  s.done();
+  rect = s.place('barrelTop', 128, 128);
   boards(s, rect, 26, '#9a6a3c');
   s.g.strokeStyle = '#2a2628';
   s.g.lineWidth = 10;
   s.g.beginPath();
   s.g.arc(rect[0] + 64, rect[1] + 64, 58, 0, TAU);
   s.g.stroke();
-  done(s);
+  s.done();
   banner(s, 'bannerSkull', 'skull');
   banner(s, 'bannerAxes', 'axes');
   banner(s, 'bannerClaws', 'claws');
   shield(s, 'shield0', 0);
   shield(s, 'shield1', 1);
-  rect = place(s, 'flowers', 128, 64);
-  clip(s, rect);
+  rect = s.place('flowers', 128, 64);
   s.g.fillStyle = '#3a5a20';
   s.g.fillRect(...rect);
   dabs(s, rect, 40, 3, 7, ['#2a4a18', '#5a8a30', '#4a7028'], 0.9);
   dabs(s, rect, 26, 3, 5, ['#e02818', '#f04030', '#ffd040', '#f0f0e0', '#c02060'], 1);
-  done(s);
+  s.done();
   litPane(s, 'litPane', true);
   litPane(s, 'litHole', false);
   sign(s, 'signMug', 'mug');
   sign(s, 'signMeat', 'meat');
   sign(s, 'signBread', 'bread');
   // plain dark for insides of chimneys, doorways and such
-  rect = place(s, 'dark', 64, 64);
+  rect = s.place('dark', 64, 64);
   s.g.fillStyle = '#120c08';
   s.g.fillRect(...rect);
+  s.done();
   // plain white for flat painted bits
-  rect = place(s, 'white', 64, 64);
+  rect = s.place('white', 64, 64);
   s.g.fillStyle = '#f0e8dc';
   s.g.fillRect(...rect);
   s.mk.fillStyle = '#fff';
   s.mk.fillRect(...rect);
+  s.done();
   return s;
 }
 
@@ -1797,7 +1693,7 @@ function paintThings() {
  * @return {!Object}
  */
 function paintWalls() {
-  const s = surface(3);
+  const s = createAtlas('atlas', rng(3), {column: 64, clipMask: true});
   for (const kind of [
     'plain',
     'brace',
@@ -1829,10 +1725,9 @@ function paintWalls() {
   ]) {
     bay(s, kind);
   }
-  const rect = place(s, 'plinth', 1024, 256);
-  clip(s, rect);
+  const rect = s.place('plinth', 1024, 256);
   stones(s, rect, 92);
-  done(s);
+  s.done();
   return s;
 }
 
@@ -1843,23 +1738,13 @@ function paintWalls() {
  * @return {!THREE.DataTexture}
  */
 function textureOf(surfaces) {
-  const d = new Uint8Array(S * S * 4 * surfaces.length);
+  const {width, height} = surfaces[0].g.canvas;
+  const data = new Uint8Array(width * height * 4 * surfaces.length);
   surfaces.forEach((s, k) => {
-    const img = s.g.getImageData(0, 0, S, S).data;
-    const m = s.mk.getImageData(0, 0, S, S).data;
-    for (let i = 3; i < img.length; i += 4) {
-      img[i] = 128 + (m[i - 3] >> 1);
-    }
-    d.set(img, k * img.length);
+    const pixels = tintedPixels(s);
+    data.set(pixels, k * pixels.length);
   });
-  const tex = new THREE.DataTexture(d, S, S * surfaces.length);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return tex;
+  return atlasTexture(data, width, height * surfaces.length);
 }
 
 /**

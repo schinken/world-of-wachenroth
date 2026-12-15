@@ -56,6 +56,13 @@ export function createAtlas(label, r, {size = 2048, column = 32, clipMask = fals
     mk.fillRect(...box);
   }
 
+  function maskPath(tint, path) {
+    mk.fillStyle = tint ? '#fff' : '#000';
+    mk.beginPath();
+    path(mk);
+    mk.fill();
+  }
+
   // Pair each place() with done() to restore the previous drawing state.
   function place(name, w, h, tint) {
     const box = reserve(name, w, h);
@@ -73,7 +80,7 @@ export function createAtlas(label, r, {size = 2048, column = 32, clipMask = fals
     for (const layer of layers) layer.restore();
   }
 
-  return {g, mk, r, tiles, place, done, mask};
+  return {g, mk, r, tiles, place, done, mask, maskPath};
 }
 
 // The building shader reads alpha as a tint weight, from 128 (keep the

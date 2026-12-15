@@ -5,6 +5,7 @@ surface.place('tinted', 32, 32);
 surface.g.fillStyle = '#ff0000';
 surface.g.fillRect(0, 0, 64, 64);
 surface.mask([0, 0, 64, 64], true);
+surface.maskPath(false, path => path.rect(0, 0, 8, 8));
 surface.done();
 surface.place('plain', 32, 32);
 surface.g.fillStyle = '#0000ff';
@@ -12,6 +13,9 @@ surface.g.fillRect(0, 0, 64, 64);
 surface.done();
 const {map} = finishAtlas(surface);
 const pixel = (x, y) => map.image.data.slice((64 * y + x) * 4, (64 * y + x + 1) * 4).join();
+if (pixel(7, 7) !== '255,0,0,128' || pixel(8, 7) !== '255,0,0,255') {
+  throw new Error('A painted detail should keep its own colour inside the mask path');
+}
 if (pixel(31, 31) !== '255,0,0,255' || pixel(32, 31) !== '0,0,255,128' || pixel(0, 32) !== '0,0,0,128') {
   throw new Error('Tile paint or tint leaked into a neighbour');
 }
