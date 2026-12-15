@@ -14,8 +14,26 @@ import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {paintHomes} from './landmark-homes-textures.js';
 import {landmarkMaterials} from './building-material.js';
-import {WHITE, beam, box, clipHalf, curve, drum, flame, lin, list, meshOf, pole, poly, quadT, rod, spike, uvIn} from './house-mesh.js';
-import {CHUNKS, OPEN, POIat} from './houses.js';
+import {
+  WHITE,
+  beam,
+  box,
+  clipHalf,
+  curve,
+  drum,
+  flame,
+  lin,
+  list,
+  meshOf,
+  pole,
+  poly,
+  quadT,
+  rod,
+  spike,
+  uvIn,
+  withTiles,
+} from './house-mesh.js';
+import {POIat} from './houses.js';
 import {furnish} from './interiors.js';
 import {clamp, clampToWalls, fileDoor, fileHouse, groundAt, pip, rng} from '../world.js';
 
@@ -53,7 +71,6 @@ const SLATE_14 = lin('#70747e');
 
 /** The landmarks as built: meshes to show and hide, walk-in data. */
 export const HOMES = [];
-export let TILES = null;
 // The garage of no14, claimed with it.
 let GARAGE = null;
 const eye = new THREE.Vector3(0, -999, 0);
@@ -128,8 +145,7 @@ const squareTo = F => Math.atan2(F.ux, -F.uy);
  * @return {!Array<number>}
  */
 function uvH(tile, s, t) {
-  const r = TILES[tile];
-  return [r[0] + s * (r[2] - r[0]), r[3] - t * (r[3] - r[1])];
+  return uvIn(tile, s, t, 'homes');
 }
 
 /**
@@ -2184,21 +2200,14 @@ function grownBox(p, d) {
 const meshOr = (lists, mat, shadows = true) => meshOf(lists, mat, shadows) || new THREE.Group();
 
 /**
- * The material of the houses, so the trim matches them.
- * @return {!THREE.Material}
- */
-function houseMaterial() {
-  const chunk = CHUNKS.find(c => c.far.isMesh);
-  return chunk ? chunk.far.material : OPEN.find(o => o.inner.isMesh).inner.material;
-}
-
-/**
  * Builds the claimed buildings, inside and out, and files them for
  * collisions with fileHouse(). Called after houses.build().
  * @param {!THREE.Scene} scene
+ * @param {!Object} houses The tiles and material returned by houses.build().
  */
-export function build(scene) {
-  buildHomes(scene);
+export function build(scene, houses) {
+  const {tile, map} = paintHomes();
+  withTiles({main: houses.tile, homes: tile}, () => buildHomes(scene, map, houses.mat));
   // keep the ground in front of the doors free of trees and props
   for (const [x, y, r] of DOORS) {
     fileDoor(x, y, r);
@@ -2208,12 +2217,11 @@ export function build(scene) {
 /**
  * Builds the landmarks and collects their doors in DOORS.
  * @param {!THREE.Scene} scene
+ * @param {!THREE.Texture} map
+ * @param {!THREE.Material} theirs Material of the ordinary houses.
  */
-function buildHomes(scene) {
-  const atlas = paintHomes();
-  TILES = atlas.tile;
-  const {mat: mine, groundMat: flat} = landmarkMaterials(atlas.map, {groundUnits: -2});
-  const theirs = houseMaterial();
+function buildHomes(scene, map, theirs) {
+  const {mat: mine, groundMat: flat} = landmarkMaterials(map, {groundUnits: -2});
   const group = new THREE.Group();
   const r = rng(41);
   for (const name of CLAIMS) {

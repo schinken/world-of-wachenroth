@@ -33,7 +33,7 @@
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {GLOW, landmarkMaterials} from './building-material.js';
-import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, useTiles, uvIn} from './house-mesh.js';
+import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, uvIn, withTiles} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {FRAME, TEAL, paintMurk} from './murk-paint.js';
 import {at, bar, flat, frame, local, mapAt, outline, vary, wall} from './village-kit.js';
@@ -2927,13 +2927,14 @@ const MOVERS = [];
 export function build(scene) {
   const t0 = performance.now();
   const atlas = paintMurk();
-  useTiles(atlas.tile);
   const {mat, groundMat} = landmarkMaterials(atlas.map);
-  const r = rng(43);
-  buildStore(site('store'), r);
-  buildFuel(site('fuel'), r);
-  buildWash(site('wash'), r, mat);
-  buildPark(site('park'), r);
+  withTiles({main: atlas.tile}, () => {
+    const r = rng(43);
+    buildStore(site('store'), r);
+    buildFuel(site('fuel'), r);
+    buildWash(site('wash'), r, mat);
+    buildPark(site('park'), r);
+  });
   const group = new THREE.Group();
   const tris = {};
   const meshOr = (m, material, shadows) => meshOf([m], material, shadows) || new THREE.Group();

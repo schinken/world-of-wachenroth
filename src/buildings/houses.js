@@ -20,7 +20,7 @@ import {HOUR, buildingAt, clampToWalls, fileHouse, pip, rng} from '../world.js';
 import {CHIMNEYS} from './house-details.js';
 import {building} from './house-geometry.js';
 import {flicker, tintedMaterial} from './building-material.js';
-import {list, meshOf, useTiles} from './house-mesh.js';
+import {list, meshOf, withTiles} from './house-mesh.js';
 import {roofZ} from './house-roofs.js';
 import {fileRoads} from './house-site.js';
 import {paintAtlases} from './house-textures.js';
@@ -98,28 +98,18 @@ function grow(box, b) {
  */
 const away = (box, x, y) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
 
-let MAT = null;
-
-/**
- * Turns lists into a mesh of the house material, or an empty group if
- * there is nothing in them.
- * @param {!Array<!Object>} lists
- * @param {boolean=} shadows
- * @return {!THREE.Object3D}
- */
-const meshOr = (lists, shadows = true) => meshOf(lists, MAT, shadows) || new THREE.Group();
-
 /**
  * A mesh whose shadow comes only from its first lists, the walls and roof
  * patches, and not from the beams, posts and trim after them.
  * ponytail: needs Object3D.onBeforeShadow (three r163+); without it the
  * whole mesh casts, which only costs triangles.
+ * @param {!THREE.Material} mat
  * @param {!Array<!Object>} casting
  * @param {!Array<!Object>} rest
  * @return {!THREE.Object3D}
  */
-function shadowFirst(casting, rest) {
-  const mesh = meshOr([...casting, ...rest]);
+function shadowFirst(mat, casting, rest) {
+  const mesh = meshOf([...casting, ...rest], mat) || new THREE.Group();
   if (!mesh.isMesh) {
     return mesh;
   }
@@ -137,11 +127,17 @@ let light = null;
  * Builds all houses into the scene, in chunks with a level of detail for
  * every distance.
  * @param {!THREE.Scene} scene
+ * @return {!Object} Tiles and material for the landmark trim and interiors.
  */
 export function build(scene) {
-  const atlas = paintAtlases();
-  useTiles(atlas.tile);
-  MAT = tintedMaterial(atlas.map);
+  const {tile, map} = paintAtlases();
+  const mat = tintedMaterial(map);
+  withTiles({main: tile}, () => buildChunks(scene, mat));
+  return {tile, mat};
+}
+
+function buildChunks(scene, mat) {
+  const meshOr = (lists, shadows = true) => meshOf(lists, mat, shadows) || new THREE.Group();
   fileRoads();
   for (const poi of ENTER) {
     const b = POIat(poi);
@@ -205,8 +201,8 @@ export function build(scene) {
     group.add(chunk.far, chunk.vfar);
     for (const C of subs) {
       const sub = {
-        mid: shadowFirst([C.wall, C.both, C.cast], [C.mid]),
-        detail: shadowFirst([C.detail], [C.shadeless]),
+        mid: shadowFirst(mat, [C.wall, C.both, C.cast], [C.mid]),
+        detail: shadowFirst(mat, [C.detail], [C.shadeless]),
         box: C.box,
         close: false,
       };

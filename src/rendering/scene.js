@@ -31,21 +31,6 @@ function loading(text, done) {
   });
 }
 
-// Each part tags what it adds, so tools/count.js can count per part. A part
-// marked still never moves its meshes: their matrices are worked out once.
-const PARTS = [
-  ['world', world.build, 'Hügel aufschütten …'],
-  ['houses', houses.build, 'Häuser zimmern …', true],
-  ['landmarks', homes.build, 'Das Rathaus richten …', true],
-  ['landmarks', village.build, 'Den Laden einräumen …', true],
-  ['landmarks', murk.build, 'Die Halle aufstellen …'],
-  ['landmarks', worksYard.build, 'Den Werkshof pflastern …'],
-  ['trees', trees.build, 'Bäume pflanzen …'],
-  ['props', buildProps, 'Fässer rollen, Brücken schlagen …'],
-  ['vehicles', vehicles.build, 'Karren abstellen …'],
-  ['ambient', ambient.build, 'Die Dorfleut wecken …'],
-];
-
 export async function createScene(renderScale) {
   const renderer = new THREE.WebGLRenderer({antialias: true, powerPreference: 'high-performance'});
   const frameTime = createFrameClock({
@@ -74,8 +59,24 @@ export async function createScene(renderScale) {
   village.claim();
   murk.claim();
 
-  for (const [i, [part, build, text, still]] of PARTS.entries()) {
-    await loading(text, i / PARTS.length);
+  // Each part tags what it adds, so tools/count.js can count per part. A part
+  // marked still never moves its meshes: their matrices are worked out once.
+  let houseAtlas;
+  const parts = [
+    ['world', world.build, 'Hügel aufschütten …'],
+    ['houses', scene => (houseAtlas = houses.build(scene)), 'Häuser zimmern …', true],
+    ['landmarks', scene => homes.build(scene, houseAtlas), 'Das Rathaus richten …', true],
+    ['landmarks', village.build, 'Den Laden einräumen …', true],
+    ['landmarks', murk.build, 'Die Halle aufstellen …'],
+    ['landmarks', worksYard.build, 'Den Werkshof pflastern …'],
+    ['trees', trees.build, 'Bäume pflanzen …'],
+    ['props', buildProps, 'Fässer rollen, Brücken schlagen …'],
+    ['vehicles', vehicles.build, 'Karren abstellen …'],
+    ['ambient', ambient.build, 'Die Dorfleut wecken …'],
+  ];
+
+  for (const [i, [part, build, text, still]] of parts.entries()) {
+    await loading(text, i / parts.length);
     const before = scene.children.length;
     build(scene);
     for (const o of scene.children.slice(before)) {

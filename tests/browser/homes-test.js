@@ -3,9 +3,16 @@
 // that a camera behind a hero inside stays inside, and that the ground in
 // front of every door is free.
 const homes = await import('/src/buildings/landmark-homes.js');
+const houses = await import('/src/buildings/houses.js');
+const {tiles} = await import('/src/buildings/house-mesh.js');
 const THREE = await import('three');
 const out = [];
+if (Object.keys(tiles()).length) throw new Error('The last building atlas is still active after scene setup');
+const houseMaterial = houses.CHUNKS.find(c => c.far.isMesh).far.material;
 for (const H of homes.HOMES.filter(H => H.walk)) {
+  if (H.inside.material !== houseMaterial || H.tLow.material !== houseMaterial || H.low.material.map === houseMaterial.map) {
+    throw new Error(`${H.name}: expected house trim and interior with a separate landmark facade`);
+  }
   const b = H.b;
   const D = b.door;
   const sm = (D.s0 + D.s1) / 2;

@@ -145,6 +145,12 @@ behalten ihre Transparenz. `src/buildings/building-material.js` erzeugt die
 Materialien für Gebäude und Bodenflächen und steuert, wie die Farbmaske
 und das Flackern der Fackeln im Shader wirken.
 
+Beim Aufbau der Geometrie aktiviert `withTiles()` in `house-mesh.js` die
+Kacheln für die Dauer eines synchronen Aufrufs. Nach dem Bau des Werks
+gelten wieder die Kacheln des Dorfs. Die Szene reicht die Hauskacheln und
+das Material von `houses.build()` an `homes.build()` weiter, damit das
+Rathaus und die Wohnhäuser dieselben Holzbalken und Innenräume verwenden.
+
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`
 in Chrome, ob das gebündelte Spiel startet und die Welt zeichnet. Die vollständigen

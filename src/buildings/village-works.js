@@ -22,7 +22,7 @@
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {GLOW, landmarkMaterials} from './building-material.js';
-import {WHITE, drum, lin, list, poly, quadT, rod, useTiles, uvIn} from './house-mesh.js';
+import {WHITE, drum, lin, list, poly, quadT, rod, uvIn, withTiles} from './house-mesh.js';
 import {
   at,
   bar,
@@ -270,13 +270,15 @@ const FAR_AT = 330;
  * @return {!Array<!Array<!Array<number>>>} The yards, to pave.
  */
 export function buildWorks(s, ctx) {
-  const {r} = ctx;
-  const atlas = paintWorks();
-  useTiles(atlas.tile);
-  const p = ctx.plant;
+  const {map, tile} = paintWorks();
+  Object.assign(ctx.plant, landmarkMaterials(map));
+  return withTiles({main: tile}, () => buildPlant(s, ctx));
+}
+
+function buildPlant(s, ctx) {
+  const {r, plant: p} = ctx;
   PL = p;
   FAR = p.inner;
-  Object.assign(p, landmarkMaterials(atlas.map));
   let gateNo = 1;
   for (const w of WORKS) {
     const b = MAP.buildings.find(o => pip(w.at[0], w.at[1], o.p) && o.claimed && !o.built);

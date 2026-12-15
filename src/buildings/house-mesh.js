@@ -25,17 +25,19 @@ export function norm2(x, y) {
 }
 export const WHITE = [1, 1, 1];
 
-/** The tiles of both atlases by name, set by useTiles(). */
-let TILE = {};
-/** @return {!Object} The atlas tiles in use, for tools. */
-export const tiles = () => TILE;
+// Geometry builders run synchronously. A nested build (the works inside
+// the village) gets its own tile tables until it returns or throws.
+let active = {main: {}};
+export const tiles = () => active.main;
 
-/**
- * Sets the atlas tiles that shapes refer to by name.
- * @param {!Object<string, !Array<number>>} tiles
- */
-export function useTiles(tiles) {
-  TILE = tiles;
+export function withTiles(atlases, build) {
+  const previous = active;
+  active = atlases;
+  try {
+    return build();
+  } finally {
+    active = previous;
+  }
 }
 
 /**
@@ -92,10 +94,11 @@ function vert(m, p, uv, c, a) {
  * @param {string} tile
  * @param {number} s Across, 0 left to 1 right.
  * @param {number} t Up, 0 bottom to 1 top.
+ * @param {string=} atlas Named table for homes or transparent yard markings.
  * @return {!Array<number>}
  */
-export function uvIn(tile, s, t) {
-  const r = TILE[tile];
+export function uvIn(tile, s, t, atlas = 'main') {
+  const r = active[atlas][tile];
   return [r[0] + s * (r[2] - r[0]), r[3] - t * (r[3] - r[1])];
 }
 

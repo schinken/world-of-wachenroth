@@ -20,7 +20,7 @@
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {GLOW, landmarkMaterials} from './building-material.js';
-import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, useTiles, uvIn} from './house-mesh.js';
+import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, uvIn, withTiles} from './house-mesh.js';
 import {TAU, cover} from './village-kit.js';
 import {fileTrunk, groundAt, nearDoor, pip, rng} from '../world.js';
 import {paintYard, puff} from './works-yard-paint.js';
@@ -136,7 +136,6 @@ let MAIN = null;
 /** Ground cover, and the see-through marks on it. */
 let GROUND = null;
 const MARKS = {p: [], u: [], c: []};
-let GT = {};
 /** Boxes taken: x, y, angle, half length, half width. */
 const TAKEN = [];
 /** The buildings near the yards, with their boxes. */
@@ -161,8 +160,6 @@ let R = Math.random;
 export function build(scene) {
   const t0 = performance.now();
   const atlas = paintYard();
-  useTiles(atlas.tile);
-  GT = atlas.ground.tile;
   R = rng(97);
   const {mat, groundMat} = landmarkMaterials(atlas.map);
   parts = PARTS.map(b => ({box: b, near: list(), far: list()}));
@@ -177,23 +174,25 @@ export function build(scene) {
       HOUSES.push({p: b.p, box});
     }
   }
-  reserve();
-  for (const q of APRONS) {
-    cover(GROUND, q, 'yardConc', '#c4c2bc', R, 4, 0.08);
-  }
-  for (const [x, y, rad, h, hex, st, a] of HEAPS) {
-    pile(MAIN, x, y, rad, h, hex, st, a);
-    fileTrunk(x, y, rad * 0.8);
-    hold(x, y, rad * 0.75);
-  }
-  westYard();
-  northYard();
-  craneYard();
-  midYard();
-  gate();
-  depotYard();
-  southYard();
-  masts();
+  withTiles({main: atlas.tile, ground: atlas.ground.tile}, () => {
+    reserve();
+    for (const q of APRONS) {
+      cover(GROUND, q, 'yardConc', '#c4c2bc', R, 4, 0.08);
+    }
+    for (const [x, y, rad, h, hex, st, a] of HEAPS) {
+      pile(MAIN, x, y, rad, h, hex, st, a);
+      fileTrunk(x, y, rad * 0.8);
+      hold(x, y, rad * 0.75);
+    }
+    westYard();
+    northYard();
+    craneYard();
+    midYard();
+    gate();
+    depotYard();
+    southYard();
+    masts();
+  });
 
   const group = new THREE.Group();
   group.name = 'worksYard';
@@ -1859,12 +1858,11 @@ function jibCrane(x, y, a) {
 function mark(tile, x, y, a, L, W, alpha = 1) {
   const n = Math.max(1, Math.ceil(L / 3));
   const k = Math.max(1, Math.ceil(W / 3));
-  const r = GT[tile];
   const P = (i, j) => {
     const [px, py] = off(x, y, a, (i / n - 0.5) * L, (j / k - 0.5) * W);
     return [px, groundAt(px, py) + 0.09, py];
   };
-  const U = (i, j) => [r[0] + (j / k) * (r[2] - r[0]), r[3] - (i / n) * (r[3] - r[1])];
+  const U = (i, j) => uvIn(tile, j / k, i / n, 'ground');
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < k; j++) {
       for (const [a0, b0] of [

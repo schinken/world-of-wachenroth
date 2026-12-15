@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {GLOW, landmarkMaterials} from './building-material.js';
-import {WHITE, barrel, flame, lin, list, meshOf, poly, quadT, rod, spike, useTiles, uvIn} from './house-mesh.js';
+import {WHITE, barrel, flame, lin, list, meshOf, poly, quadT, rod, spike, uvIn, withTiles} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {paintVillage} from './village-paint.js';
 import {
@@ -1323,18 +1323,18 @@ function hallDoor(s, E, fe, r) {
 export function build(scene) {
   const t0 = performance.now();
   const atlas = paintVillage();
-  useTiles(atlas.tile);
   const {mat, groundMat} = landmarkMaterials(atlas.map);
-  const r = rng(31);
-  buildShop(site('shop'), r);
-  buildKiga(site('kindergarten'), r);
-  buildHall(site('hall'), r);
-  const works = site('works');
-  // the plant paints with its own atlas: it sets plant.mat and plant.groundMat
-  const plant = site('plant');
-  const yards = buildWorks(works, {own: (b, top) => own(works, b, top), grow: (...a) => grow(works, ...a), keepDoor, plant, r});
-  useTiles(atlas.tile);
-  paveSplat(scene, yards);
+  withTiles({main: atlas.tile}, () => {
+    const r = rng(31);
+    buildShop(site('shop'), r);
+    buildKiga(site('kindergarten'), r);
+    buildHall(site('hall'), r);
+    const works = site('works');
+    // the plant paints with its own atlas: it sets plant.mat and plant.groundMat
+    const plant = site('plant');
+    const yards = buildWorks(works, {own: (b, top) => own(works, b, top), grow: (...a) => grow(works, ...a), keepDoor, plant, r});
+    paveSplat(scene, yards);
+  });
   const group = new THREE.Group();
   const tris = {};
   const meshOr = (m, material, shadows) => meshOf([m], material, shadows) || new THREE.Group();
