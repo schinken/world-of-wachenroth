@@ -21,7 +21,8 @@
 
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
-import {GLOW, WHITE, drum, lin, list, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {GLOW, landmarkMaterials} from './building-material.js';
+import {WHITE, drum, lin, list, poly, quadT, rod, useTiles, uvIn} from './house-mesh.js';
 import {
   at,
   bar,
@@ -275,11 +276,7 @@ export function buildWorks(s, ctx) {
   const p = ctx.plant;
   PL = p;
   FAR = p.inner;
-  p.mat = tintedMaterial(atlas.map);
-  p.groundMat = tintedMaterial(atlas.map);
-  p.groundMat.polygonOffset = true;
-  p.groundMat.polygonOffsetFactor = -2;
-  p.groundMat.polygonOffsetUnits = -4;
+  Object.assign(p, landmarkMaterials(atlas.map));
   let gateNo = 1;
   for (const w of WORKS) {
     const b = MAP.buildings.find(o => pip(w.at[0], w.at[1], o.p) && o.claimed && !o.built);

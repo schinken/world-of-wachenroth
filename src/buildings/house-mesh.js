@@ -1,11 +1,12 @@
 /**
  * @fileoverview Builds textured meshes for the houses: growing lists of
  * corners with texture coordinates, a tint and a painted shade, and shapes
- * made of them (faces, beams, logs, boxes, spikes, tusks), plus the material
- * that lets the vertex colour tint only the masked parts of the paint.
+ * made of them (faces, beams, logs, boxes, spikes, tusks). The shader in
+ * building-material.js reads the colour and shade of each corner.
  */
 
 import * as THREE from 'three';
+import {FLICKER} from './building-material.js';
 
 export const TAU = Math.PI * 2;
 // Sides of rods that look this way are left out.
@@ -542,41 +543,6 @@ export function barrel(m, p, r) {
   const h = 0.95;
   drum(m, p, 0.32, 0.38, h / 2, 8, 'barrel');
   drum(m, [p[0], p[1] + h / 2, p[2]], 0.38, 0.32, h / 2, 8, 'barrel', WHITE, 'barrelTop');
-}
-
-/** Shade that makes a face glow by itself, like a lit window. */
-export const GLOW = 2;
-/** Shade that makes a face glow and flicker, like a flame. */
-export const FLICKER = 3;
-/** How bright the flames burn this frame. */
-export const flicker = {value: 1};
-
-/**
- * The material for the atlas: the vertex colour tints where the alpha mask
- * says so, and its alpha darkens like painted shadow. An alpha of GLOW or
- * more makes the face shine by itself, FLICKER also by the flicker.
- * @param {!THREE.Texture} map
- * @return {!THREE.MeshLambertMaterial}
- */
-export function tintedMaterial(map) {
-  const mat = new THREE.MeshLambertMaterial({map, vertexColors: true, side: THREE.DoubleSide});
-  mat.onBeforeCompile = shader => {
-    shader.uniforms.flicker = flicker;
-    shader.fragmentShader =
-      'uniform float flicker;\n' +
-      shader.fragmentShader
-        .replace(
-          '#include <color_fragment>',
-          `float tintMask = clamp(sampledDiffuseColor.a * 2.0 - 1.0, 0.0, 1.0);
-        vec3 painted = sampledDiffuseColor.rgb * diffuse * mix(vec3(1.0), vColor.rgb, tintMask);
-        float glow = step(${GLOW - 0.5}, vColor.a);
-        vec3 shine = painted * glow * mix(1.0, flicker, step(${FLICKER - 0.5}, vColor.a));
-        diffuseColor.rgb = painted * vColor.a * (1.0 - glow);
-        diffuseColor.a = 1.0;`,
-        )
-        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += shine;');
-  };
-  return mat;
 }
 
 /**

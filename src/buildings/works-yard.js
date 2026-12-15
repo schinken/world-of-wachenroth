@@ -19,7 +19,8 @@
 
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
-import {GLOW, WHITE, drum, lin, list, meshOf, poly, quadT, rod, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {GLOW, landmarkMaterials} from './building-material.js';
+import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, useTiles, uvIn} from './house-mesh.js';
 import {TAU, cover} from './village-kit.js';
 import {fileTrunk, groundAt, nearDoor, pip, rng} from '../world.js';
 import {paintYard, puff} from './works-yard-paint.js';
@@ -163,7 +164,7 @@ export function build(scene) {
   useTiles(atlas.tile);
   GT = atlas.ground.tile;
   R = rng(97);
-  const mat = tintedMaterial(atlas.map);
+  const {mat, groundMat} = landmarkMaterials(atlas.map);
   parts = PARTS.map(b => ({box: b, near: list(), far: list()}));
   MAIN = list();
   GROUND = list();
@@ -219,10 +220,6 @@ export function build(scene) {
   if (main) {
     group.add(main);
   }
-  const groundMat = tintedMaterial(atlas.map);
-  groundMat.polygonOffset = true;
-  groundMat.polygonOffsetFactor = -2;
-  groundMat.polygonOffsetUnits = -4;
   const ground = meshOf([GROUND], groundMat, false);
   if (ground) {
     group.add(ground);

@@ -6,7 +6,7 @@
  *
  * Like the village atlas, the alpha channel of the first is a mask: 1 where
  * the vertex colour tints the paint, 0.5 where it keeps its own colour (see
- * tintedMaterial() in house-mesh.js). The ground atlas has real alpha.
+ * tintedMaterial() in building-material.js). The ground atlas has real alpha.
  */
 
 import * as THREE from 'three';

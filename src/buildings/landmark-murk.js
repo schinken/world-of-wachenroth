@@ -32,7 +32,8 @@
 
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
-import {GLOW, WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {GLOW, landmarkMaterials} from './building-material.js';
+import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, useTiles, uvIn} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {FRAME, TEAL, paintMurk} from './murk-paint.js';
 import {at, bar, flat, frame, local, mapAt, outline, vary, wall} from './village-kit.js';
@@ -2478,8 +2479,9 @@ let WASH = null;
  * exit.
  * @param {!Object} s
  * @param {function(): number} r
+ * @param {!THREE.Material} mat
  */
-function buildWash(s, r) {
+function buildWash(s, r, mat) {
   const b = OWN.wash;
   if (!b) {
     return;
@@ -2580,10 +2582,10 @@ function buildWash(s, r) {
   }
   boxAt(posts, 0, 0, H - 0.1, 0.3, half + 0.2, 0.35, 'iron', blue);
   boxAt(posts, 0, 0, H + 0.25, 0.5, 0.6, 0.35, 'brass', WHITE);
-  gantry.add(meshOf([posts], MAT.main) || new THREE.Group());
+  gantry.add(meshOf([posts], mat) || new THREE.Group());
   const brushes = [];
   for (const side of [-1, 1]) {
-    const bm = brushMesh(1.15, 2.4);
+    const bm = brushMesh(1.15, 2.4, mat);
     bm.position.set(0.55, 0.15, side * (half - 0.75));
     gantry.add(bm);
     brushes.push({mesh: bm, dir: side});
@@ -2592,7 +2594,7 @@ function buildWash(s, r) {
   const holder = new THREE.Object3D();
   holder.position.set(-0.45, 2.25, 0);
   holder.rotation.x = Math.PI / 2;
-  const topBrush = brushMesh(0.95, 2 * half - 0.2);
+  const topBrush = brushMesh(0.95, 2 * half - 0.2, mat);
   topBrush.position.y = -(half - 0.1);
   holder.add(topBrush);
   gantry.add(holder);
@@ -2683,15 +2685,16 @@ function boxAt(m, x, z, y, hx, hz, h, tile, tint) {
  * along y from 0 to h, turned about its axis in update().
  * @param {number} rad
  * @param {number} h
+ * @param {!THREE.Material} mat
  * @return {!THREE.Object3D}
  */
-function brushMesh(rad, h) {
+function brushMesh(rad, h, mat) {
   const m = list();
   drum(m, [0, 0, 0], rad * 0.8, rad, 0.25, 10, 'brush', WHITE, null, 2);
   drum(m, [0, 0.25, 0], rad, rad, h - 0.5, 10, 'brush', WHITE, null, 2);
   drum(m, [0, h - 0.25, 0], rad, rad * 0.8, 0.25, 10, 'brush', WHITE, 'chrome', 2);
   drum(m, [0, -0.1, 0], 0.1, 0.1, h + 0.3, 4, 'chrome');
-  const mesh = meshOf([m], MAT.main) || new THREE.Object3D();
+  const mesh = meshOf([m], mat) || new THREE.Object3D();
   mesh.castShadow = false;
   return mesh;
 }
@@ -2913,8 +2916,6 @@ function shelter(s) {
 /** How long building took and the triangles of each site's lists. */
 export const STATS = {};
 
-/** The materials: one for the atlas, one lifted for ground covers. */
-const MAT = {main: null, ground: null};
 /** The moving parts: the gantry, the spray. */
 const MOVERS = [];
 
@@ -2927,26 +2928,22 @@ export function build(scene) {
   const t0 = performance.now();
   const atlas = paintMurk();
   useTiles(atlas.tile);
-  MAT.main = tintedMaterial(atlas.map);
-  MAT.ground = tintedMaterial(atlas.map);
-  MAT.ground.polygonOffset = true;
-  MAT.ground.polygonOffsetFactor = -2;
-  MAT.ground.polygonOffsetUnits = -4;
+  const {mat, groundMat} = landmarkMaterials(atlas.map);
   const r = rng(43);
   buildStore(site('store'), r);
   buildFuel(site('fuel'), r);
-  buildWash(site('wash'), r);
+  buildWash(site('wash'), r, mat);
   buildPark(site('park'), r);
   const group = new THREE.Group();
   const tris = {};
   const meshOr = (m, material, shadows) => meshOf([m], material, shadows) || new THREE.Group();
   for (const s of SITES) {
-    s.mainMesh = meshOr(s.main, MAT.main, true);
-    s.detailMesh = meshOr(s.detail, MAT.main, true);
-    s.groundMesh = meshOr(s.ground, MAT.ground, false);
-    s.upMesh = meshOr(s.up, MAT.main, true);
-    s.innerMesh = meshOr(s.inner, MAT.main, false);
-    s.floorMesh = meshOr(s.floor, MAT.ground, false);
+    s.mainMesh = meshOr(s.main, mat, true);
+    s.detailMesh = meshOr(s.detail, mat, true);
+    s.groundMesh = meshOr(s.ground, groundMat, false);
+    s.upMesh = meshOr(s.up, mat, true);
+    s.innerMesh = meshOr(s.inner, mat, false);
+    s.floorMesh = meshOr(s.floor, groundMat, false);
     s.detailMesh.visible = s.innerMesh.visible = s.floorMesh.visible = false;
     // named, so tools/zfight.js can say which pieces meet
     for (const k of ['main', 'detail', 'ground', 'up', 'inner', 'floor']) {

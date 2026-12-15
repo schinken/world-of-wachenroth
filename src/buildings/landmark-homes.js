@@ -13,25 +13,8 @@
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
 import {paintHomes} from './landmark-homes-textures.js';
-import {
-  WHITE,
-  beam,
-  box,
-  clipHalf,
-  curve,
-  drum,
-  flame,
-  lin,
-  list,
-  meshOf,
-  pole,
-  poly,
-  quadT,
-  rod,
-  spike,
-  tintedMaterial,
-  uvIn,
-} from './house-mesh.js';
+import {landmarkMaterials} from './building-material.js';
+import {WHITE, beam, box, clipHalf, curve, drum, flame, lin, list, meshOf, pole, poly, quadT, rod, spike, uvIn} from './house-mesh.js';
 import {CHUNKS, OPEN, POIat} from './houses.js';
 import {furnish} from './interiors.js';
 import {clamp, clampToWalls, fileDoor, fileHouse, groundAt, pip, rng} from '../world.js';
@@ -2229,11 +2212,7 @@ export function build(scene) {
 function buildHomes(scene) {
   const atlas = paintHomes();
   TILES = atlas.tile;
-  const mine = tintedMaterial(atlas.map);
-  const flat = tintedMaterial(atlas.map);
-  flat.polygonOffset = true;
-  flat.polygonOffsetFactor = -2;
-  flat.polygonOffsetUnits = -2;
+  const {mat: mine, groundMat: flat} = landmarkMaterials(atlas.map, {groundUnits: -2});
   const theirs = houseMaterial();
   const group = new THREE.Group();
   const r = rng(41);

@@ -141,7 +141,9 @@ Die Gebäude teilen sich den Atlasbau in `src/buildings/texture-atlas.js`.
 Die einzelnen Zeichenmodule legen die Reihenfolge der Kacheln fest und malen
 jeweils zwischen `place()` und `done()`. Der Atlas berechnet die Texturkoordinaten
 und speichert die Farbmaske im Alphakanal. Die Bodenmarkierungen im Werkshof
-behalten ihre Transparenz.
+behalten ihre Transparenz. `src/buildings/building-material.js` erzeugt die
+Materialien für Gebäude und Bodenflächen und steuert, wie die Farbmaske
+und das Flackern der Fackeln im Shader wirken.
 
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`

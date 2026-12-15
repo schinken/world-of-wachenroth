@@ -1,5 +1,6 @@
 import {clamp, fileDoor, groundAt} from '../world.js';
-import {DOWN, GLOW, UP, WHITE, beam, box, clipHalf, pole, poly, quadT, rod, spike, uvIn} from './house-mesh.js';
+import {GLOW} from './building-material.js';
+import {DOWN, UP, WHITE, beam, box, clipHalf, pole, poly, quadT, rod, spike, uvIn} from './house-mesh.js';
 import {roofZ} from './house-roofs.js';
 import {rowGoesOn} from './house-site.js';
 import {bayTile, tintOf} from './house-style.js';

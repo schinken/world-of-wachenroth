@@ -6,7 +6,7 @@
  * Two atlases of 2048 px: WALLS for the wall bays and THINGS for roofs, wood
  * and trim. The alpha channel is a mask: 1 where the vertex colour tints the
  * paint (plaster, hide, cloth), 0.5 where the paint keeps its own colour
- * (timber, glass, iron). See tintedMaterial() in house-mesh.js.
+ * (timber, glass, iron). See tintedMaterial() in building-material.js.
  */
 
 import {rng} from '../world-math.js';

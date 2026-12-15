@@ -16,7 +16,8 @@
 
 import * as THREE from 'three';
 import {MAP} from '../../map.js';
-import {WHITE, barrel, flame, GLOW, lin, list, meshOf, poly, quadT, rod, spike, tintedMaterial, useTiles, uvIn} from './house-mesh.js';
+import {GLOW, landmarkMaterials} from './building-material.js';
+import {WHITE, barrel, flame, lin, list, meshOf, poly, quadT, rod, spike, useTiles, uvIn} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {paintVillage} from './village-paint.js';
 import {
@@ -1323,11 +1324,7 @@ export function build(scene) {
   const t0 = performance.now();
   const atlas = paintVillage();
   useTiles(atlas.tile);
-  const mat = tintedMaterial(atlas.map);
-  const groundMat = tintedMaterial(atlas.map);
-  groundMat.polygonOffset = true;
-  groundMat.polygonOffsetFactor = -2;
-  groundMat.polygonOffsetUnits = -4;
+  const {mat, groundMat} = landmarkMaterials(atlas.map);
   const r = rng(31);
   buildShop(site('shop'), r);
   buildKiga(site('kindergarten'), r);

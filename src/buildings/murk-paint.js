@@ -7,7 +7,7 @@
  *
  * One canvas of 2048 px. As in the other atlases the alpha channel is a mask:
  * 1 where the vertex colour tints the paint, 0.5 where it keeps its own
- * colour (see tintedMaterial() in house-mesh.js).
+ * colour (see tintedMaterial() in building-material.js).
  */
 
 import {rng} from '../world-math.js';
