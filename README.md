@@ -151,6 +151,11 @@ gelten wieder die Kacheln des Dorfs. Die Szene reicht die Hauskacheln und
 das Material von `houses.build()` an `homes.build()` weiter, damit das
 Rathaus und die Wohnhäuser dieselben Holzbalken und Innenräume verwenden.
 
+`src/buildings/landmark-homes.js` verwaltet die Grundstücke, die Sichtbarkeit
+und die Kamera. In `homes/` bauen `hq.js`, `no14.js` und `townhall.js` die
+einzelnen Gebäude. Rathaus und Mansarddach nutzen die Maße aus `townhall-plan.js`.
+`doors.js` berechnet die Durchgänge und die Freiflächen vor den Türen.
+
 Für Murk liegen das lokale Koordinatensystem und die Kollisionsflächen in
 `src/buildings/murk/site.js`, die gemeinsamen Formen in `murk/shapes.js`.
 `murk/store-plan.js` beschreibt den Grundriss und die begehbaren Bereiche.

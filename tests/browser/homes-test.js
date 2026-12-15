@@ -7,6 +7,10 @@ const houses = await import('/src/buildings/houses.js');
 const {tiles} = await import('/src/buildings/house-mesh.js');
 const THREE = await import('three');
 const out = [];
+for (const name of homes.CLAIMS) {
+  const home = homes.HOMES.find(h => h.name === name);
+  if (!home?.low.isMesh || !home.ground.isMesh) throw new Error(`Missing building or paving for ${name}`);
+}
 if (Object.keys(tiles()).length) throw new Error('The last building atlas is still active after scene setup');
 const houseMaterial = houses.CHUNKS.find(c => c.far.isMesh).far.material;
 for (const H of homes.HOMES.filter(H => H.walk)) {
@@ -31,6 +35,7 @@ for (const H of homes.HOMES.filter(H => H.walk)) {
   const head = new THREE.Vector3(cx, g + 2.2, cy);
   const pos = new THREE.Vector3(cx - D.nrm[0] * 30, g + 3, cy - D.nrm[1] * 30);
   homes.update(cx, cy);
+  if (H.up.visible || H.tUp.visible || !H.inside.visible) throw new Error(`${H.name}: roof or interior visibility is wrong`);
   homes.clampCamera(head, pos);
   if (!world.pip(pos.x, pos.z, b.p)) throw new Error(`${H.name}: camera left the building at (${pos.x}, ${pos.z})`);
   out.push(`${H.name}: inside ${position}, camera stays in`);
