@@ -161,6 +161,12 @@ Tankstelle (`murk/fuel.js`) und der Waschstraße (`murk/wash.js`) an `murk/park.
 damit der Parkplatz diese Flächen freilässt. `murk/wash.js` animiert auch
 das Waschportal, die Bürsten und das Sprühwasser.
 
+Für das Röckelein-Werk legt `src/buildings/works/layout.js` Gebäude und
+Anlagen auf der Karte fest. `village-works.js` koordiniert den Aufbau der
+Hallen, Büros, Silos, des Mischturms und der Förderanlagen mit den Modulen
+in `works/`. Die vereinfachten Gebäude für die Fernansicht liegen in der
+Geometrieliste `plant.inner`. Die Dampfaustritte dienen auch als Tonquellen.
+
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`
 in Chrome, ob das gebündelte Spiel startet und die Welt zeichnet. Die vollständigen
