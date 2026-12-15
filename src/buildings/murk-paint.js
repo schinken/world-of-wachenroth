@@ -10,10 +10,9 @@
  * colour (see tintedMaterial() in house-mesh.js).
  */
 
-import * as THREE from 'three';
 import {rng} from '../world-math.js';
+import {createAtlas, finishAtlas} from './texture-atlas.js';
 
-const S = 2048;
 const TAU = Math.PI * 2;
 // Murk's teal, from its logo, and the darker teal of its window frames.
 export const TEAL = '#0ba8ba';
@@ -28,8 +27,10 @@ const FONT = await Promise.race([
   new Promise(done => setTimeout(() => done('Georgia'), 2500)),
 ]).catch(() => 'Georgia');
 
-/** The canvas, its mask, a skyline packer and the tiles placed so far. */
-const P = {g: null, mk: null, r: rng(91), sky: new Array(S / 32).fill(0), tiles: {}};
+let P;
+const place = (...args) => P.place(...args);
+const done = () => P.done();
+const mask = (box, tint) => P.mask(box, tint);
 
 /**
  * A colour made lighter or darker, as a CSS string.
@@ -62,57 +63,6 @@ function tone(hex, f) {
       )
       .join('')
   );
-}
-
-/**
- * Finds room for a tile and remembers its texture coordinates, a few pixels
- * inside so mipmaps do not bleed in from the neighbours.
- * @param {string} name
- * @param {number} w
- * @param {number} h
- * @return {!Array<number>} x, y, w, h in pixels.
- */
-function place(name, w, h) {
-  const cols = Math.ceil(w / 32);
-  let best = -1;
-  let top = Infinity;
-  for (let c = 0; c + cols <= P.sky.length; c++) {
-    const y = Math.max(...P.sky.slice(c, c + cols));
-    if (y < top) {
-      top = y;
-      best = c;
-    }
-  }
-  if (top + h > S) {
-    throw new Error(`murk atlas full at ${name}`);
-  }
-  P.sky.fill(top + h, best, best + cols);
-  const x = best * 32;
-  const k = 3;
-  P.tiles[name] = [(x + k) / S, (top + k) / S, (x + w - k) / S, (top + h - k) / S];
-  for (const g of [P.g, P.mk]) {
-    g.save();
-    g.beginPath();
-    g.rect(x, top, w, h);
-    g.clip();
-  }
-  return [x, top, w, h];
-}
-
-/** Ends the clip of the last place(). */
-function done() {
-  P.g.restore();
-  P.mk.restore();
-}
-
-/**
- * Marks a rectangle of the mask as tinted (true) or kept (false).
- * @param {!Array<number>} box
- * @param {boolean} tint
- */
-function mask(box, tint) {
-  P.mk.fillStyle = tint ? '#fff' : '#000';
-  P.mk.fillRect(...box);
 }
 
 /**
@@ -2137,18 +2087,7 @@ function glow() {
  * @return {{map: !THREE.DataTexture, tile: !Object<string, !Array<number>>, canvas: !HTMLCanvasElement}}
  */
 export function paintMurk() {
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    return c.getContext('2d', {willReadFrequently: true});
-  };
-  P.g = make();
-  P.mk = make();
-  P.mk.fillStyle = '#000';
-  P.mk.fillRect(0, 0, S, S);
-  P.sky.fill(0);
-  P.tiles = {};
-  P.r = rng(91);
+  P = createAtlas('murk atlas', rng(91), {clipMask: true});
   // the tall and wide ones first
   murkSign();
   for (const [name, kind] of [
@@ -2241,17 +2180,5 @@ export function paintMurk() {
   ]) {
     f();
   }
-  const img = P.g.getImageData(0, 0, S, S).data;
-  const m = P.mk.getImageData(0, 0, S, S).data;
-  for (let i = 3; i < img.length; i += 4) {
-    img[i] = 128 + (m[i - 3] >> 1);
-  }
-  const tex = new THREE.DataTexture(new Uint8Array(img.buffer), S, S);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return {map: tex, tile: P.tiles, canvas: P.g.canvas};
+  return finishAtlas(P);
 }

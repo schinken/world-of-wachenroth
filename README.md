@@ -137,6 +137,12 @@ Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten
 Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
+Die Gebäude teilen sich den Atlasbau in `src/buildings/texture-atlas.js`.
+Die einzelnen Zeichenmodule legen die Reihenfolge der Kacheln fest und malen
+jeweils zwischen `place()` und `done()`. Der Atlas berechnet die Texturkoordinaten
+und speichert die Farbmaske im Alphakanal. Die Bodenmarkierungen im Werkshof
+behalten ihre Transparenz.
+
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`
 in Chrome, ob das gebündelte Spiel startet und die Welt zeichnet. Die vollständigen

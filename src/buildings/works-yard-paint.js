@@ -11,8 +11,8 @@
 
 import * as THREE from 'three';
 import {rng} from '../world-math.js';
+import {createAtlas, finishAtlas} from './texture-atlas.js';
 
-const S = 2048;
 const D = 1024;
 const TAU = Math.PI * 2;
 
@@ -29,56 +29,11 @@ function shade(hex, f, a = 1) {
   return `rgba(${r},${g},${b},${a})`;
 }
 
-/** The canvas, its mask, a skyline packer and the tiles placed so far. */
-const P = {g: null, mk: null, r: rng(53), sky: [], tiles: {}, size: S};
-
-/**
- * Finds room for a tile and remembers its texture coordinates, a few pixels
- * inside so mipmaps do not bleed in from the neighbours.
- * @param {string} name
- * @param {number} w
- * @param {number} h
- * @return {!Array<number>} x, y, w, h in pixels.
- */
-function place(name, w, h) {
-  const cols = Math.ceil(w / 32);
-  let best = -1;
-  let top = Infinity;
-  for (let c = 0; c + cols <= P.sky.length; c++) {
-    const y = Math.max(...P.sky.slice(c, c + cols));
-    if (y < top) {
-      top = y;
-      best = c;
-    }
-  }
-  if (top + h > P.size) {
-    throw new Error(`yard atlas full at ${name}`);
-  }
-  P.sky.fill(top + h, best, best + cols);
-  const x = best * 32;
-  const k = 3;
-  P.tiles[name] = [(x + k) / P.size, (top + k) / P.size, (x + w - k) / P.size, (top + h - k) / P.size];
-  P.g.save();
-  P.g.beginPath();
-  P.g.rect(x, top, w, h);
-  P.g.clip();
-  return [x, top, w, h];
-}
-
-/** Ends the clip of the last place(). */
-function done() {
-  P.g.restore();
-}
-
-/**
- * Marks a rectangle of the mask as tinted (true) or kept (false).
- * @param {!Array<number>} box
- * @param {boolean} tint
- */
-function mask(box, tint) {
-  P.mk.fillStyle = tint ? '#fff' : '#000';
-  P.mk.fillRect(...box);
-}
+const random = rng(53);
+let P;
+const place = (...args) => P.place(...args);
+const done = () => P.done();
+const mask = (box, tint) => P.mask(box, tint);
 
 /**
  * Soft round dabs of paint.
@@ -1484,12 +1439,7 @@ function speedSign() {
  * @return {{map: !THREE.CanvasTexture, tile: !Object<string, !Array<number>>}}
  */
 function paintGround() {
-  const c = document.createElement('canvas');
-  c.width = c.height = D;
-  P.g = c.getContext('2d');
-  P.size = D;
-  P.sky = new Array(D / 32).fill(0);
-  P.tiles = {};
+  P = createAtlas('yard atlas', random, {size: D, transparent: true});
   const g = P.g;
   // tyre tracks along the tile: two bands of tread
   let b = place('tracks', 256, 512);
@@ -1644,12 +1594,7 @@ function paintGround() {
     g.fillRect(bx - br, by - br, br * 2, br * 2);
   }
   done();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 8;
-  // rows from the top, like the DataTexture of the other atlas
-  tex.flipY = false;
-  return {map: tex, tile: P.tiles};
+  return finishAtlas(P);
 }
 
 /**
@@ -1674,18 +1619,7 @@ export function puff() {
  * @return {{map: !THREE.DataTexture, tile: !Object<string, !Array<number>>, ground: {map: !THREE.CanvasTexture, tile: !Object<string, !Array<number>>}}}
  */
 export function paintYard() {
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    return c.getContext('2d', {willReadFrequently: true});
-  };
-  P.g = make();
-  P.mk = make();
-  P.mk.fillStyle = '#000';
-  P.mk.fillRect(0, 0, S, S);
-  P.size = S;
-  P.sky = new Array(S / 32).fill(0);
-  P.tiles = {};
+  P = createAtlas('yard atlas', random);
   board('signGate', 512, 128, ['RÖCKELEIN', 'WERKSEINFAHRT'], '#2a58a8', '#ffffff', '#1a2a4a');
   board('signWaage', 256, 128, ['FAHRZEUG-', 'WAAGE'], '#f4f4f0', '#1a1a1a', '#2a58a8');
   board('signParents', 256, 128, ['BETRETEN VERBOTEN!', 'Eltern haften für', 'ihre Kinder'], '#f2c618', '#1a1a1a', '#1a1a1a');
@@ -1749,19 +1683,6 @@ export function paintYard() {
   ]) {
     f();
   }
-  const img = P.g.getImageData(0, 0, S, S).data;
-  const m = P.mk.getImageData(0, 0, S, S).data;
-  for (let i = 3; i < img.length; i += 4) {
-    img[i] = 128 + (m[i - 3] >> 1);
-  }
-  const tex = new THREE.DataTexture(new Uint8Array(img.buffer), S, S);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  const tile = P.tiles;
-  const ground = paintGround();
-  return {map: tex, tile, ground};
+  const {map, tile} = finishAtlas(P);
+  return {map, tile, ground: paintGround()};
 }

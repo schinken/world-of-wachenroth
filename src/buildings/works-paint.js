@@ -11,10 +11,9 @@
  * own colour (see tintedMaterial() in house-mesh.js).
  */
 
-import * as THREE from 'three';
 import {rng} from '../world-math.js';
+import {createAtlas, finishAtlas} from './texture-atlas.js';
 
-const S = 2048;
 const TAU = Math.PI * 2;
 // Röckelein's blue and red (from the company's logo)
 export const KR_BLUE = '#284d98';
@@ -22,8 +21,10 @@ export const KR_RED = '#c20d19';
 const WORD = 'Impact, "Arial Narrow", "Arial Black", sans-serif';
 const SCRIPT = '"Brush Script MT", "Snell Roundhand", "Segoe Script", cursive';
 
-/** The canvas, its mask, a skyline packer and the tiles placed so far. */
-const P = {g: null, mk: null, r: rng(91), sky: new Array(S / 32).fill(0), tiles: {}};
+const random = rng(91);
+let P;
+const place = (...args) => P.place(...args);
+const done = () => P.done();
 
 /**
  * A colour made lighter or darker, as a CSS string.
@@ -37,44 +38,6 @@ function shade(hex, f, a = 1) {
   const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(v => Math.min(255, Math.round(v * f)));
   return `rgba(${r},${g},${b},${a})`;
 }
-
-/**
- * Finds room for a tile, a few pixels inside so mipmaps do not bleed.
- * @param {string} name
- * @param {number} w
- * @param {number} h
- * @param {boolean} tint Whether the vertex colour tints it.
- * @return {!Array<number>} x, y, w, h in pixels.
- */
-function place(name, w, h, tint) {
-  const cols = Math.ceil(w / 32);
-  let best = -1;
-  let top = Infinity;
-  for (let c = 0; c + cols <= P.sky.length; c++) {
-    const y = Math.max(...P.sky.slice(c, c + cols));
-    if (y < top) {
-      top = y;
-      best = c;
-    }
-  }
-  if (top + h > S) {
-    throw new Error(`works atlas full at ${name}`);
-  }
-  P.sky.fill(top + h, best, best + cols);
-  const x = best * 32;
-  const k = 3;
-  P.tiles[name] = [(x + k) / S, (top + k) / S, (x + w - k) / S, (top + h - k) / S];
-  P.mk.fillStyle = tint ? '#fff' : '#000';
-  P.mk.fillRect(x, top, w, h);
-  P.g.save();
-  P.g.beginPath();
-  P.g.rect(x, top, w, h);
-  P.g.clip();
-  return [x, top, w, h];
-}
-
-/** Ends the clip of the last place(). */
-const done = () => P.g.restore();
 
 /**
  * Marks part of the mask as kept (not tinted).
@@ -1226,17 +1189,7 @@ function bronze() {
  * @return {{map: !THREE.DataTexture, tile: !Object<string, !Array<number>>, canvas: !HTMLCanvasElement}}
  */
 export function paintWorks() {
-  const make = () => {
-    const c = document.createElement('canvas');
-    c.width = c.height = S;
-    return c.getContext('2d', {willReadFrequently: true});
-  };
-  P.g = make();
-  P.mk = make();
-  P.mk.fillStyle = '#000';
-  P.mk.fillRect(0, 0, S, S);
-  P.sky.fill(0);
-  P.tiles = {};
+  P = createAtlas('works atlas', random);
   // big ones first
   longSign('signWorks', 1024, 160, '', 'BAUSTOFFWERK');
   scriptSign();
@@ -1290,17 +1243,5 @@ export function paintWorks() {
   ]) {
     f();
   }
-  const img = P.g.getImageData(0, 0, S, S).data;
-  const m = P.mk.getImageData(0, 0, S, S).data;
-  for (let i = 3; i < img.length; i += 4) {
-    img[i] = 128 + (m[i - 3] >> 1);
-  }
-  const tex = new THREE.DataTexture(new Uint8Array(img.buffer), S, S);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 8;
-  tex.needsUpdate = true;
-  return {map: tex, tile: P.tiles, canvas: P.g.canvas};
+  return finishAtlas(P);
 }
