@@ -156,6 +156,11 @@ und die Kamera. In `homes/` bauen `hq.js`, `no14.js` und `townhall.js` die
 einzelnen Gebäude. Rathaus und Mansarddach nutzen die Maße aus `townhall-plan.js`.
 `doors.js` berechnet die Durchgänge und die Freiflächen vor den Türen.
 
+`landmark-village.js` ordnet die Gebäude auf der Karte dem Laden, der Kita,
+der Ebrachtalhalle und dem Werk zu. Die Module in `village/` bauen Laden,
+Kita, Spielplatz und Halle. Sie nutzen `village/site.js` für gemeinsame
+Bauteile, Kollisionsflächen und Freiräume vor Türen.
+
 Für Murk liegen das lokale Koordinatensystem und die Kollisionsflächen in
 `src/buildings/murk/site.js`, die gemeinsamen Formen in `murk/shapes.js`.
 `murk/store-plan.js` beschreibt den Grundriss und die begehbaren Bereiche.
