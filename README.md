@@ -145,6 +145,11 @@ behalten ihre Transparenz. `src/buildings/building-material.js` erzeugt die
 Materialien für Gebäude und Bodenflächen und steuert, wie die Farbmaske
 und das Flackern der Fackeln im Shader wirken.
 
+`house-textures.js` und `landmark-homes-textures.js` legen die Reihenfolge
+der Kacheln für die Häuser fest. Die Zeichenfunktionen in `paint/houses/`
+und `paint/homes/` erhalten die Zeichenfläche als Argument. Gemeinsame
+Farb- und Pinselfunktionen liegen in `paint/brushes.js`.
+
 Beim Aufbau der Geometrie aktiviert `withTiles()` in `house-mesh.js` die
 Kacheln für die Dauer eines synchronen Aufrufs. Nach dem Bau des Werks
 gelten wieder die Kacheln des Dorfs. Die Szene reicht die Hauskacheln und
