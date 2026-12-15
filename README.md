@@ -151,6 +151,9 @@ gelten wieder die Kacheln des Dorfs. Die Szene reicht die Hauskacheln und
 das Material von `houses.build()` an `homes.build()` weiter, damit das
 Rathaus und die Wohnhäuser dieselben Holzbalken und Innenräume verwenden.
 
+Für Murk liegen das lokale Koordinatensystem und die Kollisionsflächen in
+`src/buildings/murk/site.js`, die gemeinsamen Formen in `murk/shapes.js`.
+
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`
 in Chrome, ob das gebündelte Spiel startet und die Welt zeichnet. Die vollständigen

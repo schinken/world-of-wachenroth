@@ -7,6 +7,32 @@ const THREE = await import('three');
 const A = (-22.4 * Math.PI) / 180;
 const M = (u, v) => [1890 + u * Math.cos(A) - v * Math.sin(A), 790 + u * Math.sin(A) + v * Math.cos(A)];
 const out = [];
+const group = wow.scene.getObjectByName('store.main').parent;
+const layer = name => group.getObjectByName(name);
+for (const site of ['store', 'fuel', 'wash', 'park']) {
+  for (const part of ['main', 'detail', 'ground']) {
+    const mesh = layer(`${site}.${part}`);
+    if (!mesh?.geometry.attributes.position.count) throw new Error(`Missing Murk mesh ${site}.${part}`);
+  }
+}
+// Only the roof of the building we entered should lift.
+for (const [u, v, inside] of [
+  [-3, 5, 'store'],
+  [36, 28, 'store'],
+  [5, 90.7, 'wash'],
+  [0, 60, null],
+]) {
+  murk.update(...M(u, v));
+  for (const site of ['store', 'wash']) {
+    if (layer(site + '.up').visible !== (inside !== site)) throw new Error(`Wrong ${site} roof at ${u}, ${v}`);
+    if (inside === site && !layer(site + '.inner').visible) throw new Error(`Missing ${site} interior`);
+  }
+}
+murk.update(...M(-300, 0));
+for (const site of ['store', 'fuel', 'wash', 'park']) {
+  if (layer(site + '.detail').visible || layer(site + '.main').castShadow) throw new Error(`Distant ${site} still uses detail or shadows`);
+}
+
 // from outside along the normal into each door, and through the wash
 for (const [name, u, v, nu, nv, steps] of [
   ['main door', -3.25, 27, 0, -1, 120],

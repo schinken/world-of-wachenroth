@@ -13,7 +13,7 @@
  *
  * Everything is laid out in one frame along the front of the store: u runs
  * along the front towards the east-north-east, v out of it towards the car
- * park and the road (see F below).
+ * park and the road (see murk/site.js).
  *
  * - The store: pale precast panels on a stone plinth under a teal cornice,
  *   V-shaped oriels in teal frames full of Dirndl, Lederhosen, tabards and
@@ -36,17 +36,13 @@ import {GLOW, landmarkMaterials} from './building-material.js';
 import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, spike, uvIn, withTiles} from './house-mesh.js';
 import {POIat} from './houses.js';
 import {FRAME, TEAL, paintMurk} from './murk-paint.js';
-import {at, bar, flat, frame, local, mapAt, outline, vary, wall} from './village-kit.js';
-import {clampToWalls, fileDoor, fileHouse, fileTrunk, groundAt, lampAt, pip, rng} from '../world.js';
+import {bar, flat, local, outline, vary, wall} from './village-kit.js';
+import {clampToWalls, fileDoor, fileTrunk, groundAt, lampAt, pip, rng} from '../world.js';
+import {A, F, M, G, P, PG, grow, own, keepDoor, boxOf, away} from './murk/site.js';
+import {cube, all, upright, pave, kerb, bush, ball, lantern, bin, disc} from './murk/shapes.js';
 
 // The points of interest whose buildings this file builds itself.
 export const CLAIMS = ['murk', 'fuel', 'carwash'];
-
-// The frame of the store's front: u along it, v out of it, in metres from a
-// point inside the shop floor. Degrees from east towards south.
-const DEG = -22.4;
-const A = (DEG * Math.PI) / 180;
-const F = frame(1890, 790, DEG);
 
 // Other buildings of the site, by a point inside: the kiosk of the filling
 // station and the shelter for handcarts on the car park.
@@ -59,40 +55,6 @@ const DETAIL = 100;
 const SHADOW = 160;
 const HYST = 12;
 const INSIDE = 45;
-
-/**
- * A frame point on the map.
- * @param {number} u
- * @param {number} v
- * @return {!Array<number>}
- */
-const M = (u, v) => mapAt(F, u, v);
-
-/**
- * The height of the ground under a frame point.
- * @param {number} u
- * @param {number} v
- * @return {number}
- */
-const G = (u, v) => groundAt(...M(u, v));
-
-/**
- * A frame point in the scene.
- * @param {number} u
- * @param {number} v
- * @param {number} z
- * @return {!Array<number>}
- */
-const P = (u, v, z) => at(F, u, v, z);
-
-/**
- * A frame point in the scene, dz above the ground.
- * @param {number} u
- * @param {number} v
- * @param {number=} dz
- * @return {!Array<number>}
- */
-const PG = (u, v, dz = 0) => P(u, v, G(u, v) + dz);
 
 const OWN = {store: null, fuel: null, wash: null, kiosk: null, shelter: null};
 
@@ -149,160 +111,6 @@ function site(name) {
 }
 
 /**
- * Grows a site's box over frame points.
- * @param {!Object} s
- * @param {!Array<!Array<number>>} uv
- */
-function grow(s, uv) {
-  for (const [u, v] of uv) {
-    const [x, y] = M(u, v);
-    s.box[0] = Math.min(s.box[0], x);
-    s.box[1] = Math.min(s.box[1], y);
-    s.box[2] = Math.max(s.box[2], x);
-    s.box[3] = Math.max(s.box[3], y);
-  }
-}
-
-/**
- * Files a building for collisions: its box, its top for the camera, and if
- * given its walls with gaps for the doors, which makes it one you walk into.
- * @param {!Object} b
- * @param {number} top
- * @param {?Array<!Array<!Array<number>>>=} walls Frame polylines.
- */
-function own(b, top, walls = null) {
-  b.x0 = b.y0 = Infinity;
-  b.x1 = b.y1 = -Infinity;
-  for (let i = 0; i < b.p.length; i += 2) {
-    b.x0 = Math.min(b.x0, b.p[i]);
-    b.x1 = Math.max(b.x1, b.p[i]);
-    b.y0 = Math.min(b.y0, b.p[i + 1]);
-    b.y1 = Math.max(b.y1, b.p[i + 1]);
-  }
-  b.top = top;
-  if (walls) {
-    b.open = true;
-    b.walls = [];
-    for (const line of walls) {
-      for (let i = 0; i + 1 < line.length; i++) {
-        b.walls.push(...M(...line[i]), ...M(...line[i + 1]));
-      }
-    }
-    // the walls may reach a little past the surveyed outline
-    for (let i = 0; i < b.walls.length; i += 2) {
-      b.x0 = Math.min(b.x0, b.walls[i] - 0.5);
-      b.x1 = Math.max(b.x1, b.walls[i] + 0.5);
-      b.y0 = Math.min(b.y0, b.walls[i + 1] - 0.5);
-      b.y1 = Math.max(b.y1, b.walls[i + 1] + 0.5);
-    }
-  }
-  fileHouse(b);
-}
-
-/**
- * Keeps the ground in front of a door clear, as houses.js does: two circles
- * out from its middle along the outward normal.
- * @param {number} u
- * @param {number} v
- * @param {number} nu
- * @param {number} nv
- */
-function keepDoor(u, v, nu, nv) {
-  for (const out of [1.2, 2.6]) {
-    fileDoor(...M(u + nu * out, v + nv * out), 1.4);
-  }
-}
-
-// ----------------------------------------------------------------- shapes
-
-/**
- * A box in the frame, each face mapped onto a whole tile: foot middle,
- * half sizes along u and v, height, turned by an angle in the frame. Faces
- * are +u, -u, +v, -v and top; each a tile, [tile, s0, t0, s1, t1], or null.
- * @param {!Object} m
- * @param {number} u
- * @param {number} v
- * @param {number} z
- * @param {number} hu
- * @param {number} hv
- * @param {number} h
- * @param {!Array<?(string|!Array)>} faces
- * @param {!Array<number>=} tint
- * @param {number=} turn
- */
-function cube(m, u, v, z, hu, hv, h, faces, tint = WHITE, turn = 0) {
-  const c = Math.cos(turn);
-  const s = Math.sin(turn);
-  const K = (i, j, k) => P(u + i * hu * c - j * hv * s, v + i * hu * s + j * hv * c, z + k * h);
-  const corners = [
-    [K(1, 1, 0), K(1, -1, 0), K(1, -1, 1), K(1, 1, 1), 0.78],
-    [K(-1, -1, 0), K(-1, 1, 0), K(-1, 1, 1), K(-1, -1, 1), 0.78],
-    [K(-1, 1, 0), K(1, 1, 0), K(1, 1, 1), K(-1, 1, 1), 0.88],
-    [K(1, -1, 0), K(-1, -1, 0), K(-1, -1, 1), K(1, -1, 1), 0.88],
-    [K(-1, 1, 1), K(1, 1, 1), K(1, -1, 1), K(-1, -1, 1), 1],
-  ];
-  faces.forEach((f, i) => {
-    if (!f) {
-      return;
-    }
-    const [tile, ...st] = Array.isArray(f) ? f : [f];
-    const [a, b, cc, d, shade] = corners[i];
-    quadT(m, a, b, cc, d, tile, tint, shade, st.length ? st : [0, 0, 1, 1]);
-  });
-}
-
-/**
- * The same tile on the four sides and a top tile.
- * @param {string} side
- * @param {?string=} top
- * @return {!Array<?string>}
- */
-const all = (side, top = side) => [side, side, side, side, top];
-
-/**
- * An upright face between two frame points, from z0 to z1, read from the
- * side where a lies on the left.
- * @param {!Object} m
- * @param {!Array<number>} a u, v
- * @param {!Array<number>} b u, v
- * @param {number} z0
- * @param {number} z1
- * @param {string} tile
- * @param {!Array<number>=} tint
- * @param {number=} shade
- * @param {!Array<number>=} st
- */
-function upright(m, a, b, z0, z1, tile, tint = WHITE, shade = 1, st = [0, 0, 1, 1]) {
-  quadT(m, P(a[0], a[1], z0), P(b[0], b[1], z0), P(b[0], b[1], z1), P(a[0], a[1], z1), tile, tint, shade, st);
-}
-
-/**
- * Ground cover over a frame rectangle in cells that follow the land, each
- * cell one tile, a little varied in tint.
- * @param {!Object} m
- * @param {number} u0
- * @param {number} v0
- * @param {number} u1
- * @param {number} v1
- * @param {string} tile
- * @param {string} hex
- * @param {function(): number} r
- * @param {number=} cu Cell along u.
- * @param {number=} cv Cell along v.
- * @param {number=} lift
- */
-function pave(m, u0, v0, u1, v1, tile, hex, r, cu = 2.5, cv = 2.5, lift = 0.05) {
-  for (let u = u0; u < u1 - 0.01; u += cu) {
-    for (let v = v0; v < v1 - 0.01; v += cv) {
-      const ue = Math.min(u1, u + cu);
-      const ve = Math.min(v1, v + cv);
-      const Q = (uu, vv) => PG(uu, vv, lift);
-      quadT(m, Q(u, ve), Q(ue, ve), Q(ue, v), Q(u, v), tile, vary(hex, r, 0.1), 0.95, [0, 0, (ue - u) / cu, (ve - v) / cv]);
-    }
-  }
-}
-
-/**
  * Ground cover over a frame rectangle with holes cut out: the rectangle is
  * split at the cells of 2.5 m and at the edges of the holes, and every piece
  * outside them is laid, mapped onto its part of the tile.
@@ -356,23 +164,6 @@ function cover(m, u0, v0, u1, v1, holes, tile, r) {
 }
 
 /**
- * A kerb of granite along the ground from a to b, in frame points.
- * @param {!Object} m
- * @param {!Array<number>} a
- * @param {!Array<number>} b
- * @param {number=} h Height above the ground.
- */
-function kerb(m, a, b, h = 0.14) {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const n = Math.max(1, Math.round(len / 4));
-  for (let k = 0; k < n; k++) {
-    const p0 = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
-    const p1 = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n];
-    bar(m, PG(...p0, h / 2 - 0.02), PG(...p1, h / 2 - 0.02), 0.16, 'kerb');
-  }
-}
-
-/**
  * A kerbed island of grass, a rectangle in the frame.
  * @param {!Object} s
  * @param {number} u0
@@ -392,22 +183,6 @@ function island(s, u0, v0, u1, v1, r) {
   for (let i = 0; i < 4; i++) {
     kerb(s.detail, c[i], c[(i + 1) % 4]);
   }
-}
-
-/**
- * A round lumpy bush of leaves.
- * @param {!Object} m
- * @param {!Array<number>} p Foot.
- * @param {number} rad
- * @param {number} h
- * @param {string} hex
- * @param {function(): number} r
- */
-function bush(m, p, rad, h, hex, r) {
-  const tint = vary(hex, r, 0.2);
-  const a = r() * Math.PI * 2;
-  ball(m, [p[0], p[1] + h * 0.45, p[2]], rad, tint);
-  ball(m, [p[0] + Math.cos(a) * rad * 0.6, p[1] + h * 0.35, p[2] + Math.sin(a) * rad * 0.6], rad * 0.7, vary(hex, r, 0.3));
 }
 
 /**
@@ -434,36 +209,6 @@ function youngTree(s, u, v, r) {
 }
 
 /**
- * A lump of leaves: two drums, wide in the middle.
- * @param {!Object} m
- * @param {!Array<number>} c Middle.
- * @param {number} rad
- * @param {!Array<number>} tint
- */
-function ball(m, c, rad, tint) {
-  drum(m, [c[0], c[1] - rad * 0.65, c[2]], rad * 0.45, rad, rad * 0.65, 7, 'leaves', tint);
-  drum(m, c, rad, rad * 0.3, rad * 0.75, 7, 'leaves', tint, 'leaves');
-}
-
-/**
- * A hanging lantern whose glass glows.
- * @param {!Object} m
- * @param {!Array<number>} p
- * @param {number=} k Size.
- */
-function lantern(m, p, k = 1) {
-  rod(m, [p[0], p[1] + 0.6 * k, p[2]], [p[0], p[1] + 0.25 * k, p[2]], 0.04 * k, 0.04 * k, 3, 'dark');
-  rod(m, [p[0], p[1] + 0.18 * k, p[2]], [p[0], p[1] + 0.34 * k, p[2]], 0.36 * k, 0.06 * k, 6, 'dark');
-  rod(m, [p[0], p[1] - 0.26 * k, p[2]], [p[0], p[1] - 0.18 * k, p[2]], 0.3 * k, 0.3 * k, 6, 'dark');
-  for (let i = 0; i < 6; i++) {
-    const a0 = (i / 6) * Math.PI * 2;
-    const a1 = ((i + 1) / 6) * Math.PI * 2;
-    const Q = (ang, z) => [p[0] + Math.cos(ang) * 0.14 * k, p[1] + z * k, p[2] + Math.sin(ang) * 0.14 * k];
-    quadT(m, Q(a0, -0.18), Q(a1, -0.18), Q(a1, 0.18), Q(a0, 0.18), 'glow', lin('#ffb850'), GLOW);
-  }
-}
-
-/**
  * A lamp post of the car park: a dark iron post with a lantern on an arm.
  * @param {!Object} s
  * @param {number} u
@@ -483,21 +228,6 @@ function lampPost(s, u, v) {
 }
 
 /**
- * A litter bin: an iron drum with brass hoops and a lid.
- * @param {!Object} m
- * @param {number} u
- * @param {number} v
- */
-function bin(m, u, v) {
-  const p = PG(u, v, -0.05);
-  drum(m, p, 0.3, 0.32, 0.9, 8, 'iron', lin('#3a5a4a'));
-  drum(m, [p[0], p[1] + 0.9, p[2]], 0.34, 0.2, 0.15, 8, 'iron', lin('#2a3a34'), 'iron');
-  drum(m, [p[0], p[1] + 0.25, p[2]], 0.33, 0.33, 0.06, 8, 'brass');
-  drum(m, [p[0], p[1] + 0.7, p[2]], 0.33, 0.33, 0.06, 8, 'brass');
-  fileTrunk(...M(u, v), 0.35);
-}
-
-/**
  * A bench of planks on iron feet, along a direction in the frame.
  * @param {!Object} m
  * @param {number} u
@@ -514,40 +244,6 @@ function bench(m, u, v, turn) {
     cube(m, u + c * k, v + s * k, g - 0.1, 0.05, 0.22, 0.55, all('iron'), lin('#2a2c30'), turn);
   }
   fileTrunk(...M(u, v), 0.6);
-}
-
-/**
- * A round sign on a wall: a disc of 12 sides with the painted face, a dark
- * rim behind it.
- * @param {!Object} m
- * @param {!Array<number>} c Frame point at the wall.
- * @param {!Array<number>} n Outward normal.
- * @param {number} z Middle height.
- * @param {number} rad
- * @param {string} tile
- */
-function disc(m, c, n, z, rad, tile) {
-  const d = [-n[1], n[0]];
-  const k = 12;
-  const out = 0.12;
-  // seen from outside d runs to the left, so -d to the right
-  const Q = (a, rr, o) => P(c[0] - d[0] * Math.cos(a) * rr + n[0] * o, c[1] - d[1] * Math.cos(a) * rr + n[1] * o, z + Math.sin(a) * rr);
-  for (let i = 0; i < k; i++) {
-    const a0 = (i / k) * Math.PI * 2;
-    const a1 = ((i + 1) / k) * Math.PI * 2;
-    poly(
-      m,
-      [Q(0, 0, out), Q(a0, rad, out), Q(a1, rad, out)],
-      [
-        uvIn(tile, 0.5, 0.5),
-        uvIn(tile, 0.5 + Math.cos(a0) / 2, 0.5 + Math.sin(a0) / 2),
-        uvIn(tile, 0.5 + Math.cos(a1) / 2, 0.5 + Math.sin(a1) / 2),
-      ],
-      WHITE,
-      1.05,
-    );
-    quadT(m, Q(a0, rad, 0.03), Q(a1, rad, 0.03), Q(a1, rad, out), Q(a0, rad, out), 'dark', WHITE, 1);
-  }
 }
 
 // -------------------------------------------------------------- the store
@@ -2184,23 +1880,6 @@ function cafe(s, r) {
 
 // ------------------------------------------------------- filling station
 
-/**
- * The frame middle and half sizes of a building along the frame.
- * @param {!Object} b
- * @return {{u: number, v: number, hu: number, hv: number}}
- */
-function boxOf(b) {
-  const us = [];
-  const vs = [];
-  for (let i = 0; i < b.p.length; i += 2) {
-    const [u, v] = local(F, b.p[i], b.p[i + 1]);
-    us.push(u);
-    vs.push(v);
-  }
-  const [u0, u1, v0, v1] = [Math.min(...us), Math.max(...us), Math.min(...vs), Math.max(...vs)];
-  return {u: (u0 + u1) / 2, v: (v0 + v1) / 2, hu: (u1 - u0) / 2, hv: (v1 - v0) / 2};
-}
-
 /** Frame rectangles the car park leaves to others: u0, v0, u1, v1. */
 const NOPAVE = [];
 
@@ -2962,15 +2641,6 @@ export function build(scene) {
   STATS.tris = tris;
   console.log(`murk: ${STATS.ms} ms, triangles main/detail/ground/up/inner/floor ${JSON.stringify(tris)}`);
 }
-
-/**
- * How far a point is from a box.
- * @param {!Array<number>} box
- * @param {number} x
- * @param {number} y
- * @return {number}
- */
-const away = (box, x, y) => Math.hypot(Math.max(box[0] - x, 0, x - box[2]), Math.max(box[1] - y, 0, y - box[3]));
 
 let clock = 0;
 let last = performance.now();
