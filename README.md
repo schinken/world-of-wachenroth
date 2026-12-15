@@ -156,6 +156,10 @@ Für Murk liegen das lokale Koordinatensystem und die Kollisionsflächen in
 `murk/store-plan.js` beschreibt den Grundriss und die begehbaren Bereiche.
 `murk/store.js` baut die Außenhülle des Bekleidungshauses, `murk/interior.js`
 richtet die Abteilungen und das Café mit den Möbeln aus `murk/fixtures.js` ein.
+`landmark-murk.js` koordiniert den Aufbau und übergibt die Bodenflächen der
+Tankstelle (`murk/fuel.js`) und der Waschstraße (`murk/wash.js`) an `murk/park.js`,
+damit der Parkplatz diese Flächen freilässt. `murk/wash.js` animiert auch
+das Waschportal, die Bürsten und das Sprühwasser.
 
 Vor der Veröffentlichung prüft GitHub Actions die Formatierung und führt
 `npm run check` aus. Nach dem Build prüft `node tests/integration/controls-check.js --smoke`

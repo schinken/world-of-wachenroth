@@ -28,10 +28,17 @@ for (const [u, v, inside] of [
     if (inside === site && !layer(site + '.inner').visible) throw new Error(`Missing ${site} interior`);
   }
 }
+const spray = group.children.find(child => child.isPoints);
+const droplets = spray.geometry.attributes.position;
+const version = droplets.version;
 murk.update(...M(-300, 0));
+if (spray.visible || droplets.version !== version) throw new Error('Distant car wash still spraying');
 for (const site of ['store', 'fuel', 'wash', 'park']) {
   if (layer(site + '.detail').visible || layer(site + '.main').castShadow) throw new Error(`Distant ${site} still uses detail or shadows`);
 }
+
+murk.update(...M(20, 90.7));
+if (!spray.visible || droplets.version === version) throw new Error('Car wash spray did not resume');
 
 // from outside along the normal into each door, and through the wash
 for (const [name, u, v, nu, nv, steps] of [
