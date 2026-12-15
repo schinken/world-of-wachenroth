@@ -22,124 +22,29 @@ import {MAP} from '../../map.js';
 import {GLOW, landmarkMaterials} from './building-material.js';
 import {WHITE, drum, lin, list, meshOf, poly, quadT, rod, uvIn, withTiles} from './house-mesh.js';
 import {TAU, cover} from './village-kit.js';
-import {fileTrunk, groundAt, nearDoor, pip, rng} from '../world.js';
+import {fileTrunk, groundAt, rng} from '../world.js';
 import {paintYard, puff} from './works-yard-paint.js';
+
+import {APRONS, HEAPS, PARTS} from './yard/layout.js';
+import {createPlacement} from './yard/placement.js';
+export {overlap} from './yard/placement.js';
 
 const BLUE = '#2a5ab0';
 const YELLOW = '#e8b818';
 const ORANGE = '#e0702a';
 
-// ------------------------------------------------------------------ data
-
-// The parts of the yard, each with its own near and far mesh: a box.
-const PARTS = [
-  [1170, 1070, 1300, 1160],
-  [1288, 1088, 1372, 1170],
-  [1360, 1128, 1515, 1200],
-  [1500, 1095, 1640, 1215],
-  [1240, 1200, 1480, 1290],
-];
-
-// Ways that stay open, as segments with a half width: the mixer's run from
-// the works to the depot, the footpath across the depot, the drive in.
-const KEEP = [
-  [1386, 1166, 1430, 1169, 3.4],
-  [1430, 1169, 1474, 1170, 3.4],
-  [1474, 1170, 1512, 1167, 3.4],
-  [1520, 1161, 1579, 1144, 1.8],
-  [1579, 1144, 1599, 1136, 2.2],
-  [1599, 1136, 1607, 1128, 2.6],
-  [1607, 1128, 1622, 1113, 2.6],
-];
-// Spots kept clear: the works and the depot (quest givers, workers) and
-// where vehicles.js parks its mixers, dumper and trailer.
-const CLEAR = [
-  [1385.3, 1155.4, 6],
-  [1514, 1164.3, 6],
-  [1397, 1157, 5],
-  [1410, 1161, 5],
-  [1425, 1157, 6],
-  [1506, 1158, 5.5],
-  [1494, 1178, 5],
-];
-
-// Where the plant of village-works.js stands, so nothing lands on it:
-// gantry runways (pillars every 8 m), heaps, the bunker, belts, the pylon.
-const RUNWAYS = [
-  [1296, 1137.5, 1361, 1144],
-  [1294, 1158, 1359, 1164.5],
-  [1365, 1150, 1500, 1164],
-  [1362, 1176, 1497, 1190],
-  [1540, 1150, 1604, 1132],
-  [1546, 1171, 1610, 1153],
-];
-const PLANT = [
-  [1466, 1170, 5],
-  [1478, 1172, 5],
-  [1488, 1174, 5],
-  [1594, 1126.5, 2.6],
-  [1432, 1166, 1],
-  [1330, 1135, 1],
-  [1574, 1166, 1],
-  [1508, 1196, 1],
-  [1300, 1240, 1],
-];
-
-// Heaps of sand and gravel on the west yard (DOM: low and wide, 2 to 4 m):
-// x, y, radius, height, colour, stretch, turn.
-const HEAPS = [
-  [1192, 1086, 9, 5.2, '#d8c088', 1.3, 0.3],
-  [1214, 1104, 10, 5.8, '#a8a49c', 1.2, -0.2],
-  [1188, 1114, 8, 4.6, '#e0d4b8', 1.1, 0.8],
-  [1236, 1092, 8, 4.8, '#c89a68', 1.4, 0.1],
-  [1240, 1120, 9, 6.0, '#b8b4ac', 1.2, 0.5],
-  [1262, 1100, 7, 4.2, '#d8c088', 1.3, -0.4],
-  // 2 m west of the hall and smaller than it was: it lay before its door
-  [1264, 1136, 5, 3.2, '#e8e4dc', 1.1, 0.2],
-];
-// Concrete aprons over the busiest yards: by the long hall, round the
-// tower, west of the long hall.
-const APRONS = [
-  [
-    [1365, 1127],
-    [1500, 1145.5],
-    [1496, 1182],
-    [1361, 1164],
-  ],
-  [
-    [1497, 1146],
-    [1545, 1141],
-    [1552, 1252],
-    [1496, 1254],
-  ],
-  [
-    [1288, 1100],
-    [1363, 1110],
-    [1361, 1164],
-    [1286, 1160],
-  ],
-];
-const LINES = [
-  [1258, 1132, 1242, 1121, 1.2],
-  [1484.4, 1192.5, 1489.9, 1232.6, 1.5],
-  [1495.5, 1232, 1512, 1224.5, 1.5],
-];
-
 // ------------------------------------------------------------------ state
 
 /** The parts: their lists. */
 let parts = [];
-/** The part things go into now. */
-let C = null;
+let placement;
+
 /** One list for what looks the same from everywhere. */
 let MAIN = null;
 /** Ground cover, and the see-through marks on it. */
 let GROUND = null;
 const MARKS = {p: [], u: [], c: []};
-/** Boxes taken: x, y, angle, half length, half width. */
-const TAKEN = [];
-/** The buildings near the yards, with their boxes. */
-let HOUSES = [];
+
 /** Turning drums, swinging chains, puff sources. */
 const SPIN = [];
 const SWING = [];
@@ -148,7 +53,7 @@ let points = null;
 let clock = 0;
 /** What could not be placed and why, for tools: x, y, reason. */
 export const MISSES = [];
-let why = '';
+
 let R = Math.random;
 
 // ------------------------------------------------------------------ build
@@ -165,24 +70,16 @@ export function build(scene) {
   parts = PARTS.map(b => ({box: b, near: list(), far: list()}));
   MAIN = list();
   GROUND = list();
-  HOUSES = [];
-  for (const b of MAP.buildings) {
-    const xs = b.p.filter((v, i) => i % 2 === 0);
-    const ys = b.p.filter((v, i) => i % 2 === 1);
-    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    if (box[2] > 1160 && box[0] < 1670 && box[3] > 1050 && box[1] < 1300) {
-      HOUSES.push({p: b.p, box});
-    }
-  }
+  placement = createPlacement(MAP.buildings, parts, MISSES);
+
   withTiles({main: atlas.tile, ground: atlas.ground.tile}, () => {
-    reserve();
     for (const q of APRONS) {
       cover(GROUND, q, 'yardConc', '#c4c2bc', R, 4, 0.08);
     }
     for (const [x, y, rad, h, hex, st, a] of HEAPS) {
       pile(MAIN, x, y, rad, h, hex, st, a);
       fileTrunk(x, y, rad * 0.8);
-      hold(x, y, rad * 0.75);
+      placement.hold(x, y, rad * 0.75);
     }
     westYard();
     northYard();
@@ -264,188 +161,6 @@ export function update(dt) {
     }
   });
   pos.needsUpdate = true;
-}
-
-// ------------------------------------------------------------------ room
-
-/** Files the plant and the spots to keep clear as taken. */
-function reserve() {
-  for (const [ax, ay, bx, by] of RUNWAYS) {
-    const n = Math.round(Math.hypot(bx - ax, by - ay) / 8);
-    for (let k = 0; k <= n; k++) {
-      hold(ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n, 0.8);
-    }
-  }
-  for (const [x, y, r] of PLANT) {
-    hold(x, y, r * 0.75);
-  }
-  for (const [x, y, r] of CLEAR) {
-    hold(x, y, r);
-  }
-}
-
-/**
- * How far a point is from a segment.
- * @param {number} x
- * @param {number} y
- * @param {number} ax
- * @param {number} ay
- * @param {number} bx
- * @param {number} by
- * @return {number}
- */
-function segDist(x, y, ax, ay, bx, by) {
-  const dx = bx - ax;
-  const dy = by - ay;
-  const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x - ax - dx * t, y - ay - dy * t);
-}
-
-/**
- * Whether a circle is free of buildings, doors, the ways kept open, the
- * plant and what stands already.
- * @param {number} x
- * @param {number} y
- * @param {number} r
- * @param {number=} wall How close to a wall it may come.
- * @return {boolean}
- */
-function room(x, y, r, wall = 0.8) {
-  for (const H of HOUSES) {
-    const [x0, y0, x1, y1] = H.box;
-    if (x + r + wall < x0 || x - r - wall > x1 || y + r + wall < y0 || y - r - wall > y1) {
-      continue;
-    }
-    why = 'house';
-    if (pip(x, y, H.p)) {
-      return false;
-    }
-    for (let i = 0; i < H.p.length; i += 2) {
-      const j = (i + 2) % H.p.length;
-      if (segDist(x, y, H.p[i], H.p[i + 1], H.p[j], H.p[j + 1]) < r + wall) {
-        return false;
-      }
-    }
-  }
-  why = 'door';
-  if (nearDoor(x, y, r)) {
-    return false;
-  }
-  why = 'way';
-  for (const [ax, ay, bx, by, w] of KEEP) {
-    if (segDist(x, y, ax, ay, bx, by) < w + r) {
-      return false;
-    }
-  }
-  why = 'plant';
-  for (const [ax, ay, bx, by, w] of LINES) {
-    if (segDist(x, y, ax, ay, bx, by) < w + r) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * The circles a box of length L along a and width W stands on.
- * @param {number} x
- * @param {number} y
- * @param {number} a
- * @param {number} L
- * @param {number} W
- * @return {!Array<!Array<number>>}
- */
-function circles(x, y, a, L, W) {
-  if (W > L) {
-    return circles(x, y, a + Math.PI / 2, W, L);
-  }
-  const n = Math.max(1, Math.round(L / W));
-  const c = Math.cos(a);
-  const s = Math.sin(a);
-  const rr = (Math.hypot(L / n, W) / 2) * 0.92;
-  return Array.from({length: n}, (_, k) => {
-    const u = ((k + 0.5) / n - 0.5) * L;
-    return [x + u * c, y + u * s, rr];
-  });
-}
-
-/**
- * Whether two boxes overlap: centre x, y, angle, half length, half width
- * each (separating axes).
- * @param {!Array<number>} A
- * @param {!Array<number>} B
- * @return {boolean}
- */
-export function overlap(A, B) {
-  for (const a of [A[2], A[2] + Math.PI / 2, B[2], B[2] + Math.PI / 2]) {
-    const c = Math.cos(a);
-    const s = Math.sin(a);
-    const reach = R => Math.abs(Math.cos(R[2] - a)) * R[3] + Math.abs(Math.sin(R[2] - a)) * R[4];
-    if (Math.abs((B[0] - A[0]) * c + (B[1] - A[1]) * s) > reach(A) + reach(B)) {
-      return false;
-    }
-  }
-  return true;
-}
-
-/**
- * Takes the ground for a box if it is free, files it for collisions and
- * makes its part the current one.
- * @param {number} x
- * @param {number} y
- * @param {number} a
- * @param {number} L
- * @param {number} W
- * @param {{wall: (number|undefined), loose: (boolean|undefined), gap: (number|undefined)}=} opt
- *     wall: how close to a wall; loose: walk through it; gap: room kept
- *     to its neighbours.
- * @return {boolean}
- */
-function take(x, y, a, L, W, opt = {}) {
-  const cs = circles(x, y, a, L, W);
-  const gap = opt.gap === undefined ? 0.1 : opt.gap;
-  const box = [x, y, a, L / 2 + gap, W / 2 + gap];
-  const near = cs.every(([cx, cy, cr]) => room(cx, cy, cr, opt.wall === undefined ? 0.8 : opt.wall));
-  const hit = near && TAKEN.find(T => overlap(T, box));
-  if (!near || hit) {
-    MISSES.push([Math.round(x), Math.round(y), hit ? `taken ${hit.map(v => Math.round(v * 10) / 10)}` : why]);
-    return false;
-  }
-  TAKEN.push([x, y, a, L / 2, W / 2]);
-  if (!opt.loose) {
-    for (const [cx, cy, cr] of cs) {
-      fileTrunk(cx, cy, cr * 0.85);
-    }
-  }
-  go(x, y);
-  return true;
-}
-
-/**
- * Files a circle as taken.
- * @param {number} x
- * @param {number} y
- * @param {number} r
- */
-function hold(x, y, r) {
-  TAKEN.push([x, y, 0, r, r]);
-}
-
-/**
- * Makes the part round a point the current one.
- * @param {number} x
- * @param {number} y
- */
-function go(x, y) {
-  let d = Infinity;
-  for (const P of parts) {
-    const [x0, y0, x1, y1] = P.box;
-    const e = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
-    if (e < d) {
-      d = e;
-      C = P;
-    }
-  }
 }
 
 /**
@@ -671,7 +386,8 @@ function spacers(m, x, y, z, a, L, W, h) {
  * @return {boolean}
  */
 function slabStack(x, y, a, n, L, W, lattice) {
-  if (!take(x, y, a, L, W)) {
+  const part = placement.take(x, y, a, L, W);
+  if (!part) {
     return false;
   }
   const z0 = foot(x, y, a, L, W);
@@ -679,12 +395,12 @@ function slabStack(x, y, a, n, L, W, lattice) {
   const tint = lin('#e0dcd4', 0.92 + R() * 0.1);
   for (let k = 0; k < n; k++) {
     const gap = k === 0 ? 0.14 : lattice ? 0.02 : 0.07;
-    spacers(C.near, x, y, z, a, L, W * 0.9, gap);
+    spacers(part.near, x, y, z, a, L, W * 0.9, gap);
     z += gap;
     const [px, py] = off(x, y, a, (R() - 0.5) * 0.12, (R() - 0.5) * 0.08);
     const t = lattice ? 0.07 : 0.18 + R() * 0.06;
     const top = lattice && k === n - 1 ? 'lattice' : 'conc';
-    cub(C.near, px, py, z, a + (R() - 0.5) * 0.025, L * (0.96 + R() * 0.04), W, t, {
+    cub(part.near, px, py, z, a + (R() - 0.5) * 0.025, L * (0.96 + R() * 0.04), W, t, {
       side: 'conc',
       top,
       tint,
@@ -694,11 +410,11 @@ function slabStack(x, y, a, n, L, W, lattice) {
     z += t;
     if (lattice) {
       // the girders stand up between the slabs
-      cub(C.near, px, py, z, a, L * 0.94, W * 0.86, 0.16, {side: 'latticeGap', top: 'lattice', noTop: k < n - 1, et: [0, 0, 0.6, 1]});
+      cub(part.near, px, py, z, a, L * 0.94, W * 0.86, 0.16, {side: 'latticeGap', top: 'lattice', noTop: k < n - 1, et: [0, 0, 0.6, 1]});
       z += 0.16;
     }
   }
-  cub(C.far, x, y, z0, a, L, W, z - z0, {
+  cub(part.far, x, y, z0, a, L, W, z - z0, {
     side: 'stack',
     top: lattice ? 'lattice' : 'conc',
     st: [0, 0, Math.min(1, L / 2), Math.min(1, z - z0)],
@@ -716,7 +432,8 @@ function slabStack(x, y, a, n, L, W, lattice) {
  * @return {boolean}
  */
 function aFrame(x, y, a, L) {
-  if (!take(x, y, a, L, 3.4)) {
+  const part = placement.take(x, y, a, L, 3.4);
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, L, 3.4);
@@ -727,11 +444,11 @@ function aFrame(x, y, a, L) {
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   for (const u of [-L / 2 + 0.2, 0, L / 2 - 0.2]) {
     for (const v of [-1.5, 1.5]) {
-      rod(C.near, Q(u, v, 0), Q(u, 0, H), 0.14, 0.14, 4, 'iron', iron);
+      rod(part.near, Q(u, v, 0), Q(u, 0, H), 0.14, 0.14, 4, 'iron', iron);
     }
-    rod(C.near, Q(u, -1.5, 0.3), Q(u, 1.5, 0.3), 0.12, 0.12, 4, 'iron', iron);
+    rod(part.near, Q(u, -1.5, 0.3), Q(u, 1.5, 0.3), 0.12, 0.12, 4, 'iron', iron);
   }
-  rod(C.near, Q(-L / 2, 0, H), Q(L / 2, 0, H), 0.16, 0.16, 4, 'iron', iron);
+  rod(part.near, Q(-L / 2, 0, H), Q(L / 2, 0, H), 0.16, 0.16, 4, 'iron', iron);
   // the panels: thin, tall, leaning in
   for (const side of [-1, 1]) {
     const k = 1 + Math.floor(R() * 3);
@@ -746,7 +463,7 @@ function aFrame(x, y, a, L) {
       const U = [len * c, 0, len * s];
       const V = [s * side * lean * h, h, -c * side * lean * h];
       const W = [-s * side * T, 0, c * side * T];
-      para(C.near, [o[0], g, o[1]], U, V, W, {
+      para(part.near, [o[0], g, o[1]], U, V, W, {
         side: 'conc',
         end: dw ? 'dwall' : 'conc',
         top: dw ? 'dwall' : 'conc',
@@ -756,7 +473,7 @@ function aFrame(x, y, a, L) {
     }
     const o = off(x, y, a, -L / 2 + 0.2, side * 0.5);
     para(
-      C.far,
+      part.far,
       [o[0], g, o[1]],
       [(L - 0.4) * c, 0, (L - 0.4) * s],
       [s * side * 0.35, 2.8, -c * side * 0.35],
@@ -779,7 +496,8 @@ function aFrame(x, y, a, L) {
 function pipes(x, y, a, rad, rows) {
   const len = 2.5;
   const W = rad * 2.1 * rows;
-  if (!take(x, y, a, len, W)) {
+  const part = placement.take(x, y, a, len, W);
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, len, W);
@@ -788,14 +506,14 @@ function pipes(x, y, a, rad, rows) {
     for (let k = 0; k < rows - row; k++) {
       const v = (k - (rows - 1 - row) / 2) * rad * 2.05;
       const z = g + rad + row * rad * 1.75;
-      log(C.near, at3(x, y, a, -len / 2, v, z), at3(x, y, a, len / 2, v, z), rad, 12, 'pipeSide', 'pipeEnd', tint);
+      log(part.near, at3(x, y, a, -len / 2, v, z), at3(x, y, a, len / 2, v, z), rad, 12, 'pipeSide', 'pipeEnd', tint);
     }
   }
   for (const u of [-len * 0.3, len * 0.3]) {
     const [px, py] = off(x, y, a, u, 0);
-    cub(C.near, px, py, g, a, 0.15, W, 0.12, {side: 'woodDark'});
+    cub(part.near, px, py, g, a, 0.15, W, 0.12, {side: 'woodDark'});
   }
-  cub(C.far, x, y, g, a, len, W * 0.9, rad * 1.7 * rows, {side: 'pipeSide', end: 'pipeEnd'});
+  cub(part.far, x, y, g, a, len, W * 0.9, rad * 1.7 * rows, {side: 'pipeSide', end: 'pipeEnd'});
   return true;
 }
 
@@ -808,7 +526,8 @@ function pipes(x, y, a, rad, rows) {
  * @return {boolean}
  */
 function shaft(x, y, rad, n) {
-  if (!take(x, y, 0, rad * 2.1, rad * 2.1)) {
+  const part = placement.take(x, y, 0, rad * 2.1, rad * 2.1);
+  if (!part) {
     return false;
   }
   const z0 = foot(x, y, 0, rad * 2, rad * 2);
@@ -816,16 +535,16 @@ function shaft(x, y, rad, n) {
   const tint = lin('#dad6ce', 0.92 + R() * 0.08);
   for (let k = 0; k < n; k++) {
     const h = 0.5 + Math.floor(R() * 2) * 0.25;
-    drum(C.near, [x, z, y], rad, rad, h, 14, 'pipeSide', tint);
+    drum(part.near, [x, z, y], rad, rad, h, 14, 'pipeSide', tint);
     z += h;
   }
   if (R() < 0.5) {
-    drum(C.near, [x, z, y], rad, rad * 0.55, 0.6, 14, 'pipeSide', tint);
-    drum(C.near, [x, z + 0.6, y], rad * 0.55, rad * 0.5, 0.02, 14, 'pipeSide', tint, 'pipeEnd');
+    drum(part.near, [x, z, y], rad, rad * 0.55, 0.6, 14, 'pipeSide', tint);
+    drum(part.near, [x, z + 0.6, y], rad * 0.55, rad * 0.5, 0.02, 14, 'pipeSide', tint, 'pipeEnd');
   } else {
-    disc(C.near, [x, z, y], [rad, 0, 0], [0, 0, rad], 14, 'pipeEnd', tint);
+    disc(part.near, [x, z, y], [rad, 0, 0], [0, 0, rad], 14, 'pipeEnd', tint);
   }
-  drum(C.far, [x, z0, y], rad, rad, z - z0, 6, 'pipeSide');
+  drum(part.far, [x, z0, y], rad, rad, z - z0, 6, 'pipeSide');
   return true;
 }
 
@@ -840,47 +559,54 @@ function shaft(x, y, rad, n) {
  * @return {boolean}
  */
 function pallet(x, y, a, kind, high, tint = WHITE) {
-  if (!take(x, y, a, 1.22, 1.02, {loose: kind === 'empty', gap: 0.02})) {
+  const part = placement.take(x, y, a, 1.22, 1.02, {loose: kind === 'empty', gap: 0.02});
+  if (!part) {
     return false;
   }
   let z = foot(x, y, a, 1.2, 1.0);
   const z0 = z;
   for (let k = 0; k < high; k++) {
     const da = (R() - 0.5) * 0.06;
-    cub(C.near, x, y, z, a + da, 1.2, 1.0, 0.14, {side: 'pallet', top: 'planks', tt: [0, 0, 0.5, 0.5]});
+    cub(part.near, x, y, z, a + da, 1.2, 1.0, 0.14, {side: 'pallet', top: 'planks', tt: [0, 0, 0.5, 0.5]});
     z += 0.14;
     switch (kind) {
       case 'foil':
-        cub(C.near, x, y, z, a + da, 1.22, 1.02, 0.95, {side: 'foil', top: 'foilTop'});
+        cub(part.near, x, y, z, a + da, 1.22, 1.02, 0.95, {side: 'foil', top: 'foilTop'});
         z += 0.95;
         break;
       case 'blocks':
-        cub(C.near, x, y, z, a + da, 1.18, 0.98, 0.95, {side: 'blocks', top: 'blocksTop', tint: lin('#e4e0d8')});
+        cub(part.near, x, y, z, a + da, 1.18, 0.98, 0.95, {side: 'blocks', top: 'blocksTop', tint: lin('#e4e0d8')});
         z += 0.95;
         break;
       case 'pavers':
-        cub(C.near, x, y, z, a + da, 1.18, 0.98, 0.8, {side: 'pavers', top: 'paversTop', tint});
+        cub(part.near, x, y, z, a + da, 1.18, 0.98, 0.8, {side: 'pavers', top: 'paversTop', tint});
         z += 0.8;
         break;
       case 'kerbs':
-        cub(C.near, x, y, z, a + da, 1.18, 0.9, 0.6, {side: 'kerb', end: 'conc', top: 'conc', tint: lin('#e0dcd4'), et: [0, 0, 0.4, 0.3]});
+        cub(part.near, x, y, z, a + da, 1.18, 0.9, 0.6, {
+          side: 'kerb',
+          end: 'conc',
+          top: 'conc',
+          tint: lin('#e0dcd4'),
+          et: [0, 0, 0.4, 0.3],
+        });
         z += 0.6;
         break;
       case 'sacks':
-        cub(C.near, x, y, z, a + da, 1.15, 0.95, 0.7, {side: 'sacks', top: 'sacks'});
+        cub(part.near, x, y, z, a + da, 1.15, 0.95, 0.7, {side: 'sacks', top: 'sacks'});
         z += 0.7;
         break;
       default: {
         const n = 3 + Math.floor(R() * 6);
         for (let i = 0; i < n; i++) {
-          cub(C.near, x, y, z, a + (R() - 0.5) * 0.12, 1.2, 1.0, 0.14, {side: 'pallet', top: 'planks', tt: [0, 0, 0.5, 0.5]});
+          cub(part.near, x, y, z, a + (R() - 0.5) * 0.12, 1.2, 1.0, 0.14, {side: 'pallet', top: 'planks', tt: [0, 0, 0.5, 0.5]});
           z += 0.14;
         }
       }
     }
   }
   if (z - z0 > 1) {
-    cub(C.far, x, y, z0, a, 1.2, 1.0, z - z0, {side: kind === 'foil' ? 'foil' : 'conc', tint});
+    cub(part.far, x, y, z0, a, 1.2, 1.0, z - z0, {side: kind === 'foil' ? 'foil' : 'conc', tint});
   }
   return true;
 }
@@ -896,18 +622,19 @@ function pallet(x, y, a, kind, high, tint = WHITE) {
  */
 function rebar(x, y, a, L, cage) {
   const W = cage ? 0.7 : 0.6;
-  if (!take(x, y, a, L, W + 0.3, {gap: 0})) {
+  const part = placement.take(x, y, a, L, W + 0.3, {gap: 0});
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, L, W);
-  spacers(C.near, x, y, g, a, L, W + 0.2, 0.12);
+  spacers(part.near, x, y, g, a, L, W + 0.2, 0.12);
   const z = g + 0.12;
   if (!cage) {
     for (let k = 0; k < 9; k++) {
       const v = ((k % 4) - 1.5) * 0.09 + (R() - 0.5) * 0.04;
       const h = Math.floor(k / 4) * 0.07 + 0.04;
       rod(
-        C.near,
+        part.near,
         at3(x, y, a, -L / 2 + R() * 0.2, v, z + h),
         at3(x, y, a, L / 2 - R() * 0.2, v * 1.2, z + h + (R() - 0.5) * 0.05),
         0.04,
@@ -927,7 +654,7 @@ function rebar(x, y, a, L, cage) {
     [0, H],
     [0, 0],
   ]) {
-    rod(C.near, at3(x, y, a, -L / 2, v, z + h), at3(x, y, a, L / 2, v, z + h), 0.04, 0.04, 3, 'rebar');
+    rod(part.near, at3(x, y, a, -L / 2, v, z + h), at3(x, y, a, L / 2, v, z + h), 0.04, 0.04, 3, 'rebar');
   }
   for (let u = -L / 2 + 0.15; u <= L / 2; u += 0.45) {
     const Q = (v, h) => at3(x, y, a, u, v, z + h);
@@ -937,7 +664,7 @@ function rebar(x, y, a, L, cage) {
       [Q(W / 2, H), Q(-W / 2, H)],
       [Q(-W / 2, H), Q(-W / 2, 0)],
     ]) {
-      rod(C.near, p, q, 0.025, 0.025, 3, 'rebar');
+      rod(part.near, p, q, 0.025, 0.025, 3, 'rebar');
     }
   }
   return true;
@@ -951,13 +678,14 @@ function rebar(x, y, a, L, cage) {
  * @return {boolean}
  */
 function mats(x, y, a) {
-  if (!take(x, y, a, 5, 2.2)) {
+  const part = placement.take(x, y, a, 5, 2.2);
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 5, 2.2);
-  spacers(C.near, x, y, g, a, 5, 2, 0.12);
+  spacers(part.near, x, y, g, a, 5, 2, 0.12);
   const h = 0.3 + R() * 0.4;
-  cub(C.near, x, y, g + 0.12, a, 5, 2.15, h, {side: 'mat', top: 'mat', st: [0, 0, 1, h], et: [0, 0, 0.5, h]});
+  cub(part.near, x, y, g + 0.12, a, 5, 2.15, h, {side: 'mat', top: 'mat', st: [0, 0, 1, h], et: [0, 0, 0.5, h]});
   return true;
 }
 
@@ -973,7 +701,8 @@ function mats(x, y, a) {
  * @return {boolean}
  */
 function mould(x, y, a, L, W, H) {
-  if (!take(x, y, a, L, W)) {
+  const part = placement.take(x, y, a, L, W);
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, L, W);
@@ -983,10 +712,10 @@ function mould(x, y, a, L, W, H) {
     et: [0, 0, Math.min(1, W / 3), Math.min(1, H / 2)],
     noTop: true,
   };
-  cub(C.near, x, y, g, a, L, W, H, k);
+  cub(part.near, x, y, g, a, L, W, H, k);
   // the inside, a little in, and its oily floor
-  cub(C.near, x, y, g + 0.25, a, L - 0.24, W - 0.24, H - 0.25, {...k, tint: lin('#8a7a6a')});
-  cub(C.near, x, y, g + 0.25, a, L - 0.24, W - 0.24, 0.01, {side: 'rust', top: 'rust', tint: lin('#5a4a3a')});
+  cub(part.near, x, y, g + 0.25, a, L - 0.24, W - 0.24, H - 0.25, {...k, tint: lin('#8a7a6a')});
+  cub(part.near, x, y, g + 0.25, a, L - 0.24, W - 0.24, 0.01, {side: 'rust', top: 'rust', tint: lin('#5a4a3a')});
   for (const [u, v, l, w] of [
     [0, W / 2 - 0.06, L, 0.12],
     [0, -W / 2 + 0.06, L, 0.12],
@@ -994,7 +723,7 @@ function mould(x, y, a, L, W, H) {
     [-L / 2 + 0.06, 0, 0.12, W],
   ]) {
     const [px, py] = off(x, y, a, u, v);
-    cub(C.near, px, py, g + H, a, l, w, 0.06, {side: 'rust', top: 'iron'});
+    cub(part.near, px, py, g + H, a, l, w, 0.06, {side: 'rust', top: 'iron'});
   }
   for (const [u, v] of [
     [-1, -1],
@@ -1003,9 +732,9 @@ function mould(x, y, a, L, W, H) {
     [-1, 1],
   ]) {
     const p = at3(x, y, a, (u * L) / 2.2, (v * W) / 2.2, g + H);
-    rod(C.near, p, [p[0], p[1] + 0.25, p[2]], 0.12, 0.08, 4, 'iron');
+    rod(part.near, p, [p[0], p[1] + 0.25, p[2]], 0.12, 0.08, 4, 'iron');
   }
-  cub(C.far, x, y, g, a, L, W, H, {side: 'rust', top: 'rust'});
+  cub(part.far, x, y, g, a, L, W, H, {side: 'rust', top: 'rust'});
   return true;
 }
 
@@ -1017,13 +746,14 @@ function mould(x, y, a, L, W, H) {
  * @return {boolean}
  */
 function ibc(x, y, a) {
-  if (!take(x, y, a, 1.2, 1.0, {gap: 0.02})) {
+  const part = placement.take(x, y, a, 1.2, 1.0, {gap: 0.02});
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 1.2, 1.0);
-  cub(C.near, x, y, g, a, 1.2, 1.0, 0.15, {side: 'iron'});
-  cub(C.near, x, y, g + 0.15, a, 1.2, 1.0, 1.0, {side: 'ibc', top: 'ibc', tt: [0.1, 0.1, 0.9, 0.9]});
-  drum(C.near, [x, g + 1.15, y], 0.14, 0.14, 0.06, 8, 'plastic', lin(BLUE), 'plastic');
+  cub(part.near, x, y, g, a, 1.2, 1.0, 0.15, {side: 'iron'});
+  cub(part.near, x, y, g + 0.15, a, 1.2, 1.0, 1.0, {side: 'ibc', top: 'ibc', tt: [0.1, 0.1, 0.9, 0.9]});
+  drum(part.near, [x, g + 1.15, y], 0.14, 0.14, 0.06, 8, 'plastic', lin(BLUE), 'plastic');
   return true;
 }
 
@@ -1038,11 +768,12 @@ function barrels(x, y, n) {
   for (let i = 0; i < n; i++) {
     const px = x + (i % 3) * 0.7 + (R() - 0.5) * 0.1;
     const py = y + Math.floor(i / 3) * 0.7 + (R() - 0.5) * 0.1;
-    if (!take(px, py, 0, 0.62, 0.62, {gap: 0.02})) {
+    const part = placement.take(px, py, 0, 0.62, 0.62, {gap: 0.02});
+    if (!part) {
       continue;
     }
     drum(
-      C.near,
+      part.near,
       [px, foot(px, py, 0, 0.6, 0.6), py],
       0.3,
       0.3,
@@ -1064,13 +795,14 @@ function barrels(x, y, n) {
  * @return {boolean}
  */
 function cableDrum(x, y, a, rad) {
-  if (!take(x, y, a, 1.0, rad * 2)) {
+  const part = placement.take(x, y, a, 1.0, rad * 2);
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 1, rad * 2);
-  log(C.near, at3(x, y, a, -0.4, 0, g + rad), at3(x, y, a, 0.4, 0, g + rad), rad * 0.8, 12, 'cable', 'cable');
+  log(part.near, at3(x, y, a, -0.4, 0, g + rad), at3(x, y, a, 0.4, 0, g + rad), rad * 0.8, 12, 'cable', 'cable');
   for (const u of [-0.45, 0.45]) {
-    log(C.near, at3(x, y, a, u - 0.04, 0, g + rad), at3(x, y, a, u + 0.04, 0, g + rad), rad, 12, 'planks', 'cableEnd');
+    log(part.near, at3(x, y, a, u - 0.04, 0, g + rad), at3(x, y, a, u + 0.04, 0, g + rad), rad, 12, 'planks', 'cableEnd');
   }
   return true;
 }
@@ -1086,7 +818,8 @@ function cableDrum(x, y, a, rad) {
  * @return {boolean}
  */
 function skip(x, y, a, hex, load) {
-  if (!take(x, y, a, 4.2, 2.0)) {
+  const part = placement.take(x, y, a, 4.2, 2.0);
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 4.2, 2.0);
@@ -1097,7 +830,7 @@ function skip(x, y, a, hex, load) {
   const t = 2.05;
   for (const v of [-0.9, 0.9]) {
     poly(
-      C.near,
+      part.near,
       [Q(-b, v, 0.1), Q(b, v, 0.1), Q(t, v, H), Q(-t, v, H)],
       [uvIn('corr', 0.15, 0), uvIn('corr', 0.85, 0), uvIn('corr', 1, 1), uvIn('corr', 0, 1)],
       tint,
@@ -1105,33 +838,36 @@ function skip(x, y, a, hex, load) {
     );
   }
   for (const u of [-1, 1]) {
-    quadT(C.near, Q(u * b, -0.9, 0.1), Q(u * b, 0.9, 0.1), Q(u * t, 0.9, H), Q(u * t, -0.9, H), 'steel', tint, 0.74);
+    quadT(part.near, Q(u * b, -0.9, 0.1), Q(u * b, 0.9, 0.1), Q(u * t, 0.9, H), Q(u * t, -0.9, H), 'steel', tint, 0.74);
   }
-  quadT(C.near, Q(-b, -0.9, 0.1), Q(b, -0.9, 0.1), Q(b, 0.9, 0.1), Q(-b, 0.9, 0.1), 'rust', WHITE, 0.6);
+  quadT(part.near, Q(-b, -0.9, 0.1), Q(b, -0.9, 0.1), Q(b, 0.9, 0.1), Q(-b, 0.9, 0.1), 'rust', WHITE, 0.6);
   for (const u of [-b, b]) {
     const [px, py] = off(x, y, a, u, 0);
-    cub(C.near, px, py, g, a + Math.PI / 2, 2.0, 0.16, 0.12, {side: 'iron'});
+    cub(part.near, px, py, g, a + Math.PI / 2, 2.0, 0.16, 0.12, {side: 'iron'});
   }
   for (const v of [-1, 1]) {
     for (const u of [-0.9, 0.9]) {
-      rod(C.near, Q(u, v, 0.9), Q(u, v, 1.15), 0.16, 0.16, 6, 'iron');
+      rod(part.near, Q(u, v, 0.9), Q(u, v, 1.15), 0.16, 0.16, 6, 'iron');
     }
   }
   const fill = (h, tile, k) =>
-    quadT(C.near, Q(-1.9, -0.85, H - h), Q(1.9, -0.85, H - h), Q(1.9, 0.85, H - h), Q(-1.9, 0.85, H - h), tile, k);
+    quadT(part.near, Q(-1.9, -0.85, H - h), Q(1.9, -0.85, H - h), Q(1.9, 0.85, H - h), Q(-1.9, 0.85, H - h), tile, k);
   switch (load) {
     case 'rubble':
       fill(0.25, 'rubble', WHITE);
       for (let k = 0; k < 5; k++) {
         const [px, py] = off(x, y, a, (R() - 0.5) * 3, (R() - 0.5) * 1.2);
-        cub(C.near, px, py, g + H - 0.3, R() * 3, 0.4 + R() * 0.6, 0.3 + R() * 0.4, 0.25 + R() * 0.3, {side: 'conc', tint: lin('#c8c4bc')});
+        cub(part.near, px, py, g + H - 0.3, R() * 3, 0.4 + R() * 0.6, 0.3 + R() * 0.4, 0.25 + R() * 0.3, {
+          side: 'conc',
+          tint: lin('#c8c4bc'),
+        });
       }
       break;
     case 'scrap':
       fill(0.4, 'rust', WHITE);
       for (let k = 0; k < 7; k++) {
         rod(
-          C.near,
+          part.near,
           Q((R() - 0.5) * 3.4, (R() - 0.5) * 1.4, H - 0.3),
           Q((R() - 0.5) * 3.4, (R() - 0.5) * 1.4, H + 0.1 + R() * 0.4),
           0.05,
@@ -1144,7 +880,7 @@ function skip(x, y, a, hex, load) {
     default:
       fill(0.2, 'heap', lin('#c8a878'));
   }
-  cub(C.far, x, y, g, a, 3.6, 1.8, H, {side: 'steel', tint});
+  cub(part.far, x, y, g, a, 3.6, 1.8, H, {side: 'steel', tint});
   return true;
 }
 
@@ -1157,17 +893,18 @@ function skip(x, y, a, hex, load) {
  * @return {boolean}
  */
 function formStack(x, y, a, n) {
-  if (!take(x, y, a, 2.7, 1.35)) {
+  const part = placement.take(x, y, a, 2.7, 1.35);
+  if (!part) {
     return false;
   }
   let z = foot(x, y, a, 2.7, 1.35);
   const z0 = z;
-  spacers(C.near, x, y, z, a, 2.7, 1.2, 0.1);
+  spacers(part.near, x, y, z, a, 2.7, 1.2, 0.1);
   z += 0.1;
   const tint = lin(R() < 0.7 ? YELLOW : '#c83a1c');
   for (let k = 0; k < n; k++) {
     const [px, py] = off(x, y, a, (R() - 0.5) * 0.1, (R() - 0.5) * 0.08);
-    cub(C.near, px, py, z, a + (R() - 0.5) * 0.03, 2.7, 1.35, 0.12, {
+    cub(part.near, px, py, z, a + (R() - 0.5) * 0.03, 2.7, 1.35, 0.12, {
       side: 'formBack',
       top: k % 2 ? 'formBack' : 'formFace',
       tint,
@@ -1176,7 +913,7 @@ function formStack(x, y, a, n) {
     });
     z += 0.12;
   }
-  cub(C.far, x, y, z0, a, 2.7, 1.35, z - z0, {side: 'formBack', top: 'formFace', tint});
+  cub(part.far, x, y, z0, a, 2.7, 1.35, z - z0, {side: 'formBack', top: 'formFace', tint});
   return true;
 }
 
@@ -1189,7 +926,8 @@ function formStack(x, y, a, n) {
  * @return {boolean}
  */
 function formLean(x, y, a, n) {
-  if (!take(x, y, a, n * 1.0 + 0.4, 1.2, {wall: 0.15})) {
+  const part = placement.take(x, y, a, n * 1.0 + 0.4, 1.2, {wall: 0.15});
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, n, 1.2);
@@ -1199,7 +937,7 @@ function formLean(x, y, a, n) {
   for (let k = 0; k < n; k++) {
     const u = (k - (n - 1) / 2) * 0.95;
     const o = off(x, y, a, u - 0.45, 0.5 - k * 0.03);
-    para(C.near, [o[0], g, o[1]], [0.9 * c, 0, 0.9 * s], [s * 0.45, 2.7, -c * 0.45], [-s * 0.12, 0, c * 0.12], {
+    para(part.near, [o[0], g, o[1]], [0.9 * c, 0, 0.9 * s], [s * 0.45, 2.7, -c * 0.45], [-s * 0.12, 0, c * 0.12], {
       side: k % 2 ? 'formFace' : 'formBack',
       tint,
       et: [0, 0, 0.05, 1],
@@ -1219,18 +957,24 @@ function stairs(x, y, a) {
   const n = 8;
   const run = 0.28;
   const rise = 0.18;
-  if (!take(x, y, a, n * run + 0.3, 1.3)) {
+  const part = placement.take(x, y, a, n * run + 0.3, 1.3);
+  if (!part) {
     return false;
   }
   let z = foot(x, y, a, n * run, 1.3);
   const tint = lin('#dcd8d0', 0.92 + R() * 0.08);
   const layers = 1 + Math.floor(R() * 2);
   for (let layer = 0; layer < layers; layer++) {
-    spacers(C.near, x, y, z, a, n * run, 1.2, 0.12);
+    spacers(part.near, x, y, z, a, n * run, 1.2, 0.12);
     z += 0.12;
     for (let k = 0; k < n; k++) {
       const [px, py] = off(x, y, a, (k + 0.5 - n / 2) * run, 0);
-      cub(C.near, px, py, z, a, run, 1.2, 0.16 + (k + 1) * rise * 0.55, {side: 'conc', tint, st: [0, 0, 0.2, 0.4], et: [0, 0, 0.8, 0.4]});
+      cub(part.near, px, py, z, a, run, 1.2, 0.16 + (k + 1) * rise * 0.55, {
+        side: 'conc',
+        tint,
+        st: [0, 0, 0.2, 0.4],
+        et: [0, 0, 0.8, 0.4],
+      });
     }
     z += 0.16 + n * rise * 0.55;
   }
@@ -1246,15 +990,16 @@ function stairs(x, y, a) {
  * @return {boolean}
  */
 function lStone(x, y, a, h) {
-  if (!take(x, y, a, 1.0, 0.8, {gap: 0.01})) {
+  const part = placement.take(x, y, a, 1.0, 0.8, {gap: 0.01});
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 1, 0.8);
   const tint = lin('#d4cfc4', 0.95 + R() * 0.08);
   const [fx, fy] = off(x, y, a, 0, 0.1);
-  cub(C.near, fx, fy, g, a, 0.99, 0.7, 0.12, {side: 'conc', tint, st: [0, 0, 0.5, 0.1]});
+  cub(part.near, fx, fy, g, a, 0.99, 0.7, 0.12, {side: 'conc', tint, st: [0, 0, 0.5, 0.1]});
   const [wx, wy] = off(x, y, a, 0, -0.2);
-  cub(C.near, wx, wy, g, a, 0.99, 0.12, h, {side: 'conc', tint, st: [0, 0, 0.5, h / 2], et: [0, 0, 0.1, h / 2]});
+  cub(part.near, wx, wy, g, a, 0.99, 0.12, h, {side: 'conc', tint, st: [0, 0, 0.5, h / 2], et: [0, 0, 0.1, h / 2]});
   return true;
 }
 
@@ -1285,7 +1030,7 @@ function legoBlock(m, x, y, z, a, tint) {
  * @return {boolean}
  */
 function blockWall(x, y, a, n, rows) {
-  if (!take(x, y, a, n * 1.6, 0.9)) {
+  if (!placement.take(x, y, a, n * 1.6, 0.9)) {
     return false;
   }
   const g = foot(x, y, a, n * 1.6, 0.8);
@@ -1423,10 +1168,11 @@ function tool(m, a, b, kind) {
  * @return {boolean}
  */
 function toolRack(x, y, a) {
-  if (!take(x, y, a, 2.4, 0.8, {wall: 0.1})) {
+  const part = placement.take(x, y, a, 2.4, 0.8, {wall: 0.1});
+  if (!part) {
     return false;
   }
-  const m = C.near;
+  const m = part.near;
   const g = groundAt(x, y);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   for (const u of [-1.1, 1.1]) {
@@ -1450,8 +1196,9 @@ function toolRack(x, y, a) {
   // a hi-vis vest on a hook
   quadT(m, Q(-1.0, -0.12, 0.95), Q(-0.5, -0.12, 0.95), Q(-0.5, -0.12, 1.55), Q(-1.0, -0.12, 1.55), 'plastic', lin(ORANGE), 1);
   const [bx, by] = off(x, y, a, 2.4, 0.6);
-  if (take(bx, by, a, 1.6, 0.8, {wall: 0.1, loose: true})) {
-    barrow(C.near, bx, by, a + 2.6, '#2a7a3a');
+  const barrowPart = placement.take(bx, by, a, 1.6, 0.8, {wall: 0.1, loose: true});
+  if (barrowPart) {
+    barrow(barrowPart.near, bx, by, a + 2.6, '#2a7a3a');
   }
   return true;
 }
@@ -1465,10 +1212,11 @@ function toolRack(x, y, a) {
  * @return {boolean}
  */
 function smokers(x, y, a) {
-  if (!take(x, y, a, 3.2, 2.2, {wall: 0.3, loose: true})) {
+  const part = placement.take(x, y, a, 3.2, 2.2, {wall: 0.3, loose: true});
+  if (!part) {
     return false;
   }
-  const m = C.near;
+  const m = part.near;
   const g = groundAt(x, y);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   for (const [u, v] of [
@@ -1511,7 +1259,8 @@ function smokers(x, y, a) {
  * @return {boolean}
  */
 function container(x, y, a, hex) {
-  if (!take(x, y, a, 6.1, 2.5, {wall: 0.3})) {
+  const part = placement.take(x, y, a, 6.1, 2.5, {wall: 0.3});
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 6, 2.4) + 0.15;
@@ -1526,12 +1275,12 @@ function container(x, y, a, hex) {
     cub(MAIN, px, py, g - 0.15, a, 0.22, 0.22, 2.8, {side: 'iron'});
   }
   const Q = (u, h) => at3(x, y, a, u, 1.22, g + h);
-  quadT(C.near, Q(-2.3, 1.0), Q(-0.7, 1.0), Q(-0.7, 2.0), Q(-2.3, 2.0), 'glass');
-  quadT(C.near, Q(-2.38, 0.92), Q(-0.62, 0.92), Q(-0.62, 0.98), Q(-2.38, 0.98), 'iron');
-  quadT(C.near, Q(1.0, 0.0), Q(2.0, 0.0), Q(2.0, 2.1), Q(1.0, 2.1), 'hutDoor', lin('#f0f0ec'));
+  quadT(part.near, Q(-2.3, 1.0), Q(-0.7, 1.0), Q(-0.7, 2.0), Q(-2.3, 2.0), 'glass');
+  quadT(part.near, Q(-2.38, 0.92), Q(-0.62, 0.92), Q(-0.62, 0.98), Q(-2.38, 0.98), 'iron');
+  quadT(part.near, Q(1.0, 0.0), Q(2.0, 0.0), Q(2.0, 2.1), Q(1.0, 2.1), 'hutDoor', lin('#f0f0ec'));
   const [sx, sy] = off(x, y, a, 1.5, 1.6);
-  cub(C.near, sx, sy, g - 0.2, a, 1.3, 0.7, 0.2, {side: 'checker', top: 'checker'});
-  flood(C.near, Q(1.5, 2.4), a + Math.PI / 2, 0.3);
+  cub(part.near, sx, sy, g - 0.2, a, 1.3, 0.7, 0.2, {side: 'checker', top: 'checker'});
+  flood(part.near, Q(1.5, 2.4), a + Math.PI / 2, 0.3);
   return true;
 }
 
@@ -1543,7 +1292,8 @@ function container(x, y, a, hex) {
  * @return {boolean}
  */
 function gasCage(x, y, a) {
-  if (!take(x, y, a, 1.6, 0.8, {wall: 0.2})) {
+  const part = placement.take(x, y, a, 1.6, 0.8, {wall: 0.2});
+  if (!part) {
     return false;
   }
   const g = foot(x, y, a, 1.6, 0.8);
@@ -1555,7 +1305,7 @@ function gasCage(x, y, a) {
     [0.8, 0.4],
     [-0.8, 0.4],
   ]) {
-    rod(C.near, Q(u, v, 0), Q(u, v, 1.8), 0.06, 0.06, 4, 'steel', grey);
+    rod(part.near, Q(u, v, 0), Q(u, v, 1.8), 0.06, 0.06, 4, 'steel', grey);
   }
   for (const h of [0.1, 1.0, 1.8]) {
     for (const [p, q] of [
@@ -1576,13 +1326,13 @@ function gasCage(x, y, a) {
         [-0.8, 0.4],
       ],
     ]) {
-      rod(C.near, Q(...p, h), Q(...q, h), 0.04, 0.04, 3, 'steel', grey);
+      rod(part.near, Q(...p, h), Q(...q, h), 0.04, 0.04, 3, 'steel', grey);
     }
   }
   ['#8a8c90', '#c8281c', BLUE, '#8a8c90', '#3a7a3a', '#8a8c90'].forEach((hex, i) => {
     const p = Q(-0.55 + (i % 3) * 0.55, -0.15 + Math.floor(i / 3) * 0.3, 0);
-    drum(C.near, p, 0.12, 0.12, 1.3, 8, 'barrel', lin(hex));
-    drum(C.near, [p[0], p[1] + 1.3, p[2]], 0.12, 0.04, 0.15, 8, 'barrel', lin(hex), 'iron');
+    drum(part.near, p, 0.12, 0.12, 1.3, 8, 'barrel', lin(hex));
+    drum(part.near, [p[0], p[1] + 1.3, p[2]], 0.12, 0.04, 0.15, 8, 'barrel', lin(hex), 'iron');
   });
   return true;
 }
@@ -1626,7 +1376,7 @@ function wheel(m, p, a, rad, w, rim) {
  * @return {boolean}
  */
 function loader(x, y, a) {
-  if (!take(x, y, a, 7.5, 2.8)) {
+  if (!placement.take(x, y, a, 7.5, 2.8)) {
     return false;
   }
   const m = MAIN;
@@ -1684,10 +1434,11 @@ function loader(x, y, a) {
  * @return {boolean}
  */
 function forklift(x, y, a) {
-  if (!take(x, y, a, 3.6, 1.4)) {
+  const part = placement.take(x, y, a, 3.6, 1.4);
+  if (!part) {
     return false;
   }
-  const m = C.near;
+  const m = part.near;
   const g = foot(x, y, a, 3.4, 1.3);
   const tint = lin('#d84a1c');
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
@@ -1736,10 +1487,11 @@ function forklift(x, y, a) {
  * @return {boolean}
  */
 function siteMixer(x, y, a) {
-  if (!take(x, y, a, 2.2, 1.6)) {
+  const part = placement.take(x, y, a, 2.2, 1.6);
+  if (!part) {
     return false;
   }
-  const m = C.near;
+  const m = part.near;
   const g = foot(x, y, a, 2, 1.4);
   const Q = (u, v, h) => at3(x, y, a, u, v, g + h);
   const tint = lin(ORANGE);
@@ -1779,14 +1531,16 @@ function siteMixer(x, y, a) {
   PUFFS.push({x: mx, y: my, z: g + 1.5, rise: 0.8, drift: [0.4, 0.2], spread: 0.15, rate: 0.2, hex: '#d8d4cc'});
   pallet(...off(x, y, a, -0.2, -1.9), a, 'sacks', 1);
   const [hx, hy] = off(x, y, a, 0.4, 2.3);
-  if (take(hx, hy, 0, 2.2, 2.2, {loose: true})) {
+  const sandPart = placement.take(hx, hy, 0, 2.2, 2.2, {loose: true});
+  if (sandPart) {
     const hg = groundAt(hx, hy);
-    pile(C.near, hx, hy, 1.1, 0.7, '#d8c088', 1.2, a);
-    tool(C.near, [hx + 0.2, hg + 0.5, hy - 0.1], [hx + 0.35, hg + 1.55, hy - 0.4], 'shovel');
+    pile(sandPart.near, hx, hy, 1.1, 0.7, '#d8c088', 1.2, a);
+    tool(sandPart.near, [hx + 0.2, hg + 0.5, hy - 0.1], [hx + 0.35, hg + 1.55, hy - 0.4], 'shovel');
   }
   const [bx, by] = off(x, y, a, 2.5, -0.6);
-  if (take(bx, by, a, 1.6, 0.8, {loose: true})) {
-    barrow(C.near, bx, by, a - 0.8, ORANGE);
+  const barrowPart = placement.take(bx, by, a, 1.6, 0.8, {loose: true});
+  if (barrowPart) {
+    barrow(barrowPart.near, bx, by, a - 0.8, ORANGE);
   }
   return true;
 }
@@ -1800,7 +1554,7 @@ function siteMixer(x, y, a) {
  * @return {boolean}
  */
 function jibCrane(x, y, a) {
-  if (!take(x, y, 0, 1.2, 1.2)) {
+  if (!placement.take(x, y, 0, 1.2, 1.2)) {
     return false;
   }
   const g = groundAt(x, y);
@@ -1837,7 +1591,7 @@ function jibCrane(x, y, a) {
   drum(d, [0, ring, 0], 0.6, 0.6, 0.5, 12, 'pipeSide', lin('#dad6ce'));
   disc(d, [0, ring + 0.5, 0], [0.6, 0, 0], [0, 0, 0.6], 12, 'pipeEnd', lin('#dad6ce'));
   SWING.push({m: d, pivot, speed: 1.3, amp: 0.06, phase: R() * 6});
-  hold(hx, hy, 0.8);
+  placement.hold(hx, hy, 0.8);
   fileTrunk(hx, hy, 0.7);
   return true;
 }
@@ -2089,8 +1843,9 @@ function westYard() {
     [1282, 1123],
     [1284, 1122],
   ]) {
-    if (take(x, y, 0, 0.5, 0.5, {loose: true})) {
-      cone(C.near, x, y);
+    const part = placement.take(x, y, 0, 0.5, 0.5, {loose: true});
+    if (part) {
+      cone(part.near, x, y);
     }
   }
 }
@@ -2128,7 +1883,7 @@ function northYard() {
   // white insulation boards in foil
   for (let v = 1110; v < 1126; v += 6.5) {
     const x = 1355 + (v - 1110) * -0.1;
-    if (take(x, v, a, 6, 2)) {
+    if (placement.take(x, v, a, 6, 2)) {
       cub(MAIN, x, v, foot(x, v, a, 6, 2), a, 6, 2, 1.2 + R() * 0.5, {side: 'foil', top: 'foilTop', st: [0, 0, 1, 0.5]});
     }
   }
@@ -2160,8 +1915,9 @@ function northYard() {
     [1309, 1138],
   ]) {
     const a2 = R() * 3;
-    if (take(x, y, a2, 2.4, 1.2)) {
-      cub(C.near, x, y, foot(x, y, a2, 2, 1) - 0.1, a2, 2.2, 1.0, 0.5, {side: 'conc', tint: lin('#b8b4aa')});
+    const part = placement.take(x, y, a2, 2.4, 1.2);
+    if (part) {
+      cub(part.near, x, y, foot(x, y, a2, 2, 1) - 0.1, a2, 2.2, 1.0, 0.5, {side: 'conc', tint: lin('#b8b4aa')});
     }
   }
   tracks(
@@ -2193,7 +1949,8 @@ function northYard() {
  */
 function rebarShed(x, y) {
   const a = (6 * Math.PI) / 180;
-  if (!take(x, y, a, 15, 7, {loose: true})) {
+  const part = placement.take(x, y, a, 15, 7, {loose: true});
+  if (!part) {
     return;
   }
   const g = groundAt(x, y);
@@ -2212,9 +1969,9 @@ function rebarShed(x, y) {
   quadT(MAIN, Q(8.2, -3.6, 4.35), Q(-8.2, -3.6, 4.35), Q(-8.2, -3.6, 1.2), Q(8.2, -3.6, 1.2), 'corr', lin('#a8acb0'), 0.8);
   // cantilever racks with bundles on their arms
   for (const u of [-6, -2, 2, 6]) {
-    rod(C.near, Q(u, -2.6, 0), Q(u, -2.6, 2.6), 0.2, 0.2, 4, 'steel', lin(YELLOW));
+    rod(part.near, Q(u, -2.6, 0), Q(u, -2.6, 2.6), 0.2, 0.2, 4, 'steel', lin(YELLOW));
     for (const h of [0.5, 1.3, 2.1]) {
-      rod(C.near, Q(u, -2.6, h), Q(u, -0.6, h + 0.08), 0.1, 0.1, 4, 'steel', lin(YELLOW));
+      rod(part.near, Q(u, -2.6, h), Q(u, -0.6, h + 0.08), 0.1, 0.1, 4, 'steel', lin(YELLOW));
     }
   }
   for (const h of [0.6, 1.4, 2.2]) {
@@ -2225,16 +1982,16 @@ function rebarShed(x, y) {
       for (let k = 0; k < 4; k++) {
         const dv = (k - 1.5) * 0.07;
         const dh = h + 0.05 + (k % 2) * 0.05;
-        rod(C.near, Q(-7.5, v + dv, dh), Q(7.5, v + dv, dh), 0.05, 0.05, 3, 'rebar');
+        rod(part.near, Q(-7.5, v + dv, dh), Q(7.5, v + dv, dh), 0.05, 0.05, 3, 'rebar');
       }
     }
   }
-  // what lies in front of it: TAKEN already holds the shed, so place by hand
+  // what lies in front of it: the shed already occupies this space, so place by hand
   const [mx, my] = off(x, y, a, -3, 1.8);
-  go(mx, my);
+  const matPart = placement.partAt(mx, my);
   const mg = foot(mx, my, a, 5, 2.2);
-  spacers(C.near, mx, my, mg, a, 5, 2, 0.12);
-  cub(C.near, mx, my, mg + 0.12, a, 5, 2.15, 0.5, {side: 'mat', top: 'mat', st: [0, 0, 1, 0.5], et: [0, 0, 0.5, 0.5]});
+  spacers(matPart.near, mx, my, mg, a, 5, 2, 0.12);
+  cub(matPart.near, mx, my, mg + 0.12, a, 5, 2.15, 0.5, {side: 'mat', top: 'mat', st: [0, 0, 1, 0.5], et: [0, 0, 0.5, 0.5]});
   fileTrunk(mx - 1.2, my, 1.1);
   fileTrunk(mx + 1.2, my, 1.1);
 }
@@ -2321,21 +2078,23 @@ function midYard() {
     slabStack(1397 + k * 5.4, 1179 + k * 0.55, a, 3 + Math.floor(R() * 5), 4.2, 2.2, k % 2 === 1);
   }
   aFrame(1420, 1182, a, 6);
-  if (take(1440, 1178, 0.1, 6.4, 5.4, {loose: true, wall: 0.4, gap: 0})) {
+  const pilePart = placement.take(1440, 1178, 0.1, 6.4, 5.4, {loose: true, wall: 0.4, gap: 0});
+  if (pilePart) {
     pile(MAIN, 1440, 1178, 2.7, 1.8, '#ecebe6', 1.2, 0.1);
     fileTrunk(1440, 1178, 2.1);
     const hg = groundAt(1437.6, 1179.6);
-    tool(C.near, [1437.6, hg + 0.8, 1179.6], [1437.1, hg + 1.8, 1180.2], 'shovel');
+    tool(pilePart.near, [1437.6, hg + 0.8, 1179.6], [1437.1, hg + 1.8, 1180.2], 'shovel');
   }
   // long beams lying north to south on timbers
   for (let k = 0; k < 8; k++) {
     const x = 1443.5 + k * 2.1;
     const y = 1179.5 + k * 0.2;
-    if (!take(x, y, a + Math.PI / 2, 11, 0.8)) {
+    const part = placement.take(x, y, a + Math.PI / 2, 11, 0.8);
+    if (!part) {
       continue;
     }
     const g = foot(x, y, a + Math.PI / 2, 11, 0.7);
-    spacers(C.near, x, y, g, a + Math.PI / 2, 11, 0.8, 0.14);
+    spacers(part.near, x, y, g, a + Math.PI / 2, 11, 0.8, 0.14);
     cub(MAIN, x, y, g + 0.14, a + Math.PI / 2, 11, 0.5, 0.7, {
       side: 'conc',
       tint: lin('#e4e0d8', 0.95 + R() * 0.06),
@@ -2396,7 +2155,7 @@ function midYard() {
  * @param {number} y
  */
 function steamVent(x, y) {
-  if (!take(x, y, 0, 0.6, 0.6, {wall: 0})) {
+  if (!placement.take(x, y, 0, 0.6, 0.6, {wall: 0})) {
     return;
   }
   const g = groundAt(x, y);
@@ -2509,11 +2268,11 @@ function gate() {
     quadT(MAIN, Q(-s * 0.8, -W / 2, z), Q(-s * 0.8, W / 2, z), Q(s * 0.8, W / 2, lo), Q(s * 0.8, -W / 2, lo), 'checker', WHITE, 0.9);
   }
   for (let k = -4; k <= 4; k++) {
-    hold(...off(wx, wy, a, k * 2, 0), 1.6);
+    placement.hold(...off(wx, wy, a, k * 2, 0), 1.6);
   }
   // the hut beside it
   const [hx, hy] = off(wx, wy, a, -2, -W / 2 - 2.2);
-  if (take(hx, hy, a, 3.2, 2.6, {wall: 0.3})) {
+  if (placement.take(hx, hy, a, 3.2, 2.6, {wall: 0.3})) {
     const g = foot(hx, hy, a, 3, 2.5) + 0.1;
     cub(MAIN, hx, hy, g, a, 3.0, 2.4, 2.6, {side: 'hutWin', end: 'hutDoor', top: 'steel', tint: lin('#e8e4dc')});
     const Q = (u, v, h) => at3(hx, hy, a, u, v, g + h);
@@ -2523,7 +2282,7 @@ function gate() {
   }
   signPost(MAIN, ...off(wx, wy, a, L / 2 + 1, -W / 2 - 0.9), a + Math.PI, 'display', 1.6, 0.4, 2.2, 2);
   const [bx, by] = off(wx, wy, a, -L / 2 - 1.5, -W / 2 - 0.6);
-  if (take(bx, by, 0, 0.6, 0.6, {wall: 0.2})) {
+  if (placement.take(bx, by, 0, 0.6, 0.6, {wall: 0.2})) {
     const g = groundAt(bx, by);
     cub(MAIN, bx, by, g, a, 0.4, 0.4, 1.1, {side: 'steel', tint: lin('#f0f0ec')});
     // the boom stands up: open
@@ -2536,7 +2295,7 @@ function gate() {
   const ga = Math.atan2(1113 - 1128, 1622 - 1607);
   for (const s of [-1, 1]) {
     const [px, py] = off(1619, 1116, ga, 0, s * 4.4);
-    if (!take(px, py, 0, 0.5, 0.5, {wall: 0})) {
+    if (!placement.take(px, py, 0, 0.5, 0.5, {wall: 0})) {
       continue;
     }
     const g = groundAt(px, py);
@@ -2553,7 +2312,7 @@ function gate() {
     }
     for (const u of [0.3, 0.3 + L2 / 2, 0.3 + L2]) {
       const [tx, ty] = off(px, py, wa, u, 0);
-      hold(tx, ty, 0.3);
+      placement.hold(tx, ty, 0.3);
       fileTrunk(tx, ty, 0.25);
     }
   }
@@ -2586,7 +2345,8 @@ function gate() {
  * @param {number} a
  */
 function sampleGarden(x, y, a) {
-  if (!take(x, y, a, 9, 6, {wall: 0.3, loose: true})) {
+  const part = placement.take(x, y, a, 9, 6, {wall: 0.3, loose: true});
+  if (!part) {
     return;
   }
   const g = groundAt(x, y);
@@ -2607,12 +2367,12 @@ function sampleGarden(x, y, a) {
           [-1, 1],
         ].map(([i, j]) => groundAt(...off(px, py, a, i * 1.3, j * 1.2))),
       ) + 0.1;
-    cub(C.near, px, py, z - 0.4, a, 2.6, 2.4, 0.4, {side: 'conc', noTop: true, st: [0, 0, 1, 0.2]});
+    cub(part.near, px, py, z - 0.4, a, 2.6, 2.4, 0.4, {side: 'conc', noTop: true, st: [0, 0, 1, 0.2]});
     // the top in squares, so the stones keep their size
     for (let i = 0; i < 3; i++) {
       for (let j = 0; j < 3; j++) {
         const Q = (di, dj) => at3(px, py, a, -1.3 + ((i + di) * 2.6) / 3, -1.2 + ((j + dj) * 2.4) / 3, z);
-        quadT(C.near, Q(0, 0), Q(1, 0), Q(1, 1), Q(0, 1), 'paversTop', lin(hex), 1);
+        quadT(part.near, Q(0, 0), Q(1, 0), Q(1, 1), Q(0, 1), 'paversTop', lin(hex), 1);
       }
     }
   }
@@ -2679,8 +2439,9 @@ function southYard() {
     pipes(1294 + k * 3.4, 1228.5, a + Math.PI / 2, 0.55 + k * 0.1, 3);
   }
   skip(1350, 1258, a, '#2a5ab0', 'rubble');
-  if (take(1306, 1258, a, 1.6, 0.8, {loose: true})) {
-    barrow(C.near, 1306, 1258, a + 0.4, '#c8401c');
+  const part = placement.take(1306, 1258, a, 1.6, 0.8, {loose: true});
+  if (part) {
+    barrow(part.near, 1306, 1258, a + 0.4, '#c8401c');
   }
   mark('dust', 1325, 1243, a, 30, 14, 0.5);
   for (const [x, y, t, k] of [
@@ -2709,7 +2470,7 @@ function masts() {
     [1240, 1138, -2.2, 3],
     [1312, 1100, 0.6, 2],
   ]) {
-    if (!take(x, y, 0, 1.0, 1.0)) {
+    if (!placement.take(x, y, 0, 1.0, 1.0)) {
       continue;
     }
     const g = groundAt(x, y);

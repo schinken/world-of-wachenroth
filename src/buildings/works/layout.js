@@ -172,6 +172,12 @@ export const GANTRIES = [
   },
 ];
 
+// Both the crane builder and yard placement need the same pillar positions.
+export function runwayPillars([[ax, ay], [bx, by]]) {
+  const n = Math.round(Math.hypot(bx - ax, by - ay) / 8);
+  return Array.from({length: n + 1}, (_, k) => [ax + ((bx - ax) * k) / n, ay + ((by - ay) * k) / n]);
+}
+
 // Floodlight masts over the yards.
 export const MASTS = [
   [1432, 1166],

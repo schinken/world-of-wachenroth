@@ -1,6 +1,7 @@
 import {fileTrunk, groundAt, nearDoor} from '../../world.js';
 import {WHITE, drum, lin, list, quadT, rod} from '../house-mesh.js';
 import {bar, block, sign} from '../village-kit.js';
+import {runwayPillars} from './layout.js';
 import {BLUE, CONC, IRON, YELLOW} from './palette.js';
 
 /**
@@ -129,18 +130,15 @@ function beltLumps(p, a, b, P) {
  */
 export function gantry(p, G, no, r) {
   let pillarNo = 1;
-  for (const [[ax, ay], [bx, by]] of [G.a, G.b]) {
-    const len = Math.hypot(bx - ax, by - ay);
-    const n = Math.round(len / 8);
+  for (const runway of [G.a, G.b]) {
+    const [[ax, ay], [bx, by]] = runway;
     const top = Math.max(groundAt(ax, ay), groundAt(bx, by)) + G.h;
     const ang = Math.atan2(by - ay, bx - ax);
     const across = [G.b[0][0] - G.a[0][0], G.b[0][1] - G.a[0][1]];
     const al = Math.hypot(...across);
     const inward = [across[0] / al, across[1] / al];
     const sideA = G.a[0][0] === ax ? 1 : -1;
-    for (let k = 0; k <= n; k++) {
-      const x = ax + ((bx - ax) * k) / n;
-      const y = ay + ((by - ay) * k) / n;
+    for (const [k, [x, y]] of runwayPillars(runway).entries()) {
       const g = groundAt(x, y);
       block(p.main, x, y, g - 0.3, 0.38, (top - 0.7 - g + 0.3) / 2, 0.38, ang, 'pillar', lin(CONC), 'conc');
       block(p.main, x + inward[0] * sideA * 0.35, y + inward[1] * sideA * 0.35, top - 1.5, 0.4, 0.4, 0.45, ang, 'conc', lin('#ccc6ba'));
