@@ -67,7 +67,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | t | fields | when |
 |---|---|---|
 | `hello` | `name` (1–16 chars), `guild` ("" or "Schwallclub"), `level` (1–20), `version` (1), `password` (optional, 4–128 chars), `save` (optional: the browser's hero, see below) | first message, once |
-| `save` | `hero` (the hero, see below) | every 5 s and after anything worth keeping; the server writes at most every 2 s, and the last one on leaving |
+| `save` | `hero` (the hero, see below) | every 5 s, after important changes and when the page is hidden or left. The server writes at most every 2 s and flushes on leaving. |
 | `loot` | `copper`, `items` (list of item ids) | the player took coins or an item from a corpse; only counted for the numbers |
 | `sold` | `copper`, `items` (how many pieces) | the player sold to a trader; only counted |
 | `phase` | `quests` (ids of quests under way that have beasts of their own) | on joining, and when such a quest is taken or handed in |
@@ -153,6 +153,10 @@ Accounts are names, the same in any case (`Gromsch` is `gromsch`):
 - One player per name at a time. The server reserves the name before
   reading the hero and keeps it through the final save. A reconnect
   during that interval gets the usual "already online" response.
+
+During play, the browser saves locally on `visibilitychange` to hidden and
+on `pagehide`, then sends the same hero over the open socket. Delivery
+during page exit is best effort. The title screen never triggers these saves.
 
 The server keeps the latest received snapshot per session. A timer writes
 it to SQLite even when the browser sends no more messages. If the write

@@ -1,7 +1,7 @@
 // Run after npm run build. A local socket supplies the three welcome formats
 // so the deployed bundle can be checked without any real accounts.
 import assert from 'node:assert/strict';
-import {once} from 'node:events';
+import {on, once} from 'node:events';
 import {chromium} from 'playwright-core';
 import {WebSocketServer} from 'ws';
 import {heroSave} from '../../src/game/persistence.js';
@@ -91,6 +91,18 @@ try {
       await page.waitForFunction(() => wow.net.online());
       assert.deepEqual([hello.save.copper, hello.level, hello.guild], [463, 6, 'Schwallclub']);
       assert.equal(await page.evaluate(() => wow.copper), 463);
+
+      // Only a synchronous pagehide save can capture this intermediate value.
+      const messages = on(connection, 'message', {signal: AbortSignal.timeout(5000)});
+      await page.evaluate(() => {
+        wow.copper++;
+        window.dispatchEvent(new Event('pagehide'));
+        wow.copper++;
+      });
+      for await (const [data] of messages) {
+        const msg = JSON.parse(data);
+        if (msg.t === 'save' && msg.hero.copper === 464) break;
+      }
     }
     assert.deepEqual(errors, []);
     await page.close();

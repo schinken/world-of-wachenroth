@@ -256,14 +256,23 @@ function dismount() {
 /** Keeps the hero in the browser, and on the server while online. */
 function save() {
   const hero = heroSave(me);
-  net.send({t: 'save', hero});
   writeLocalHero(hero);
+  net.send({t: 'save', hero});
   refreshPlayers();
 }
 
 // ------------------------------------------------------------------- loop
 
 let running = false;
+
+// Animation frames can stop as soon as the tab is hidden.
+document.addEventListener('visibilitychange', () => {
+  if (running && document.hidden) save();
+});
+window.addEventListener('pagehide', () => {
+  if (running) save();
+});
+
 const combat = createCombat(me, mobs, {
   select,
   targetNearest,

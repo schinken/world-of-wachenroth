@@ -27,6 +27,8 @@ localStorage.setItem(
     tips: {off: true, seen: ['start', 'retired']},
   }),
 );
+window.dispatchEvent(new Event('pagehide'));
+if (readLocalHero()?.name !== 'Old') throw new Error('Leaving the title screen overwrote the saved hero');
 document.getElementById('name').value = 'Gromsch';
 wow.start(false);
 const {me} = wow;
@@ -57,4 +59,16 @@ if (
 ) {
   throw new Error('Quest, spell or tip migration failed');
 }
+wow.copper += 1;
+Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+try {
+  document.dispatchEvent(new Event('visibilitychange'));
+  if (readLocalHero().copper !== 1235) throw new Error('Hiding the tab did not save the hero');
+} finally {
+  delete document.hidden;
+  document.dispatchEvent(new Event('visibilitychange'));
+}
+wow.copper += 1;
+window.dispatchEvent(new Event('pagehide'));
+if (readLocalHero().copper !== 1236) throw new Error('Leaving the page did not save the hero');
 return 'browser save ok';
