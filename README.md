@@ -138,7 +138,12 @@ Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
 Die Kataloge für Gegenstände, Quests und Zauber liegen in `src/data/`.
-Die Spielregeln in `src/game/` greifen direkt darauf zu. `quest-log.js`
+In `quests.js` bestimmt die Reihenfolge der Questgruppen aus `quests/`,
+welche Aufträge ein Dorfbewohner zuerst anbietet. `items.js` ergänzt die
+Grundgegenstände um Ausrüstung, Questgegenstände und Schriftrollen aus
+`items/`.
+
+Die Spielregeln in `src/game/` greifen direkt auf die Kataloge zu. `quest-log.js`
 verwaltet den Questfortschritt, `progression.js` die Stufenaufstiege und
 `spellbook.js` die bekannten Zauber und die Belegung der Aktionsleiste.
 `looting.js` würfelt die Beute aus und `trade.js` berechnet die Kaufpreise.

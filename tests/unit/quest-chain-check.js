@@ -21,7 +21,10 @@ test('quest chain', () => {
 
   // one quest at a time from each giver: Pasi has several open, gives only one
   const club = {active: {}, done: ['welcome', 'schwallclub']};
-  assert.ok(offers(club, 'pasi').take.length > 1);
+  assert.deepEqual(
+    offers(club, 'pasi').take.map(q => q.id),
+    ['k1', 'kellerfest', 'fasching', 'tannenbaum'],
+  );
   accept(club, offers(club, 'pasi').take[0].id);
   assert.deepEqual(offers(club, 'pasi').take, [], 'Pasi waits until his quest is done');
 

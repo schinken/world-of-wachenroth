@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {BEASTS} from '../../src/data/beasts.js';
 import {DROPS, STRAY} from '../../src/data/drops.js';
+import {SPELLS} from '../../src/data/spells.js';
 import * as L from '../../src/loot.js';
 
 test('drops, shops and recipes reference known items', () => {
@@ -25,6 +26,12 @@ test('drops, shops and recipes reference known items', () => {
     checkItem(recipe.make);
     for (const [id] of recipe.needs) checkItem(id);
   }
+});
+
+test('each spell after Blitzschlag has a matching scroll', () => {
+  const scrolls = Object.values(L.ITEMS).filter(item => item.kind === 'scroll');
+  const learned = SPELLS.map(spell => spell.id).filter(id => id !== 'bolt');
+  assert.deepEqual(scrolls.map(item => item.spell).sort(), learned.sort());
 });
 
 test('loot', () => {
