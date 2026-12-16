@@ -1,7 +1,8 @@
 // The bar describes shortcuts as they are now. Using one still runs the
 // corresponding skill, spell or item checks when the player presses it.
-import {ITEMS, count} from '../loot.js';
-import {SKILLS, spell} from '../spells.js';
+import {ITEMS} from '../data/items.js';
+import {SKILLS, spell} from '../data/spells.js';
+import {count} from './bag.js';
 import {GLOBAL_COOLDOWN, HEAVY, distance, isEnemy, reach} from './combat.js';
 import {POTION_COOLDOWN} from './inventory.js';
 import {BANDAGE} from './recovery.js';

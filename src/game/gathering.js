@@ -1,8 +1,9 @@
 // Gathering rules shared by solo play and server-confirmed pickups.
 import {gatherable} from '../data/gatherables.js';
-import {ITEMS, canStow, count, stow, take} from '../loot.js';
-import {credit, isReady, quest} from '../quests.js';
+import {ITEMS} from '../data/items.js';
+import {canStow, count, stow, take} from './bag.js';
 import {distance} from './combat.js';
+import {credit, isReady, quest} from './quest-log.js';
 
 function wantedGoal(log, what) {
   for (const id of Object.keys(log.active)) {

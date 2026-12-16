@@ -1,7 +1,9 @@
 // One hero's gameplay state. The browser attaches the model after creation.
-import {gearStats, newBag} from '../loot.js';
-import {newLog} from '../quests.js';
-import {defaultBar, spell} from '../spells.js';
+import {spell} from '../data/spells.js';
+import {newBag} from './bag.js';
+import {gearStats} from './equipment.js';
+import {newLog} from './quest-log.js';
+import {defaultBar} from './spellbook.js';
 
 export function createPlayer() {
   const spells = ['bolt'];

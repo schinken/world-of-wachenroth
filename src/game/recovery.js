@@ -1,4 +1,4 @@
-import {spell} from '../spells.js';
+import {spell} from '../data/spells.js';
 import {updatePools} from './player.js';
 
 export const BANDAGE = {cooldown: 40, duration: 6, fraction: 0.4};

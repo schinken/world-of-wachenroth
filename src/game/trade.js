@@ -1,8 +1,12 @@
 // Transactions update the hero. The caller reports each sale to the server
 // and shows it in the log, even when selling all junk in one click.
-import {ITEMS, RECIPES, SHOPS, buyPrice, count, grow, kindOf, sell, stow, take} from '../loot.js';
-import {credit} from '../quests.js';
+import {ITEMS, RECIPES, SHOPS, kindOf} from '../data/items.js';
+import {count, grow, sell, stow, take} from './bag.js';
 import {wantsItem} from './gathering.js';
+import {credit} from './quest-log.js';
+
+/** @return {number} What a trader asks for an item. */
+export const buyPrice = id => ITEMS[id].price * 4;
 
 export function stockFor(player, npcId) {
   return (SHOPS[npcId] || []).filter(id => kindOf(id) !== 'quest' || wantsItem(player.log, id));

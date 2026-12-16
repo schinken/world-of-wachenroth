@@ -1,6 +1,8 @@
-import {ITEMS, stow, take} from '../loot.js';
-import {placeSpell, spell, spellsFrom} from '../spells.js';
+import {ITEMS} from '../data/items.js';
+import {spell} from '../data/spells.js';
+import {stow, take} from './bag.js';
 import {updatePools} from './player.js';
+import {placeSpell, spellsFrom} from './spellbook.js';
 
 // Health and mana potions share a cooldown, including on the action bar.
 export const POTION_COOLDOWN = 60;

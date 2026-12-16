@@ -1,7 +1,13 @@
-import {xpToLevel} from '../quests.js';
 import {updatePools} from './player.js';
 
 export const MAX_LEVEL = 20;
+
+/**
+ * Experience needed to go from one level to the next.
+ * @param {number} level
+ * @return {number}
+ */
+export const xpToLevel = level => 150 * level;
 
 export function killExperience(player, beast) {
   if (beast.level <= player.level - 5) {

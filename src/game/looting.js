@@ -1,7 +1,29 @@
 import {beastType} from '../data/beasts.js';
-import {roll, stow} from '../loot.js';
-import {credit} from '../quests.js';
+import {DROPS, STRAY} from '../data/drops.js';
+import {stow} from './bag.js';
 import {wantsItem} from './gathering.js';
+import {credit} from './quest-log.js';
+
+/**
+ * What a slain beast carries.
+ * @param {string} kind
+ * @param {number} level
+ * @param {function(): number=} rand
+ * @return {{copper: number, items: !Array<string>}} Item ids, one per piece.
+ */
+export function roll(kind, level, rand = Math.random) {
+  const d = DROPS[kind];
+  if (!d) {
+    return {copper: 0, items: []};
+  }
+  const [lo, hi] = d.coins;
+  const copper = Math.round(level * (lo + rand() * (hi - lo)));
+  const items = [...d.items, ...STRAY].filter(([, chance]) => rand() < chance).map(([id]) => id);
+  if (d.one) {
+    items.push(d.one[Math.floor(rand() * d.one.length)]);
+  }
+  return {copper, items};
+}
 
 // Quest drops depend on the hero's current goals, including in shared fights.
 export function rollLoot(player, beast, random = Math.random) {

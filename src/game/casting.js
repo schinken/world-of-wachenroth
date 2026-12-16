@@ -1,4 +1,4 @@
-import {SKILLS, spell} from '../spells.js';
+import {SKILLS, spell} from '../data/spells.js';
 import {GLOBAL_COOLDOWN, distance, isEnemy, roll} from './combat.js';
 import {spellDamage, updatePools} from './player.js';
 

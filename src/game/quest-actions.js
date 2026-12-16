@@ -1,7 +1,8 @@
 // Quest actions that update both the quest log and the hero's inventory.
-import {ITEMS, canStow, count, stow, take} from '../loot.js';
-import {accept, deliver, finish} from '../quests.js';
+import {ITEMS} from '../data/items.js';
+import {canStow, count, stow, take} from './bag.js';
 import {awardExperience} from './progression.js';
+import {accept, deliver, finish} from './quest-log.js';
 
 export function acceptQuest(player, q) {
   const {kind, what, to} = q.goal;

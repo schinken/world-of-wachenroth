@@ -137,6 +137,14 @@ Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten
 Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
+Die Kataloge für Gegenstände, Quests und Zauber liegen in `src/data/`.
+Die Spielregeln in `src/game/` greifen direkt darauf zu. `quest-log.js`
+verwaltet den Questfortschritt, `progression.js` die Stufenaufstiege und
+`spellbook.js` die bekannten Zauber und die Belegung der Aktionsleiste.
+`looting.js` würfelt die Beute aus und `trade.js` berechnet die Kaufpreise.
+Für die Oberfläche und die Konsole bündeln `src/loot.js`, `src/quests.js`
+und `src/spells.js` weiterhin die öffentlichen Funktionen und Daten.
+
 Die Funktionen in `src/game/persistence.js` bestimmen, welche Heldendaten
 Browser und Server speichern, und laden auch ältere Spielstände. Den Zugriff
 auf den lokalen Spielstand im Browser kapselt `src/local-hero.js`. Die Auswahl

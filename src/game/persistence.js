@@ -1,8 +1,10 @@
+import {ITEMS} from '../data/items.js';
 import {TIPS} from '../data/tips.js';
-import {ITEMS, bagFrom, count, gearFrom} from '../loot.js';
-import {cleanLog} from '../quests.js';
-import {barFrom, spellsFrom} from '../spells.js';
+import {bagFrom, count} from './bag.js';
+import {gearFrom} from './equipment.js';
 import {createPlayer, updatePools} from './player.js';
+import {cleanLog} from './quest-log.js';
+import {barFrom, spellsFrom} from './spellbook.js';
 
 // The browser and the server use the same hero format. Keep transient
 // fields (including the model, target and mount) out of both saves.
