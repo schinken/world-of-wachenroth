@@ -158,6 +158,44 @@ async fn first(ws: &mut Ws, what: &str) -> Value {
 }
 
 #[tokio::test]
+async fn reconnect_and_guild_progress_reach_other_players() {
+    let (_server, url) = start();
+    let mut observer = connect(&url).await;
+    hello(&mut observer, "Bert").await;
+
+    let mut a = connect(&url).await;
+    send(&mut a, json!({"t":"hello", "name":"Anna", "level":3, "guild":"", "version":1,
+        "save":{"level":3, "log":{"done":[]}}})).await;
+    first(&mut a, "welcome").await;
+    a.close(None).await.unwrap();
+    expect(&mut observer, "leave", |m| m["t"] == "leave").await;
+
+    // Anna levelled up offline. The welcome still carries her older hero.
+    let mut a = connect(&url).await;
+    let mut hero = json!({"level":4, "log":{"done":[]}});
+    send(&mut a, json!({"t":"hello", "name":"Anna", "level":4, "guild":"", "version":1, "save":hero})).await;
+    let welcome = first(&mut a, "welcome").await;
+    assert_eq!(welcome["hero"]["level"], 3);
+    send(&mut a, json!({"t":"save", "hero":hero})).await;
+    let level = expect(&mut observer, "offline level", |m| m["t"] == "level").await;
+    assert_eq!(level["id"], welcome["id"]);
+    assert_eq!(level["level"], 4);
+
+    // Completing the guild quest can leave the level unchanged.
+    hero["log"]["done"] = json!(["schwallclub"]);
+    send(&mut a, json!({"t":"save", "hero":hero})).await;
+    let guild = expect(&mut observer, "guild update", |m| m["t"] == "level").await;
+    assert_eq!(guild["level"], 4);
+    assert_eq!(guild["guild"], "Schwallclub");
+
+    let mut late = connect(&url).await;
+    let snapshot = hello(&mut late, "Clara").await;
+    let anna = snapshot["players"].as_array().unwrap().iter().find(|p| p["name"] == "Anna").unwrap();
+    assert_eq!(anna["level"], 4);
+    assert_eq!(anna["guild"], "Schwallclub");
+}
+
+#[tokio::test]
 async fn heroes_are_kept_and_names_can_be_claimed() {
     let (_server, url) = start();
     // a new name brings the browser's hero along

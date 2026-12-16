@@ -13,13 +13,12 @@ impl World {
                 dead,
                 mount,
             } => self.on_move(now, id, [x, y, z, face, speed], dead, mount),
-            ClientMsg::Level { level } => self.on_level(id, level),
+            ClientMsg::Level { level } => self.update_progress(id, Some(level), None),
             ClientMsg::Look { gear } => self.on_look(id, gear),
             ClientMsg::Chat { text } => self.on_chat(now, id, &text),
             ClientMsg::Hit { mob, dmg, crit, spell } => self.on_hit(now, id, mob, dmg, crit, spell),
             ClientMsg::Gather { item } => self.on_gather(now, id, item),
             ClientMsg::Hello { .. } => debug!("drop id={id} reason=\"second hello\""),
-            // kept on disk by the connection, not the world
             ClientMsg::Cast { target, spell } => self.on_cast(now, id, target, &spell),
             ClientMsg::Phase { quests } => {
                 if let Some(p) = self.players.get_mut(&id) {
@@ -61,20 +60,29 @@ impl World {
         p.moved_at = now;
     }
 
-    fn on_level(&mut self, id: u32, level: i64) {
+    pub fn sync_hero(&mut self, id: u32, hero: &Value) {
+        self.update_progress(id, hero_level(hero), hero_guild(hero));
+    }
+
+    fn update_progress(&mut self, id: u32, level: Option<i64>, guild: Option<&str>) {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
+        let level = level.unwrap_or(p.level as i64);
         if !(1..=RULES.max_level).contains(&level) {
             debug!("drop level id={id} level={level}");
             return;
         }
-        if p.level == level as u32 {
+        if p.level == level as u32 && guild.is_none_or(|g| g == p.guild) {
             return;
         }
         p.level = level as u32;
-        info!("level id={id} name={:?} level={level}", p.name);
-        self.broadcast(&json!({"t": "level", "id": id, "level": level}), id);
+        if let Some(guild) = guild {
+            guild.clone_into(&mut p.guild);
+        }
+        info!("progress id={id} name={:?} level={level} guild={:?}", p.name, p.guild);
+        let msg = json!({"t": "level", "id": id, "level": level, "guild": p.guild});
+        self.broadcast(&msg, id);
     }
 
     fn on_look(&mut self, id: u32, gear: Vec<String>) {

@@ -179,15 +179,17 @@ export function questLog(active, done, redraw = false) {
 }
 
 /**
- * Who is on the server, as it is when the window opens. Toggles.
+ * Toggle the online list or refresh it after a change in membership or progress.
  * @param {?Array<{name: string, level: number, guild: string}>} list The
  *     hero first; null while playing alone.
+ * @param {boolean=} redraw
  */
-export function who(list) {
-  const el = toggle('who');
+export function who(list, redraw = false) {
+  const el = redraw ? $('who') : toggle('who');
   if (!el) {
     return;
   }
+  el.innerHTML = '';
   add(el, 'h2', list ? `Online (${list.length})` : 'Nicht online');
   if (!list) {
     add(el, 'p', 'Du spielst lokal. Mit „Beitreten“ auf dem Titelbild kommst du auf den Server, wenn er läuft.');

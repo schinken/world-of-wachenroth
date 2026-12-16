@@ -434,6 +434,19 @@ pub struct World {
     kills: u64,
 }
 
+// Use the same public fields on login and on the first save after reconnecting.
+// Legacy or partial saves can omit either field.
+fn hero_level(hero: &Value) -> Option<i64> {
+    let level = hero.get("level")?.as_i64()?;
+    (level > 0).then_some(level.min(RULES.max_level))
+}
+
+fn hero_guild(hero: &Value) -> Option<&'static str> {
+    let done = hero.get("log")?.get("done")?.as_array()?;
+    let member = done.iter().any(|id| id.as_str() == Some(RULES.guild_quest.as_str()));
+    Some(if member { &RULES.guild } else { "" })
+}
+
 impl World {
     pub fn new(spawns: Spawns, max_players: usize, motd: String, seed: u64) -> World {
         let mut rng = Rng(seed | 1);
@@ -552,6 +565,7 @@ impl World {
         hero: Value,
     ) -> Result<u32, String> {
         let name = name.trim();
+        let level = hero_level(&hero).unwrap_or(level);
         let reject = |why: &str, text: &str| {
             warn!("reject hello from={from} name={name:?} reason=\"{why}\"");
             Err(text.to_string())
@@ -574,6 +588,7 @@ impl World {
         if self.players.len() >= self.max_players {
             return reject("server full", "Der Server ist voll");
         }
+        let guild = hero_guild(&hero).unwrap_or(guild);
         let id = self.next_id;
         self.next_id += 1;
         let p = Player {

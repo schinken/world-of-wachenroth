@@ -14,6 +14,7 @@ pub struct Rules {
     pub version: i64,
     pub max_level: i64,
     pub guild: String,
+    pub guild_quest: String,
     pub friendly_spells: Vec<String>,
     pub gear_slots: Vec<String>,
     pub bag_slots: usize,

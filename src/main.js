@@ -170,7 +170,7 @@ const actions = {
   map: hud.bigMap,
   quests: questLog,
   bag: inventory.toggleBag,
-  who: showPlayers,
+  who: () => showPlayers(false),
   openChat() {
     if (!net.online()) {
       return false;
@@ -193,9 +193,13 @@ const actions = {
 const readMovement = bindControls(window, renderer.domElement, view, actions);
 hud.onMenuClick(action => running && actions[action]());
 
-function showPlayers() {
+function refreshPlayers() {
+  if (hud.isOpen('who')) showPlayers(true);
+}
+
+function showPlayers(redraw) {
   if (!net.online()) {
-    hud.who(null);
+    hud.who(null, redraw);
     return;
   }
   hud.who(
@@ -204,6 +208,7 @@ function showPlayers() {
       level: p.level,
       guild: p === me ? guild.name() : p.guild,
     })),
+    redraw,
   );
 }
 
@@ -253,6 +258,7 @@ function save() {
   const hero = heroSave(me);
   net.send({t: 'save', hero});
   writeLocalHero(hero);
+  refreshPlayers();
 }
 
 // ------------------------------------------------------------------- loop
@@ -392,6 +398,7 @@ const session = createSession(me, sharedWorld, {
   save,
   phase,
   look,
+  refreshPlayers,
   handleGameMessage,
   cancelCombat: combat.cancelPending,
 });

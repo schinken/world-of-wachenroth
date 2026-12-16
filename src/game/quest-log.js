@@ -2,6 +2,9 @@ import {QUESTS} from '../data/quests.js';
 
 export const quest = id => QUESTS.find(q => q.id === id);
 
+export const GUILD_QUEST = QUESTS.find(q => q.guild).id;
+export const hasGuild = log => Array.isArray(log?.done) && log.done.includes(GUILD_QUEST);
+
 /**
  * An empty quest log: what is under way (with progress) and what is done.
  * @return {!Object}

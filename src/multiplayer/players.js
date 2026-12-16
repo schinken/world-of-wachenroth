@@ -37,7 +37,7 @@ export function add(o, scene, myId) {
   }
   scene.add(model.root);
   // `player` and `poi`: a friendly target to click, never one to attack
-  const p = {...o, player: true, poi: 'player', mount: 0, model, plate: hud.plate('', 'player', o.guild), bubble: null, sayT: 0, snaps: []};
+  const p = {...o, player: true, poi: 'player', mount: 0, model, plate: hud.plate('', 'player'), bubble: null, sayT: 0, snaps: []};
   model.root.userData.owner = p;
   seat(p, o.mount || 0);
   plateName(p);
@@ -97,15 +97,12 @@ function seat(p, n) {
   p.model.act = p.mount ? 'sit' : '';
 }
 
-/**
- * Somebody levelled up.
- * @param {number} pid
- * @param {number} level
- */
-export function levelled(pid, level) {
-  const p = players.get(pid);
+// Older servers send only the level. An explicit empty guild clears the title.
+export function updateProgress({id, level, guild}) {
+  const p = players.get(id);
   if (p) {
     p.level = level;
+    if (typeof guild === 'string') p.guild = guild;
     plateName(p);
   }
 }
@@ -115,6 +112,7 @@ export function levelled(pid, level) {
  */
 function plateName(p) {
   p.plate.querySelector('b').textContent = `${p.name} (${p.level})`;
+  p.plate.querySelector('small').textContent = p.guild ? `<${p.guild}>` : '';
 }
 
 export function movePlayers(list) {

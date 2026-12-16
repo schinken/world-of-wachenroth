@@ -321,7 +321,11 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
         };
         if id != 0 {
             match msg {
-                ClientMsg::Save { hero } => pending = Some(hero),
+                ClientMsg::Save { hero } => {
+                    // The live world must see offline progress even while disk writes are throttled.
+                    app.world().sync_hero(id, &hero);
+                    pending = Some(hero);
+                }
                 ClientMsg::Loot { copper, items } => on_disk(&app, "loot", move |db| db.looted(account, copper, &items)).await,
                 ClientMsg::Sold { copper, items } => on_disk(&app, "sold", move |db| db.sold(account, copper, items)).await,
                 ClientMsg::Bought { copper, items } => on_disk(&app, "bought", move |db| db.bought(account, copper, items)).await,
@@ -355,8 +359,6 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
                 break;
             }
         };
-        // the level the server keeps counts, if it keeps one
-        let level = hero.get("level").and_then(serde_json::Value::as_i64).map_or(level, |l| l.clamp(1, rules::RULES.max_level));
         let now = app.now();
         let joined = app.world().hello(now, &name, &guild, level, version, &from, tx.clone(), hero);
         match joined {

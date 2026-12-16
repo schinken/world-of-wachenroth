@@ -2,7 +2,7 @@
 import * as hud from './hud.js';
 import * as vehicles from './vehicles/vehicles.js';
 import {bindChat, chat, drawOwnBubble} from './multiplayer/chat.js';
-import {add, clearPlayers, drawPlayers, leave, levelled, movePlayers, players, updateLook} from './multiplayer/players.js';
+import {add, clearPlayers, drawPlayers, leave, movePlayers, players, updateLook, updateProgress} from './multiplayer/players.js';
 import * as transport from './multiplayer/transport.js';
 
 export {players};
@@ -31,10 +31,10 @@ export const count = () => players.size + 1;
  * @param {!Object} hello
  * @param {!Object} options Scene and callbacks for this connection.
  */
-export function connect(url, hello, {scene, onGame, onDrop}) {
+export function connect(url, hello, {scene, onGame, onDrop, onPlayers}) {
   forget();
   transport.connect(url, hello, {
-    onMessage: msg => receive(msg, onGame, scene),
+    onMessage: msg => receive(msg, onGame, scene, onPlayers),
     onDrop() {
       const was = online();
       forget();
@@ -58,8 +58,9 @@ function forget() {
  * @param {!Object} msg
  * @param {function(!Object)} onGame
  * @param {!THREE.Scene} scene
+ * @param {function()} onPlayers
  */
-function receive(msg, onGame, scene) {
+function receive(msg, onGame, scene, onPlayers) {
   switch (msg.t) {
     case 'welcome':
       myId = msg.id;
@@ -72,16 +73,19 @@ function receive(msg, onGame, scene) {
       return;
     case 'join':
       add(msg.player, scene, myId);
+      onPlayers();
       hud.log(`${msg.player.name} betritt Wachenroth.`, 'system');
       return;
     case 'leave':
       leave(msg.id);
+      onPlayers();
       return;
     case 'players':
       movePlayers(msg.list);
       return;
     case 'level':
-      levelled(msg.id, msg.level);
+      updateProgress(msg);
+      onPlayers();
       return;
     case 'look':
       updateLook(msg.id, msg.gear);

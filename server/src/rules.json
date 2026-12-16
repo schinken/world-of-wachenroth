@@ -3,6 +3,7 @@
   "version": 1,
   "maxLevel": 20,
   "guild": "Schwallclub",
+  "guildQuest": "schwallclub",
   "friendlySpells": [
     "heal",
     "regen",

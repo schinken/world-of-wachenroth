@@ -57,14 +57,39 @@ try {
     assert.deepEqual(await page.evaluate(() => [wow.me.level, wow.copper]), test.expected, test.name);
 
     if (test.fields.hero) {
+      // Players on older servers get level-only updates. Keep the existing guild.
+      const other = {id: 2, name: 'Berta', level: 2, guild: 'Schwallclub', x: 0, y: 0};
+      connection.send(JSON.stringify({t: 'join', player: other}));
+      await page.waitForFunction(() => wow.net.players.has(2));
+      await page.keyboard.press('o');
+      for (const [level, guild] of [
+        [3, undefined],
+        [3, ''],
+        [4, 'Schwallclub'],
+      ]) {
+        connection.send(JSON.stringify({t: 'level', id: 2, level, guild}));
+        const title = guild === '' ? '' : '<Schwallclub>';
+        await page.waitForFunction(
+          ([level, title]) => {
+            const p = wow.net.players.get(2);
+            return p.level === level && p.plate.querySelector('small').textContent === title;
+          },
+          [level, title],
+        );
+        assert.equal(await page.textContent('.plate.player b'), `Berta (${level})`);
+        assert.equal(await page.textContent('#who .member:last-child'), `Berta · Stufe ${level}${title ? ' · ' + title : ''}`);
+      }
+      await page.keyboard.press('o');
       // The next welcome carries the old server save. Keep offline progress.
       connection.close();
       await page.waitForFunction(() => !wow.net.online());
       await page.evaluate(() => {
         wow.copper += 7;
+        wow.me.level++;
+        wow.log.done.push('schwallclub');
       });
       await page.waitForFunction(() => wow.net.online());
-      assert.equal(hello.save.copper, 463);
+      assert.deepEqual([hello.save.copper, hello.level, hello.guild], [463, 6, 'Schwallclub']);
       assert.equal(await page.evaluate(() => wow.copper), 463);
     }
     assert.deepEqual(errors, []);

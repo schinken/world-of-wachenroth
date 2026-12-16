@@ -2,6 +2,7 @@
 import {heroSave, savedLevel} from '../game/persistence.js';
 import {readLocalHero} from '../local-hero.js';
 import {MAX_LEVEL} from '../game/progression.js';
+import {hasGuild} from '../game/quest-log.js';
 import * as hud from '../hud.js';
 import * as net from '../net.js';
 import {GUILD} from '../data/npcs.js';
@@ -43,7 +44,7 @@ function renew(save) {
 export function createSession(
   me,
   sharedWorld,
-  {scene, running, heroName, start, select, save, phase, look, handleGameMessage, cancelCombat},
+  {scene, running, heroName, start, select, save, phase, look, refreshPlayers, handleGameMessage, cancelCombat},
 ) {
   let server = ''; // where we play online, '' offline
   let refused = ''; // why the server sent us away
@@ -55,12 +56,11 @@ export function createSession(
   function greeting() {
     const reconnecting = running();
     const s = reconnecting ? heroSave(me) : readLocalHero();
-    const guild = Array.isArray(s?.log?.done) && s.log.done.includes('schwallclub');
     // the browser's hero goes along: a name new to the server takes it over
     return {
       t: 'hello',
       name: reconnecting ? me.name : heroName(),
-      guild: guild ? GUILD.name : '',
+      guild: hasGuild(s?.log) ? GUILD.name : '',
       level: Math.min(MAX_LEVEL, savedLevel(s)),
       version: VERSION,
       password: document.getElementById('password').value,
@@ -69,7 +69,7 @@ export function createSession(
   }
 
   function connect() {
-    net.connect(server, greeting(), {scene, onGame: onNet, onDrop: dropped});
+    net.connect(server, greeting(), {scene, onGame: onNet, onDrop: dropped, onPlayers: refreshPlayers});
   }
 
   /** Title screen: join the server. */
@@ -115,6 +115,7 @@ export function createSession(
     if (was) {
       cancelCombat();
       sharedWorld.leave();
+      refreshPlayers();
       if (me.target && !me.target.poi) {
         select(null);
       }

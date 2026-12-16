@@ -8,6 +8,7 @@ import {SPELLS} from '../src/data/spells.js';
 import {BAG_MAX, BAG_SLOTS, STACK} from '../src/game/bag.js';
 import {FURY, LEASH} from '../src/game/beasts.js';
 import {MAX_LEVEL} from '../src/game/progression.js';
+import {GUILD_QUEST} from '../src/game/quest-log.js';
 import {BAR_SIZE} from '../src/game/spellbook.js';
 import {BUILD, VERSION} from '../src/multiplayer/protocol.js';
 
@@ -21,6 +22,7 @@ export const serverRules = {
   version: VERSION,
   maxLevel: MAX_LEVEL,
   guild: GUILD.name,
+  guildQuest: GUILD_QUEST,
   friendlySpells: SPELLS.filter(spell => spell.friendly).map(spell => spell.id),
   gearSlots: SLOTS.map(([slot]) => slot),
   bagSlots: BAG_SLOTS,

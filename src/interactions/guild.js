@@ -1,6 +1,7 @@
 import * as binds from '../binds.js';
 import * as hud from '../hud.js';
 import {GUILD} from '../data/npcs.js';
+import {hasGuild} from '../game/quest-log.js';
 import * as sfx from '../audio/sfx.js';
 
 // What the Schwallclub says in guild chat now and then.
@@ -21,7 +22,7 @@ export function createGuild(player) {
   let guildClock = 30;
 
   /** @return {boolean} Whether the hero is in the Schwallclub. */
-  const inGuild = () => player.log.done.includes('schwallclub');
+  const inGuild = () => hasGuild(player.log);
 
   /**
    * A line in guild chat, from a member (random if not given).

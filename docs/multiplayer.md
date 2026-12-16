@@ -81,7 +81,7 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `join` | `player` (player object) | somebody else joined |
 | `leave` | `id` | somebody left |
 | `players` | `list`: arrays `[id, x, y, z, face, speed, dead, mount]` | 10 times a second, everybody except the receiver |
-| `level` | `id`, `level` | somebody levelled up |
+| `level` | `id`, `level`, `guild` (optional) | another player changed level or guild |
 | `look` | `id`, `gear` | somebody put on or took off gear |
 | `chat` | `id`, `name`, `text` | anybody chatted (also echoed to the sender) |
 | `mobs` | `list`: arrays `[id, x, y, face, speed, hp, state, tag]`; `out` (optional): ids that went out of sight | 10 times a second, only mobs within 170 m of the player: those that changed since the last tick, all of them every 5 s (an empty `list` with none near: a sign of life, the game hangs up after 15 s of silence), and one that comes near at once. A mob farther than 185 m goes `out` once and is hidden until it is sent again |
@@ -93,6 +93,14 @@ Numbers are sent rounded to 2 decimals. Unknown types are ignored by both sides.
 | `item` | `id`, `away` (bool) | a gathering spot was taken (`away: true`) or came back |
 | `gathered` | `item` | to the gatherer only: the gather was accepted, give credit |
 | `error` | `text` | e.g. bad hello, server full, too fast |
+
+On login the stored hero supplies the level and guild when available. The
+guild comes from completing the quest marked `guild` in the quest catalog.
+The first save after a reconnect restores progress made offline to the live
+world. Each save updates the live player immediately, even when the database
+write is deferred. Only changes trigger a `level` message. An empty `guild`
+clears the title. Older servers omit the field, so the client keeps the
+previous title. Deploy the server and client to get live guild updates.
 
 Player object: `{id, name, guild, level, x, y, z, face, speed, dead, mount, look}`.
 `mount` is the machine the player rides: its place in the game's list of

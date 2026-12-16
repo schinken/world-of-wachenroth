@@ -129,6 +129,32 @@ fn the_fuerst_howls_at_whoever_stays_near_and_freezes_who_stands_back() {
 }
 
 #[test]
+fn progress_uses_the_stored_hero_then_only_broadcasts_changes() {
+    let mut w = world();
+    let (_, mut observer) = join(&mut w, 2, 0.0, 0.0);
+    let (tx, mut sender) = channel(10);
+    let hero = json!({"level": 4, "log": {"done": ["schwallclub"]}});
+    let id = w.hello(0.0, "Anna", "", 1, 1, "test", tx, hero.clone()).unwrap();
+    let join = got(&mut observer, "join");
+    assert_eq!(join[0]["player"]["level"], 4);
+    assert_eq!(join[0]["player"]["guild"], "Schwallclub");
+
+    w.sync_hero(id, &hero);
+    w.sync_hero(id, &json!({"level": 0, "log": {"done": "invalid"}}));
+    assert!(got(&mut observer, "level").is_empty());
+
+    w.handle(1.0, id, ClientMsg::Level { level: 5 });
+    w.sync_hero(id, &json!({"level": 5}));
+    w.sync_hero(id, &json!({"log": {"done": []}}));
+    let updates = got(&mut observer, "level");
+    assert_eq!(updates.len(), 2);
+    assert_eq!(updates[0]["guild"], "Schwallclub");
+    assert_eq!(updates[1]["guild"], "");
+    assert_eq!(updates[1]["level"], 5);
+    assert!(got(&mut sender, "level").is_empty());
+}
+
+#[test]
 fn the_others_see_what_a_player_wears() {
     let mut w = World::new(Spawns { dens: vec![], items: vec![] }, 50, "hi".into(), 42);
     let (a, _) = join(&mut w, 5, 0.0, 0.0);
