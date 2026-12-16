@@ -1,6 +1,7 @@
 //! The shared world: players, beasts and gathering spots, ticked 10 times a second.
 //! See `src/data/beasts.js` for client stats and `src/game/beasts.js` for offline behaviour.
 
+use crate::rules::RULES;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -53,9 +54,6 @@ const FROST_EVERY: f64 = 8.0;
 const FROST_NEAR: f64 = 8.0;
 const FROST_FAR: f64 = 35.0;
 
-/// Raise it, and BUILD in src/multiplayer/session.js with it, when a deploy of the server
-/// needs the new game: a game made for an older build loads itself anew.
-pub const BUILD: u32 = 4;
 /// The commit the server was built from (build.rs).
 pub const COMMIT: &str = env!("GIT_SHA");
 
@@ -592,7 +590,7 @@ impl World {
     /// What the server says of itself to whoever connects, before any hello:
     /// the title screen shows how many play.
     pub fn info(&self) -> Value {
-        json!({"t": "info", "players": self.players.len(), "max": self.max_players, "build": BUILD, "commit": COMMIT})
+        json!({"t": "info", "players": self.players.len(), "max": self.max_players, "build": RULES.build, "commit": COMMIT})
     }
 
     /// Prometheus text format for `/metrics`.
@@ -605,12 +603,13 @@ impl World {
              # TYPE wow_joins_total counter\nwow_joins_total {}\n\
              # TYPE wow_kills_total counter\nwow_kills_total {}\n\
              # TYPE wow_uptime_seconds gauge\nwow_uptime_seconds {uptime:.0}\n\
-             # TYPE wow_build gauge\nwow_build {BUILD}\n\
+             # TYPE wow_build gauge\nwow_build {}\n\
              # TYPE wow_build_info gauge\nwow_build_info{{commit=\"{COMMIT}\"}} 1\n",
             self.players.len(),
             self.max_players,
             self.joins,
             self.kills,
+            RULES.build,
         )
     }
 
@@ -638,13 +637,13 @@ impl World {
         if self.players.values().any(|p| p.name.to_lowercase() == name.to_lowercase()) {
             return reject("name online", "Dieser Held ist schon online");
         }
-        if !guild.is_empty() && guild != "Schwallclub" {
+        if !guild.is_empty() && guild != RULES.guild {
             return reject("bad guild", "Unbekannte Gilde");
         }
-        if !(1..=20).contains(&level) {
+        if !(1..=RULES.max_level).contains(&level) {
             return reject("bad level", "Ungültige Stufe");
         }
-        if version != 1 {
+        if version != RULES.version {
             return reject("bad version", "Falsche Version, bitte neu laden");
         }
         if self.players.len() >= self.max_players {
@@ -687,7 +686,7 @@ impl World {
             "mobs": self.mobs.iter().map(Mob::object).collect::<Vec<_>>(),
             "items": self.items.iter().map(Item::object).collect::<Vec<_>>(),
             "motd": self.motd,
-            "build": BUILD,
+            "build": RULES.build,
             "hero": hero,
         });
         let join = json!({"t": "join", "player": p.object()});

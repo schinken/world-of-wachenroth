@@ -1,7 +1,7 @@
 import {ITEMS, kindOf} from '../data/items.js';
 
 export const BAG_SLOTS = 16;
-// With every bag bought (server/src/db.rs BAG_MAX).
+// With every bag bought.
 export const BAG_MAX = 32;
 export const STACK = 20;
 

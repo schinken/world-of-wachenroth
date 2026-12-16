@@ -5,9 +5,7 @@ import {MAX_LEVEL} from '../game/progression.js';
 import * as hud from '../hud.js';
 import * as net from '../net.js';
 import {GUILD} from '../data/npcs.js';
-
-// The server's build this game was made for (BUILD in server/src/world.rs).
-const BUILD = 4;
+import {BUILD, VERSION} from './protocol.js';
 
 /**
  * Says what happens with the server on the title screen.
@@ -64,7 +62,7 @@ export function createSession(
       name: reconnecting ? me.name : heroName(),
       guild: guild ? GUILD.name : '',
       level: Math.min(MAX_LEVEL, savedLevel(s)),
-      version: 1,
+      version: VERSION,
       password: document.getElementById('password').value,
       save: s,
     };

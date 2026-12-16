@@ -2,6 +2,7 @@
 
 mod db;
 mod ops;
+mod rules;
 mod world;
 
 use axum::{
@@ -355,7 +356,7 @@ async fn client(socket: WebSocket, from: String, app: Arc<App>) {
             }
         };
         // the level the server keeps counts, if it keeps one
-        let level = hero.get("level").and_then(serde_json::Value::as_i64).map_or(level, |l| l.clamp(1, 20));
+        let level = hero.get("level").and_then(serde_json::Value::as_i64).map_or(level, |l| l.clamp(1, rules::RULES.max_level));
         let now = app.now();
         let joined = app.world().hello(now, &name, &guild, level, version, &from, tx.clone(), hero);
         match joined {

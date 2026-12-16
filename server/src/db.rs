@@ -1,6 +1,7 @@
 //! The heroes on disk: SQLite, one file. Accounts are names; a password, once
 //! given, locks the name to it. See `docs/multiplayer.md`.
 
+use crate::rules::RULES;
 use argon2::{
     password_hash::{phc::PasswordHash, PasswordHasher, PasswordVerifier},
     Argon2,
@@ -85,16 +86,6 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE heroes ADD COLUMN gear_empty INTEGER NOT NULL DEFAULT 0;",
 ];
 
-/// Slots of the action bar (src/spells.js BAR_SIZE).
-const BAR_SIZE: usize = 12;
-
-/// Where gear is worn (src/loot.js SLOTS).
-const SLOTS: &[&str] = &["weapon", "head", "chest", "legs", "feet"];
-
-const BAG_SLOTS: usize = 16;
-/// With every bag bought (src/loot.js BAG_MAX).
-const BAG_MAX: usize = 32;
-const STACK: i64 = 20;
 const MAX_QUESTS: usize = 200;
 const MAX_ID: usize = 32;
 /// Most copper or items one loot or sale may bring; a slain Keiler gives a few silver.
@@ -244,7 +235,7 @@ impl Db {
             .execute(
                 "INSERT INTO loot (account, sold_copper, sold_items) VALUES (?1, ?2, ?3)
                  ON CONFLICT(account) DO UPDATE SET sold_copper = sold_copper + ?2, sold_items = sold_items + ?3",
-                params![account, copper.clamp(0, MAX_GAIN), items.clamp(0, BAG_MAX as i64 * STACK)],
+                params![account, copper.clamp(0, MAX_GAIN), items.clamp(0, RULES.bag_max as i64 * RULES.stack)],
             )
             .map(|_| ())
             .map_err(|e| e.to_string())
@@ -420,7 +411,7 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
     tx.execute("DELETE FROM gear WHERE account = ?1", [account]).map_err(e)?;
     if let Some(gear) = save.get("gear").and_then(Value::as_object) {
         for (slot, item) in gear {
-            if let (true, Some(item)) = (SLOTS.contains(&slot.as_str()), item.as_str().filter(|i| valid_id(i))) {
+            if let (true, Some(item)) = (RULES.gear_slots.contains(slot), item.as_str().filter(|i| valid_id(i))) {
                 tx.execute("INSERT INTO gear (account, slot, item) VALUES (?1, ?2, ?3)", params![account, slot, item]).map_err(e)?;
             }
         }
@@ -455,14 +446,14 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
             (Some(kind), Some(id)) if matches!(kind, "skill" | "spell" | "item") && valid_id(id) => json!([kind, id]),
             _ => Value::Null,
         };
-        let slots: Vec<Value> = (0..BAR_SIZE).map(|i| bar.get(i).map_or(Value::Null, slot)).collect();
+        let slots: Vec<Value> = (0..RULES.bar_size).map(|i| bar.get(i).map_or(Value::Null, slot)).collect();
         tx.execute("UPDATE heroes SET bar = ?1 WHERE account = ?2", params![Value::Array(slots).to_string(), account])
             .map_err(e)?;
     }
     tx.execute("DELETE FROM bag WHERE account = ?1", [account]).map_err(e)?;
     if let Some(bag) = save.get("bag").and_then(Value::as_array) {
         // as long as the game's: 16 slots, more with bags bought
-        let slots = bag.len().clamp(BAG_SLOTS, BAG_MAX);
+        let slots = bag.len().clamp(RULES.bag_slots, RULES.bag_max);
         tx.execute("UPDATE heroes SET bag_slots = ?1 WHERE account = ?2", params![slots as i64, account]).map_err(e)?;
         for (slot, s) in bag.iter().enumerate().take(slots) {
             let (Some(item), Some(count)) = (s.get(0).and_then(Value::as_str), s.get(1).and_then(Value::as_i64)) else {
@@ -471,7 +462,7 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
             if valid_id(item) && count > 0 {
                 tx.execute(
                     "INSERT INTO bag (account, slot, item, count) VALUES (?1, ?2, ?3, ?4)",
-                    params![account, slot as i64, item, count.min(STACK)],
+                    params![account, slot as i64, item, count.min(RULES.stack)],
                 )
                 .map_err(e)?;
             }
@@ -502,7 +493,7 @@ fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
             active.insert(quest, json!(progress));
         }
     }
-    let mut bag = vec![Value::Null; (slots as usize).clamp(BAG_SLOTS, BAG_MAX)];
+    let mut bag = vec![Value::Null; (slots as usize).clamp(RULES.bag_slots, RULES.bag_max)];
     let mut b = conn.prepare("SELECT slot, item, count FROM bag WHERE account = ?1")?;
     for row in b.query_map([account], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?)))? {
         let (slot, item, count) = row?;
@@ -559,7 +550,7 @@ mod tests {
         assert_eq!(hero["log"]["active"]["boars"], 3);
         assert_eq!(hero["log"]["done"], json!(["welcome"]));
         assert_eq!(hero["bag"][0], json!(["zahn", 5]));
-        assert_eq!(hero["bag"][2], json!(["pelz", STACK]), "a stack holds 20 at most");
+        assert_eq!(hero["bag"][2], json!(["pelz", RULES.stack]), "a stack holds 20 at most");
         assert_eq!(hero["bag"][3], Value::Null, "an empty id is left out");
         assert_eq!(hero["bag"][4], Value::Null, "an odd id is left out");
         // the next time the server's hero counts, not what the browser brings
@@ -575,14 +566,14 @@ mod tests {
         let (id, _, _) = d.login("Thrall", "", None).unwrap();
         let bag = |d: &Db| d.login("Thrall", "", None).unwrap().2["bag"].as_array().unwrap().clone();
         d.save(id, &json!({"level": 5, "bag": [["zahn", 1]]})).unwrap();
-        assert_eq!(bag(&d).len(), BAG_SLOTS);
+        assert_eq!(bag(&d).len(), RULES.bag_slots);
         let mut long = vec![Value::Null; 20];
         long[17] = json!(["zahn", 2]);
         d.save(id, &json!({"level": 5, "bag": long})).unwrap();
         assert_eq!(bag(&d).len(), 20);
         assert_eq!(bag(&d)[17], json!(["zahn", 2]));
         d.save(id, &json!({"level": 5, "bag": vec![Value::Null; 99]})).unwrap();
-        assert_eq!(bag(&d).len(), BAG_MAX, "no longer than with every bag bought");
+        assert_eq!(bag(&d).len(), RULES.bag_max, "no longer than with every bag bought");
     }
 
     #[test]
@@ -623,7 +614,7 @@ mod tests {
         d.save(id, &json!({"level": 2, "bar": [["skill", "attack"], null, ["spell", "bolt"], ["item", "heiltrank"], ["weird", "x"], ["spell", "<b>"]]})).unwrap();
         let (_, _, hero) = d.login("Varok", "", None).unwrap();
         let bar = hero["bar"].as_array().unwrap();
-        assert_eq!(bar.len(), BAR_SIZE);
+        assert_eq!(bar.len(), RULES.bar_size);
         assert_eq!(bar[0], json!(["skill", "attack"]));
         assert_eq!(bar[1], Value::Null);
         assert_eq!(bar[2], json!(["spell", "bolt"]));
@@ -637,7 +628,7 @@ mod tests {
         // an emptied bar stays empty, it does not come back as the game's own
         d.save(id, &json!({"level": 2, "bar": []})).unwrap();
         let (_, _, hero) = d.login("Varok", "", None).unwrap();
-        assert_eq!(hero["bar"], json!(vec![Value::Null; BAR_SIZE]));
+        assert_eq!(hero["bar"], json!(vec![Value::Null; RULES.bar_size]));
     }
 
     #[test]

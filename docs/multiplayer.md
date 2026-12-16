@@ -219,13 +219,26 @@ for 15 s. It plays on with its own beasts and tries again after 2, 4, 8 ...
 60 s (a fifth more or less), at once when the tab shows again or the
 browser is back online.
 
-`build` in `welcome` is `BUILD` in `server/src/world.rs`; the game has its
-own `BUILD` in `src/multiplayer/session.js`. Raise both together when a deploy of the
-server needs the new game. A game that meets a higher build than its own
+The game and the server use `BUILD` and `VERSION` from
+[protocol.js](../src/multiplayer/protocol.js). `VERSION` identifies the message
+format in `hello`. Raise `BUILD` and run `node tools/export-rules.js` when a
+server deploy requires clients to reload. A game that meets a higher build than its own
 warns, saves and reloads the page after 10 s, at most once in five minutes
 per tab, so a page that stays old does not reload for ever. The game is
 pushed first and the server deployed after it, so the new game is there
 when the old one reloads.
+
+## Shared rules
+
+Run `node tools/export-rules.js` from the project root after changing shared
+values. Commit [rules.json](../server/src/rules.json) with the source change.
+`npm run check` compares the snapshot with the game. Rust embeds it at build
+time and reads it once through [rules.rs](../server/src/rules.rs).
+
+The snapshot covers the protocol, guild name, friendly spells, equipment
+slots, bag and stack limits, action bar size and playable level cap. The
+database still accepts levels up to 60 for compatibility with existing
+saves. The live world uses the game's level cap.
 
 ## Limits
 
@@ -240,7 +253,7 @@ debug level):
   hero's stone, `HOME` in `world.rs`).
 - `chat`: 1–200 chars, at most 1 line per second, 5 per 10 s.
 - `hit`: the mob must be alive, within 8 m of the player (36 m for a `spell`), at most 1 hit per
-  0.7 s, `dmg` ≤ `5 · (12 + 4·level) + 12` (a critical heavy blow with the sword).
+  0.7 s, `dmg` ≤ `5.5 · (12 + 4·level) + 70` (a critical heavy blow with the sword).
 - `gather`: the item must be there and within 8 m (a `henne` 20 m, the
   `sau` 43 m: each game moves its own runners); it is away for 30 s.
 

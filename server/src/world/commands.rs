@@ -65,7 +65,7 @@ impl World {
         let Some(p) = self.players.get_mut(&id) else {
             return;
         };
-        if !(1..=20).contains(&level) {
+        if !(1..=RULES.max_level).contains(&level) {
             debug!("drop level id={id} level={level}");
             return;
         }
@@ -83,7 +83,7 @@ impl World {
         };
         // one item per slot, item ids as the game writes them
         let ok = |g: &String| (1..=20).contains(&g.len()) && g.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
-        if gear.len() > 5 || !gear.iter().all(ok) {
+        if gear.len() > RULES.gear_slots.len() || !gear.iter().all(ok) {
             debug!("drop look id={id}");
             return;
         }
@@ -122,7 +122,7 @@ impl World {
     /// A friendly spell on another player near enough: sent on to them, whose
     /// game heals or strengthens them. One a second at most.
     pub(super) fn on_cast(&mut self, now: f64, id: u32, target: u32, spell: &str) {
-        if !matches!(spell, "heal" | "regen" | "might") || target == id {
+        if !RULES.friendly_spells.iter().any(|id| id == spell) || target == id {
             debug!("drop cast id={id} reason=\"bad spell or self\"");
             return;
         }

@@ -8,6 +8,11 @@ about running it.
 One Rust process (axum + tokio) runs the shared world in memory and
 stores heroes in SQLite.
 
+The server embeds [shared game rules](../docs/multiplayer.md#shared-rules)
+from `src/rules.json`. To update them, run `node tools/export-rules.js` at
+the project root, commit the snapshot and rebuild the server. No Node.js
+installation is needed to build or run the server from this directory.
+
 ## Spawns file (`spawns.json`)
 
 Where the beasts and the gathering spots are. The server reads it once at

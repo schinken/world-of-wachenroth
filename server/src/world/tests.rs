@@ -306,7 +306,7 @@ fn the_first_hitter_gets_the_kill() {
 #[test]
 fn the_server_says_how_many_play() {
     let mut w = world();
-    assert_eq!(w.info(), json!({"t": "info", "players": 0, "max": 50, "build": BUILD, "commit": COMMIT}));
+    assert_eq!(w.info(), json!({"t": "info", "players": 0, "max": 50, "build": RULES.build, "commit": COMMIT}));
     let _a = join(&mut w, 1, 300.0, 300.0);
     assert_eq!(w.info()["players"], 1);
 }

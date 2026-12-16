@@ -1,0 +1,22 @@
+{
+  "build": 4,
+  "version": 1,
+  "maxLevel": 20,
+  "guild": "Schwallclub",
+  "friendlySpells": [
+    "heal",
+    "regen",
+    "might"
+  ],
+  "gearSlots": [
+    "weapon",
+    "head",
+    "chest",
+    "legs",
+    "feet"
+  ],
+  "bagSlots": 16,
+  "bagMax": 32,
+  "stack": 20,
+  "barSize": 12
+}
