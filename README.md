@@ -137,6 +137,12 @@ Für GitHub Pages bündelt esbuild das Spiel und Three.js, entfernt ungenutzten
 Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
+Die Funktionen in `src/game/persistence.js` bestimmen, welche Heldendaten
+Browser und Server speichern, und laden auch ältere Spielstände. Den Zugriff
+auf den lokalen Spielstand im Browser kapselt `src/local-hero.js`. Die Auswahl
+des Spielstands beim Beitritt und nach einer Verbindungsunterbrechung liegt
+in `src/multiplayer/session.js`.
+
 Die Gebäude teilen sich den Atlasbau in `src/buildings/texture-atlas.js`.
 Der Atlas berechnet die Texturkoordinaten und speichert die Farbmaske im
 Alphakanal. `src/buildings/building-material.js` erzeugt die

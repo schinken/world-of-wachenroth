@@ -1,4 +1,4 @@
-import {forgetLocalHero, readLocalHero} from './game/persistence.js';
+import {forgetLocalHero, readLocalHero} from './local-hero.js';
 import {reach} from './net.js';
 
 const input = document.getElementById('name');

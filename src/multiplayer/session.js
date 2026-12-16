@@ -1,5 +1,6 @@
 // Browser session lifecycle. The transport owns its socket and player list.
-import {heroSave, readLocalHero} from '../game/persistence.js';
+import {heroSave} from '../game/persistence.js';
+import {readLocalHero} from '../local-hero.js';
 import {MAX_LEVEL} from '../game/progression.js';
 import * as hud from '../hud.js';
 import * as net from '../net.js';
