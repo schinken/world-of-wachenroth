@@ -110,6 +110,39 @@ test('player state, stats and saves', () => {
   assert.deepEqual([fighter.maxHp, fighter.maxMana], [330, 211]);
 });
 
+test('damaged saves keep usable progress and start with finite stats', () => {
+  for (const data of [{}, {level: 0, xp: -1}, {level: '8', xp: '40'}]) {
+    const hero = playerFromSave(data, 'Arni');
+    assert.deepEqual([hero.level, hero.xp, hero.hp, hero.mana], [1, 0, initial.hp, initial.mana]);
+  }
+  const hero = playerFromSave({...legacy, log: {done: {}, active: {boars: 3, wolves: 'bad'}}}, 'Arni');
+  assert.deepEqual(hero.log, {done: [], active: {boars: 3, wolves: 0}});
+  assert.equal(hero.level, 8);
+  assert.equal(hero.xp, 40);
+});
+
+test('only string IDs from the catalogs survive in saved bags, shortcuts and tips', () => {
+  const hero = playerFromSave(
+    {
+      ...legacy,
+      bag: [
+        ['constructor', 1],
+        [['zahn'], 1],
+        ['zahn', 2],
+      ],
+      bar: [
+        ['item', ['zahn']],
+        ['item', 'zahn'],
+      ],
+      tips: {seen: [['start'], 'start']},
+    },
+    'Arni',
+  );
+  assert.deepEqual(hero.bag.slice(0, 3), [null, null, ['zahn', 2]]);
+  assert.deepEqual(hero.bar.slice(0, 2), [null, ['item', 'zahn']]);
+  assert.deepEqual(hero.tips.seen, ['start']);
+});
+
 test('progression', () => {
   // Quest and combat rewards use the same level thresholds and cap.
   const hero = createPlayer();

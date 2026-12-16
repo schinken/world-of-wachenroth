@@ -73,10 +73,10 @@ export function cleanLog(log) {
   const active = {};
   for (const [id, n] of Object.entries(log?.active || {})) {
     if (known(id)) {
-      active[id] = n;
+      active[id] = Number.isSafeInteger(n) && n >= 0 ? n : 0;
     }
   }
-  return {active, done: (log?.done || []).filter(known)};
+  return {active, done: Array.isArray(log?.done) ? log.done.filter(known) : []};
 }
 
 /**

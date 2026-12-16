@@ -1,5 +1,5 @@
 // Browser session lifecycle. The transport owns its socket and player list.
-import {heroSave} from '../game/persistence.js';
+import {heroSave, savedLevel} from '../game/persistence.js';
 import {readLocalHero} from '../local-hero.js';
 import {MAX_LEVEL} from '../game/progression.js';
 import * as hud from '../hud.js';
@@ -57,13 +57,13 @@ export function createSession(
   function greeting() {
     const reconnecting = running();
     const s = reconnecting ? heroSave(me) : readLocalHero();
-    const guild = s?.log?.done?.includes('schwallclub');
+    const guild = Array.isArray(s?.log?.done) && s.log.done.includes('schwallclub');
     // the browser's hero goes along: a name new to the server takes it over
     return {
       t: 'hello',
       name: reconnecting ? me.name : heroName(),
       guild: guild ? GUILD.name : '',
-      level: s ? Math.min(MAX_LEVEL, s.level) : 1,
+      level: Math.min(MAX_LEVEL, savedLevel(s)),
       version: 1,
       password: document.getElementById('password').value,
       save: s,

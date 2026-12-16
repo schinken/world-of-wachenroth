@@ -2,8 +2,10 @@
 // node tools/shot.js --title --js "$(cat tests/browser/save-test.js)" --out shots/save.png
 const key = 'world-of-wachenroth';
 const {readLocalHero, forgetLocalHero} = await import('/src/local-hero.js');
-localStorage.setItem(key, '{');
-if (readLocalHero() !== null) throw new Error('Invalid JSON should count as a missing save');
+for (const broken of ['{', '[]', 'true']) {
+  localStorage.setItem(key, broken);
+  if (readLocalHero() !== null) throw new Error('A broken save should count as missing');
+}
 forgetLocalHero();
 if (localStorage.getItem(key) !== null || readLocalHero() !== null) throw new Error('Did not forget the local hero');
 

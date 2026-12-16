@@ -12,6 +12,7 @@ const local = {...heroSave(createPlayer()), name: 'Arni', level: 3, copper: 123}
 const saved = {...local, level: 5, copper: 456};
 const formats = [
   {name: 'legacy', fields: {}, expected: [3, 123]},
+  {name: 'damaged browser save', local: {...local, level: null, log: {done: {}}}, level: 1, fields: {}, expected: [1, 123]},
   {name: 'new hero', fields: {hero: null}, expected: [1, 0]},
   {name: 'saved hero', fields: {hero: saved}, expected: [5, 456]},
 ];
@@ -43,14 +44,16 @@ try {
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.addInitScript(hero => localStorage.setItem('world-of-wachenroth', JSON.stringify(hero)), local);
+    await page.addInitScript(hero => localStorage.setItem('world-of-wachenroth', JSON.stringify(hero)), test.local ?? local);
     await page.goto(url);
     await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'), null, {timeout: 60000});
+    const level = test.level ?? local.level;
+    assert.ok((await page.textContent('#play')).includes(`(Stufe ${level})`));
     // Enter in the password field plays like the button
     await (test.name === 'legacy' ? page.press('#password', 'Enter') : page.click('#play'));
     await page.waitForFunction(() => wow.net.online() && !document.getElementById('hud').hidden);
     assert.notEqual(await page.evaluate(() => document.activeElement.id), 'say', 'Enter must not open the chat');
-    assert.deepEqual([hello.name, hello.level, hello.save.copper], ['Arni', 3, 123]);
+    assert.deepEqual([hello.name, hello.level, hello.guild, hello.save.copper], ['Arni', level, '', 123]);
     assert.deepEqual(await page.evaluate(() => [wow.me.level, wow.copper]), test.expected, test.name);
 
     if (test.fields.hero) {

@@ -1,3 +1,4 @@
+import {savedLevel} from './game/persistence.js';
 import {forgetLocalHero, readLocalHero} from './local-hero.js';
 import {reach} from './net.js';
 
@@ -24,14 +25,14 @@ export function showTitle(session, start) {
   let reachable = false;
   const saveGame = readLocalHero();
   if (saveGame) {
-    input.value = saveGame.name;
+    input.value = typeof saveGame.name === 'string' ? saveGame.name : '';
     document.getElementById('fresh').hidden = false;
   }
 
   // Older servers can answer without reporting a player count.
   function updateStatus(playing) {
     document.getElementById('play').textContent =
-      `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${saveGame.level})` : ''}`;
+      `${reachable ? 'Beitreten' : 'Lokal spielen'}${saveGame ? ` (Stufe ${savedLevel(saveGame)})` : ''}`;
     document.getElementById('chatKey').hidden = !reachable;
     document.getElementById('password').hidden = !reachable;
     document.getElementById('passwordHint').hidden = !reachable;

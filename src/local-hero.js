@@ -4,7 +4,8 @@ const SAVE = 'world-of-wachenroth';
 // can still run and send saves to the server.
 export function readLocalHero() {
   try {
-    return JSON.parse(localStorage.getItem(SAVE));
+    const saved = JSON.parse(localStorage.getItem(SAVE));
+    return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : null;
   } catch {
     return null;
   }

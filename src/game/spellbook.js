@@ -96,6 +96,7 @@ export function barFrom(saved, known, isItem) {
   }
   const ok = s =>
     Array.isArray(s) &&
+    typeof s[1] === 'string' &&
     ((s[0] === 'skill' && SKILLS.some(k => k.id === s[1])) ||
       (s[0] === 'spell' && known.includes(s[1])) ||
       (s[0] === 'item' && isItem(s[1])));

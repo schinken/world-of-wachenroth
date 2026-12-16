@@ -76,7 +76,7 @@ export function bagFrom(saved) {
   // as long as it was: bags bought made it longer
   const bag = Array(Math.min(BAG_MAX, Math.max(BAG_SLOTS, saved.length))).fill(null);
   saved.slice(0, bag.length).forEach((s, i) => {
-    if (Array.isArray(s) && s[0] in ITEMS && Number.isInteger(s[1]) && s[1] > 0) {
+    if (Array.isArray(s) && typeof s[0] === 'string' && Object.hasOwn(ITEMS, s[0]) && Number.isInteger(s[1]) && s[1] > 0) {
       bag[i] = [s[0], Math.min(s[1], kindOf(s[0]) === 'gear' ? 1 : STACK)];
     }
   });

@@ -13,6 +13,11 @@ export function heroSave(player) {
   return {name, level, xp, x, y, log, bag, copper, gear, spells, tips, bar};
 }
 
+// The title and multiplayer greeting need the level before the hero is restored.
+export function savedLevel(saved) {
+  return Number.isSafeInteger(saved?.level) && saved.level > 0 ? saved.level : 1;
+}
+
 // Keep the live player and its model. New heroes and saves without a usable
 // position start near Flo, facing him.
 export function restorePlayer(player, saved, name, {npcs, freeSpot}) {
@@ -33,8 +38,8 @@ export function playerFromSave(saved, name) {
     return player;
   }
 
-  player.level = saved.level;
-  player.xp = saved.xp;
+  player.level = savedLevel(saved);
+  player.xp = Number.isSafeInteger(saved.xp) && saved.xp >= 0 ? saved.xp : 0;
   player.x = saved.x;
   player.y = saved.y;
   player.log = cleanLog(saved.log);
@@ -43,7 +48,10 @@ export function playerFromSave(saved, name) {
   player.spells = spellsFrom(saved.spells);
   player.bar = barFrom(saved.bar, player.spells, id => Object.hasOwn(ITEMS, id));
   const seen = saved.tips?.seen;
-  player.tips = {off: !!saved.tips?.off, seen: Array.isArray(seen) ? seen.filter(id => Object.hasOwn(TIPS, id)) : []};
+  player.tips = {
+    off: !!saved.tips?.off,
+    seen: Array.isArray(seen) ? seen.filter(id => typeof id === 'string' && Object.hasOwn(TIPS, id)) : [],
+  };
 
   // Saves from before gear keep the starter axe. An empty gear object
   // means the player deliberately took everything off.
