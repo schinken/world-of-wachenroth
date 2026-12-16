@@ -13,6 +13,7 @@ import {createPlayer} from '../../src/game/player.js';
 import {GUILD_QUEST} from '../../src/game/quest-log.js';
 import {BUILD, VERSION} from '../../src/multiplayer/protocol.js';
 import {startBrowserServer} from '../../tools/browser-server.js';
+import {openSessionPage} from './session-page.js';
 
 const listener = createServer().listen(0, '127.0.0.1');
 await once(listener, 'listening');
@@ -54,9 +55,7 @@ try {
   const page = await browser.newPage({viewport: {width: 960, height: 600}, deviceScaleFactor: 0.5});
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.setDefaultTimeout(120000);
-  await page.goto(`http://127.0.0.1:${web.address().port}/_site/index.html?server=${address}`);
-  await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'));
+  await openSessionPage(page, `http://127.0.0.1:${web.address().port}/_site/index.html?server=${address}`);
   await page.fill('#name', 'Berta');
   await page.click('#play');
   await page.waitForFunction(() => wow.net.online());

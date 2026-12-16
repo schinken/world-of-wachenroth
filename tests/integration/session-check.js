@@ -7,6 +7,7 @@ import {WebSocketServer} from 'ws';
 import {heroSave} from '../../src/game/persistence.js';
 import {createPlayer} from '../../src/game/player.js';
 import {startBrowserServer} from '../../tools/browser-server.js';
+import {openSessionPage} from './session-page.js';
 
 const local = {...heroSave(createPlayer()), name: 'Arni', level: 3, copper: 123};
 const saved = {...local, level: 5, copper: 456};
@@ -42,12 +43,10 @@ try {
   for (const test of formats) {
     fields = test.fields;
     const page = await browser.newPage({deviceScaleFactor: 0.5});
-    page.setDefaultTimeout(120000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(hero => localStorage.setItem('world-of-wachenroth', JSON.stringify(hero)), test.local ?? local);
-    await page.goto(url);
-    await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'));
+    await openSessionPage(page, url);
     const level = test.level ?? local.level;
     assert.ok((await page.textContent('#play')).includes(`(Stufe ${level})`));
     // Enter in the password field plays like the button
