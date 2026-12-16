@@ -15,6 +15,12 @@ for persistence and accounts.
   listens on `PORT` (default 7777) at path `/ws`, plain HTTP; TLS is done by
   nginx in front of it. It ships as a Docker image (`server/Dockerfile`) with
   `server/docker-compose.yml` that binds `127.0.0.1:7777`.
+- In `server/src/`, `main.rs` starts the HTTP service and world clock.
+  `session.rs` manages WebSocket connections, login and save timing.
+  `protocol.rs` defines incoming messages and validates player names.
+  `db.rs` opens SQLite and shares the connection. In `db/`, `accounts.rs`
+  handles login, `heroes.rs` reads and writes heroes, `metrics.rs` tracks
+  trades and loot and reports totals, and `migrations.rs` updates the schema.
 - `server/spawns.json`: where beasts and gathering spots are. Exported from the
   game by `tools/export-spawns.js` (it needs the game's map to find free spots),
   committed to the repo, baked into the image.
@@ -146,7 +152,7 @@ Accounts are names, the same in any case (`Gromsch` is `gromsch`):
 - Only an Argon2 hash of the password is kept, never the password.
 - One player per name at a time.
 
-The schema grows by migrations: `MIGRATIONS` in `server/src/db.rs`, one SQL
+The schema grows by migrations with `MIGRATIONS` in `server/src/db/migrations.rs`, one SQL
 step each, run once and in order (`PRAGMA user_version` counts them). Never
 change a step that went out; add a new one.
 

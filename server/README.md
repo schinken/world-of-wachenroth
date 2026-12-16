@@ -84,7 +84,7 @@ curl localhost:7777/health   # ok players=0 commit=<the commit you pulled>
 
 The volume `heroes` outlives the container, so the heroes stay. A newer
 server brings its schema up to date by itself at start (`MIGRATIONS` in
-`src/db.rs`; the log says nothing unless it fails). Leave `-v` off `down`,
+`src/db/migrations.rs`). Leave `-v` off `down`,
 it deletes the volume. The first start of a server with a database makes the
 volume; there is nothing to copy over.
 

@@ -1,6 +1,7 @@
 //! The shared world: players, beasts and gathering spots, ticked 10 times a second.
 //! See `src/data/beasts.js` for client stats and `src/game/beasts.js` for offline behaviour.
 
+use crate::protocol::{valid_name, ClientMsg};
 use crate::rules::{Beast, RULES};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -77,12 +78,6 @@ pub struct ItemSpot {
     pub spots: Vec<[f64; 2]>,
 }
 
-/// A name a hero may have: 1 to 16 characters, none of them a control character.
-pub fn valid_name(name: &str) -> bool {
-    let len = name.chars().count();
-    (1..=16).contains(&len) && !name.chars().any(char::is_control)
-}
-
 /// Reads and checks the spawns file.
 pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
@@ -100,100 +95,6 @@ pub fn load_spawns(path: &str) -> Result<Spawns, String> {
         return Err(format!("{path}: item ids are not unique"));
     }
     Ok(spawns)
-}
-
-#[derive(Deserialize, Debug)]
-#[serde(tag = "t", rename_all = "lowercase")]
-pub enum ClientMsg {
-    Hello {
-        name: String,
-        #[serde(default)]
-        guild: String,
-        level: i64,
-        #[serde(default)]
-        version: i64,
-        /// Empty to play without one; locks the name to it if it has none yet.
-        #[serde(default)]
-        password: String,
-        /// The hero the browser kept, taken over by a name that is new here.
-        #[serde(default)]
-        save: Option<Value>,
-    },
-    /// The hero as the game has it now: kept on disk (main.rs, db.rs).
-    Save {
-        hero: Value,
-    },
-    /// Coins and items the hero took from a corpse, for the numbers.
-    Loot {
-        #[serde(default)]
-        copper: i64,
-        #[serde(default)]
-        items: Vec<String>,
-    },
-    /// What the hero sold to a trader, for the numbers.
-    Sold {
-        #[serde(default)]
-        copper: i64,
-        #[serde(default)]
-        items: i64,
-    },
-    /// What the hero paid a trader or the inn, for the numbers.
-    Bought {
-        #[serde(default)]
-        copper: i64,
-        #[serde(default)]
-        items: i64,
-    },
-    /// The quests under way that have beasts of their own.
-    Phase {
-        #[serde(default)]
-        quests: Vec<String>,
-    },
-    /// A friendly spell on another player: the server carries it to them.
-    Cast {
-        target: u32,
-        spell: String,
-    },
-    Move {
-        x: f64,
-        y: f64,
-        #[serde(default)]
-        z: f64,
-        #[serde(default)]
-        face: f64,
-        #[serde(default)]
-        speed: f64,
-        #[serde(default)]
-        dead: bool,
-        /// The machine the player rides: its number in the game's list, 0 on foot.
-        #[serde(default)]
-        mount: u32,
-    },
-    Level {
-        level: i64,
-    },
-    /// The gear the player wears, item ids, for the others to see.
-    Look {
-        #[serde(default)]
-        gear: Vec<String>,
-    },
-    Chat {
-        text: String,
-    },
-    Hit {
-        mob: u32,
-        dmg: f64,
-        #[serde(default)]
-        crit: bool,
-        /// From afar, as the Blitzschlag.
-        #[serde(default)]
-        spell: bool,
-    },
-    Gather {
-        item: u32,
-    },
-    #[serde(other)]
-    Other,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
