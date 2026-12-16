@@ -3,7 +3,7 @@
 export const NPCS = [
   {
     id: 'flo',
-    name: 'Flo',
+    name: 'Rainer',
     title: 'Häuptling von Wachenroth',
     poi: 'townhall',
     look: {shirt: '#2b2b2b', vest: '#7a1f1a', pants: '#3a2a1a', beard: '#3a2a1a', hair: '#2a1f18'},
@@ -154,7 +154,7 @@ export const NPCS = [
     id: 'brigitte',
     name: 'Brigitte',
     title: 'Bürgerbüro der Gemeinde',
-    // by the Rathaus, beside Flo
+    // by the Rathaus, beside Rainer
     at: [1509.2, 987.5],
     look: {shirt: '#f4f0e8', vest: '#2a4a7a', pants: '#2a2a3a', hair: '#8a5a3a'},
     chat: 'Bürgerbüro, Montag bis Freitag. Und donnerstags bis halb sieben, wegen der Leute, die arbeiten.',
@@ -212,7 +212,7 @@ export const NPCS = [
 export const GUILD = {
   name: 'Schwallclub',
   members: [
-    ['Flo', 'Häuptling'],
+    ['Rainer', 'Häuptling'],
     ['Pasi', 'Braumeister'],
     ['Mara', 'Schankwirtin'],
     ['Michi', 'Hühnerwart'],

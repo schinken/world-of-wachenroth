@@ -67,10 +67,10 @@ export const VILLAGE = [
     ender: 'flo',
     needs: ['klaeranlage'],
     goal: {kind: 'talk', what: 'flo', n: 1},
-    task: 'Bring die letzte Pizza zu Flo am Rathaus.',
+    task: 'Bring die letzte Pizza zu Rainer am Rathaus.',
     text:
-      'Halt, du hast da noch eine im Karton. Mit extra Käse, und auf dem Zettel steht "Flo". ' +
-      'Und ein Tiramisu! Bring’s ihm zum Rathaus, bevor der Käse kalt wird. Der Flo wird sonst grantig.',
+      'Halt, du hast da noch eine im Karton. Mit extra Käse, und auf dem Zettel steht "Rainer". ' +
+      'Und ein Tiramisu! Bring’s ihm zum Rathaus, bevor der Käse kalt wird. Der Rainer wird sonst grantig.',
     done:
       'Mit extra Käse! Du kennst mich. La Vite will dich übrigens fest anstellen, hab ich gehört. ' +
       'Das Tiramisu behalt ich. Vermittlungsgebühr.',

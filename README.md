@@ -39,7 +39,7 @@ Das Spiel spricht Deutsch, und ab und zu Fränkisch.
 
 - ⚔️ **Kämpfen wie früher in WoW:** Gegner anklicken, Rechtsklick, und dein
   Ork schlägt von selbst zu. Wut für den Wuchtschlag, Mana für Zauber.
-- 📜 **[Quests](QUESTS.md)** bei den Leuten im Dorf, von Flos Begrüßung
+- 📜 **[Quests](QUESTS.md)** bei den Leuten im Dorf, von Rainers Begrüßung
   bis zum Wolpertinger im Wald.
 - 💰 **Beute und Geld:** Gold, Silber und Kupfer (100 Kupfer sind 1 Silber,
   100 Silber 1 Gold). Besiegte Gegner glitzern, solange sie Beute tragen.

@@ -38,7 +38,7 @@ async function checkControls(page) {
   await keyboard.press('Escape');
   assert.equal(await visible('settings'), false);
 
-  // Step into talking range and aim at Flo's torso to exercise picking.
+  // Step into talking range and aim at Rainer's torso to exercise picking.
   const [x, y] = await page.evaluate(async () => {
     const flo = wow.npcs.find(n => n.id === 'flo');
     wow.me.x = flo.x + 4;
@@ -53,7 +53,7 @@ async function checkControls(page) {
   assert.equal(await page.evaluate(() => wow.me.target?.id), 'flo');
   await page.waitForSelector('#target.friendly');
   assert.equal(await page.textContent('#unit .name'), 'Gromsch');
-  assert.equal(await page.textContent('#target .name'), 'Flo');
+  assert.equal(await page.textContent('#target .name'), 'Rainer');
   assert.equal(await page.textContent('#target .lvl'), '');
   assert.ok(await page.evaluate(() => wow.me.target.plate.classList.contains('selected')));
   assert.ok(await page.locator('#bar > :first-child.off').count(), 'attack is disabled for a villager');

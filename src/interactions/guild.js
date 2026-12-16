@@ -11,7 +11,7 @@ const GUILD_TALK = [
   ['Michi', 'Hat irgendwer meine Hühner g’sehn? Scho wieder ausgebüxt.'],
   ['Bernhard', 'Wer an Dampfbuggy kaputt hat: ab in die Werkstatt.'],
   ['Josef', 'Brauch no zwei Mann für’n Maibaum. Freiwillige?'],
-  ['Flo', 'Die Wildsäu werden immer frecher. Haltet die Augen offen.'],
+  ['Rainer', 'Die Wildsäu werden immer frecher. Haltet die Augen offen.'],
   ['Pasi', 'Perkele! Der Keiler hat mir mei Seidla umg’schmissen.'],
   ['Mara', 'Kerwa is nimmer weit. Wer hilft beim Zelt?'],
   ['Michi', 'Mama Doris fragt, wer ihr Kuchenblech hat.'],

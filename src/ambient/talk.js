@@ -54,7 +54,7 @@ export const CHATS = {
     ['Gehst heut Abend in Adler?', 'Freilich. Des Bier im Adler is a Gedicht.', 'Dann bis später!'],
     ['Der Bäck hat heut Krapfen.', 'Oh mei, da muss i hin!'],
     ["Gestern hat's g'regnet wie aus Kübeln.", "Und morgen soll's wieder regnen.", 'Des is halt Franken.'],
-    ['Der Ork beim Rathaus, is der gefährlich?', "Ach wo, der hilft doch'm Flo.", 'Na dann.'],
+    ['Der Ork beim Rathaus, is der gefährlich?', "Ach wo, der hilft doch'm Rainer.", 'Na dann.'],
     ["Karpfen gibt's nur in die Monat mit R!", 'Etz is doch November.', 'Dann nix wie in Grünen Baum!'],
     ['Weißt was Neues?', 'Nix.', 'Des is a guate Nachricht.'],
     ["Hast die Wölf im Steigerwald g'hört?", "Die ganze Nacht ham's g'heult.", 'Der Förster kümmert sich drum.'],
@@ -62,7 +62,7 @@ export const CHATS = {
     ["Der Gumbrecht reißt scho' wieder die Straß auf.", "Mit sei'm Minibagger.", 'Der hat a Freud dran.'],
   ],
   club: [
-    ['Prost!', 'Prost, Schwallclub!', "Auf'n Flo!"],
+    ['Prost!', 'Prost, Schwallclub!', "Auf'n Rainer!"],
     ["Der Pasi hat wieder K1 g'macht.", 'Oh mei. Des brennt bis in die Zehen.', 'Perkele, sagt er dann immer.'],
     ['Mara, no a Seidla bitte!', 'Kommt glei. Aber des is dei letzts.', "Des hast gestern a scho' g'sagt."],
     ['Michi, was machen deine Hennen?', 'Sieben Eier heut. Die Berta is a Wucht.', "Dann gibt's morgen Rührei für'n ganzen Club!"],
@@ -92,7 +92,7 @@ export const CHATS = {
 
 // What each group says to the hero passing by.
 export const HELLO = {
-  villager: ['Servus, {name}!', 'Grüß Gott!', 'Ah, der Ork vom Flo!', "Na, scho' fleißig?", 'Pass auf die Wildsäu auf!'],
+  villager: ['Servus, {name}!', 'Grüß Gott!', 'Ah, der Ork vom Rainer!', "Na, scho' fleißig?", 'Pass auf die Wildsäu auf!'],
   club: ['Servus, {name}! Kommst nachher in Club?', "A Seidla für'n {name}!", 'Schwallclub, olé!'],
   peon: ['Was?', 'Ja, Häuptling?', 'Arbeit, Arbeit.'],
   grunt: ["Lok'tar ogar, {name}!", 'Stärke und Ehre.', 'Für die Horde!'],

@@ -436,7 +436,7 @@ function start(fresh, kept = null) {
   hud.banner('Wachenroth', 'Steigerwald');
   hud.log(`Willkommen in Wachenroth, ${me.name}!`, 'system');
   if (!saved) {
-    hud.log(`Flo hat Arbeit für dich: Rechtsklick auf ihn oder ${binds.label(binds.code('interact'))} drücken.`, 'quest');
+    hud.log(`Rainer hat Arbeit für dich: Rechtsklick auf ihn oder ${binds.label(binds.code('interact'))} drücken.`, 'quest');
   }
   setTimeout(() => tip('start'), 3000);
 }

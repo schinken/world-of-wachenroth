@@ -7,7 +7,7 @@ import {NPCS, QUESTS, accept, cleanLog, credit, deliver, done, finish, mark, new
 test('quest chain', () => {
   const log = newLog();
   assert.equal(mark(log, 'flo'), 'take');
-  assert.equal(mark(log, 'metzger'), '', 'the butcher waits until Flo sends you');
+  assert.equal(mark(log, 'metzger'), '', 'the butcher waits until Rainer sends you');
   accept(log, 'maggots');
   assert.equal(log.active.maggots, undefined, 'the maggots wait until you are welcome');
   assert.equal(mark(log, 'kunni'), '');

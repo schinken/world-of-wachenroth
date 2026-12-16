@@ -19,7 +19,7 @@ export function savedLevel(saved) {
 }
 
 // Keep the live player and its model. New heroes and saves without a usable
-// position start near Flo, facing him.
+// position start near Rainer, facing him.
 export function restorePlayer(player, saved, name, {npcs, freeSpot}) {
   Object.assign(player, playerFromSave(saved, name));
   if (!saved || !Number.isFinite(player.x) || !Number.isFinite(player.y)) {

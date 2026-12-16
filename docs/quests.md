@@ -94,8 +94,8 @@ Ranked, from research on Wachenroth, the Schwallclub and Grand Theft Wachenroth 
   inn and the mill. From GTW.
 - **Zimmerlautstärke** (Brigitte): borrow Bernhard's Zerstampfer, quiet the rockers at the
   Toxicity. New beast kind. From GTW.
-- **Wachos Horn** (Flo): will-o'-the-wisps at the cemetery drop the watchman's horn from the
+- **Wachos Horn** (Rainer): will-o'-the-wisps at the cemetery drop the watchman's horn from the
   village arms. New beast kind.
-- **Lucky XMAS** (Flo): fetch a fir from the Christmas tree farm, guarded by dogs. From GTW.
+- **Lucky XMAS** (Rainer): fetch a fir from the Christmas tree farm, guarded by dogs. From GTW.
 - **Dünger** (Grönert): fertiliser sacks fallen off a trailer on the way to the orchard. From GTW.
 - **Noten für die Blaskapelle** (new conductor at the Ebrachtalhalle): sheet music blown about.

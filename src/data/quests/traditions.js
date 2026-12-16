@@ -40,10 +40,10 @@ export const TRADITIONS = [
     ender: 'flo',
     needs: ['burschen'],
     goal: {kind: 'collect', what: 'maibaum', n: 1, label: 'Maibaum aufgeladen'},
-    task: 'Lad den Maibaum auf der Wiese der Höchstadter auf und bring ihn zu Flo.',
+    task: 'Lad den Maibaum auf der Wiese der Höchstadter auf und bring ihn zu Rainer.',
     text:
       'Einer muss den Baam heimtragen, und du bist der Einzige im Dorf, der zwanzig Meter Fichte auf die Schulter kriegt. ' +
-      'Er liegt noch auf der Wiese, wo du die Burschen verdroschen hast. Hol ihn und bring ihn zum Flo. ' +
+      'Er liegt noch auf der Wiese, wo du die Burschen verdroschen hast. Hol ihn und bring ihn zum Rainer. ' +
       'Und sag ihm: Die Auslöse zahlen diesmal die Höchstadter!',
     done:
       'Der Baam! Und alle Zunftzeichen noch dran! Mannsbilder, aufstellen! Hau ruck ... da steht er wieder. ' +

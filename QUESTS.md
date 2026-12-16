@@ -2,12 +2,12 @@
 
 Alle 48 Quests, nach dem, der sie vergibt. Belohnung in Erfahrung (EP).
 
-## Flo (Häuptling von Wachenroth)
+## Rainer (Häuptling von Wachenroth)
 
 | Quest | Aufgabe | Abgabe | Braucht | Belohnung |
 |---|---|---|---|---|
 | Ein Fremder in Wachenroth | Sprich mit Metzger Braun in der Metzgerei. | Metzger Braun | – | 80 EP |
-| Kerwa ausgraben | Grab die 3 Kerwafässer aus, die rund um den Festplatz versteckt sind. | Flo | Der Alte Keiler | 600 EP |
+| Kerwa ausgraben | Grab die 3 Kerwafässer aus, die rund um den Festplatz versteckt sind. | Rainer | Der Alte Keiler | 600 EP |
 | Der Baam ist weg | Frag die Wirtin vom Grünen Baum, wer den Maibaum geklaut hat. | Wirtin vom Grünen Baum | Wildschweinplage | 150 EP |
 
 ## Metzger Braun (Metzgerei Braun)
@@ -31,14 +31,14 @@ Alle 48 Quests, nach dem, der sie vergibt. Belohnung in Erfahrung (EP).
 |---|---|---|---|---|
 | Aischgründer Karpfen | Fang 5 Karpfen im Weiher südlich vom Dorf. | Wirtin vom Grünen Baum | Ein Fremder in Wachenroth | 250 EP |
 | Höchstadter Burschen | Verdrisch 6 Höchstadter Burschen auf der Wiese östlich vom ehemaligen Getränke Braun in Kleinwachenroth, an der Straße nach Höchstadt. Der Bulldog und der Maibaum stehen noch bei ihnen. | Wirtin vom Grünen Baum | Der Baam ist weg | 500 EP |
-| Der Baam kommt heim | Lad den Maibaum auf der Wiese der Höchstadter auf und bring ihn zu Flo. | Flo | Höchstadter Burschen | 600 EP |
+| Der Baam kommt heim | Lad den Maibaum auf der Wiese der Höchstadter auf und bring ihn zu Rainer. | Rainer | Höchstadter Burschen | 600 EP |
 
 ## Der Förster (Wald am Johann-Philipp-Ring)
 
 | Quest | Aufgabe | Abgabe | Braucht | Belohnung |
 |---|---|---|---|---|
 | Die Wölfe vom Steigerwald | Vertreibe 6 Wölfe im Wald westlich vom Förster. | Der Förster | Wildschweinplage | 400 EP |
-| Der Alte Keiler | Erlege den Alten Keiler im Wald hinter der Mühle, dann berichte Flo. | Flo | Die Wölfe vom Steigerwald | 800 EP |
+| Der Alte Keiler | Erlege den Alten Keiler im Wald hinter der Mühle, dann berichte Rainer. | Rainer | Die Wölfe vom Steigerwald | 800 EP |
 | Der Wolpertinger | Erlege den Wolpertinger auf der Lichtung tief im Wald östlich vom Förster. Allein schaffst du ihn kaum: Nimm jemanden mit. | Der Förster | Der Alte Keiler | 1200 EP |
 
 ## Pasi (Schwallclub)
@@ -85,7 +85,7 @@ Alle 48 Quests, nach dem, der sie vergibt. Belohnung in Erfahrung (EP).
 
 | Quest | Aufgabe | Abgabe | Braucht | Belohnung |
 |---|---|---|---|---|
-| Mit extra Käse | Bring die letzte Pizza zu Flo am Rathaus. | Flo | Eine Salami für die Kläranlage | 400 EP |
+| Mit extra Käse | Bring die letzte Pizza zu Rainer am Rathaus. | Rainer | Eine Salami für die Kläranlage | 400 EP |
 
 ## Michi (Hühnerwart vom Schwallclub)
 

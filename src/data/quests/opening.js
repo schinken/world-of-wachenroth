@@ -10,7 +10,7 @@ export const OPENING = [
     text:
       'Na, wen ham mer denn da? Ein Ork in Wachenroth! Keine Sorge, hier wird jeder gebraucht. ' +
       'Der Metzger Braun hat Ärger mit den Wildschweinen. Geh rüber zur Metzgerei, er wartet schon.',
-    done: 'Flo schickt dich? Endlich einer mit ordentlich Kraft in den Armen. Ich hab Arbeit für dich.',
+    done: 'Rainer schickt dich? Endlich einer mit ordentlich Kraft in den Armen. Ich hab Arbeit für dich.',
     xp: 80,
   },
   {
@@ -78,10 +78,10 @@ export const OPENING = [
     ender: 'flo',
     needs: ['wolves'],
     goal: {kind: 'kill', what: 'keiler', n: 1, label: 'Der Alte Keiler erlegt'},
-    task: 'Erlege den Alten Keiler im Wald hinter der Mühle, dann berichte Flo.',
+    task: 'Erlege den Alten Keiler im Wald hinter der Mühle, dann berichte Rainer.',
     text:
       'Die Wölfe waren nicht das eigentliche Problem. Im Wald östlich vom Dorf, hinter der Mühle, haust der Alte Keiler. ' +
-      'Riesig ist er, und älter als ich. Bring ihn zur Strecke und erzähl Flo davon. Nimm dich in Acht!',
+      'Riesig ist er, und älter als ich. Bring ihn zur Strecke und erzähl Rainer davon. Nimm dich in Acht!',
     done: 'Den Alten Keiler? Allein? Respekt. Ab heute gehörst du zu Wachenroth. ' + 'Die Kerwa wird dieses Jahr dir zu Ehren gefeiert!',
     xp: 800,
   },
