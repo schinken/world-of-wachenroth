@@ -81,6 +81,8 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE heroes ADD COLUMN bar TEXT;",
     // 4: bags bought at Murk make the bag longer
     "ALTER TABLE heroes ADD COLUMN bag_slots INTEGER NOT NULL DEFAULT 16;",
+    // 5: only an explicit empty gear object means the hero took everything off
+    "ALTER TABLE heroes ADD COLUMN gear_empty INTEGER NOT NULL DEFAULT 0;",
 ];
 
 /// Slots of the action bar (src/spells.js BAR_SIZE).
@@ -362,8 +364,8 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
     let e = |e: rusqlite::Error| e.to_string();
     let t = now();
     tx.execute(
-        "INSERT INTO heroes (account, level, xp, x, y, copper, saved) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
-         ON CONFLICT(account) DO UPDATE SET level = ?2, xp = ?3, x = ?4, y = ?5, copper = ?6, saved = ?7",
+        "INSERT INTO heroes (account, level, xp, x, y, copper, saved, gear_empty) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
+         ON CONFLICT(account) DO UPDATE SET level = ?2, xp = ?3, x = ?4, y = ?5, copper = ?6, saved = ?7, gear_empty = ?8",
         params![
             account,
             int(save, "level", 1, 60),
@@ -371,7 +373,8 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
             coord(save, "x"),
             coord(save, "y"),
             int(save, "copper", 0, 1_000_000_000),
-            t
+            t,
+            save.get("gear").and_then(Value::as_object).is_some_and(Map::is_empty),
         ],
     )
     .map_err(e)?;
@@ -479,13 +482,13 @@ fn store(tx: &rusqlite::Transaction, account: i64, save: &Value) -> Result<(), S
 
 /// A hero as the game reads it, or null if the account has none yet.
 fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
-    type Row = (i64, i64, Option<f64>, Option<f64>, i64, Option<String>, Option<String>, i64);
+    type Row = (i64, i64, Option<f64>, Option<f64>, i64, Option<String>, Option<String>, i64, bool);
     let row: Option<Row> = conn
-        .query_row("SELECT level, xp, x, y, copper, tips, bar, bag_slots FROM heroes WHERE account = ?1", [account], |r| {
-            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
+        .query_row("SELECT level, xp, x, y, copper, tips, bar, bag_slots, gear_empty FROM heroes WHERE account = ?1", [account], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?))
         })
         .optional()?;
-    let Some((level, xp, x, y, copper, tips, bar, slots)) = row else {
+    let Some((level, xp, x, y, copper, tips, bar, slots, gear_empty)) = row else {
         return Ok(Value::Null);
     };
     let mut active = Map::new();
@@ -519,7 +522,7 @@ fn hero(conn: &Connection, account: i64) -> rusqlite::Result<Value> {
     // a hero with no bar kept (null) gets the game's own
     let bar: Value = bar.and_then(|b| serde_json::from_str(&b).ok()).unwrap_or(Value::Null);
     // a hero kept before gear came has none: the game gives them the old axe
-    let gear = if gear.is_empty() { Value::Null } else { Value::Object(gear) };
+    let gear = if gear.is_empty() && !gear_empty { Value::Null } else { Value::Object(gear) };
     Ok(json!({
         "level": level, "xp": xp, "x": x, "y": y, "copper": copper,
         "log": {"active": active, "done": done},
@@ -594,12 +597,23 @@ mod tests {
         assert_eq!(hero["tips"], json!({"off": true, "seen": ["start", "loot"]}));
         d.save(id, &json!({"level": 5, "gear": {}, "spells": ["bolt"]})).unwrap();
         let (_, _, hero) = d.login("Rexxar", "", None).unwrap();
-        assert_eq!(hero["gear"], Value::Null, "nothing worn reads as a hero from before gear");
+        assert_eq!(hero["gear"], json!({}), "taking off the last item keeps the hero unequipped");
         assert_eq!(hero["spells"], json!(["bolt"]));
         d.bought(id, 120, 1).unwrap();
         let m = d.metrics().unwrap();
         assert!(m.lines().any(|l| l == "wow_copper_spent_total 120"), "{m}");
         assert!(m.lines().any(|l| l == "wow_spell_learned{spell=\"bolt\"} 1"), "{m}");
+    }
+
+    #[test]
+    fn importing_empty_gear_is_different_from_a_legacy_save() {
+        let d = db();
+        let (id, _, hero) = d.login("Arni", "", Some(&json!({"level": 3, "gear": {}}))).unwrap();
+        assert_eq!(hero["gear"], json!({}));
+        for old in [json!({"level": 3}), json!({"level": 3, "gear": null})] {
+            d.save(id, &old).unwrap();
+            assert_eq!(d.login("Arni", "", None).unwrap().2["gear"], Value::Null);
+        }
     }
 
     #[test]

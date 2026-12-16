@@ -166,9 +166,10 @@ async fn heroes_are_kept_and_names_can_be_claimed() {
         "save": {"level": 3, "xp": 40, "x": 1500, "y": 980, "copper": 77, "log": {"active": {"boars": 2}, "done": ["welcome"]}, "bag": [["zahn", 2]]}})).await;
     let w = first(&mut a, "welcome").await;
     assert_eq!(w["hero"]["copper"], 77);
+    assert_eq!(w["hero"]["gear"], Value::Null);
     assert_eq!(w["hero"]["log"]["done"][0], "welcome");
     // the game saves; on leaving the last save is written
-    send(&mut a, json!({"t": "save", "hero": {"level": 4, "xp": 10, "x": 1501, "y": 981, "copper": 120,
+    send(&mut a, json!({"t": "save", "hero": {"level": 4, "xp": 10, "x": 1501, "y": 981, "copper": 120, "gear": {},
         "log": {"active": {}, "done": ["welcome", "boars"]}, "bag": [["zahn", 2], ["pelz", 1]]}})).await;
     send(&mut a, json!({"t": "loot", "copper": 43, "items": ["pelz"]})).await;
     // the same name cannot come in twice
@@ -185,6 +186,7 @@ async fn heroes_are_kept_and_names_can_be_claimed() {
     let w = first(&mut b, "welcome").await;
     assert_eq!(w["hero"]["level"], 4);
     assert_eq!(w["hero"]["copper"], 120);
+    assert_eq!(w["hero"]["gear"], json!({}));
     assert_eq!(w["hero"]["bag"][1], json!(["pelz", 1]));
     b.close(None).await.unwrap();
     tokio::time::sleep(Duration::from_millis(400)).await;

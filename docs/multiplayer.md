@@ -121,6 +121,13 @@ for both local and online play. It includes the name when saving and uses
 the selected name when loading. Cooldowns, buffs and targets last only for
 the current session.
 
+An explicit `gear: {}` means the hero took everything off. Missing or null
+gear gives a legacy hero the starter axe. Server schema 5 records the empty
+object in `heroes.gear_empty`. Existing rows without equipment keep their
+legacy meaning because older databases did not record the distinction.
+Deploy the server separately to persist empty gear across logins. The
+message format stays the same.
+
 Accounts are names, the same in any case (`Gromsch` is `gromsch`):
 
 - A name new to the server becomes an account. If the `hello` brings a
