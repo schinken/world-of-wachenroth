@@ -150,7 +150,17 @@ Accounts are names, the same in any case (`Gromsch` is `gromsch`):
 - A `hello` with a password on a name without one locks the name to it.
   From then on the name needs that password; a wrong one costs a second.
 - Only an Argon2 hash of the password is kept, never the password.
-- One player per name at a time.
+- One player per name at a time. The server reserves the name before
+  reading the hero and keeps it through the final save. A reconnect
+  during that interval gets the usual "already online" response.
+
+The server keeps the latest received snapshot per session. A timer writes
+it to SQLite even when the browser sends no more messages. If the write
+fails, the server retries after two seconds, using any newer snapshot.
+On disconnect, Ctrl-C or SIGTERM, sessions flush pending saves immediately
+and retry a failed write twice before giving up and logging an error.
+`wow_saves_total` counts committed saves. A forced kill or persistent disk
+failure can still lose pending changes.
 
 The schema grows by migrations with `MIGRATIONS` in `server/src/db/migrations.rs`, one SQL
 step each, run once and in order (`PRAGMA user_version` counts them). Never

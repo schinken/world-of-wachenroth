@@ -10,6 +10,7 @@ mod world;
 use axum::{extract::State, routing::get, Router};
 use db::Db;
 use std::{
+    collections::HashSet,
     env,
     io::IsTerminal,
     net::SocketAddr,
@@ -17,7 +18,10 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime},
 };
-use tokio::{sync::Semaphore, time::MissedTickBehavior};
+use tokio::{
+    sync::{watch, Semaphore},
+    time::MissedTickBehavior,
+};
 use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 use world::World;
@@ -28,6 +32,8 @@ struct App {
     db: Db,
     /// Password hashes are slow on purpose: only a few at once.
     logins: Semaphore,
+    active_names: Mutex<HashSet<String>>,
+    stopping: watch::Sender<bool>,
     db_path: String,
     ops: ops::Counters,
 }
@@ -90,6 +96,8 @@ async fn main() {
         start: Instant::now(),
         db,
         logins: Semaphore::new(2),
+        active_names: Mutex::default(),
+        stopping: watch::Sender::new(false),
         db_path,
         ops: ops::Counters::default(),
     });
@@ -98,7 +106,7 @@ async fn main() {
         .route("/ws", get(session::upgrade))
         .route("/health", get(health))
         .route("/metrics", get(metrics))
-        .with_state(app);
+        .with_state(app.clone());
     let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
         Ok(l) => l,
         Err(e) => {
@@ -108,22 +116,27 @@ async fn main() {
     };
     let service = router.into_make_service_with_connect_info::<SocketAddr>();
     if let Err(e) = axum::serve(listener, service)
-        .with_graceful_shutdown(shutdown())
+        .with_graceful_shutdown(shutdown(app.clone()))
         .await
     {
         error!("server: {e}");
     }
+    // Upgraded WebSockets run independently of the HTTP service. Each holds
+    // a receiver until its final write and socket cleanup have finished.
+    app.stopping.closed().await;
     info!("stop");
 }
 
 /// Waits for Ctrl-C or SIGTERM (docker stop).
-async fn shutdown() {
+async fn shutdown(app: Arc<App>) {
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
         .expect("SIGTERM handler");
     tokio::select! {
         _ = tokio::signal::ctrl_c() => {}
         _ = term.recv() => {}
     }
+    app.logins.close();
+    app.stopping.send_replace(true);
 }
 
 async fn tick(app: Arc<App>) {

@@ -2,6 +2,7 @@
 
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{json, Value};
+use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 use tokio::net::TcpStream;
@@ -10,11 +11,15 @@ use tokio_tungstenite::{connect_async, tungstenite::Message, MaybeTlsStream, Web
 type Ws = WebSocketStream<MaybeTlsStream<TcpStream>>;
 
 /// Kills the server when the test ends, also on panic.
-struct Server(Child);
+struct Server(Child, PathBuf);
 
 impl Drop for Server {
     fn drop(&mut self) {
         let _ = self.0.kill();
+        let _ = self.0.wait();
+        for ext in ["sqlite", "sqlite-wal", "sqlite-shm"] {
+            let _ = std::fs::remove_file(self.1.with_extension(ext));
+        }
     }
 }
 
@@ -24,6 +29,7 @@ fn start() -> (Server, String) {
         .local_addr()
         .unwrap()
         .port();
+    let db = std::env::temp_dir().join(format!("wow-test-{}-{port}.sqlite", std::process::id()));
     let child = Command::new(env!("CARGO_BIN_EXE_wow-server"))
         .env("PORT", port.to_string())
         .env(
@@ -31,12 +37,12 @@ fn start() -> (Server, String) {
             concat!(env!("CARGO_MANIFEST_DIR"), "/spawns.json"),
         )
         .env("RUST_LOG", "warn")
-        .env("DB", std::env::temp_dir().join(format!("wow-test-{port}.sqlite")))
+        .env("DB", &db)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    (Server(child), format!("ws://127.0.0.1:{port}/ws"))
+    (Server(child, db), format!("ws://127.0.0.1:{port}/ws"))
 }
 
 async fn connect(url: &str) -> Ws {
@@ -246,6 +252,105 @@ async fn heroes_are_kept_and_names_can_be_claimed() {
         "wow_item_looted_total{item=\"pelz\"} 1", "wow_copper_held 120"] {
         assert!(metrics.lines().any(|l| l == line), "missing {line:?} in\n{metrics}");
     }
+}
+
+// The observer confirms receipt before a disconnect or SIGTERM. The first
+// save goes straight to disk, the other two fall in the same throttle window.
+async fn pending_saves(url: &str) -> (Ws, Ws) {
+    let mut observer = connect(url).await;
+    hello(&mut observer, "Bert").await;
+    let mut a = connect(url).await;
+    hello(&mut a, "Anna").await;
+    for level in 2..=4 {
+        send(&mut a, json!({"t":"save", "hero":{"level":level, "copper":level*10}})).await;
+    }
+    expect(&mut observer, "last save", |m| m["t"] == "level" && m["level"] == 4).await;
+    (a, observer)
+}
+
+fn stored_copper(db: &rusqlite::Connection) -> i64 {
+    db.query_row("SELECT copper FROM heroes", [], |row| row.get(0)).unwrap()
+}
+
+fn block_updates(server: &Server) -> rusqlite::Connection {
+    let db = rusqlite::Connection::open(&server.1).unwrap();
+    assert_eq!(stored_copper(&db), 20);
+    db.execute_batch("CREATE TRIGGER fail_save BEFORE UPDATE ON heroes BEGIN SELECT RAISE(FAIL, 'test'); END;").unwrap();
+    db
+}
+
+async fn allow_retry(url: &str, db: &rusqlite::Connection) {
+    let port = url.trim_start_matches("ws://127.0.0.1:").trim_end_matches("/ws");
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while metrics_text(port).await.contains("wow_db_errors_total 0\n") {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }).await.expect("expected a failed save");
+    assert_eq!(stored_copper(db), 20);
+    db.execute_batch("DROP TRIGGER fail_save").unwrap();
+}
+
+#[tokio::test]
+async fn a_quiet_socket_retries_failed_writes_without_another_message() {
+    let (server, url) = start();
+    let (_a, _observer) = pending_saves(&url).await;
+    let db = block_updates(&server);
+    allow_retry(&url, &db).await;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while stored_copper(&db) != 40 {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    }).await.expect("latest save was not retried");
+    let port = url.trim_start_matches("ws://127.0.0.1:").trim_end_matches("/ws");
+    assert!(metrics_text(port).await.contains("wow_saves_total 2\n"));
+}
+
+#[tokio::test]
+async fn disconnect_retries_the_final_write_before_announcing_leave() {
+    let (server, url) = start();
+    let (mut a, mut observer) = pending_saves(&url).await;
+    let db = block_updates(&server);
+    a.close(None).await.unwrap();
+    allow_retry(&url, &db).await;
+    expect(&mut observer, "leave", |m| m["t"] == "leave").await;
+    assert_eq!(stored_copper(&db), 40);
+}
+
+#[tokio::test]
+async fn a_rejoin_cannot_read_the_old_hero_during_the_final_write() {
+    let (server, url) = start();
+    let (mut a, mut observer) = pending_saves(&url).await;
+    let db = rusqlite::Connection::open(&server.1).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    a.close(None).await.unwrap();
+    let mut duplicate = connect(&url).await;
+    send(&mut duplicate, json!({"t":"hello", "name":" anna ", "level":1, "version":1})).await;
+    let rejected = tokio::time::timeout(Duration::from_secs(2), first(&mut duplicate, "busy")).await.unwrap();
+    assert_eq!(rejected["t"], "error");
+    assert_eq!(rejected["text"], "Dieser Held ist schon online");
+    db.execute_batch("ROLLBACK").unwrap();
+    expect(&mut observer, "leave", |m| m["t"] == "leave").await;
+    let mut back = connect(&url).await;
+    assert_eq!(hello(&mut back, "Anna").await["hero"]["copper"], 40);
+}
+
+#[tokio::test]
+async fn sigterm_flushes_the_latest_save_from_an_open_socket() {
+    let (mut server, url) = start();
+    let (_a, _observer) = pending_saves(&url).await;
+    let db = rusqlite::Connection::open(&server.1).unwrap();
+    assert_eq!(stored_copper(&db), 20);
+    assert!(Command::new("kill").arg("-TERM").arg(server.0.id().to_string()).status().unwrap().success());
+    tokio::time::timeout(Duration::from_secs(8), async {
+        loop {
+            if let Some(status) = server.0.try_wait().unwrap() {
+                assert!(status.success());
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    }).await.expect("server did not stop");
+    assert_eq!(stored_copper(&db), 40);
 }
 
 /// GET /metrics by hand: a plain HTTP request over a socket.
