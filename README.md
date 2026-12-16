@@ -138,19 +138,19 @@ Code (Tree Shaking) und minifiziert das Ergebnis. `tools/stamp.js` versieht
 die Datei mit einem Inhaltshash und verlinkt `game.<hash>.js` in `_site/index.html`.
 
 Die Gebäude teilen sich den Atlasbau in `src/buildings/texture-atlas.js`.
-Die einzelnen Zeichenmodule legen die Reihenfolge der Kacheln fest und malen
-jeweils zwischen `place()` und `done()`. Der Atlas berechnet die Texturkoordinaten
-und speichert die Farbmaske im Alphakanal. Die Bodenmarkierungen im Werkshof
-behalten ihre Transparenz. `src/buildings/building-material.js` erzeugt die
+Der Atlas berechnet die Texturkoordinaten und speichert die Farbmaske im
+Alphakanal. `src/buildings/building-material.js` erzeugt die
 Materialien für Gebäude und Bodenflächen und steuert, wie die Farbmaske
 und das Flackern der Fackeln im Shader wirken.
 
-`house-textures.js` und `landmark-homes-textures.js` legen die Reihenfolge
-der Kacheln für die Häuser fest. Die Zeichenfunktionen in `paint/houses/`
-und `paint/homes/` erhalten die Zeichenfläche als Argument. Gemeinsame
-Farb- und Pinselfunktionen liegen in `paint/brushes.js`. Auch `murk-paint.js`
-und `village-paint.js` übergeben ihren jeweiligen Atlas direkt an die
-Zeichenfunktionen in `paint/murk/` und `paint/village/`.
+Die Atlasmodule (`house-textures.js`, `landmark-homes-textures.js` und
+`*-paint.js`) legen die Reihenfolge der Kacheln fest. Sie übergeben den Atlas
+direkt an die Zeichenfunktionen im jeweiligen Unterordner von `paint/`.
+Jede Kachel entsteht zwischen `place()` und `done()`.
+Gemeinsame Farb- und Pinselfunktionen liegen in `paint/brushes.js`.
+`paint/yard/ground.js` zeichnet die transparenten Bodenmarkierungen
+des Werkshofs in einen eigenen Atlas und setzt dabei die Zufallsfolge aus
+`works-yard-paint.js` fort.
 
 Beim Aufbau der Geometrie aktiviert `withTiles()` in `house-mesh.js` die
 Kacheln für die Dauer eines synchronen Aufrufs. Nach dem Bau des Werks
