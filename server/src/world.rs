@@ -1,7 +1,7 @@
 //! The shared world: players, beasts and gathering spots, ticked 10 times a second.
 //! See `src/data/beasts.js` for client stats and `src/game/beasts.js` for offline behaviour.
 
-use crate::rules::RULES;
+use crate::rules::{Beast, RULES};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet, VecDeque};
@@ -17,7 +17,6 @@ mod tests;
 /// Messages queued per client before it counts as too slow and is kicked.
 pub const QUEUE: usize = 256;
 
-const LEASH: f64 = 55.0;
 const HIT_RANGE: f64 = 8.0;
 /// Michi's hens run from the hero, in each game by itself: up to 12 m from their spot.
 const HEN_RANGE: f64 = 20.0;
@@ -42,17 +41,6 @@ const VIEW: f64 = 170.0;
 const VIEW_LEAVE: f64 = 185.0;
 const SUMMARY_EVERY: f64 = 60.0;
 const MAX_JUMP: f64 = 15.0;
-/// The Graue Fürst's spells (see FURY in src/game/beasts.js). Every HOWL_EVERY s he
-/// stands and howls for HOWL_CAST s, then hits everyone within HOWL_R for
-/// HOWL_HIT times his hardest bite; every FROST_EVERY s his frost bites one
-/// player FROST_NEAR to FROST_FAR m off for his hardest bite.
-const HOWL_EVERY: f64 = 12.0;
-const HOWL_CAST: f64 = 2.5;
-const HOWL_R: f64 = 12.0;
-const HOWL_HIT: f64 = 1.8;
-const FROST_EVERY: f64 = 8.0;
-const FROST_NEAR: f64 = 8.0;
-const FROST_FAR: f64 = 35.0;
 
 /// The commit the server was built from (build.rs).
 pub const COMMIT: &str = env!("GIT_SHA");
@@ -99,11 +87,7 @@ pub fn valid_name(name: &str) -> bool {
 pub fn load_spawns(path: &str) -> Result<Spawns, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
     let spawns: Spawns = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
-    if let Some(den) = spawns
-        .dens
-        .iter()
-        .find(|d| !matches!(d.kind.as_str(), "boar" | "wolf" | "keiler" | "maggot" | "buck" | "alpha" | "fuerst" | "dieb" | "waschbaer" | "bursche" | "geist" | "wolpertinger"))
-    {
+    if let Some(den) = spawns.dens.iter().find(|d| !RULES.beasts.contains_key(&d.kind)) {
         return Err(format!("{path}: unknown beast kind {:?}", den.kind));
     }
     if let Some(den) = spawns.dens.iter().find(|d| matches!(d.levels, Some([lo, hi]) if lo < 1 || hi < lo)) {
@@ -231,76 +215,24 @@ impl State {
     }
 }
 
-struct Stats {
-    max_hp: i32,
-    bite: (u32, u32),
-    aggro: f64,
-    run: f64,
-    roam: f64,
-    respawn: f64,
-    size: f64,
-}
+impl Beast {
+    fn max_hp(&self, level: u32) -> i32 {
+        ((40.0 + 22.0 * level as f64) * self.hp).round() as i32
+    }
 
-fn stats(kind: &str, level: u32) -> Stats {
-    let elite = matches!(kind, "keiler" | "alpha" | "fuerst" | "wolpertinger");
-    let l = level as f64;
-    // health and bite against a boar's: the old one is tough, a maggot soft,
-    // the pack in the north is for many players at once (src/data/beasts.js beastStats alike)
-    let (tough, e) = match kind {
-        "keiler" => (3.5, 1.3),
-        "dieb" => (1.3, 1.1),
-        "alpha" => (4.0, 1.5),
-        // for a group: nobody stands this alone
-        "fuerst" => (30.0, 2.6),
-        "wolpertinger" => (6.0, 1.6),
-        "maggot" => (0.6, 0.6),
-        _ => (1.0, 1.0),
-    };
-    Stats {
-        max_hp: ((40.0 + 22.0 * l) * tough).round() as i32,
-        bite: (
-            ((2.0 + 2.0 * l) * e).round() as u32,
-            ((4.0 + 3.0 * l) * e).round() as u32,
-        ),
-        aggro: match kind {
-            "wolf" => 13.0,
-            "keiler" | "alpha" | "wolpertinger" => 16.0,
-            "fuerst" => 20.0,
-            "maggot" => 3.0,
-            "dieb" => 10.0,
-            _ => 9.0,
-        },
-        run: match kind {
-            "wolf" => 7.2,
-            "alpha" | "fuerst" | "wolpertinger" => 7.6,
-            "maggot" => 3.5,
-            _ => 6.4,
-        },
-        roam: match kind {
-            "maggot" => 3.0,
-            "fuerst" | "wolpertinger" => 4.0,
-            "dieb" => 6.0,
-            _ => 14.0,
-        },
-        respawn: match kind {
-            "fuerst" | "wolpertinger" => 300.0,
-            "dieb" => 120.0,
-            "alpha" => 90.0,
-            "maggot" => 60.0,
-            _ if elite => 60.0,
-            _ => 25.0,
-        },
-        size: match kind {
-            "fuerst" => 2.2,
-            _ if elite => 1.6,
-            _ => 0.8,
-        },
+    fn bite(&self, level: u32) -> (u32, u32) {
+        let l = level as f64;
+        (
+            ((2.0 + 2.0 * l) * self.bite).round() as u32,
+            ((4.0 + 3.0 * l) * self.bite).round() as u32,
+        )
     }
 }
 
 pub struct Mob {
     pub id: u32,
     den: usize,
+    profile: &'static Beast,
     pub kind: String,
     pub level: u32,
     pub max_hp: i32,
@@ -472,24 +404,15 @@ fn spawn(m: &mut Mob, den: &Den, rng: &mut Rng) {
         0 => [den.x, den.y],
         n => den.spots[((rng.next() * n as f64) as usize).min(n - 1)],
     };
-    let (lo, hi) = match (den.levels, m.kind.as_str()) {
-        (Some([lo, hi]), _) => (lo, hi),
-        (_, "boar") => (1, 3),
-        (_, "wolf") => (3, 5),
-        (_, "maggot") => (2, 3),
-        (_, "alpha") => (12, 13),
-        (_, "fuerst") => (15, 15),
-        (_, "dieb") => (5, 6),
-        _ => (6, 6),
-    };
+    let [lo, hi] = den.levels.unwrap_or(m.profile.levels);
     m.level = rng.range(lo, hi);
-    m.max_hp = stats(&m.kind, m.level).max_hp;
+    m.max_hp = m.profile.max_hp(m.level);
     m.hp = m.max_hp;
     (m.x, m.y, m.hx, m.hy, m.tx, m.ty) = (x, y, x, y, x, y);
     m.wait = rng.next() * 4.0;
     m.state = State::Idle;
     (m.tag, m.target, m.dead_for, m.swing, m.speed) = (0, 0, 0.0, 1.0, 0.0);
-    (m.howl, m.frost, m.casting) = (HOWL_EVERY / 2.0, FROST_EVERY / 2.0, 0.0);
+    (m.howl, m.frost, m.casting) = (RULES.fury.howl_every / 2.0, RULES.fury.frost_every / 2.0, 0.0);
     m.hitters.clear();
 }
 
@@ -516,10 +439,12 @@ impl World {
         let mut rng = Rng(seed | 1);
         let mut mobs = Vec::new();
         for (i, den) in spawns.dens.iter().enumerate() {
+            let profile = &RULES.beasts[&den.kind];
             for _ in 0..den.n {
                 let mut m = Mob {
                     id: mobs.len() as u32 + 1,
                     den: i,
+                    profile,
                     kind: den.kind.clone(),
                     level: 1,
                     max_hp: 1,

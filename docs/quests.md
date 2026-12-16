@@ -2,9 +2,9 @@
 
 Rules we agreed on while building quests. Check a new quest against all of them.
 
-Define villagers in [npcs.js](../src/data/npcs.js) and add quests to
-[quests.js](../src/data/quests.js). The [quest log](../src/quests.js) uses
-their IDs to track progress across saves.
+Define villagers in [npcs.js](../src/data/npcs.js) and add quests to the
+[quest groups](../src/data/quests/) in the order used by [quests.js](../src/data/quests.js).
+The [quest log](../src/game/quest-log.js) tracks progress by quest ID across saves.
 
 ## Where to go and what is there
 
@@ -23,7 +23,7 @@ their IDs to track progress across saves.
    direction: "auf der Wiese östlich vom ehemaligen Getränke Braun in Kleinwachenroth". What a
    quest wants shows on the minimap.
 4a. **One quest at a time from each giver.** A giver offers the next quest only once theirs is
-   finished (`canTake()` in src/quests.js), like in WoW.
+   finished (`canTake()` in src/game/quest-log.js), like in WoW.
 
 ## Places and people
 
@@ -50,7 +50,7 @@ their IDs to track progress across saves.
 - Define items, shop stock and recipes in [items.js](../src/data/items.js).
   Use the item IDs in [drops.js](../src/data/drops.js) for regular drops. Set
   `questDrop` in [beasts.js](../src/data/beasts.js) for quest-specific drops.
-- `src/quests.js` tracks objectives. Use `src/game/quest-actions.js` to update the hero and
+- `src/game/quest-log.js` tracks objectives. Use `src/game/quest-actions.js` to update the hero and
   the log together. All delivery items must fit before acceptance. A recipient can accept
   multiple deliveries at once. Apply XP, coins and items before saving a completed quest.
 - `src/interactions/conversation.js` handles deliveries before showing quest offers or
@@ -63,9 +63,11 @@ their IDs to track progress across saves.
 
 ## Online
 
-8. **New things to gather or beasts go to the server too:** append them to server/spawns.json by
-   hand, one per line, ids after the last one (tools/export-spawns.js rolls everything anew). A
-   new beast kind also goes into `load_spawns` and `stats()` in server/src/world.rs.
+8. **Keep the server's spawn IDs stable.** Append new gathering spots and dens to
+   `server/spawns.json` by hand. Continue numbering after the last ID. The full
+   export rerolls all positions. For a new beast kind, run `node tools/export-rules.js`
+   and add a stat example to `server/tests/beast-stats.json` as described in
+   [Beasts on the server](multiplayer.md#beasts-on-the-server).
 9. **Server first:** push and redeploy the server commit before the game commit goes live.
 
 ## Checks

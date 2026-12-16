@@ -73,7 +73,7 @@ impl World {
         }
         for m in self.mobs.iter_mut() {
             m.speed = 0.0;
-            let s = stats(&m.kind, m.level);
+            let s = m.profile;
             match m.state {
                 State::Dead => {
                     m.dead_for += dt;
@@ -121,18 +121,19 @@ impl World {
                         m.go_home();
                         continue;
                     };
-                    if dist(m.x, m.y, m.hx, m.hy) > LEASH {
+                    if dist(m.x, m.y, m.hx, m.hy) > RULES.leash {
                         m.go_home();
                         continue;
                     }
-                    if m.kind == "fuerst" {
+                    if s.boss {
+                        let fury = &RULES.fury;
                         let near = |q: &Player, lo: f64, hi: f64| q.placed && !q.dead && (lo..=hi).contains(&dist(q.x, q.y, m.x, m.y));
                         if m.casting > 0.0 {
                             // he stands and howls: whoever is still near when it ends is hit
                             (m.speed, m.casting) = (0.0, m.casting - dt);
                             if m.casting <= 0.0 {
-                                let dmg = (s.bite.1 as f64 * HOWL_HIT).round() as u32;
-                                for q in self.players.values().filter(|q| near(q, 0.0, HOWL_R)) {
+                                let dmg = (s.bite(m.level).1 as f64 * fury.howl_hit).round() as u32;
+                                for q in self.players.values().filter(|q| near(q, 0.0, fury.howl_r)) {
                                     events.push(json!({"t": "bite", "mob": m.id, "target": q.id, "dmg": dmg, "spell": "heulen"}));
                                 }
                             }
@@ -140,16 +141,16 @@ impl World {
                         }
                         (m.howl, m.frost) = (m.howl - dt, m.frost - dt);
                         if m.howl <= 0.0 {
-                            (m.howl, m.casting, m.speed) = (HOWL_EVERY, HOWL_CAST, 0.0);
-                            events.push(json!({"t": "mobcast", "mob": m.id, "spell": "heulen", "time": HOWL_CAST}));
+                            (m.howl, m.casting, m.speed) = (fury.howl_every, fury.howl_cast, 0.0);
+                            events.push(json!({"t": "mobcast", "mob": m.id, "spell": "heulen", "time": fury.howl_cast}));
                             continue;
                         }
                         if m.frost <= 0.0 {
-                            m.frost = FROST_EVERY;
-                            let far: Vec<u32> = self.players.values().filter(|q| near(q, FROST_NEAR, FROST_FAR)).map(|q| q.id).collect();
+                            m.frost = fury.frost_every;
+                            let far: Vec<u32> = self.players.values().filter(|q| near(q, fury.frost_near, fury.frost_far)).map(|q| q.id).collect();
                             if !far.is_empty() {
                                 let id = far[((self.rng.next() * far.len() as f64) as usize).min(far.len() - 1)];
-                                events.push(json!({"t": "bite", "mob": m.id, "target": id, "dmg": s.bite.1, "spell": "frost"}));
+                                events.push(json!({"t": "bite", "mob": m.id, "target": id, "dmg": s.bite(m.level).1, "spell": "frost"}));
                             }
                         }
                     }
@@ -162,7 +163,8 @@ impl World {
                     m.swing -= dt;
                     if m.swing <= 0.0 {
                         m.swing = 2.0;
-                        let dmg = self.rng.range(s.bite.0, s.bite.1);
+                        let (lo, hi) = s.bite(m.level);
+                        let dmg = self.rng.range(lo, hi);
                         events.push(json!({"t": "bite", "mob": m.id, "target": p.id, "dmg": dmg}));
                     }
                 }

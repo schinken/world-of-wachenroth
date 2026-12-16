@@ -180,10 +180,14 @@ It also has the operational numbers (`server/src/ops.rs`):
 [commands.rs](../server/src/world/commands.rs) handles incoming player actions.
 [simulation.rs](../server/src/world/simulation.rs) advances movement and respawns.
 [broadcast.rs](../server/src/world/broadcast.rs) queues messages and filters snapshots for each player.
-For offline play, see [beast stats](../src/data/beasts.js) for the values by kind
-and [beast behaviour](../src/game/beasts.js) for spawning, movement and boss abilities.
+The [beast catalog](../src/data/beasts.js) defines the default level ranges,
+health and bite multipliers, movement and respawn values for each kind.
+[Offline behaviour](../src/game/beasts.js) defines the chase limit and boss abilities.
+The server uses the [shared rules](#shared-rules) for those values and
+checks the kind of each den against the catalog when loading spawns.
 The Node and Rust tests both check [the same stat examples](../server/tests/beast-stats.json).
-Add an example for each new kind and update both implementations when rebalancing.
+Add an example for each new kind. After rebalancing, regenerate the rules
+and review the affected examples.
 Offline beasts bite within `3.6 + size − 0.4` m, using the hero's
 [melee reach](../src/game/combat.js) minus 0.4 m. The server uses the shorter
 range described below.
@@ -236,9 +240,9 @@ values. Commit [rules.json](../server/src/rules.json) with the source change.
 time and reads it once through [rules.rs](../server/src/rules.rs).
 
 The snapshot covers the protocol, guild name, friendly spells, equipment
-slots, bag and stack limits, action bar size and playable level cap. The
-database still accepts levels up to 60 for compatibility with existing
-saves. The live world uses the game's level cap.
+slots, bag and stack limits, action bar size, playable level cap, beast
+profiles, chase distance and boss abilities. The database still accepts
+levels up to 60 for compatibility with existing saves. The live world uses the game's level cap.
 
 ## Limits
 

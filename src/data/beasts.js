@@ -1,5 +1,5 @@
 // Health and bite are multipliers relative to a boar of the same level.
-// Keep these values in step with stats() and spawn() in server/src/world.rs.
+// Export changes to the multiplayer server with node tools/export-rules.js.
 export const BEASTS = {
   boar: {name: 'Wildschwein', icon: '🐗', levels: [1, 3]},
   wolf: {name: 'Steigerwaldwolf', icon: '🐺', levels: [3, 5], aggro: 13, run: 7.2},
@@ -79,7 +79,7 @@ export function denLevels(den) {
   return den.levels ?? beastType(den.kind).levels ?? [6, 6];
 }
 
-export function beastStats(kind, level) {
+export function beastProfile(kind) {
   const {
     name,
     hp = 1,
@@ -92,6 +92,11 @@ export function beastStats(kind, level) {
     respawn = elite ? 60 : 25,
     size = elite ? 1.6 : 0.8,
   } = beastType(kind);
+  return {name, hp, bite, aggro, run, roam, respawn, size, elite, boss};
+}
+
+export function beastStats(kind, level) {
+  const {name, hp, bite, aggro, run, roam, respawn, size, elite, boss} = beastProfile(kind);
   return {
     name,
     maxHp: Math.round((40 + 22 * level) * hp),

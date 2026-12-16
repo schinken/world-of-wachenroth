@@ -39,7 +39,7 @@ fn world() -> World {
     let mut w = World::new(spawns, 50, "hi".into(), 42);
     let m = &mut w.mobs[0];
     m.level = 1;
-    m.max_hp = stats("boar", 1).max_hp;
+    m.max_hp = m.profile.max_hp(1);
     m.hp = m.max_hp;
     m.wait = 100.0;
     w
@@ -92,9 +92,9 @@ fn stats_match_the_game() {
 
     let cases: Vec<Example> = serde_json::from_str(include_str!("../../tests/beast-stats.json")).unwrap();
     for c in cases {
-        let s = stats(&c.kind, c.level);
+        let s = &RULES.beasts[&c.kind];
         assert_eq!(
-            (s.max_hp, s.bite, s.aggro, s.run, s.roam, s.respawn, s.size),
+            (s.max_hp(c.level), s.bite(c.level), s.aggro, s.run, s.roam, s.respawn, s.size),
             (c.max_hp, c.hit, c.aggro, c.run, c.roam, c.respawn, c.size),
             "{} level {}", c.kind, c.level
         );
@@ -190,6 +190,19 @@ fn a_quests_beasts_are_there_only_while_somebody_has_it() {
 }
 
 #[test]
+fn shipped_dens_spawn_at_their_configured_levels() {
+    let spawns = load_spawns(concat!(env!("CARGO_MANIFEST_DIR"), "/spawns.json")).unwrap();
+    let w = World::new(spawns, 50, "hi".into(), 42);
+    for m in &w.mobs {
+        let den = &w.dens[m.den];
+        let profile = &RULES.beasts[&den.kind];
+        let [lo, hi] = den.levels.unwrap_or(profile.levels);
+        assert!((lo..=hi).contains(&m.level), "{}", den.kind);
+        assert_eq!(m.max_hp, profile.max_hp(m.level), "{}", den.kind);
+    }
+}
+
+#[test]
 fn a_den_can_set_the_levels() {
     let den = |levels| Den { kind: "buck".into(), x: 0.0, y: 0.0, spots: vec![], n: 20, levels, quest: None };
     let spawns = Spawns { dens: vec![den(Some([7, 9])), den(None)], items: vec![] };
@@ -198,7 +211,7 @@ fn a_den_can_set_the_levels() {
     assert!(w.mobs[..20].iter().any(|m| m.level == 7) && w.mobs[..20].iter().any(|m| m.level == 9));
     assert!(w.mobs[20..].iter().all(|m| m.level == 6));
     // a buck is as tough as a boar of its level
-    assert_eq!(stats("buck", 7).max_hp, stats("boar", 7).max_hp);
+    assert_eq!(RULES.beasts["buck"].max_hp(7), RULES.beasts["boar"].max_hp(7));
 }
 
 #[test]

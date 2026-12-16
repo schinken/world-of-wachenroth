@@ -3,6 +3,7 @@ import {distance, reach} from './combat.js';
 import {walkTowards} from './movement.js';
 
 const TAU = Math.PI * 2;
+export const LEASH = 55;
 
 // Sample the disk uniformly. A crowded den can fall back to a nearby free spot.
 export function pickDenSpot(den, world, random = Math.random) {
@@ -46,7 +47,7 @@ export function spawnBeast(m, world, random = Math.random) {
   });
 }
 
-// The Graue Fürst's spells (server/src/world.rs HOWL_* and FROST_* alike):
+// The Graue Fürst's spells, shared with the server:
 // every 12 s he stands and howls for 2.5 s, then hits everyone within 12 m
 // for 1.8 times his hardest bite; every 8 s his frost bites one who stands
 // 8 to 35 m off for his hardest bite. A group spreads out and runs in.
@@ -133,7 +134,7 @@ function graze(m, dt, random) {
 
 function fight(m, player, dt, d, events) {
   player.calm = Math.min(player.calm, 0);
-  if (player.dead || Math.hypot(m.x - m.hx, m.y - m.hy) > 55) {
+  if (player.dead || Math.hypot(m.x - m.hx, m.y - m.hy) > LEASH) {
     m.state = 'home';
     return;
   }
