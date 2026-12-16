@@ -148,7 +148,9 @@ und das Flackern der Fackeln im Shader wirken.
 `house-textures.js` und `landmark-homes-textures.js` legen die Reihenfolge
 der Kacheln für die Häuser fest. Die Zeichenfunktionen in `paint/houses/`
 und `paint/homes/` erhalten die Zeichenfläche als Argument. Gemeinsame
-Farb- und Pinselfunktionen liegen in `paint/brushes.js`.
+Farb- und Pinselfunktionen liegen in `paint/brushes.js`. Auch `murk-paint.js`
+und `village-paint.js` übergeben ihren jeweiligen Atlas direkt an die
+Zeichenfunktionen in `paint/murk/` und `paint/village/`.
 
 Beim Aufbau der Geometrie aktiviert `withTiles()` in `house-mesh.js` die
 Kacheln für die Dauer eines synchronen Aufrufs. Nach dem Bau des Werks

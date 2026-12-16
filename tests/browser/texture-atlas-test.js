@@ -28,3 +28,12 @@ const {map: marks} = finishAtlas(ground);
 if (marks.flipY || marks.image !== ground.g.canvas || ground.g.getImageData(32, 0, 1, 1).data[3] !== 0) {
   throw new Error('Yard markings should keep their orientation and transparency');
 }
+
+// Village bricks have black bevels over an already shaded fill.
+const {bevel, shade} = await import('/src/buildings/paint/brushes.js');
+const brick = createAtlas('brick', Math.random, {size: 32});
+bevel(brick, 0, 0, 32, 32, shade('#c86432', 1), 2);
+const red = (x, y) => brick.g.getImageData(x, y, 1, 1).data[0];
+if (red(16, 16) !== 200 || Math.abs(red(16, 1) - 40) > 1 || Math.abs(red(16, 31) - 30) > 1) {
+  throw new Error('Village brick shading changed');
+}
