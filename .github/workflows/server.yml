@@ -1,0 +1,46 @@
+name: Server and multiplayer checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  multiplayer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up stable Rust and Clippy
+        run: rustup toolchain install stable --profile minimal --component clippy --no-self-update
+      - name: Lint server and tests
+        working-directory: server
+        run: cargo +stable clippy --locked --all-targets -- -D warnings
+      - name: Run Rust unit and WebSocket tests
+        working-directory: server
+        run: cargo +stable test --locked
+      - name: Build the local test server
+        working-directory: server
+        run: cargo +stable build --locked
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check client, shared rules and spawn data
+        run: npm run check
+      - run: npm run build
+      - name: Check production client against the Rust server
+        run: node tests/integration/realm-check.js
+      - name: Check older servers and reconnection in Chrome
+        run: node tests/integration/session-check.js

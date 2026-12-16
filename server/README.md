@@ -148,6 +148,33 @@ online n=1 Gromsch lvl=20 at 1252,1330
 `online` comes every 60 s. Warnings: rejected hellos, kicked clients (20
 malformed messages, silent for 60 s, or too slow to read its messages).
 
+## Continuous integration
+
+[Server and multiplayer checks](../.github/workflows/server.yml) runs on pull
+requests, pushes to `master` and manual dispatch. The workflow runs Clippy,
+Rust unit and WebSocket tests, the client checks and two Chrome tests against
+the production bundle. It runs independently of the Pages deployment and
+has read-only repository access. Server deployments remain manual.
+
+Run the same checks from the project root with Rust, Clippy, Node.js and
+Chrome installed.
+
+```sh
+cargo clippy --manifest-path server/Cargo.toml --locked --all-targets -- -D warnings
+cargo test --manifest-path server/Cargo.toml --locked
+cargo build --manifest-path server/Cargo.toml --locked
+npm ci
+npm run check
+npm run build
+node tests/integration/realm-check.js
+node tests/integration/session-check.js
+```
+
+`realm-check.js` starts the debug binary from `server/target/debug` with
+an in-memory database. It checks save import, live level and guild changes
+and rejoining. `session-check.js` uses a local WebSocket server to exercise
+older server responses and progress made while offline.
+
 ## Test locally
 
 ```sh

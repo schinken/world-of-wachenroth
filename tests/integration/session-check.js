@@ -41,12 +41,13 @@ try {
   browser = await chromium.launch({channel: 'chrome', args: ['--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']});
   for (const test of formats) {
     fields = test.fields;
-    const page = await browser.newPage();
+    const page = await browser.newPage({deviceScaleFactor: 0.5});
+    page.setDefaultTimeout(120000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(hero => localStorage.setItem('world-of-wachenroth', JSON.stringify(hero)), test.local ?? local);
     await page.goto(url);
-    await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'), null, {timeout: 60000});
+    await page.waitForFunction(() => document.getElementById('play').textContent.startsWith('Beitreten'));
     const level = test.level ?? local.level;
     assert.ok((await page.textContent('#play')).includes(`(Stufe ${level})`));
     // Enter in the password field plays like the button

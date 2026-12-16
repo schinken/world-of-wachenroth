@@ -268,6 +268,11 @@ node tests/integration/preview-check.js
 env -u MP_SERVER node tests/integration/mp-check.js
 ```
 
+Die [Serverprüfungen](server/README.md#continuous-integration) laufen bei
+Pull Requests und nach jedem Push auf `master`. Sie testen zusätzlich den
+Produktionsbuild in Chrome mit dem lokalen Rust-Server und einer temporären
+Datenbank. Der Server wird weiterhin separat bereitgestellt.
+
 ## Quellen
 
 Kartendaten © OpenStreetMap-Mitwirkende, ODbL. Gebäude, Bäume, Gelände und
